@@ -1,4 +1,5 @@
 import { ALL_IVS, bestStats } from './stats';
+import { cpmAt } from './cpm';
 import type { BaseStats, Bound, IV, KeeperSpec } from './types';
 
 const within = (v: number, b?: Bound) => !b || ((b.min === undefined || v >= b.min) && (b.max === undefined || v <= b.max));
@@ -15,3 +16,31 @@ export function keepers(base: BaseStats, spec: KeeperSpec): IV[] {
     (iv) => qualifies(base, iv, spec, spec.maxLevel) || (spec.bestBuddy && qualifies(base, iv, spec, spec.maxLevel + 1)),
   );
 }
+
+export type RankBy = 'product' | 'bulk';
+
+/** Top N IVs by stat product (Atk x Def x HP) or bulk (Def x HP) at the best level; ties at the cut-off are all kept. */
+export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy): IV[] {
+  const keep = new Set<string>();
+  const levels = bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel];
+  for (const L of levels) {
+    const scored = ALL_IVS.map((iv) => {
+      const s = bestStats(base, iv, cap, L);
+      return { iv, v: s ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
+    }).filter((x) => x.v >= 0).sort((a, b) => b.v - a.v);
+    if (!scored.length || n <= 0) continue;
+    const cut = scored[Math.min(n, scored.length) - 1].v;
+    for (const x of scored) if (x.v >= cut - 1e-9) keep.add(x.iv.join(','));
+  }
+  return ALL_IVS.filter((iv) => keep.has(iv.join(',')));
+}
+
+/** 15/15/x spreads with exactly the same stats as a hundo at this level (HP rounds down to the same value). */
+export function functionalHundos(base: BaseStats, level: number): IV[] {
+  const c = cpmAt(level);
+  const hp = (s: number) => Math.floor((base.hp + s) * c);
+  return Array.from({ length: 16 }, (_, s) => [15, 15, s] as IV).filter((iv) => hp(iv[2]) === hp(15));
+}
+
+export const HUNDO: IV = [15, 15, 15];
+export const NUNDO: IV = [0, 0, 0];
