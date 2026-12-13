@@ -31,7 +31,7 @@ function load(): State {
 let state = load();
 function save() {
   const enc = btoa(unescape(encodeURIComponent(JSON.stringify(state)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  history.replaceState(null, '', `?s=${enc}`);
+  try { history.replaceState(null, '', `?s=${enc}`); } catch { /* sandboxed preview */ }
   try { localStorage.setItem('ivsieve', JSON.stringify(state)); } catch { /* ignore */ }
 }
 
