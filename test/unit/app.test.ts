@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ANDROID_SAFE, EXAMPLE, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
+} from '../../src/app/state';
+import { byId, byName, ivReport, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
+import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
+import { run } from '../../src/app/worker';
+import { compile, DEFAULT_GUARDS, type Entry } from '../../src/engine';
+import { get, mon } from '../helpers';
+
+describe('state', () => {
+  it('round-trips through a share link, including non-ASCII text', () => {
+    const st = example();
+    st.extraGuards = '!#pvp&!traded';
+    st.targets[0].species = 'flabébé';
+    const enc = encodeState(st);
+    expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeState(enc)).toEqual(st);
+  });
+  it('fills in defaults and drops the old stars option', () => {
+    const st = migrate({ stars: true, maxLen: 4500 });
+    expect(st).not.toHaveProperty('stars');
+    expect(st.targets).toEqual(EXAMPLE.targets);
+    expect(st.maxLen).toBe(4500);
+  });
+  it('converts the old one-league target shape', () => {
+    const st = migrate({ targets: [{ species: 'medicham', family: false, league: 'great', maxLevel: 50, defMin: '139' }] });
+    expect(st.targets[0]).toMatchObject({ species: 'medicham', family: false });
+    expect(st.targets[0].rules[0]).toMatchObject({ league: 'great', mode: 'stats', defMin: '139', topN: '100' });
+  });
+  it('survives junk input', () => {
+    for (const junk of [null, 5, 'x', { targets: 'x' }, { targets: [] }, { targets: [null] }, { guardsOff: 'x', extraGuards: 3 }]) {
+      const st = migrate(junk);
+      expect(st.targets.length).toBeGreaterThan(0);
+      expect(Array.isArray(st.guardsOff)).toBe(true);
+      expect(typeof st.extraGuards).toBe('string');
+    }
+  });
+  it('turns off fresh-catch mode without the 24-hour filter', () => {
+    expect(migrate({ age0: false, fresh: true }).fresh).toBe(false);
+    expect(migrate({ age0: true, fresh: true }).fresh).toBe(true);
+  });
+  it('clamps the paste length', () => {
+    expect(clampLen(10)).toBe(MIN_LEN);
+    expect(clampLen(1e9)).toBe(MAX_LEN);
+    expect(clampLen(NaN)).toBe(ANDROID_SAFE);
+    expect(clampLen(-5)).toBe(ANDROID_SAFE);
+    expect(clampLen(7500.7)).toBe(7500);
+  });
+  it('builds guard terms from toggles and typed terms', () => {
+    const st = example();
+    expect(guardsFor(st)).toEqual(GUARD_LABELS.map(([t]) => t));
+    st.guardsOff = ['!shiny'];
+    st.extraGuards = ' !#pvp & !traded|!buddy &';
+    const g = guardsFor(st);
+    expect(g).not.toContain('!shiny');
+    expect(g.slice(-3)).toEqual(['!#pvp', '!traded', '!buddy']);
+  });
+  it('labels every default guard', () => {
+    expect(GUARD_LABELS.map(([t]) => t).sort()).toEqual([...DEFAULT_GUARDS].sort());
+  });
+  it('lists whole levels 1 to 35 for fresh catches', () => {
+    expect(FRESH_LEVELS).toHaveLength(35);
+    expect(FRESH_LEVELS.every(Number.isInteger)).toBe(true);
+  });
+});
+
+describe('plan', () => {
+  it('finds species by id and by name', () => {
+    expect(byId.get('azumarill')?.dex).toBe(184);
+    expect(byName.get('azumarill')?.id).toBe('azumarill');
+  });
+  it('turns the example into one family entry with collector keeps', () => {
+    const { entries, targets, warnings } = plan(example());
+    expect(entries).toHaveLength(1);
+    expect(entries[0].scope).toEqual([183, 184, 298]);
+    const keys = new Set(entries[0].keepers.map((k) => k.join('/')));
+    expect(keys.has('15/15/15')).toBe(true);
+    expect(keys.has('0/0/0')).toBe(true);
+    expect(targets[0]!.why.get('15/15/15')).toContain('Hundo');
+    expect(warnings).toEqual([]);
+  });
+  it('skips targets without a species', () => {
+    const st = example();
+    st.targets.push({ species: '', family: true, rules: [rule()] });
+    const p = plan(st);
+    expect(p.entries).toHaveLength(1);
+    expect(p.targets[1]).toBeNull();
+  });
+  it('warns about empty or all-inclusive rules', () => {
+    const st = example();
+    st.keepHundo = st.keepFunctional = st.keepNundo = false;
+    st.targets[0].rules = [{ ...rule(), mode: 'stats' }];
+    expect(plan(st).warnings.join()).toMatch(/every IV combination qualifies \(no stat limits/);
+    st.targets[0].rules = [{ ...rule(), mode: 'stats', defMin: '9999' }];
+    expect(plan(st).warnings.join()).toMatch(/no IV combination meets/);
+  });
+  it('keeps what other inseparable forms would keep', () => {
+    const forms = [...byId.values()].filter((s) => s.dex === 386);
+    if (forms.length < 2) return;
+    const st = example();
+    st.targets = [{ species: forms[0].id, family: false, rules: [rule('great')] }];
+    const p = plan(st);
+    expect(p.warnings.join()).toMatch(/can't tell it apart/);
+    const own = ruleKeepers(forms[0], rule('great')).length;
+    expect(p.entries[0].keepers.length).toBeGreaterThan(own);
+  });
+  it('builds keeper specs from text fields', () => {
+    const r = { ...rule('ultra'), mode: 'stats' as const, atkMin: '', atkMax: '120', defMin: '150.5', hpMin: ' ' };
+    expect(specOf(r)).toEqual({ cap: 2500, maxLevel: 50, bestBuddy: true, atk: { min: undefined, max: 120 }, def: { min: 150.5, max: undefined }, hp: undefined, product: undefined });
+  });
+  it('treats a bad N as zero', () => {
+    expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);
+  });
+  it('describes the reachable stat ranges', () => {
+    expect(rangeHint(get('azumarill'), rule('great'))).toMatch(/^Possible at level 50: Attack [\d.]+ to [\d.]+, Defense/);
+    expect(rangeHint(get('mewtwo'), { ...rule('little') })).toMatch(/Possible|No IV/);
+  });
+  it('ranks a single IV under each rule', () => {
+    const s = get('azumarill');
+    const [best] = ruleKeepers(s, { ...rule(), topN: '1' });
+    const [r] = ivReport(s, [rule()], best);
+    expect(r).toMatchObject({ league: 'Great', rank: 1, of: 4096 });
+    expect(r.cp).toBeLessThanOrEqual(1500);
+    const [worst] = ivReport(s, [{ ...rule(), rankBy: 'bulk' }], [15, 0, 0]);
+    expect(worst.rank).toBeGreaterThan(1000);
+    const none = ivReport(get('mewtwo'), [{ ...rule(), league: 'great' }], [15, 15, 15]);
+    expect(none[0].rank).toBeGreaterThan(0);
+  });
+});
+
+describe('optimizer', () => {
+  const entries = (): Entry[] => plan(example()).entries;
+  const input = (over: Partial<OptimizeInput> = {}): OptimizeInput => ({ entries: entries(), guards: DEFAULT_GUARDS, userTerms: [], extraTerms: [], maxLen: ANDROID_SAFE, ...over });
+
+  it('tries stars on and off, and per-dex groups for families', () => {
+    expect(configsFor(entries())).toHaveLength(4);
+    expect(configsFor([{ label: 'x', scope: [308], keepers: [] }])).toHaveLength(2);
+  });
+  it('prefers fewer pastes, then fewer leftovers', () => {
+    const o = (pieces: number, left: number) => ({ result: { pieces: Array(pieces).fill({ text: '', note: '' }), warnings: [], refined: false }, check: { ok: true, failures: [], leftoverShare: left }, config: { useStars: true, perDex: false }, tried: 1 }) as Outcome;
+    expect(better(o(1, 0.5), o(2, 0.1))).toBe(true);
+    expect(better(o(2, 0.1), o(1, 0.5))).toBe(false);
+    expect(better(o(1, 0.1), o(1, 0.2))).toBe(true);
+    expect(better(o(1, 0.2), o(1, 0.2))).toBe(false);
+  });
+  it('returns the best safe outcome, no worse than any single strategy', () => {
+    const inp = input();
+    const best = optimize(inp)!;
+    expect(best.check.ok).toBe(true);
+    expect(best.tried).toBe(4);
+    for (const c of configsFor(inp.entries)) {
+      const a = attempt(inp, c);
+      expect(better(a, best)).toBe(false);
+    }
+    for (const p of best.result.pieces) expect(p.text.length).toBeLessThanOrEqual(ANDROID_SAFE);
+  });
+  it('verifies with typed terms treated as matching everything', () => {
+    const best = optimize(input({ guards: [...DEFAULT_GUARDS, '!#pvp'], userTerms: ['!#pvp'] }), [{ useStars: false, perDex: false }])!;
+    expect(best.check.ok).toBe(true);
+    expect(best.result.pieces[0].text.endsWith('&!#pvp')).toBe(true);
+  });
+  it('a longer limit never leaves more behind', () => {
+    const cfg = [{ useStars: true, perDex: true }];
+    const short = optimize(input(), cfg)!, long = optimize(input({ maxLen: 20000 }), cfg)!;
+    expect(long.check.leftoverShare).toBeLessThanOrEqual(short.check.leftoverShare + 1e-9);
+  });
+  it('the worker runs a job and a comparison, and reports errors', () => {
+    const r = run({ id: 3, input: input(), compareLen: 20000 });
+    expect(r.id).toBe(3);
+    expect(r.outcome?.check.ok).toBe(true);
+    expect(r.compare?.check.ok).toBe(true);
+    const bad = run({ id: 4, input: input({ entries: [{ label: 'x', scope: [99999], keepers: [] }] }) });
+    expect(bad.outcome).toBeNull();
+    expect(bad.error).toMatch(/unknown dex/);
+  });
+});
+
+describe('paste test string', () => {
+  it('is exactly the requested length', () => {
+    for (const n of [13, 14, 20, 100, 4999, 5000, 10000, 20000, 20001]) expect(canary(n)).toHaveLength(n);
+    expect(() => canary(12)).toThrow();
+    expect(() => canary(100.5)).toThrow();
+  });
+  it('matches every Pokemon when whole, and none when cut anywhere', () => {
+    const c = canary(600);
+    const everyone = [mon([0, 0, 0], { cp: 10, hp: 10 }), mon([15, 15, 15], { cp: 5000, hp: 400 })];
+    for (const m of everyone) expect(compile(c)(m)).toBe(true);
+    for (let cut = 1; cut < c.length - 2; cut++) {
+      const part = c.slice(0, cut);
+      let p: ((m: ReturnType<typeof mon>) => boolean) | null = null;
+      try { p = compile(part); } catch { continue; } // the game ignores or rejects a half term; either way nothing broad matches
+      expect(p(everyone[1]), `cut at ${cut}`).toBe(false);
+    }
+  });
+});

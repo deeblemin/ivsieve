@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { ALL_IVS, HUNDO, NUNDO, bestStats, functionalHundos, keepers, qualifies, topKeepers } from '../../src/engine';
+import { get } from '../helpers';
+
+const key = (iv: readonly number[]) => iv.join('/');
+
+describe('stat-limit keepers', () => {
+  const b = get('medicham').base;
+  it('keeps exactly the IVs that meet every bound', () => {
+    const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: false, def: { min: 139 }, hp: { min: 141 } };
+    const ks = new Set(keepers(b, spec).map(key));
+    for (const iv of ALL_IVS) {
+      const s = bestStats(b, iv, 1500, 50)!;
+      expect(ks.has(key(iv))).toBe(s.def >= 139 && s.hp >= 141);
+    }
+  });
+  it('honours upper bounds and stat product', () => {
+    const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: false, atk: { max: 105 }, product: { min: 1.9e6 } };
+    for (const iv of keepers(b, spec)) {
+      const s = bestStats(b, iv, 1500, 50)!;
+      expect(s.atk).toBeLessThanOrEqual(105);
+      expect(s.product).toBeGreaterThanOrEqual(1.9e6);
+    }
+  });
+  it('with Best Buddy, keeps the union of both level limits', () => {
+    const spec = { cap: 1500, maxLevel: 40 as const, bestBuddy: false, hp: { min: 140 } };
+    const plain = new Set(keepers(b, spec).map(key));
+    const bb = keepers(b, { ...spec, bestBuddy: true });
+    for (const k of plain) expect(bb.map(key)).toContain(k);
+    for (const iv of bb) expect(qualifies(b, iv, spec, 40) || qualifies(b, iv, spec, 41)).toBe(true);
+  });
+  it('keeps nothing when nothing fits the cap', () => {
+    expect(keepers(get('mewtwo').base, { cap: 10, maxLevel: 50, bestBuddy: false })).toEqual([]);
+  });
+});
+
+describe('top N keepers', () => {
+  const b = get('azumarill').base;
+  it('keeps at least N (more only on ties), ranked by product or bulk', () => {
+    const top = topKeepers(b, 1500, 50, false, 100, 'product');
+    expect(top.length).toBeGreaterThanOrEqual(100);
+    expect(top.length).toBeLessThan(110);
+    const score = (iv: readonly [number, number, number]) => bestStats(b, iv, 1500, 50)!.product;
+    const worstKept = Math.min(...top.map(score));
+    const kept = new Set(top.map(key));
+    for (const iv of ALL_IVS) if (!kept.has(key(iv))) expect(score(iv)).toBeLessThanOrEqual(worstKept + 1e-9);
+  });
+  it('ranks by bulk (Def x HP) when asked', () => {
+    const [best] = topKeepers(b, 1500, 50, false, 1, 'bulk');
+    const bulk = (iv: readonly [number, number, number]) => { const s = bestStats(b, iv, 1500, 50)!; return s.def * s.hp; };
+    expect(Math.max(...ALL_IVS.map(bulk))).toBeCloseTo(bulk(best), 6);
+  });
+  it('adds the Best Buddy ranking on top', () => {
+    const plain = topKeepers(b, 1500, 50, false, 100, 'product');
+    const bb = topKeepers(b, 1500, 50, true, 100, 'product');
+    expect(bb.length).toBeGreaterThanOrEqual(plain.length);
+    for (const k of plain.map(key)) expect(bb.map(key)).toContain(k);
+  });
+  it('keeps nothing for N = 0 or when nothing fits', () => {
+    expect(topKeepers(b, 1500, 50, false, 0, 'product')).toEqual([]);
+    expect(topKeepers(get('mewtwo').base, 10, 50, false, 10, 'product')).toEqual([]);
+  });
+  it('keeps everything when N is larger than the number of IVs', () => {
+    expect(topKeepers(b, 1500, 50, false, 10000, 'product')).toHaveLength(4096);
+  });
+});
+
+describe('collector keepers', () => {
+  it('functional hundos share the hundo HP and keep 15 Attack and Defense', () => {
+    const b = get('ivysaur').base;
+    const fh = functionalHundos(b, 50);
+    expect(fh.map(key)).toContain('15/15/14');
+    expect(fh.map(key)).toContain('15/15/15');
+    for (const iv of fh) expect(iv[0] === 15 && iv[1] === 15).toBe(true);
+  });
+  it('names the hundo and nundo', () => {
+    expect(HUNDO).toEqual([15, 15, 15]);
+    expect(NUNDO).toEqual([0, 0, 0]);
+  });
+});

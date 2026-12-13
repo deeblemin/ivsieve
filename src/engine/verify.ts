@@ -35,8 +35,8 @@ function regionsFor(e: Entry, info: DexInfo): { covered: string[]; protectedRegi
 }
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
-export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS): Verification {
-  const preds = pieces.map((p) => compile(p.text));
+export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
+  const preds = pieces.map((p) => compile(p.text, assumeTrue));
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(p.text));
   const levels = usesLevel ? keeperLevels : [20];
   const failures: string[] = [];

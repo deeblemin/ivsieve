@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../src/engine';
-import { SPECIES, dexInfo, familyDex, formTerms, formBases } from '../src/data';
+import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../../src/engine';
+import { SPECIES, dexInfo, familyDex, formTerms, formBases } from '../../src/data';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
   dex: 184, family: [183, 184, 298], iv, cp: 500, hp: 100, flags: new Set(), tags: new Set(), ageDays: 0, region: 'johto', ...extra,
