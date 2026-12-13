@@ -17,7 +17,7 @@ interface State {
 const GUARD_LABELS: [term: string, label: string][] = [
   ['!shiny', 'Shiny'], ['!lucky', 'Lucky'], ['!shadow', 'Shadow'], ['!purified', 'Purified'],
   ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'], ['!favorite', 'Favorited'],
-  ['!#', 'Has any tag'], ['!costume', 'Costume'], ['!legendary', 'Legendary'], ['!mythical', 'Mythical'],
+  ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'], ['!legendary', 'Legendary'], ['!mythical', 'Mythical'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], ['!background', 'Special background'], ['!locationbackground', 'Location background'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Hyper trained'],
 ];
@@ -162,6 +162,7 @@ function compute() {
       const ks = ruleKeepers(s, r);
       add(ks, `${SHORT[r.league]}${r.mode === 'top' ? ` top ${r.topN}` : ''}`);
       if (!ks.length) warnings.push(`${s.name}, ${SHORT[r.league]} League: no IV combination meets these requirements.`);
+      if (ks.length === 4096) warnings.push(`${s.name}, ${SHORT[r.league]} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
     if (state.keepHundo) add([HUNDO], 'Hundo');
     if (state.keepFunctional) {
