@@ -32,14 +32,19 @@ function numRange(spec: string): [number, number] {
 }
 
 function term(t: string): Pred {
-  if (t.startsWith('!')) { const p = term(t.slice(1)); return (m) => !p(m); }
+  if (t.startsWith('!')) {
+    // Device test (Dec 2026): "!" does not negate an appraisal range such as "!0-2attack", so treat it as unsupported.
+    if (/^!\d-\d(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
+    const p = term(t.slice(1)); return (m) => !p(m);
+  }
   let x: RegExpExecArray | null;
   if ((x = /^(\d)(?:-(\d))?(attack|defense|hp)$/.exec(t))) {
     const lo = +x[1], hi = x[2] ? +x[2] : lo, i = ['attack', 'defense', 'hp'].indexOf(x[3]);
     return (m) => { const d = digit(m.iv[i]); return d >= lo && d <= hi; };
   }
-  if ((x = /^(\d)(?:-(\d))?\*$/.exec(t))) {
-    const lo = +x[1], hi = x[2] ? +x[2] : lo;
+  if (/^\d-\d\*$/.test(t)) throw new Error(`unsupported in game: ${t}`); // star ranges fail on device; use "3*,4*"
+  if ((x = /^(\d)\*$/.exec(t))) {
+    const lo = +x[1], hi = lo;
     return (m) => { const s = stars(m.iv); return s >= lo && s <= hi; };
   }
   if ((x = /^cp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.cp >= lo && m.cp <= hi; }

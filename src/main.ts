@@ -78,7 +78,7 @@ function renderOpts() {
     <label class="check"><input type="checkbox" id="o-stars" ${state.stars ? 'checked' : ''}> Use star ratings too</label>
     <label class="check"><input type="checkbox" id="o-age0" ${state.age0 ? 'checked' : ''}> Only Pokémon caught in the last 24 hours</label>
     <label class="check"><input type="checkbox" id="o-guards" ${state.guardsOn ? 'checked' : ''}> Protect special Pokémon</label>
-    <label>Max characters per paste<input type="number" id="o-max" min="60" max="20000" step="10" value="${state.maxLen}"></label>
+    <label>Max characters per paste (Android cuts at 5,000)<input type="number" id="o-max" min="60" max="4999" step="10" value="${state.maxLen}"></label>
   </div>
   <details><summary>Protected Pokémon (edit the terms)</summary><textarea id="o-glist" rows="3">${esc(state.guards)}</textarea>
   <p class="hint">Each term is excluded from every transfer string. Shadows, shinies, luckies, favorites and anything with a tag are protected by default.</p></details>`;
@@ -116,7 +116,7 @@ function compute() {
   const out = $('#result');
   if (!entries.length) { out.innerHTML = '<h2>Your search strings</h2><p class="hint">Choose a species to get started.</p>'; return; }
   const guards = state.guardsOn ? state.guards.split('&').map((g) => g.trim()).filter(Boolean) : [];
-  const res = buildTransfer(entries, { useStars: state.stars, guards, extraTerms: state.age0 ? ['age0'] : [], maxLen: Math.max(60, state.maxLen || 4500) });
+  const res = buildTransfer(entries, { useStars: state.stars, guards, extraTerms: state.age0 ? ['age0'] : [], maxLen: Math.min(4999, Math.max(60, state.maxLen || 4500)) });
   const v = verify(entries, res.pieces, dexInfo);
   const all = [...res.warnings, ...warnings];
   const total = entries.reduce((n, e) => n + e.keepers.length, 0);
