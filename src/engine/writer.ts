@@ -37,16 +37,24 @@ export function intersects(b: Box, r: readonly Range[]): boolean {
   return b.every(([lo, hi], i) => lo <= r[i][1] && hi >= r[i][0]);
 }
 
+export interface BoxGroup { box: Box; lits: string[] } // box clipped to the restriction
+
 /** One OR-group per box; null means a box covers the whole restriction (nothing is safe to transfer). */
-export function groupsFor(boxes: Box[], restriction: readonly Range[]): string[] | null {
-  const groups: string[] = [];
+export function boxGroups(boxes: Box[], restriction: readonly Range[]): BoxGroup[] | null {
+  const groups: BoxGroup[] = [];
   for (const b of boxes) {
     if (!intersects(b, restriction)) continue;
     const lits = b.flatMap((range, dim) => dimLiterals(dim, range, restriction[dim]));
     if (lits.length === 0) return null;
-    groups.push(lits.join(','));
+    const box = b.map(([lo, hi], i) => [Math.max(lo, restriction[i][0]), Math.min(hi, restriction[i][1])] as Range);
+    groups.push({ box, lits });
   }
   return groups;
+}
+
+export function groupsFor(boxes: Box[], restriction: readonly Range[]): string[] | null {
+  const g = boxGroups(boxes, restriction);
+  return g && g.map((x) => x.lits.join(','));
 }
 
 /** Positive terms that pin a piece to its restriction, e.g. "0-1attack". */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../src/engine';
-import { SPECIES, dexInfo, familyDex, formTerms } from '../src/data';
+import { SPECIES, dexInfo, familyDex, formTerms, formBases } from '../src/data';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
   dex: 184, family: [183, 184, 298], iv, cp: 500, hp: 100, flags: new Set(), tags: new Set(), ageDays: 0, region: 'johto', ...extra,
@@ -98,7 +98,7 @@ describe('zero false negatives (property test)', () => {
       const family = rand() < 0.5;
       const scope = family ? familyDex(s) : [s.dex];
       const entry: Entry = { label: s.id, scope, formTerms: formTerms(s, scope), keepers: keepers(s.base, spec) };
-      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999]) };
+      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999, 20000]), formBases: rand() < 0.7 ? formBases : undefined };
       const res = buildTransfer([entry], opts);
       for (const p of res.pieces) {
         expect(p.text.length).toBeLessThanOrEqual(opts.maxLen);
@@ -121,7 +121,7 @@ describe('zero false negatives (property test)', () => {
         const scope = rand() < 0.5 ? familyDex(s) : [s.dex];
         entries.push({ label: `${s.id}#${j}`, scope, formTerms: rand() < 0.7 ? formTerms(s, scope) : [], keepers: keepers(s.base, randomSpec(s.base)) });
       }
-      const opts = { useStars: rand() < 0.5, guards: DEFAULT_GUARDS, extraTerms: [], maxLen: pick([200, 4500]) };
+      const opts = { useStars: rand() < 0.5, guards: DEFAULT_GUARDS, extraTerms: [], maxLen: pick([200, 4500, 20000]), formBases };
       const res = buildTransfer(entries, opts);
       const v = verify(entries, res.pieces, dexInfo);
       expect(v.failures).toEqual([]);

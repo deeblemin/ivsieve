@@ -23,8 +23,19 @@ export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
 export function dexInfo(dex: number): DexInfo {
   const s = SPECIES.find((x) => x.dex === dex);
   if (!s) throw new Error(`unknown dex ${dex}`);
-  const variants = [...new Set(SPECIES.filter((x) => x.dex === dex).map(variantRegion).filter((r): r is Region => r !== null))];
-  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants };
+  const rows = SPECIES.filter((x) => x.dex === dex);
+  const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.map((x) => ({ region: regionOf(x), base: x.base })) };
+}
+
+const passes = (region: string, terms: string[]) => terms.every((t) => (t.startsWith('!') ? region !== t.slice(1) : region === t));
+
+/** Base stats of every form of this dex number that the form terms let through. */
+export function formBases(dex: number, terms: string[]): { atk: number; def: number; hp: number }[] {
+  const seen = new Set<string>();
+  return SPECIES.filter((x) => x.dex === dex && passes(regionOf(x), terms))
+    .map((x) => x.base)
+    .filter((b) => { const k = `${b.atk},${b.def},${b.hp}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'] as const;

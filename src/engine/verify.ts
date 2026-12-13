@@ -4,7 +4,9 @@ import { ALL_IVS, cpOf, hpOf } from './stats';
 import type { BaseStats, IV } from './types';
 import type { Entry, Piece } from './build';
 
-export interface DexInfo { base: BaseStats; family: number[]; native: string; variants: string[] }
+export interface DexInfo { base: BaseStats; family: number[]; native: string; variants: string[]; forms: { region: string; base: BaseStats }[] }
+
+const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
 
 export interface Verification {
   ok: boolean;
@@ -12,10 +14,17 @@ export interface Verification {
   leftoverShare: number;   // share of non-keeper IVs no piece transfers, 0..1
 }
 
-const plain = (dex: number, info: DexInfo, iv: IV, level: number, region = info.native): Mon => ({
-  dex, family: info.family, iv, cp: cpOf(info.base, iv, level), hp: hpOf(info.base, iv, level),
+const plain = (dex: number, info: DexInfo, iv: IV, level: number, region = info.native, base = info.base): Mon => ({
+  dex, family: info.family, iv, cp: cpOf(base, iv, level), hp: hpOf(base, iv, level),
   flags: new Set(), tags: new Set(), ageDays: 0, region,
 });
+
+/** Distinct base stats of the forms of this dex in a region (at least one, so plain regions still get checked). */
+function basesIn(info: DexInfo, region: string): BaseStats[] {
+  const bs = info.forms.filter((f) => f.region === region).map((f) => f.base);
+  const all = bs.length ? bs : [info.base];
+  return [...new Map(all.map((b) => [`${b.atk},${b.def},${b.hp}`, b])).values()];
+}
 
 /** Regions a Pokemon of this dex can have that pass the entry's form terms. */
 function regionsFor(e: Entry, info: DexInfo): { covered: string[]; protectedRegions: string[] } {
@@ -26,17 +35,17 @@ function regionsFor(e: Entry, info: DexInfo): { covered: string[]; protectedRegi
 }
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
-export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo): Verification {
+export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS): Verification {
   const preds = pieces.map((p) => compile(p.text));
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(p.text));
-  const levels = usesLevel ? ALL_LEVELS : [20];
+  const levels = usesLevel ? keeperLevels : [20];
   const failures: string[] = [];
   for (const e of entries) {
     for (const dex of e.scope) {
       const info = dexInfo(dex);
       const { covered, protectedRegions } = regionsFor(e, info);
-      for (const region of covered) for (const iv of e.keepers) for (const L of levels) {
-        const m = plain(dex, info, iv, L, region);
+      for (const region of covered) for (const base of basesIn(info, region)) for (const iv of e.keepers) for (const L of levels) {
+        const m = plain(dex, info, iv, L, region, base);
         const hit = preds.findIndex((p) => p(m));
         if (hit >= 0) {
           failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${region}) ${iv.join('/')} at level ${L}`);
@@ -66,8 +75,9 @@ export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number)
     const info = dexInfo(dex);
     for (const iv of ALL_IVS) {
       if (keep.has(iv.join(','))) continue;
-      total++;
-      if (!preds.some((p) => p(plain(dex, info, iv, 20, regionFor.get(dex))))) left++;
+      const region = regionFor.get(dex)!;
+      const base = basesIn(info, region)[0];
+      for (const L of WILD) { total++; if (!preds.some((p) => p(plain(dex, info, iv, L, region, base)))) left++; }
     }
   }
   return { ok: failures.length === 0, failures, leftoverShare: total ? left / total : 0 };
