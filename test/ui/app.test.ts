@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it } from 'vitest';
+import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { verify, ALL_LEVELS } from '../../src/engine';
+import { dexInfo } from '../../src/data';
+import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
+import { plan } from '../../src/app/plan';
+
+let clip: string[];
+beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
+
+/** Independently re-check what is on screen against the state saved in the URL. */
+function recheck(levels: readonly number[] = ALL_LEVELS) {
+  const st = decodeState(new URLSearchParams(location.search).get('s')!);
+  const { entries } = plan(st);
+  const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
+  const v = verify(entries, pieces().map((text) => ({ text, note: '' })), dexInfo, levels, user);
+  expect(v.failures).toEqual([]);
+  return st;
+}
+
+describe('first load', () => {
+  it('shows the example species and its strings', () => {
+    expect($('.card h3').textContent).toBe('Azumarill');
+    expect($$('.rule')).toHaveLength(2);
+    expect(pieces().length).toBeGreaterThan(0);
+    expect($('.ok').textContent).toMatch(/no keeper IV matches any string, at any level from 1 to 51/);
+    expect($('.facts').textContent).toMatch(/left to check/);
+  });
+  it('keeps every paste within the limit and says how long it is', () => {
+    for (const [i, p] of pieces().entries()) {
+      expect(p.length).toBeLessThanOrEqual(4999);
+      expect($$('.phead .meta')[i].textContent).toBe(`${p.length.toLocaleString('en-US')} of 4,999 characters`);
+    }
+  });
+  it('shows how each paste must end, taken from its real ending', () => {
+    for (const [i, p] of pieces().entries()) {
+      const end = $$('.endcheck code')[i].textContent!.replace(/^…/, '');
+      expect(end.length).toBeGreaterThan(8);
+      expect(p.endsWith(end)).toBe(true);
+    }
+  });
+  it('passes an independent safety check of what is on screen', () => { recheck(); });
+  it('saves settings to the URL and local storage', () => {
+    expect(location.search).toMatch(/^\?s=/);
+    expect(JSON.parse(localStorage.getItem('ivsieve2')!).targets[0].species).toBe('azumarill');
+  });
+  it('fills the bottom bar summary', () => {
+    expect($('#bar').hidden).toBe(false);
+    expect($('#bar-text').textContent).toMatch(/^\d+ pastes? · \d+\.\d% left to check$/);
+    $<HTMLButtonElement>('#bar-go').click();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+});
+
+describe('copying', () => {
+  it('copies the exact paste and marks it done', async () => {
+    $<HTMLButtonElement>('[data-copy="0"]').click();
+    await Promise.resolve();
+    expect(clip.at(-1)).toBe(pieces()[0]);
+    expect($('.piece').classList.contains('done')).toBe(true);
+    expect($('[data-copy="0"]').textContent).toMatch(/Copied paste 1 ✓/);
+  });
+  it('copies a share link', async () => {
+    $<HTMLButtonElement>('#share').click();
+    await Promise.resolve();
+    expect(clip.at(-1)).toBe(location.href);
+  });
+  it('copies a paste test of the chosen length', async () => {
+    expect($('.canary summary').textContent).toMatch(/4,999 characters/);
+    $<HTMLButtonElement>('[data-canary]').click();
+    await Promise.resolve();
+    expect(clip.at(-1)).toHaveLength(4999);
+  });
+});
+
+describe('protections', () => {
+  it('drops a protection when unticked and counts what is on', async () => {
+    expect(pieces()[0]).toContain('!shiny');
+    tick($('[data-guard="!shiny"]'), false);
+    await settle();
+    expect(pieces().join()).not.toContain('!shiny');
+    expect($('#g-count').textContent).toBe('16 of 17 on');
+    tick($('[data-guard="!shiny"]'), true);
+    await settle();
+    expect(pieces()[0]).toContain('!shiny');
+  });
+  it('adds typed exclusions to every paste and still verifies', async () => {
+    type($('#o-extra'), '!#pvp&!traded');
+    await settle();
+    for (const p of pieces()) expect(p.endsWith('&!#pvp&!traded')).toBe(true);
+    recheck();
+    type($('#o-extra'), '');
+    await settle();
+  });
+});
+
+describe('options', () => {
+  it('offers longer limits and runs the paste test at that length', async () => {
+    type($('#o-len'), '20000');
+    await settle();
+    expect(decodeState(new URLSearchParams(location.search).get('s')!).maxLen).toBe(20000);
+    expect($('.canary summary').textContent).toMatch(/20,000 characters/);
+    for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(20000);
+    recheck();
+  });
+  it('accepts a custom limit, clamped to a sane range', async () => {
+    type($('#o-len'), 'custom');
+    await settle();
+    const box = $<HTMLInputElement>('#o-max');
+    expect(box.value).toBe('7500');
+    type(box, '300');
+    await settle();
+    for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(300);
+    recheck();
+    type($('#o-len'), '4999');
+    await settle();
+    expect($('#o-max')).toBeNull();
+  });
+  it('fresh-catch mode needs the 24-hour filter and narrows the checked levels', async () => {
+    expect($<HTMLInputElement>('#o-fresh').disabled).toBe(true);
+    tick($('#o-age0'), true);
+    await settle();
+    expect(pieces().every((p) => p.includes('&age0&'))).toBe(true);
+    tick($('#o-fresh'), true);
+    await settle();
+    expect($('.ok').textContent).toMatch(/whole level from 1 to 35/);
+    recheck(Array.from({ length: 35 }, (_, i) => i + 1));
+    tick($('#o-age0'), false);
+    await settle();
+    expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
+  });
+  it('collector toggles change the keeper count', async () => {
+    const count = () => $('[data-ksum="0"]').textContent;
+    const before = count();
+    tick($('#o-nundo'), false);
+    await settle();
+    expect(count()).not.toBe(before);
+    tick($('#o-nundo'), true);
+    await settle();
+    expect(count()).toBe(before);
+  });
+});
+
+describe('species and rules', () => {
+  it('adds a species by name and builds strings for both', async () => {
+    $<HTMLButtonElement>('#add').click();
+    await settle();
+    expect($$('.card')).toHaveLength(2);
+    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medicham');
+    await settle();
+    expect($$('.card h3')[1].textContent).toBe('Medicham');
+    expect(pieces().join()).toMatch(/(^|[,&!])308([,&]|$)/);
+    recheck();
+  });
+  it('ignores names that are not species', async () => {
+    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medich');
+    await settle();
+    expect($$('.card h3')[1].textContent).toBe('Medicham');
+  });
+  it('removes a species', async () => {
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+    expect($$('.card')).toHaveLength(1);
+  });
+  it('adds and removes a league', async () => {
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="little"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(3);
+    $<HTMLButtonElement>('[data-delrule="0-2"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(2);
+  });
+  it('switches a rule to custom stat limits with a range hint, and warns when nothing qualifies', async () => {
+    type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
+    await settle();
+    expect($('[data-range="0-0"]').textContent).toMatch(/^Possible at level 50/);
+    type($('input[data-t="0"][data-r="0"][data-k="defMin"]'), '9999');
+    await settle();
+    expect($('#result').textContent).toMatch(/no IV combination meets these requirements/);
+    type($('input[data-t="0"][data-r="0"][data-k="defMin"]'), '');
+    type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'top');
+    await settle();
+  });
+  it('family toggle limits the scope to one Pokedex number', async () => {
+    tick($('[data-k="family"]'), false);
+    await settle();
+    expect(pieces()[0].startsWith('184&')).toBe(true);
+    tick($('[data-k="family"]'), true);
+    await settle();
+    expect(pieces()[0].startsWith('183,184,298&')).toBe(true);
+  });
+  it('Best Buddy toggle updates the label level when max level changes', async () => {
+    type($('select[data-t="0"][data-r="0"][data-k="maxLevel"]'), '40');
+    await settle();
+    expect($('.rule label.check').textContent).toMatch(/level 41/);
+    type($('select[data-t="0"][data-r="0"][data-k="maxLevel"]'), '50');
+    await settle();
+  });
+});
+
+describe('IV tools', () => {
+  it('lists matching IVs when opened', async () => {
+    const d = $<HTMLDetailsElement>('[data-klist="0"]').closest('details')!;
+    d.open = true;
+    d.dispatchEvent(new Event('toggle'));
+    expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
+    expect($('[data-klist="0"]').textContent).toMatch(/Great top 100/);
+  });
+  it('checks a single IV', () => {
+    const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);
+    type(box(0), '15');
+    expect($('[data-ivout="0"]').textContent).toMatch(/Enter three IVs/);
+    type(box(1), '15'); type(box(2), '15');
+    expect($('[data-ivout="0"]').textContent).toMatch(/Keeper \(.*Hundo.*\)\. The strings never select it\./);
+    expect($('[data-ivout="0"]').textContent).toMatch(/Great: rank [\d,]+ of 4,096, CP [\d,]+ at level/);
+    type(box(0), '9'); type(box(1), '3');
+    expect($('[data-ivout="0"]').textContent).toMatch(/Not a keeper/);
+    type(box(2), '16');
+    expect($('[data-ivout="0"]').textContent).toMatch(/whole number from 0 to 15/);
+  });
+});

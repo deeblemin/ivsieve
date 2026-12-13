@@ -1,2 +1,14 @@
 import { defineConfig } from 'vitest/config';
-export default defineConfig({ test: { globals: true } });
+export default defineConfig({
+  test: {
+    globals: true,
+    testTimeout: 30_000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts', 'scripts/data-lib.mjs'],
+      exclude: ['src/vite-env.d.ts', 'src/engine/types.ts'],
+      reporter: ['text', 'html', 'json-summary'],
+      thresholds: { lines: 90, functions: 90, branches: 80, statements: 90 },
+    },
+  },
+});

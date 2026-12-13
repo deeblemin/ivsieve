@@ -7,11 +7,14 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "typecheck": "tsc",
-    "data": "node scripts/build-data.mjs"
+    "data": "node scripts/build-data.mjs",
+    "test:coverage": "vitest run --coverage"
   },
   "license": "MIT",
   "devDependencies": {
+    "@fontsource/hanken-grotesk": "^5.3.1",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.2.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

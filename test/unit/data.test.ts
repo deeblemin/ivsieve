@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { SPECIES, dexInfo, familyDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
+import { get } from '../helpers';
+
+describe('species data', () => {
+  it('has a plausible, unique species list', () => {
+    expect(SPECIES.length).toBeGreaterThan(900);
+    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(SPECIES.length);
+    for (const s of SPECIES) {
+      expect(s.dex).toBeGreaterThan(0);
+      for (const k of ['atk', 'def', 'hp'] as const) expect(s.base[k]).toBeGreaterThan(0);
+    }
+  });
+  it('groups evolution families by Pokedex number', () => {
+    expect(familyDex(get('azumarill'))).toEqual([183, 184, 298]);
+    expect(familyDex({ ...get('azumarill'), family: null })).toEqual([184]);
+  });
+});
+
+describe('regions and forms', () => {
+  it('knows native regions at the generation boundaries', () => {
+    expect([1, 151, 152, 251, 252, 386, 387, 493, 494, 649, 650, 721, 722, 809, 810, 898, 899, 905, 906].map(nativeRegion)).toEqual(
+      ['kanto', 'kanto', 'johto', 'johto', 'hoenn', 'hoenn', 'sinnoh', 'sinnoh', 'unova', 'unova', 'kalos', 'kalos', 'alola', 'alola', 'galar', 'galar', 'hisui', 'hisui', 'paldea']);
+  });
+  it('detects regional variants', () => {
+    expect(variantRegion(get('stunfisk_galarian'))).toBe('galar');
+    expect(variantRegion(get('stunfisk'))).toBeNull();
+    expect(regionOf(get('stunfisk'))).toBe('unova');
+    const tauros = SPECIES.find((s) => /^tauros_(aqua|blaze|combat)$/.test(s.id));
+    if (tauros) expect(variantRegion(tauros)).toBe('paldea');
+  });
+  it('pins forms with region terms', () => {
+    expect(formTerms(get('stunfisk_galarian'), [618])).toEqual(['galar']);
+    expect(formTerms(get('stunfisk'), [618])).toEqual(['!galar']);
+    expect(formTerms(get('azumarill'), [183, 184, 298])).toEqual([]);
+  });
+  it('lists the base stats a form term lets through', () => {
+    expect(formBases(618, ['galar'])).toEqual([get('stunfisk_galarian').base]);
+    expect(formBases(618, ['!galar'])).toEqual([get('stunfisk').base]);
+    expect(formBases(618, [])).toHaveLength(1); // both forms share base stats in GO
+  });
+  it('describes a Pokedex number for the verifier', () => {
+    const d = dexInfo(618);
+    expect(d.native).toBe('unova');
+    expect(d.variants).toEqual(['galar']);
+    expect(d.forms.map((f) => f.region).sort()).toEqual(['galar', 'unova']);
+    expect(() => dexInfo(99999)).toThrow(/unknown dex/);
+  });
+  it('finds forms the search cannot separate', () => {
+    const deoxys = SPECIES.filter((s) => s.dex === 386);
+    if (deoxys.length > 1) {
+      expect(formsWithOtherStats(deoxys[0]).length).toBeGreaterThan(0);
+      expect(inseparableForms(deoxys[0]).length).toBeGreaterThan(0);
+    }
+    expect(inseparableForms(get('stunfisk'))).toEqual([]);
+  });
+});

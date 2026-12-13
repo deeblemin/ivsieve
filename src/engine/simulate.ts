@@ -62,8 +62,14 @@ function term(t: string): Pred {
   throw new Error(`term not modelled: ${t}`);
 }
 
-export function compile(query: string): Pred {
-  const groups = query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter(Boolean)
+/**
+ * Compile a search string into a predicate. AND-groups listed in `assumeTrue` are treated as
+ * matching everything: used for extra terms the user typed, which can only narrow a search,
+ * so assuming they match is the cautious choice when checking that no keeper is selected.
+ */
+export function compile(query: string, assumeTrue: readonly string[] = []): Pred {
+  const skip = new Set(assumeTrue.map((g) => g.trim().toLowerCase()));
+  const groups = query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter((g) => g && !skip.has(g))
     .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
   return (m) => groups.every((g) => g.some((p) => p(m)));
 }
