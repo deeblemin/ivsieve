@@ -1,0 +1,60 @@
+/**
+ * A model of the Pokemon GO search bar, covering the terms this tool emits.
+ * Rules: "!" applies to one term; "," ":" ";" are OR and bind tighter than "&" "|" (AND).
+ */
+import { digit, stars } from './appraisal';
+import type { IV } from './types';
+
+export interface Mon {
+  dex: number;
+  family: number[];       // dex numbers in the same family
+  iv: IV;
+  cp: number;
+  hp: number;
+  flags: Set<string>;     // e.g. "shiny", "lucky", "shadow"
+  tags: Set<string>;
+  ageDays: number;
+}
+
+const FLAGS = new Set([
+  'shiny', 'lucky', 'favorite', 'shadow', 'purified', 'costume', 'legendary', 'mythical', 'xxs', 'xs', 'xl', 'xxl',
+  'background', 'locationbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched',
+]);
+
+type Pred = (m: Mon) => boolean;
+
+function numRange(spec: string): [number, number] {
+  const m = /^(\d*)(-?)(\d*)$/.exec(spec);
+  if (!m || (m[1] === '' && m[3] === '')) throw new Error(`bad range: ${spec}`);
+  const lo = m[1] === '' ? -Infinity : +m[1];
+  const hi = m[2] === '-' ? (m[3] === '' ? Infinity : +m[3]) : lo;
+  return [lo, hi];
+}
+
+function term(t: string): Pred {
+  if (t.startsWith('!')) { const p = term(t.slice(1)); return (m) => !p(m); }
+  let x: RegExpExecArray | null;
+  if ((x = /^(\d)(?:-(\d))?(attack|defense|hp)$/.exec(t))) {
+    const lo = +x[1], hi = x[2] ? +x[2] : lo, i = ['attack', 'defense', 'hp'].indexOf(x[3]);
+    return (m) => { const d = digit(m.iv[i]); return d >= lo && d <= hi; };
+  }
+  if ((x = /^(\d)(?:-(\d))?\*$/.exec(t))) {
+    const lo = +x[1], hi = x[2] ? +x[2] : lo;
+    return (m) => { const s = stars(m.iv); return s >= lo && s <= hi; };
+  }
+  if ((x = /^cp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.cp >= lo && m.cp <= hi; }
+  if ((x = /^hp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.hp >= lo && m.hp <= hi; }
+  if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.ageDays >= lo && m.ageDays <= hi; }
+  if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return (m) => m.family.includes(d); }
+  if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return (m) => m.dex >= lo && m.dex <= hi; }
+  if (t === '#') return (m) => m.tags.size > 0;
+  if (t.startsWith('#')) { const tag = t.slice(1); return (m) => m.tags.has(tag); }
+  if (FLAGS.has(t)) return (m) => m.flags.has(t);
+  throw new Error(`term not modelled: ${t}`);
+}
+
+export function compile(query: string): Pred {
+  const groups = query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter(Boolean)
+    .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
+  return (m) => groups.every((g) => g.some((p) => p(m)));
+}
