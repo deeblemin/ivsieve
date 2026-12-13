@@ -1,5 +1,5 @@
 import { buildTransfer, bestStats, keepers, verify, ALL_IVS, DEFAULT_GUARDS, type Entry, type KeeperSpec, type Bound } from './engine';
-import { SPECIES, dexInfo, familyDex, formsWithOtherStats, type SpeciesRow } from './data';
+import { SPECIES, dexInfo, familyDex, formTerms, inseparableForms, type SpeciesRow } from './data';
 
 interface Target {
   species: string; league: 'little' | 'great' | 'ultra' | 'master'; maxLevel: 40 | 50; bestBuddy: boolean; family: boolean;
@@ -102,9 +102,10 @@ function compute() {
     const spec = specOf(t);
     const ks = keepers(s.base, spec);
     const label = `${s.name} (${LEAGUE_NAMES[t.league].split(' (')[0]})`;
-    entries.push({ label, scope: t.family ? familyDex(s) : [s.dex], keepers: ks });
-    const others = formsWithOtherStats(s);
-    if (others.length) warnings.push(`${s.name}: the game can't search forms separately, so this string also applies to ${others.map((o) => o.name).join(', ')}. Their keepers are not considered.`);
+    const scope = t.family ? familyDex(s) : [s.dex];
+    entries.push({ label, scope, formTerms: formTerms(s, scope), keepers: ks });
+    const others = inseparableForms(s);
+    if (others.length) warnings.push(`${s.name}: the game can't tell these forms apart by search, so this string also applies to ${others.map((o) => o.name).join(', ')}. Their keepers are not considered.`);
     document.querySelector(`[data-ksum="${i}"]`)!.textContent = `Matching IVs: ${ks.length} of 4,096`;
     const rows = ks.map((iv) => {
       const b = bestStats(s.base, iv, spec.cap, t.maxLevel) ?? bestStats(s.base, iv, spec.cap, t.maxLevel + 1)!;

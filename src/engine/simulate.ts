@@ -14,12 +14,15 @@ export interface Mon {
   flags: Set<string>;     // e.g. "shiny", "lucky", "shadow"
   tags: Set<string>;
   ageDays: number;
+  region: string;         // regional variant or native region, e.g. "galar"
 }
 
 const FLAGS = new Set([
   'shiny', 'lucky', 'favorite', 'shadow', 'purified', 'costume', 'legendary', 'mythical', 'xxs', 'xs', 'xl', 'xxl',
   'background', 'locationbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched',
 ]);
+
+const REGIONS = new Set(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']);
 
 type Pred = (m: Mon) => boolean;
 
@@ -55,6 +58,7 @@ function term(t: string): Pred {
   if (t === '#') return (m) => m.tags.size > 0;
   if (t.startsWith('#')) { const tag = t.slice(1); return (m) => m.tags.has(tag); }
   if (FLAGS.has(t)) return (m) => m.flags.has(t);
+  if (REGIONS.has(t)) return (m) => m.region === t;
   throw new Error(`term not modelled: ${t}`);
 }
 

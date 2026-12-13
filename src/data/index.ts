@@ -23,5 +23,41 @@ export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
 export function dexInfo(dex: number): DexInfo {
   const s = SPECIES.find((x) => x.dex === dex);
   if (!s) throw new Error(`unknown dex ${dex}`);
-  return { base: s.base, family: familyDex(s) };
+  const variants = [...new Set(SPECIES.filter((x) => x.dex === dex).map(variantRegion).filter((r): r is Region => r !== null))];
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants };
+}
+
+export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'] as const;
+export type Region = (typeof REGIONS)[number];
+
+const NATIVE: [number, Region][] = [[151, 'kanto'], [251, 'johto'], [386, 'hoenn'], [493, 'sinnoh'], [649, 'unova'], [721, 'kalos'], [809, 'alola'], [898, 'galar'], [905, 'hisui'], [9999, 'paldea']];
+
+/** Regional variant of a form ("galar" for "stunfisk_galarian"), or null for the original form. */
+export function variantRegion(s: SpeciesRow): Region | null {
+  if (/_alolan(_|$)/.test(s.id)) return 'alola';
+  if (/_galarian(_|$)/.test(s.id)) return 'galar';
+  if (/_hisuian(_|$)/.test(s.id)) return 'hisui';
+  if (/_paldean(_|$)/.test(s.id) || /^tauros_(aqua|blaze|combat)$/.test(s.id)) return 'paldea';
+  return null;
+}
+export const nativeRegion = (dex: number): Region => NATIVE.find(([max]) => dex <= max)![1];
+export const regionOf = (s: SpeciesRow): Region => variantRegion(s) ?? nativeRegion(s.dex);
+
+/**
+ * Search terms (AND-ed) that pin a string to this form within its Pokedex numbers.
+ * A regional form gets its region ("galar"); an original form excludes every regional
+ * variant that exists in its scope ("!galar", "!alola"), so those are never touched.
+ */
+export function formTerms(s: SpeciesRow, scope: number[]): string[] {
+  const own = variantRegion(s);
+  if (own) return [own];
+  const others = new Set<Region>();
+  for (const x of SPECIES) if (scope.includes(x.dex)) { const r = variantRegion(x); if (r) others.add(r); }
+  return [...others].sort().map((r) => `!${r}`);
+}
+
+/** Forms in scope that differ in stats and that the form terms can't separate (e.g. Deoxys formes). */
+export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
+  const own = variantRegion(s);
+  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own);
 }

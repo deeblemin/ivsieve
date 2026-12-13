@@ -6,6 +6,7 @@ import type { IV } from './types';
 export interface Entry {
   label: string;          // for messages, e.g. "Azumarill (Great League)"
   scope: number[];        // Pokedex numbers the string applies to (target, or whole family)
+  formTerms?: string[];   // AND-ed terms that pin the form, e.g. ["galar"] or ["!galar", "!alola"]
   keepers: IV[];
 }
 
@@ -37,7 +38,7 @@ function describe(r: readonly Range[]): string {
 
 /** Build one entry's pieces, splitting the IV space until each piece fits maxLen. */
 function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[]): Piece[] {
-  const scope = e.scope.join(',');
+  const scope = [e.scope.join(','), ...(e.formTerms ?? [])].join('&');
   const tail = [...o.extraTerms, ...o.guards];
   const out: Piece[] = [];
   const rec = (r: Range[]) => {
@@ -73,7 +74,7 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[])
 export function mergeOverlapping(entries: Entry[]): Entry[] {
   const groups: Entry[] = [];
   for (const e of entries) {
-    let cur: Entry = { label: e.label, scope: [...e.scope], keepers: [...e.keepers] };
+    let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers] };
     for (let i = groups.length - 1; i >= 0; i--) {
       if (groups[i].scope.some((d) => cur.scope.includes(d))) {
         const g = groups.splice(i, 1)[0];
@@ -81,6 +82,8 @@ export function mergeOverlapping(entries: Entry[]): Entry[] {
         cur = {
           label: `${g.label} + ${cur.label}`,
           scope: [...new Set([...g.scope, ...cur.scope])],
+          // judge the union of keepers against every form either entry covered
+          formTerms: (g.formTerms ?? []).filter((t) => (cur.formTerms ?? []).includes(t)),
           keepers: [...g.keepers, ...cur.keepers.filter((k) => !seen.has(k.join(',')))],
         };
       }
@@ -100,7 +103,7 @@ export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
       warnings.push(`${e.label}: every appraisal combination could hide a keeper, so nothing can be transferred safely.`);
   });
 
-  if (entries.length > 1) {
+  if (entries.length > 1 && entries.every((e) => !e.formTerms?.length)) {
     const full: Range[] = Array.from({ length: dimsOf(o) }, () => FULL);
     const scope = [...new Set(entries.flatMap((e) => e.scope))].join(',');
     const groups: string[] = [];
