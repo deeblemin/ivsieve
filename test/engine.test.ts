@@ -30,6 +30,7 @@ describe('search model', () => {
   it('handles negated ranges, stars, cp ranges, tags and flags', () => {
     expect(() => compile('!0-1attack')).toThrow(/unsupported/);
     expect(() => compile('3-4*')).toThrow(/unsupported/);
+    expect(() => compile('!0attack')).toThrow(/unsupported/);
     expect(compile('2-4attack')(mon([6, 0, 0]))).toBe(true);
     expect(compile('0-1attack,4attack')(mon([15, 0, 0]))).toBe(true);
     expect(compile('0-1attack,4attack')(mon([11, 0, 0]))).toBe(false);

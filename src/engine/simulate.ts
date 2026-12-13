@@ -36,8 +36,8 @@ function numRange(spec: string): [number, number] {
 
 function term(t: string): Pred {
   if (t.startsWith('!')) {
-    // Device test (Dec 2026): "!" does not negate an appraisal range such as "!0-2attack", so treat it as unsupported.
-    if (/^!\d-\d(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
+    // Device test (Dec 2026): "!" does not work on appraisal terms ("!0attack", "!0-2attack"), so treat them as unsupported.
+    if (/^!\d(-\d)?(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
     const p = term(t.slice(1)); return (m) => !p(m);
   }
   let x: RegExpExecArray | null;
