@@ -1,4 +1,4 @@
-import { buildTransfer, bestStats, keepers, topKeepers, functionalHundos, verify, ALL_IVS, DEFAULT_GUARDS, HUNDO, NUNDO, type Entry, type KeeperSpec, type Bound, type IV, type RankBy } from './engine';
+import { buildTransfer, bestStats, keepers, topKeepers, functionalHundos, verify, ALL_IVS, HUNDO, NUNDO, type Entry, type KeeperSpec, type Bound, type IV, type RankBy } from './engine';
 import { SPECIES, dexInfo, familyDex, formTerms, inseparableForms, type SpeciesRow } from './data';
 
 type League = 'little' | 'great' | 'ultra' | 'master';
@@ -8,9 +8,19 @@ interface Rule {
 }
 interface Target { species: string; family: boolean; rules: Rule[] }
 interface State {
-  targets: Target[]; stars: boolean; guardsOn: boolean; guards: string; age0: boolean; maxLen: number;
+  targets: Target[]; stars: boolean; age0: boolean; maxLen: number;
   keepHundo: boolean; keepFunctional: boolean; keepNundo: boolean;
+  guardsOff: string[];   // protection terms the user switched off
+  extraGuards: string;   // extra terms to exclude, joined by "&"
 }
+
+const GUARD_LABELS: [term: string, label: string][] = [
+  ['!shiny', 'Shiny'], ['!lucky', 'Lucky'], ['!shadow', 'Shadow'], ['!purified', 'Purified'],
+  ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'], ['!favorite', 'Favorited'],
+  ['!#', 'Has any tag'], ['!costume', 'Costume'], ['!legendary', 'Legendary'], ['!mythical', 'Mythical'],
+  ['!xxl', 'XXL'], ['!xxs', 'XXS'], ['!background', 'Special background'], ['!locationbackground', 'Location background'],
+  ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Hyper trained'],
+];
 
 const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;
 const LEAGUE_NAMES: Record<League, string> = { little: 'Little League (500)', great: 'Great League (1500)', ultra: 'Ultra League (2500)', master: 'Master League (no cap)' };
@@ -19,8 +29,8 @@ const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBu
 const blank = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great'), rule('ultra')] }],
-  stars: false, guardsOn: true, guards: DEFAULT_GUARDS.join('&'), age0: false, maxLen: 4500,
-  keepHundo: true, keepFunctional: true, keepNundo: true,
+  stars: false, age0: false, maxLen: 4500,
+  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '',
 };
 
 /** Older saved states had one league per target; convert them. */
@@ -115,15 +125,15 @@ function renderOpts() {
     <label class="check"><input type="checkbox" id="o-func" ${state.keepFunctional ? 'checked' : ''}> Always keep functional hundos</label>
     <label class="check"><input type="checkbox" id="o-nundo" ${state.keepNundo ? 'checked' : ''}> Always keep nundos (0/0/0)</label>
   </div>
-  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50, or 51 with Best Buddy, because HP rounds down. Shinies, luckies, shadows, XXL and XXS, backgrounds, Dynamax, Pokémon with special moves (such as Community Day moves), favorites and tagged Pokémon are protected separately below.</p>
+  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50, or 51 with Best Buddy, because HP rounds down.</p>
   <div class="grid">
     <label class="check"><input type="checkbox" id="o-stars" ${state.stars ? 'checked' : ''}> Use star ratings too</label>
     <label class="check"><input type="checkbox" id="o-age0" ${state.age0 ? 'checked' : ''}> Only Pokémon caught in the last 24 hours</label>
-    <label class="check"><input type="checkbox" id="o-guards" ${state.guardsOn ? 'checked' : ''}> Protect special Pokémon</label>
     <label>Max characters per paste (Android cuts at 5,000)<input type="number" id="o-max" min="60" max="4999" step="10" value="${state.maxLen}"></label>
   </div>
-  <details><summary>Protected Pokémon (edit the terms)</summary><textarea id="o-glist" rows="3">${esc(state.guards)}</textarea>
-  <p class="hint">Each term is excluded from every transfer string.</p></details>`;
+  <h3>Never transfer Pokémon that are…</h3>
+  <div class="grid guards">${GUARD_LABELS.map(([term, label]) => `<label class="check"><input type="checkbox" data-guard="${esc(term)}" ${state.guardsOff.includes(term) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div>
+  <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off"></label>`;
 }
 
 function rangeHint(s: SpeciesRow, r: Rule): string {
@@ -175,7 +185,10 @@ function compute() {
 
   const out = $('#result');
   if (!entries.length) { out.innerHTML = '<h2>Your search strings</h2><p class="hint">Choose a species to get started.</p>'; return; }
-  const guards = state.guardsOn ? state.guards.split('&').map((g) => g.trim()).filter(Boolean) : [];
+  const guards = [
+    ...GUARD_LABELS.map(([t]) => t).filter((t) => !state.guardsOff.includes(t)),
+    ...state.extraGuards.split('&').map((g) => g.trim()).filter(Boolean),
+  ];
   const res = buildTransfer(entries, { useStars: state.stars, guards, extraTerms: state.age0 ? ['age0'] : [], maxLen: Math.min(4999, Math.max(60, state.maxLen || 4500)) });
   const v = verify(entries, res.pieces, dexInfo);
   const all = [...res.warnings, ...warnings];
@@ -224,10 +237,15 @@ document.addEventListener('input', (e) => {
     else r[k] = el.value;
     return refresh(STRUCTURAL.has(k));
   }
-  const map: Record<string, keyof State> = { 'o-stars': 'stars', 'o-age0': 'age0', 'o-guards': 'guardsOn', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
+  if (el.dataset.guard) {
+    const g = el.dataset.guard;
+    state.guardsOff = el.checked ? state.guardsOff.filter((x) => x !== g) : [...state.guardsOff, g];
+    return refresh();
+  }
+  if (el.id === 'o-extra') { state.extraGuards = el.value; return refresh(); }
+  const map: Record<string, keyof State> = { 'o-stars': 'stars', 'o-age0': 'age0', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
   if (map[el.id]) (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked;
   if (el.id === 'o-max') state.maxLen = +el.value;
-  if (el.id === 'o-glist') state.guards = el.value;
   refresh();
 });
 document.addEventListener('click', (e) => {

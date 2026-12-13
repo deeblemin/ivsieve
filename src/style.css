@@ -50,3 +50,5 @@ footer{background:var(--plane);padding:18px 0;font-size:13px;color:var(--mute);b
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .rule{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opts h3{font-size:17px;margin:18px 0 4px}
+.guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
