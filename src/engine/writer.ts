@@ -18,10 +18,12 @@ function dimLiterals(dim: number, b: Range, r: Range): string[] {
   const hi = Math.min(b[1], r[1]);
   if (lo <= r[0] && hi >= r[1]) return [];
   if (dim < 3) {
+    // Positive ranges only: the game does not apply "!" to a whole range like "!0-2attack" (device test, Dec 2026).
     const w = STAT_WORDS[dim];
-    if (lo === r[0]) return [`${rng(hi + 1, r[1])}${w}`];
-    if (hi === r[1]) return [`${rng(r[0], lo - 1)}${w}`];
-    return [`!${rng(lo, hi)}${w}`];
+    const out: string[] = [];
+    if (lo > r[0]) out.push(`${rng(r[0], lo - 1)}${w}`);
+    if (hi < r[1]) out.push(`${rng(hi + 1, r[1])}${w}`);
+    return out;
   }
   // stars: list the allowed values explicitly (star ranges are not yet confirmed in-game)
   const out: string[] = [];

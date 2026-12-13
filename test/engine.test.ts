@@ -28,8 +28,11 @@ describe('search model', () => {
     expect(q(mon([0, 15, 15]))).toBe(true);
   });
   it('handles negated ranges, stars, cp ranges, tags and flags', () => {
-    expect(compile('!0-1attack')(mon([6, 0, 0]))).toBe(true);
-    expect(compile('!0-1attack')(mon([5, 0, 0]))).toBe(false);
+    expect(() => compile('!0-1attack')).toThrow(/unsupported/);
+    expect(() => compile('3-4*')).toThrow(/unsupported/);
+    expect(compile('2-4attack')(mon([6, 0, 0]))).toBe(true);
+    expect(compile('0-1attack,4attack')(mon([15, 0, 0]))).toBe(true);
+    expect(compile('0-1attack,4attack')(mon([11, 0, 0]))).toBe(false);
     expect(compile('3*,4*')(mon([15, 15, 10]))).toBe(true);
     expect(compile('cp10-')(mon([0, 0, 0]))).toBe(true);
     expect(compile('cp-400')(mon([0, 0, 0]))).toBe(false);
@@ -73,9 +76,12 @@ describe('zero false negatives (property test)', () => {
       const spec = randomSpec(s.base);
       const family = rand() < 0.5;
       const entry: Entry = { label: s.id, scope: family ? familyDex(s) : [s.dex], keepers: keepers(s.base, spec) };
-      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4500]) };
+      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999]) };
       const res = buildTransfer([entry], opts);
-      for (const p of res.pieces) expect(p.text.length).toBeLessThanOrEqual(opts.maxLen);
+      for (const p of res.pieces) {
+        expect(p.text.length).toBeLessThanOrEqual(opts.maxLen);
+        expect(p.text).not.toMatch(/!\d(-\d)?(attack|defense|hp)|\d-\d\*/);
+      }
       const v = verify([entry], res.pieces, dexInfo);
       expect(v.failures, `${s.id} ${JSON.stringify(spec)} ${JSON.stringify(opts)}`).toEqual([]);
       if (entry.keepers.length) { leftover += v.leftoverShare; runs++; }
