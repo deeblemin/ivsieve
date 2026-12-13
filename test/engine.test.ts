@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTransfer, compile, DEFAULT_GUARDS, keepers, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../src/engine';
+import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../src/engine';
 import { SPECIES, dexInfo, familyDex, formTerms } from '../src/data';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
@@ -17,6 +17,26 @@ describe('formulas', () => {
     const s = bestStats(get('azumarill').base, [0, 15, 15], 1500, 50)!;
     expect(s.cp).toBeLessThanOrEqual(1500);
     expect(cpOf(get('azumarill').base, [0, 15, 15], s.level + 0.5)).toBeGreaterThan(1500);
+  });
+});
+
+describe('collector and ranking keepers', () => {
+  const get = (id: string) => SPECIES.find((s) => s.id === id)!;
+  it('top N keeps at least N, ranked by product or bulk', () => {
+    const b = get('azumarill').base;
+    const top = topKeepers(b, 1500, 50, false, 100, 'product');
+    expect(top.length).toBeGreaterThanOrEqual(100);
+    expect(top.length).toBeLessThan(110);
+    const bulk = topKeepers(b, 1500, 50, false, 1, 'bulk');
+    expect(bulk.length).toBeGreaterThanOrEqual(1);
+    const withBB = topKeepers(b, 1500, 50, true, 100, 'product');
+    expect(withBB.length).toBeGreaterThanOrEqual(top.length);
+  });
+  it('functional hundos share the hundo HP and never include lower attack or defense', () => {
+    const b = get('ivysaur').base;
+    const fh = functionalHundos(b, 50);
+    expect(fh.map((iv) => iv.join('/'))).toContain('15/15/14');
+    for (const iv of fh) expect(iv[0] === 15 && iv[1] === 15).toBe(true);
   });
 });
 

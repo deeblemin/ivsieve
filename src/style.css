@@ -48,3 +48,5 @@ th:first-child,td:first-child{text-align:left}
 .fine{font-size:14px;color:var(--mute);max-width:70ch}
 footer{background:var(--plane);padding:18px 0;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.rule{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
