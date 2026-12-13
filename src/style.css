@@ -1,0 +1,50 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ededea);--mute:light-dark(#5a5a57,#a9a9a4);--plane:light-dark(#ececE8,#262624);--line:light-dark(#d2d2cd,#3b3b38);--acc:#ffe600;--bad:light-dark(#b3261e,#ff8a80);--good:light-dark(#1d6b35,#7fd99a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+a{color:inherit}
+.top{background:var(--plane);padding:22px 0 30px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;text-decoration:none;display:inline-block;padding:2px 8px;background:var(--acc);color:#111;border-radius:3px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:18px 0 12px;font-weight:700;max-width:18ch}
+.lede{max-width:64ch;margin:0;color:var(--mute);font-size:17px}
+h2{font-size:22px;margin:0 0 12px}
+main{padding-top:24px;padding-bottom:40px}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:44px}
+input,select,textarea{font:16px "Hanken Grotesk",sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#111}
+textarea{font:14px/1.4 ui-monospace,monospace}
+fieldset{border:0;padding:0;margin:12px 0 0}
+legend{font-size:14px;color:var(--mute);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px 10px;align-items:center;max-width:460px}
+.stats span{font-size:15px}
+.hint{font-size:13px;color:var(--mute)}
+button{font:500 15px "Hanken Grotesk",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--plane);color:var(--ink);cursor:pointer}
+button.copy{background:var(--acc);color:#111;border-color:#d9c400}
+button.ghost{background:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2e6fff;outline-offset:1px}
+.opts{margin:22px 0;padding:16px;background:var(--plane);border-radius:8px}
+.opts .grid{align-items:end}
+.result h2{margin-top:6px}
+.piece{border:2px solid var(--ink);border-radius:8px;padding:12px;margin-bottom:12px}
+.piece code{display:block;font:14px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;margin:6px 0 10px;max-height:9.5em;overflow:auto}
+.piece .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.meta{font-size:14px;color:var(--mute)}
+.ok{color:var(--good);font-weight:500}
+.warn{color:var(--bad)}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:4px 0 14px}
+.facts b{display:block;font-size:28px;line-height:1.1}
+details{margin-top:10px}
+summary{cursor:pointer;min-height:32px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto;max-height:340px;overflow-y:auto}
+.how{border-top:1px solid var(--line);padding-top:22px;margin-top:28px}
+.how ol{padding-left:22px}
+.fine{font-size:14px;color:var(--mute);max-width:70ch}
+footer{background:var(--plane);padding:18px 0;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

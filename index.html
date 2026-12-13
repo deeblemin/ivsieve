@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IV Sieve: PvP IV search strings that never trash a keeper</title>
+<meta name="description" content="Pick a species, a league and the stats you want. IV Sieve writes a short Pokémon GO search string that selects only Pokémon that cannot meet them, so you can transfer fast during events without losing a keeper.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">IV Sieve</a>
+  <h1>Transfer the trash, never the keepers.</h1>
+  <p class="lede">Choose a species, a league and the stats you need. You get a short search string for Pokémon GO that matches only Pokémon whose IVs cannot meet them. Every string is checked against all 4,096 IV combinations at every level before it is shown.</p>
+</div></header>
+<main class="wrap" id="app">
+  <section id="targets"></section>
+  <button type="button" id="add" class="ghost">Add another species</button>
+  <section class="opts" id="opts"></section>
+  <section class="result" id="result" aria-live="polite"></section>
+  <section class="how">
+    <h2>How to use it in the game</h2>
+    <ol>
+      <li>Copy a string and paste it into the search bar of your Pokémon storage.</li>
+      <li>Long-press any result, tap Select All, then transfer.</li>
+      <li>Repeat for each piece if there is more than one.</li>
+      <li>What remains could still be a keeper. Check those by appraisal, and tag real keepers so later strings skip them.</li>
+    </ol>
+    <p class="fine">Strings use Pokédex numbers, so they work in every game language. Pieces stay under the length limit because Android cuts longer pasted text without warning, and a cut-off transfer string could match keepers.</p>
+  </section>
+</main>
+<footer><div class="wrap">
+  <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). IV Sieve's code is MIT licensed.</p>
+</div></footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

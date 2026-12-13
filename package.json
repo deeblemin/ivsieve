@@ -1,0 +1,22 @@
+{
+  "name": "ivsieve",
+  "version": "1.0.0",
+  "description": "Build Pokemon GO search strings that safely sort PvP IV keepers from trash",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "data": "node scripts/build-data.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.2.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
