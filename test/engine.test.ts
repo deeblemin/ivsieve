@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransfer, compile, DEFAULT_GUARDS, keepers, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../src/engine';
-import { SPECIES, dexInfo, familyDex } from '../src/data';
+import { SPECIES, dexInfo, familyDex, formTerms } from '../src/data';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
-  dex: 184, family: [183, 184, 298], iv, cp: 500, hp: 100, flags: new Set(), tags: new Set(), ageDays: 0, ...extra,
+  dex: 184, family: [183, 184, 298], iv, cp: 500, hp: 100, flags: new Set(), tags: new Set(), ageDays: 0, region: 'johto', ...extra,
 });
 
 describe('formulas', () => {
@@ -75,7 +75,8 @@ describe('zero false negatives (property test)', () => {
       const s = pick(released);
       const spec = randomSpec(s.base);
       const family = rand() < 0.5;
-      const entry: Entry = { label: s.id, scope: family ? familyDex(s) : [s.dex], keepers: keepers(s.base, spec) };
+      const scope = family ? familyDex(s) : [s.dex];
+      const entry: Entry = { label: s.id, scope, formTerms: formTerms(s, scope), keepers: keepers(s.base, spec) };
       const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999]) };
       const res = buildTransfer([entry], opts);
       for (const p of res.pieces) {
@@ -96,7 +97,8 @@ describe('zero false negatives (property test)', () => {
       const first = pick(released);
       for (let j = 0; j < n; j++) {
         const s = j === 1 ? first : pick(released);
-        entries.push({ label: `${s.id}#${j}`, scope: rand() < 0.5 ? familyDex(s) : [s.dex], keepers: keepers(s.base, randomSpec(s.base)) });
+        const scope = rand() < 0.5 ? familyDex(s) : [s.dex];
+        entries.push({ label: `${s.id}#${j}`, scope, formTerms: rand() < 0.7 ? formTerms(s, scope) : [], keepers: keepers(s.base, randomSpec(s.base)) });
       }
       const opts = { useStars: rand() < 0.5, guards: DEFAULT_GUARDS, extraTerms: [], maxLen: pick([200, 4500]) };
       const res = buildTransfer(entries, opts);
@@ -104,6 +106,24 @@ describe('zero false negatives (property test)', () => {
       expect(v.failures).toEqual([]);
     }
   }, 120_000);
+
+  it('pins regional forms with region terms', () => {
+    const g = SPECIES.find((x) => x.id === 'stunfisk_galarian')!;
+    const r = SPECIES.find((x) => x.id === 'stunfisk')!;
+    expect(formTerms(g, [618])).toEqual(['galar']);
+    expect(formTerms(r, [618])).toEqual(['!galar']);
+    const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: true, def: { min: 150 } };
+    for (const [s, other] of [[g, r], [r, g]]) {
+      const entry: Entry = { label: s.id, scope: [618], formTerms: formTerms(s, [618]), keepers: keepers(s.base, spec) };
+      const res = buildTransfer([entry], { useStars: false, guards: [], extraTerms: [], maxLen: 4999 });
+      expect(res.pieces[0].text).toContain(s === g ? '618&galar' : '618&!galar');
+      expect(verify([entry], res.pieces, dexInfo).failures).toEqual([]);
+      // the other form is never selected
+      const q = compile(res.pieces[0].text);
+      expect(q(mon([0, 0, 0], { dex: 618, family: [618], region: s === g ? 'unova' : 'galar' }))).toBe(false);
+      void other;
+    }
+  });
 
   it('the verifier catches an unsafe string (dropping a group)', () => {
     const s = SPECIES.find((x) => x.id === 'azumarill')!;
