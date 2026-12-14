@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, $$, boot, pieces, settle, tick, type } from './setup';
-import { verify, ALL_LEVELS } from '../../src/engine';
+import { verify, compile, ALL_LEVELS } from '../../src/engine';
+import { mon } from '../helpers';
 import { dexInfo } from '../../src/data';
 import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
@@ -68,6 +69,25 @@ describe('copying', () => {
     $<HTMLButtonElement>('#share').click();
     await Promise.resolve();
     expect(clip.at(-1)).toBe(location.href);
+  });
+  it('offers a tag, review, then transfer path with the right searches', async () => {
+    expect($('.review summary').textContent).toMatch(/Tag, review, then transfer/);
+    expect($$('.review code.mini').map((c) => c.textContent)).toEqual(['183,184,298&!#sieve', '#sieve']);
+    $<HTMLButtonElement>('[data-xcopy="0"]').click();
+    await Promise.resolve();
+    expect(clip.at(-1)).toBe('183,184,298&!#sieve');
+    $<HTMLButtonElement>('[data-xcopy="1"]').click();
+    await Promise.resolve();
+    expect(clip.at(-1)).toBe('#sieve');
+    // in the search model: after tagging what the strings select, the review shows exactly the rest
+    const tagged = compile(pieces()[0]);
+    const review = compile('183,184,298&!#sieve');
+    for (const iv of [[15, 15, 15], [0, 15, 15], [15, 0, 0], [7, 7, 7]] as const) {
+      const m = mon(iv, { cp: 900, hp: 120 });
+      const selected = tagged(m);
+      if (selected) m.tags.add('sieve');
+      expect(review(m)).toBe(!selected);
+    }
   });
   it('copies a paste test of the chosen length', async () => {
     expect($('.canary summary').textContent).toMatch(/4,999 characters/);

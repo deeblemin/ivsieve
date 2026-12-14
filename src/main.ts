@@ -231,6 +231,9 @@ function ending(text: string): string {
 }
 
 let shownPieces: string[] = [];
+let extraCopies: string[] = [];
+/** Tag for the review-first workflow. */
+export const REVIEW_TAG = 'sieve';
 function show(res: JobResult) {
   if (res.id !== jobId || !lastInput) return; // a newer request is on its way
   const out = $('#result');
@@ -246,6 +249,9 @@ function show(res: JobResult) {
   }
   const pieces = o.result.pieces;
   shownPieces = pieces.map((p) => p.text);
+  const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
+  const reviewText = `${dexes.join(',')}&!#${REVIEW_TAG}`;
+  extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
   const levelsText = input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51';
   const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
@@ -268,6 +274,18 @@ function show(res: JobResult) {
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
       <p class="endcheck">After pasting, the search box must end with <code>${esc(ending(p.text))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
+    <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
+      <ol class="tight">
+        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
+        <li>Paste this to see everything that will stay: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
+          <code class="mini">${esc(reviewText)}</code>
+          <button type="button" class="ghost" data-xcopy="0">Copy review search</button></li>
+        <li>Paste this, tap Select All, then transfer.
+          <code class="mini">#${REVIEW_TAG}</code>
+          <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
+      </ol>
+      <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
+    </details>
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
       <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code>hp10-</code>, at the very end.</p>
       <ul class="tight">
@@ -457,6 +475,7 @@ document.addEventListener('click', (e) => {
     b.closest('.piece')?.classList.add('done');
     return copyText(shownPieces[i] ?? '', b, `Copied paste ${i + 1} ✓`);
   }
+  if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary), b, 'Test copied ✓');
 });
 
