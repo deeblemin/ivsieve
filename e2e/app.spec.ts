@@ -1,0 +1,92 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Collect script errors so any browser-specific crash fails the test. */
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  return errors;
+}
+
+async function ready(page: Page) {
+  await page.goto('./');
+  await expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
+}
+
+test('builds and checks strings in this browser, in the background worker', async ({ page }) => {
+  const errors = watchErrors(page);
+  await ready(page);
+  await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
+  for (const text of await page.locator('.piece > code').allTextContents()) {
+    expect(text.length).toBeLessThanOrEqual(4999);
+    expect(text).toMatch(/^183,184,298&/);
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
+  expect(errors).toEqual([]);
+});
+
+test('copies a paste', async ({ page, context, browserName }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ready(page);
+  const button = page.locator('[data-copy="0"]');
+  await button.click();
+  await expect(button).toContainText('Copied paste 1');
+  if (browserName === 'chromium') {
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(await page.locator('.piece > code').first().textContent());
+  }
+});
+
+test('updates when a setting changes and keeps focus', async ({ page }) => {
+  await ready(page);
+  const before = await page.locator('[data-ksum="0"]').textContent();
+  await page.locator('input[data-k="topN"]').first().fill('20');
+  await expect(page.locator('[data-ksum="0"]')).not.toHaveText(before!);
+  const mode = page.locator('select[data-t="0"][data-r="0"][data-k="mode"]');
+  await mode.focus(); // selectOption sets the value without focusing, unlike a real user
+  await mode.selectOption('stats');
+  await expect(page.locator('[data-range="0-0"]')).toContainText('Possible at level 50');
+  await expect(page.locator('select[data-t="0"][data-r="0"][data-k="mode"]')).toBeFocused();
+});
+
+test('adds a species by name', async ({ page }) => {
+  await ready(page);
+  await page.locator('#add').click();
+  await page.locator('[data-k="speciesName"]').nth(1).fill('Medicham');
+  await expect(page.locator('.card h3').nth(1)).toHaveText('Medicham');
+  await expect(page.locator('.piece > code').first()).toContainText('308', { timeout: 45_000 });
+});
+
+test('follows the device color scheme and the manual theme choice', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await ready(page);
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await bg()).toBe('rgb(26, 26, 25)');
+  await page.locator('#theme').selectOption('light');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
+  await page.reload();
+  await expect(page.locator('#theme')).toHaveValue('light');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
+});
+
+test('restores settings from a share link', async ({ page }) => {
+  await ready(page);
+  const first = page.url();
+  await page.locator('input[data-k="topN"]').first().fill('7');
+  await expect.poll(() => page.url()).not.toBe(first); // saved after a short typing pause
+  const url = page.url();
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await expect(other.locator('input[data-k="topN"]').first()).toHaveValue('7');
+});
+
+test('fits a phone screen without sideways scrolling', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout only');
+  await ready(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const width = await page.locator('[data-copy="0"]').evaluate((b) => b.getBoundingClientRect().width);
+  expect(width).toBeGreaterThan(280);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('#bar')).toBeVisible();
+});

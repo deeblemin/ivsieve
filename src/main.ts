@@ -42,7 +42,7 @@ function ensureDatalist() {
   document.body.append(dl);
 }
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
-const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
+const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
 function ruleHtml(r: Rule, ti: number, ri: number, count: number): string {
   const k = (name: string) => `data-t="${ti}" data-r="${ri}" data-k="${name}"`;
@@ -127,23 +127,36 @@ function renderOpts() {
 
 let worker: Worker | null = null;
 try { worker = new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' }); } catch { worker = null; }
+// Which engine computed the strings: 'worker' (background thread) or 'inline' (fallback). Read by browser tests.
+const markEngine = () => { document.documentElement.dataset.engine = worker ? 'worker' : 'inline'; };
 let jobId = 0;
 let pending: Job | null = null;
 let busy = false;
 let lastInput: { input: OptimizeInput; total: number; warnings: string[] } | null = null;
 
 function dispatch(job: Job) {
-  if (!worker) { setTimeout(() => show(run(job)), 0); return; }
+  if (!worker) { setTimeout(() => { markEngine(); show(run(job)); }, 0); return; }
   if (busy) { pending = job; return; }
   busy = true;
+  inFlight = job;
   worker.postMessage(job);
 }
+let inFlight: Job | null = null;
 worker?.addEventListener('message', (ev: MessageEvent<JobResult>) => {
   busy = false;
+  inFlight = null;
+  markEngine();
   if (pending) { const p = pending; pending = null; dispatch(p); }
   show(ev.data);
 });
-worker?.addEventListener('error', () => { worker?.terminate(); worker = null; busy = false; if (pending) { const p = pending; pending = null; dispatch(p); } });
+// If the browser can't run the background worker (or it crashes), compute on the page instead.
+worker?.addEventListener('error', (e) => {
+  e.preventDefault();
+  worker?.terminate(); worker = null; busy = false;
+  const next = pending ?? inFlight;
+  pending = null; inFlight = null;
+  if (next) dispatch(next);
+});
 
 function compute() {
   const { entries, targets, warnings } = plan(state);
@@ -362,8 +375,18 @@ function copyText(text: string, b: HTMLButtonElement, done: string) {
   const label = b.textContent;
   const fail = () => { b.textContent = 'Copy failed: select the text instead'; announce('Copy failed. Select the text instead.'); };
   const ok = () => { b.textContent = done; b.classList.add('done'); announce(done.replace(' ✓', '')); setTimeout(() => (b.textContent = label), 1600); };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, fail);
-  else fail();
+  // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
+  const legacy = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    let done = false;
+    try { done = document.execCommand('copy'); } catch { done = false; }
+    ta.remove();
+    (done ? ok : fail)();
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, legacy);
+  else legacy();
 }
 
 /* ---------- color theme ---------- */

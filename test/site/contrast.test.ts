@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 // WCAG 2 contrast from the CSS color tokens, in both light and dark schemes.
 const css = readFileSync(process.cwd() + '/src/style.css', 'utf8');
 const root = /:root\{([^}]*)\}/.exec(css)![1];
+const darkAuto = /@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme=light\]\)\{([^}]*)\}\}/.exec(css)![1];
+const darkPicked = /:root\[data-theme=dark\]\{([^}]*)\}/.exec(css)![1];
 const token = (name: string, scheme: 0 | 1): string => {
-  const v = new RegExp(`--${name}:([^;]+)`).exec(root)![1].trim();
-  const m = /^light-dark\(([^,]+),([^)]+)\)$/.exec(v);
-  return (m ? m[1 + scheme] : v).trim();
+  const find = (block: string) => new RegExp(`--${name}:([^;}]+)`).exec(block)?.[1].trim();
+  return (scheme === 1 ? find(darkPicked) : undefined) ?? find(root)!;
 };
 const rgb = (hex: string) => {
   let h = hex.replace('#', '').toLowerCase();
@@ -32,10 +33,13 @@ describe('color contrast (WCAG AA, 4.5:1 for text)', () => {
       for (const [label, fg, bg] of pairs) expect(ratio(fg, bg), `${label}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     });
   }
-  it('lets the page follow the device and a manual override', () => {
-    expect(root).toMatch(/color-scheme:light dark/);
-    expect(css).toMatch(/:root\[data-theme=light\]\{color-scheme:light\}/);
-    expect(css).toMatch(/:root\[data-theme=dark\]\{color-scheme:dark\}/);
+  it('lets the page follow the device and a manual override, with the same dark colors either way', () => {
+    expect(root).toMatch(/color-scheme:light/);
+    expect(darkAuto).toBe(darkPicked);
+    expect(darkPicked).toMatch(/color-scheme:dark/);
+  });
+  it('avoids CSS color functions that older Safari versions ignore', () => {
+    expect(css).not.toMatch(/light-dark\(/);
   });
   it('respects reduced motion and forced colors', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)/);
