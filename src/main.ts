@@ -153,11 +153,11 @@ function renderOpts() {
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
-      ${opt(String(ANDROID_SAFE), '4,999 (works on Android)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
+      ${opt(String(ANDROID_SAFE), '4,999 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input type="number" id="o-max" min="${MIN_LEN}" max="${MAX_LEN}" step="1" value="${state.maxLen}" inputmode="numeric"></label>` : ''}
   </div>
-  <p class="hint">Android cuts pasted text at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
+  <p class="hint">Pokémon GO on Android cuts a pasted search at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
   <details class="guards-box" open><summary>Never transfer Pokémon that are… <span class="meta" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>

@@ -29,7 +29,7 @@ export const LEAGUES = Object.keys(CAPS) as League[];
 export const LEAGUE_NAMES: Record<League, string> = { little: 'Little (500)', great: 'Great (1,500)', ultra: 'Ultra (2,500)', master: 'Master (no cap)' };
 export const SHORT: Record<League, string> = { little: 'Little', great: 'Great', ultra: 'Ultra', master: 'Master' };
 
-/** Android's paste box silently drops everything after 5,000 characters; stay one under. */
+/** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
 export const ANDROID_SAFE = 4999;
 export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000] as const;
 export const MIN_LEN = 60;
