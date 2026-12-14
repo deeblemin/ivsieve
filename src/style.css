@@ -109,3 +109,4 @@ footer .theme select{width:auto}
 }
 .rhead{font-weight:700;margin:0 0 8px}
 .addhead{margin:14px 0 0;font-weight:500;font-size:14px;color:var(--mute);font-weight:500}
+.undo{margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}

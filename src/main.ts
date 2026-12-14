@@ -26,6 +26,8 @@ function load(): State {
   return example();
 }
 let state = load();
+/** The settings just before a reset, so it can be undone; cleared by the next change. */
+let undoState: State | null = null;
 function save() {
   try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* ignore */ }
@@ -124,7 +126,8 @@ function renderOpts() {
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
-  <div class="row"><button type="button" id="share" class="ghost">Copy a link to these settings</button></div>`;
+  <div class="row"><button type="button" id="share" class="ghost">Copy a link to these settings</button><button type="button" id="reset" class="ghost">Reset everything to defaults</button></div>
+  ${undoState ? `<p class="undo" role="status">Settings reset to defaults. <button type="button" id="undo">Undo</button></p>` : ''}`;
 }
 
 /* ---------- computing (in a worker when available) ---------- */
@@ -330,6 +333,7 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'theme') return;
+  if (undoState) { undoState = null; $('.undo')?.remove(); }
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
@@ -429,6 +433,20 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'add') { state.targets.push(blankTarget()); return refresh(true); }
   if (b.id === 'share') return copyText(location.href, b, 'Link copied');
+  if (b.id === 'reset') {
+    undoState = JSON.parse(JSON.stringify(state));
+    state = example();
+    refresh(true);
+    $<HTMLButtonElement>('#undo')?.focus();
+    return announce('Settings reset to defaults. Undo is available.');
+  }
+  if (b.id === 'undo' && undoState) {
+    state = undoState; undoState = null;
+    refresh(true);
+    $<HTMLButtonElement>('#reset')?.focus();
+    return announce('Settings restored.');
+  }
+  if (undoState && b.closest('#app')) { undoState = null; $('.undo')?.remove(); }
   if (b.id === 'bar-go') { $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (b.dataset.del) { state.targets.splice(+b.dataset.del, 1); return refresh(true); }
   if (b.dataset.addrule) { state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
