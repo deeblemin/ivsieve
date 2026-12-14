@@ -3,7 +3,7 @@ import type { RankBy } from '../engine';
 export type League = 'little' | 'great' | 'ultra' | 'master';
 export interface Rule {
   league: League; maxLevel: 40 | 50; bestBuddy: boolean; mode: 'top' | 'stats'; rankBy: RankBy; topN: string;
-  atkMin: string; atkMax: string; defMin: string; defMax: string; hpMin: string; hpMax: string; productMin: string;
+  cpMin: string; atkMin: string; atkMax: string; defMin: string; defMax: string; hpMin: string; hpMax: string; productMin: string;
 }
 export interface Target { species: string; family: boolean; rules: Rule[] }
 export interface State {
@@ -36,7 +36,7 @@ export const MIN_LEN = 60;
 export const MAX_LEN = 100000;
 export const clampLen = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(MAX_LEN, Math.max(MIN_LEN, Math.floor(n))) : ANDROID_SAFE);
 
-export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
+export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great'), rule('ultra')] }],

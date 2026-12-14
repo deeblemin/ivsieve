@@ -182,6 +182,21 @@ describe('species and rules', () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'top');
     await settle();
   });
+  it('a minimum CP keeps fewer IVs and still verifies', async () => {
+    const count = () => Number($('[data-ksum="0"]').textContent!.match(/: ([\d,]+) of/)![1].replace(',', ''));
+    const before = count();
+    type($('input[data-t="0"][data-r="0"][data-k="cpMin"]'), '1495');
+    await settle();
+    expect(count()).toBeLessThan(before);
+    recheck();
+    type($('input[data-t="0"][data-r="0"][data-k="cpMin"]'), '');
+    await settle();
+    expect(count()).toBe(before);
+  });
+  it('explains how to read the paste test', () => {
+    expect($('.canary').textContent).toMatch(/All your Pokémon show up/);
+    expect($('.canary').textContent).toMatch(/,cp99999,hp10-/);
+  });
   it('family toggle limits the scope to one Pokedex number', async () => {
     tick($('[data-k="family"]'), false);
     await settle();

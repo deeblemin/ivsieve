@@ -29,6 +29,13 @@ describe('stat-limit keepers', () => {
     for (const k of plain) expect(bb.map(key)).toContain(k);
     for (const iv of bb) expect(qualifies(b, iv, spec, 40) || qualifies(b, iv, spec, 41)).toBe(true);
   });
+  it('honours a CP floor', () => {
+    const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: false, def: { min: 130 }, cp: { min: 1490 } };
+    const ks = keepers(b, spec);
+    expect(ks.length).toBeGreaterThan(0);
+    for (const iv of ks) expect(bestStats(b, iv, 1500, 50)!.cp).toBeGreaterThanOrEqual(1490);
+    expect(ks.length).toBeLessThan(keepers(b, { ...spec, cp: undefined }).length);
+  });
   it('keeps nothing when nothing fits the cap', () => {
     expect(keepers(get('mewtwo').base, { cap: 10, maxLevel: 50, bestBuddy: false })).toEqual([]);
   });
@@ -55,6 +62,15 @@ describe('top N keepers', () => {
     const bb = topKeepers(b, 1500, 50, true, 100, 'product');
     expect(bb.length).toBeGreaterThanOrEqual(plain.length);
     for (const k of plain.map(key)) expect(bb.map(key)).toContain(k);
+  });
+  it('drops ranked IVs below a minimum CP without changing the ranking', () => {
+    const all = topKeepers(b, 1500, 50, false, 100, 'product');
+    const floor = topKeepers(b, 1500, 50, false, 100, 'product', 1495);
+    expect(floor.length).toBeGreaterThan(0);
+    expect(floor.length).toBeLessThan(all.length);
+    const allKeys = new Set(all.map(key));
+    for (const iv of floor) { expect(allKeys.has(key(iv))).toBe(true); expect(bestStats(b, iv, 1500, 50)!.cp).toBeGreaterThanOrEqual(1495); }
+    for (const iv of all) if (bestStats(b, iv, 1500, 50)!.cp >= 1495) expect(floor.map(key)).toContain(key(iv));
   });
   it('keeps nothing for N = 0 or when nothing fits', () => {
     expect(topKeepers(b, 1500, 50, false, 0, 'product')).toEqual([]);

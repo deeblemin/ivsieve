@@ -47,6 +47,7 @@ function ruleHtml(r: Rule, ti: number, ri: number, count: number): string {
       ${r.mode === 'top' ? `
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
       <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
+      ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
     ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${r.maxLevel + 1})`)}
@@ -105,7 +106,7 @@ function renderOpts() {
     ${choice === 'custom' ? `<label>Custom limit<input type="number" id="o-max" min="${MIN_LEN}" max="${MAX_LEN}" step="1" value="${state.maxLen}" inputmode="numeric"></label>` : ''}
   </div>
   <p class="hint">Android cuts pasted text at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
-  <details class="guards-box"><summary>Never transfer Pokémon that are… <span class="meta" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></summary>
+  <details class="guards-box" open><summary>Never transfer Pokémon that are… <span class="meta" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
@@ -238,7 +239,12 @@ function show(res: JobResult) {
       <p class="endcheck">After pasting, the search box must end with <code>${esc(ending(p.text))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>Copy this test string and paste it into the Pokémon search. If the paste arrives whole, your entire collection shows. If your device cuts it short, nothing (or almost nothing) shows, and you should use a shorter limit.</p>
+      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code>hp10-</code>, at the very end.</p>
+      <ul class="tight">
+        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
+        <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
+      </ul>
+      <p class="meta">You can also scroll to the end of the search box: it should end with <code>,cp99999,hp10-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>`;
   bar({ pieces: pieces.length, left });

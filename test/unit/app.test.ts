@@ -109,6 +109,16 @@ describe('plan', () => {
     const r = { ...rule('ultra'), mode: 'stats' as const, atkMin: '', atkMax: '120', defMin: '150.5', hpMin: ' ' };
     expect(specOf(r)).toEqual({ cap: 2500, maxLevel: 50, bestBuddy: true, atk: { min: undefined, max: 120 }, def: { min: 150.5, max: undefined }, hp: undefined, product: undefined });
   });
+  it('passes the CP floor to both rule modes and labels it', () => {
+    const s = get('azumarill');
+    const top = ruleKeepers(s, { ...rule(), cpMin: '1495' });
+    expect(top.length).toBeLessThan(ruleKeepers(s, rule()).length);
+    expect(specOf({ ...rule(), cpMin: '1490' }).cp).toEqual({ min: 1490, max: undefined });
+    const st = example();
+    st.targets[0].rules = [{ ...rule(), cpMin: '1495' }];
+    const [best] = top;
+    expect(plan(st).targets[0]!.why.get(best.join('/'))).toContain('Great top 100, CP 1495+');
+  });
   it('treats a bad N as zero', () => {
     expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);
   });
@@ -179,6 +189,7 @@ describe('optimizer', () => {
 describe('paste test string', () => {
   it('is exactly the requested length', () => {
     for (const n of [13, 14, 20, 100, 4999, 5000, 10000, 20000, 20001]) expect(canary(n)).toHaveLength(n);
+    for (const n of [30, 4999, 20001]) expect(canary(n).endsWith(',cp99999,hp10-')).toBe(true);
     expect(() => canary(12)).toThrow();
     expect(() => canary(100.5)).toThrow();
   });
