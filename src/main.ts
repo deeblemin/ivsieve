@@ -132,9 +132,9 @@ function renderSession() {
   <div class="grid">
     <label>Only Pokémon caught in the last … days<input type="number" id="o-days" min="1" max="${MAX_DAYS}" step="1" inputmode="numeric" placeholder="Any time" value="${state.catchDays || ''}"></label>
   </div>
-  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
+  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
   ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
-  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if you powered up any Pokémon from that period.</p>`;
+  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
 }
 
 function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
@@ -149,7 +149,7 @@ function renderOpts() {
     ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
     ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
   </div>
-  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50, or 51 with Best Buddy, because HP rounds down.</p>
+  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
@@ -317,7 +317,7 @@ function show(res: JobResult) {
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
       <div><b>${pieces.length}</b><span class="meta">${pieces.length === 1 ? 'paste' : 'pastes'}</span></div>
-      <div><b>${left.toFixed(1)}%</b><span class="meta">of other catches left to check</span></div>
+      <div><b>${left.toFixed(1)}%</b><span class="meta">of non-keepers left to check</span></div>
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
     ${breakdownHtml(total, breakdown)}
@@ -456,7 +456,7 @@ document.addEventListener('input', (e) => {
     state.catchDays = clampDays(+el.value);
     if (!state.catchDays) state.fresh = false;
     const hint = $('#o-days-hint');
-    hint.innerHTML = state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
+    hint.innerHTML = state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
     const fresh = $<HTMLInputElement>('#o-fresh');
     fresh.disabled = !state.catchDays; fresh.checked = state.fresh;
     fresh.closest('label')!.classList.toggle('off', !state.catchDays);
