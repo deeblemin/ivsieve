@@ -72,10 +72,10 @@ function renderTargets() {
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Apply to the whole evolution family')}
       ${t.rules.map((r, ri) => ruleHtml(r, i, ri, t.rules.length)).join('')}
       ${free.length ? `<div class="row">${free.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>` : ''}
-      <details><summary data-ksum="${i}">Matching IVs</summary><div class="scroll" data-klist="${i}"></div></details>
+      <details><summary data-ksum="${i}">Matching IVs</summary><div class="scroll" data-klist="${i}" tabindex="0" role="region" aria-label="Matching IVs for ${s ? esc(s.name) : 'this species'}"></div></details>
       <details class="ivcheck"><summary>Check one Pokémon's IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
-        <p class="hint" data-ivout="${i}">Enter three IVs from 0 to 15.</p>
+        <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
     </div>`;
   }).join('');
@@ -150,7 +150,7 @@ function compute() {
   const out = $('#result');
   if (!entries.length) {
     lastInput = null;
-    out.innerHTML = '<h2>Your search strings</h2><p class="hint">Choose a species to get started.</p>';
+    out.innerHTML = '<h2 id="result-h">Your search strings</h2><p class="hint">Choose a species to get started.</p>';
     bar(null);
     return;
   }
@@ -209,7 +209,7 @@ function show(res: JobResult) {
   const o = res.outcome;
   if (!o || !o.check.ok) {
     shownPieces = [];
-    out.innerHTML = `<h2>Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Please report this with a link to this page.</p>`;
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Please report this with a link to this page.</p>`;
     if (o) console.error(o.check.failures); else console.error(res.error);
     bar(null);
     return;
@@ -221,7 +221,7 @@ function show(res: JobResult) {
   const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
   const cmpLeft = cmp ? cmp.check.leftoverShare * 100 : 0;
   const all = [...o.result.warnings, ...warnings];
-  out.innerHTML = `<h2>Your search strings</h2>
+  out.innerHTML = `<h2 id="result-h">Your search strings</h2>
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
       <div><b>${pieces.length}</b><span class="meta">${pieces.length === 1 ? 'paste' : 'pastes'}</span></div>
@@ -248,7 +248,10 @@ function show(res: JobResult) {
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>`;
   bar({ pieces: pieces.length, left });
+  const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
+  if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
 }
+let lastSummary = '';
 
 function bar(info: { pieces: number; left: number } | null) {
   const b = $('#bar');
@@ -257,8 +260,20 @@ function bar(info: { pieces: number; left: number } | null) {
   $('#bar-text').textContent = `${info.pieces} ${info.pieces === 1 ? 'paste' : 'pastes'} · ${info.left.toFixed(1)}% left to check`;
 }
 
+/** A selector that finds the same control after a re-render, so keyboard and screen reader users keep their place. */
+function focusKey(el: Element | null): string | null {
+  if (!el || el === document.body || !(el instanceof HTMLElement)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const attrs = Object.keys(el.dataset).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${CSS.escape(el.dataset[k]!)}"]`).join('');
+  return attrs ? el.tagName.toLowerCase() + attrs : null;
+}
+
 function refresh(full = false) {
-  if (full) { renderTargets(); renderOpts(); }
+  if (full) {
+    const key = focusKey(document.activeElement);
+    renderTargets(); renderOpts();
+    if (key) (document.querySelector(key) as HTMLElement | null)?.focus();
+  }
   save();
   compute();
 }
@@ -271,6 +286,7 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.id === 'theme') return;
   if (el.dataset.iv) return ivCheck(+el.dataset.iv.split('-')[0]);
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
@@ -308,12 +324,41 @@ document.addEventListener('input', (e) => {
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
+/** Tell screen readers about something that happened elsewhere on the page. */
+function announce(msg: string) {
+  const a = document.getElementById('announce');
+  if (!a) return;
+  a.textContent = '';
+  setTimeout(() => (a.textContent = msg), 50);
+}
+
 function copyText(text: string, b: HTMLButtonElement, done: string) {
   const label = b.textContent;
-  const ok = () => { b.textContent = done; b.classList.add('done'); setTimeout(() => (b.textContent = label), 1600); };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, () => { b.textContent = 'Copy failed: select the text instead'; });
-  else b.textContent = 'Copy failed: select the text instead';
+  const fail = () => { b.textContent = 'Copy failed: select the text instead'; announce('Copy failed. Select the text instead.'); };
+  const ok = () => { b.textContent = done; b.classList.add('done'); announce(done.replace(' ✓', '')); setTimeout(() => (b.textContent = label), 1600); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, fail);
+  else fail();
 }
+
+/* ---------- color theme ---------- */
+const THEME = 'ivsieve-theme';
+export function applyTheme(t: string) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+}
+function initTheme() {
+  const sel = document.getElementById('theme') as HTMLSelectElement | null;
+  let t = 'system';
+  try { t = localStorage.getItem(THEME) ?? 'system'; } catch { /* ignore */ }
+  applyTheme(t);
+  if (!sel) return;
+  sel.value = ['light', 'dark'].includes(t) ? t : 'system';
+  sel.addEventListener('change', () => {
+    applyTheme(sel.value);
+    try { if (sel.value === 'system') localStorage.removeItem(THEME); else localStorage.setItem(THEME, sel.value); } catch { /* ignore */ }
+  });
+}
+initTheme();
 
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
