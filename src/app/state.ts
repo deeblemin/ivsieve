@@ -19,7 +19,7 @@ export interface State {
 export const GUARD_LABELS: [term: string, label: string][] = [
   ['!shiny', 'Shiny'], ['!lucky', 'Lucky'], ['!shadow', 'Shadow'], ['!purified', 'Purified'],
   ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'], ['!favorite', 'Favorited'],
-  ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'], ['!legendary', 'Legendary'], ['!mythical', 'Mythical'],
+  ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], ['!background', 'Special background'], ['!locationbackground', 'Location background'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Hyper trained'],
 ];
@@ -60,6 +60,8 @@ export function migrate(input: unknown): State {
   if (!st.targets.length) st.targets = [blankTarget()];
   st.maxLen = clampLen(Number(st.maxLen));
   if (!Array.isArray(st.guardsOff)) st.guardsOff = [];
+  // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
+  st.guardsOff = st.guardsOff.filter((g) => g !== '!legendary' && g !== '!mythical');
   if (typeof st.extraGuards !== 'string') st.extraGuards = '';
   if (!st.age0) st.fresh = false;
   return st;

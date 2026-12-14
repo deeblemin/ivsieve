@@ -3,7 +3,7 @@ import type { Box, Range } from './cover';
 export const STAT_WORDS = ['attack', 'defense', 'hp'] as const;
 
 export const DEFAULT_GUARDS = [
-  '!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!legendary', '!mythical',
+  '!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume',
   '!#', '!xxs', '!xxl', '!background', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special',
 ];
 
