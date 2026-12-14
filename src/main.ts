@@ -8,7 +8,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { byId, findSpecies, ivReport, plan, rangeHint } from './app/plan';
+import { byId, findSpecies, ivReport, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 
@@ -53,16 +53,6 @@ function save() {
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* ignore */ }
 }
 
-// The species list is built once; re-rendering 1,000+ options on every change would slow interactions.
-let datalistReady = false;
-function ensureDatalist() {
-  if (datalistReady) return;
-  datalistReady = true;
-  const dl = document.createElement('datalist');
-  dl.id = 'species-list';
-  dl.innerHTML = SPECIES.map((s) => `<option value="${esc(s.name)}">`).join('');
-  document.body.append(dl);
-}
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
 const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
@@ -96,13 +86,16 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
 }
 
 function renderTargets() {
-  ensureDatalist();
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
     return `<div class="card" data-i="${i}">
       <header><h3>${s ? esc(s.name) : 'Choose a species'}</h3></header>
-      <label>Species you're sorting for (its evolved form)<input list="species-list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}"></label>
-      <p class="hint" data-shint id="shint-${i}" aria-live="polite"></p>
+      <div class="combo">
+        <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
+        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}">
+        <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
+      </div>
+      <p class="hint" data-shint id="shint-${i}"></p>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Apply to the whole evolution family')}
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
@@ -409,17 +402,11 @@ document.addEventListener('input', (e) => {
     const t = state.targets[+el.dataset.t];
     if (el.dataset.r === undefined) {
       if (k === 'speciesName') {
+        showSuggestions(el);
         const s = findSpecies(el.value);
-        const hint = el.closest('.card')!.querySelector('[data-shint]') as HTMLElement;
-        if (!s) {
-          hint.textContent = el.value.trim() ? `No species matches "${el.value.trim()}" yet. Keep typing or pick from the list.` : 'Type a name, for example Medicham.';
-          hint.classList.toggle('warn', el.value.trim().length >= 3);
-          return;
-        }
-        hint.textContent = ''; hint.classList.remove('warn');
-        if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
-        t.species = s.id;
-        el.closest('.card')!.querySelector('h3')!.textContent = s.name;
+        if (!s) return;
+        pickSpecies(el, s, false);
+        return refresh();
       } else if (k === 'family') t.family = el.checked;
       const fam = document.querySelector(`[data-fam="${el.dataset.t}"]`);
       if (fam) fam.innerHTML = famText(+el.dataset.t);
@@ -541,6 +528,115 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary), b, 'Test copied ✓');
+});
+
+/* ---------- species autocomplete (ARIA combobox with a listbox popup) ---------- */
+
+const suggestions = new Map<HTMLInputElement, { list: SpeciesRow[]; active: number }>();
+const listOf = (el: HTMLInputElement) => document.getElementById(el.getAttribute('aria-controls')!) as HTMLUListElement;
+const shintOf = (el: HTMLInputElement) => el.closest('.card')!.querySelector('[data-shint]') as HTMLElement;
+
+function closeSuggestions(el: HTMLInputElement) {
+  const ul = listOf(el);
+  if (ul) { ul.hidden = true; ul.innerHTML = ''; }
+  el.setAttribute('aria-expanded', 'false');
+  el.removeAttribute('aria-activedescendant');
+  suggestions.delete(el);
+}
+
+function setActive(el: HTMLInputElement, active: number) {
+  const st = suggestions.get(el);
+  if (!st) return;
+  st.active = active;
+  const ul = listOf(el);
+  ul.querySelectorAll('[role=option]').forEach((li, j) => li.setAttribute('aria-selected', String(j === active)));
+  const li = active >= 0 ? (ul.children[active] as HTMLElement | undefined) : undefined;
+  if (li) { el.setAttribute('aria-activedescendant', li.id); li.scrollIntoView?.({ block: 'nearest' }); }
+  else el.removeAttribute('aria-activedescendant');
+}
+
+function showSuggestions(el: HTMLInputElement) {
+  const hint = shintOf(el);
+  hint.classList.remove('warn');
+  const typed = el.value.trim();
+  const list = searchSpecies(typed);
+  if (!typed || !list.length) {
+    closeSuggestions(el);
+    hint.textContent = typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters.` : '';
+    return;
+  }
+  hint.textContent = '';
+  const ul = listOf(el);
+  const exact = findSpecies(typed);
+  // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
+  ul.innerHTML = list.map((s, j) => `<li role="option" id="${ul.id}-${j}" data-pick="${j}" aria-selected="false"><span>${esc(s.name)}</span><small>#${s.dex}</small></li>`).join('');
+  ul.hidden = false;
+  el.setAttribute('aria-expanded', 'true');
+  suggestions.set(el, { list, active: -1 });
+  setActive(el, exact ? list.indexOf(exact) : 0);
+}
+
+function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
+  const i = +el.dataset.t!;
+  const t = state.targets[i];
+  if (fromList) { el.value = s.name; closeSuggestions(el); announce(`${s.name} chosen.`); }
+  shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
+  if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
+  t.species = s.id;
+  el.closest('.card')!.querySelector('h3')!.textContent = s.name;
+  const fam = document.querySelector(`[data-fam="${i}"]`);
+  if (fam) fam.innerHTML = famText(i);
+}
+
+function choose(el: HTMLInputElement, j: number) {
+  const s = suggestions.get(el)?.list[j];
+  if (!s) return;
+  pickSpecies(el, s, true);
+  refresh();
+}
+
+document.addEventListener('keydown', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset?.k !== 'speciesName') return;
+  const st = suggestions.get(el);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!st) return showSuggestions(el);
+    const n = st.list.length;
+    setActive(el, e.key === 'ArrowDown' ? (st.active + 1) % n : (st.active - 1 + n) % n);
+  } else if (e.key === 'Enter' && st && st.active >= 0) {
+    e.preventDefault();
+    choose(el, st.active);
+  } else if (e.key === 'Escape' && st) {
+    e.preventDefault();
+    closeSuggestions(el);
+  }
+});
+
+// pointerdown keeps focus in the box, so the list doesn't close before the tap lands.
+document.addEventListener('pointerdown', (e) => {
+  const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
+  if (li) e.preventDefault();
+});
+document.addEventListener('click', (e) => {
+  const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
+  if (!li) return;
+  const ul = li.closest('ul')!;
+  const el = document.querySelector(`[aria-controls="${ul.id}"]`) as HTMLInputElement;
+  choose(el, +li.dataset.pick!);
+});
+
+document.addEventListener('focusout', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset?.k !== 'speciesName') return;
+  closeSuggestions(el);
+  const typed = el.value.trim();
+  const s = state.targets[+el.dataset.t!] && byId.get(state.targets[+el.dataset.t!].species);
+  if (typed && !findSpecies(typed)) {
+    const hint = shintOf(el);
+    hint.textContent = s ? `"${typed}" isn't a species name, so the tool is still using ${s.name}. Pick a name from the list.` : `"${typed}" isn't a species name. Pick a name from the list.`;
+    hint.classList.add('warn');
+  }
 });
 
 let restoringFocus = false;

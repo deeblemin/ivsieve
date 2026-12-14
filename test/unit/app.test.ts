@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
-import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
+import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { run } from '../../src/app/worker';
 import { compile, DEFAULT_GUARDS, type Entry } from '../../src/engine';
@@ -248,5 +248,23 @@ describe('paste test string', () => {
       try { p = compile(part); } catch { continue; } // the game ignores or rejects a half term; either way nothing broad matches
       expect(p(everyone[1]), `cut at ${cut}`).toBe(false);
     }
+  });
+});
+
+describe('searchSpecies', () => {
+  const names = (q: string) => searchSpecies(q).map((s) => s.name);
+  it('puts the start of the name first, then words, then typos', () => {
+    expect(names('Medi').slice(0, 2)).toEqual(['Meditite', 'Medicham']);
+    expect(names('medichamp')[0]).toBe('Medicham');
+    expect(names('azumaril')[0]).toBe('Azumarill');
+    expect(names('charzard')[0]).toBe('Charizard');
+    expect(names('galar stun')[0]).toBe('Stunfisk (Galarian)');
+    expect(names('farfetchd')[0]).toBe("Farfetch'd");
+    expect(names('184')).toEqual(['Azumarill']);
+  });
+  it('caps the list and returns nothing for empty or hopeless input', () => {
+    expect(searchSpecies('a')).toHaveLength(8);
+    expect(searchSpecies('   ')).toEqual([]);
+    expect(searchSpecies('qqqqxz')).toEqual([]);
   });
 });
