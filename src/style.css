@@ -107,3 +107,5 @@ footer .theme select{width:auto}
   .piece,.endcheck code,button.copy,.bar{border:1px solid CanvasText}
   .brand{border:1px solid CanvasText}
 }
+.rhead{font-weight:700;margin:0 0 8px}
+.addhead{margin:14px 0 0;font-weight:500;font-size:14px;color:var(--mute);font-weight:500}

@@ -1,6 +1,6 @@
 import { bestStats, keepers, topKeepers, functionalHundos, ALL_IVS, HUNDO, NUNDO, type Entry, type IV, type KeeperSpec, type Bound } from '../engine';
 import { SPECIES, familyDex, formTerms, inseparableForms, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, type Rule, type State } from './state';
+import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(SPECIES.map((s) => [s.id, s]));
 export const byName = new Map(SPECIES.map((s) => [s.name.toLowerCase(), s]));
@@ -72,14 +72,15 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const why = new Map<string, string[]>();
     const add = (ivs: IV[], tag: string) => ivs.forEach((iv) => { const k = iv.join('/'); why.set(k, [...(why.get(k) ?? []), tag]); });
     const others = inseparableForms(s);
-    for (const r of t.rules) {
+    t.rules.forEach((r, ri) => {
+      const name = spreadName(t.rules, ri);
       const ks = ruleKeepers(s, r);
       // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
-      for (const o of others) add(ruleKeepers(o, r), `${SHORT[r.league]} (${o.name})`);
-      add(ks, `${SHORT[r.league]}${r.mode === 'top' ? ` top ${r.topN}` : ''}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`);
-      if (!ks.length) warnings.push(`${s.name}, ${SHORT[r.league]} League: no IV combination meets these requirements.`);
-      if (ks.length === 4096) warnings.push(`${s.name}, ${SHORT[r.league]} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
-    }
+      for (const o of others) add(ruleKeepers(o, r), `${name} (${o.name})`);
+      add(ks, `${name}${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`);
+      if (!ks.length) warnings.push(`${s.name}, ${name} League: no IV combination meets these requirements.`);
+      if (ks.length === 4096) warnings.push(`${s.name}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
+    });
     if (state.keepHundo) add([HUNDO], 'Hundo');
     if (state.keepFunctional) {
       const fh = [s, ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);
