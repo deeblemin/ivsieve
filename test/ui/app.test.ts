@@ -150,6 +150,8 @@ describe('options', () => {
     type($('#o-days'), '7');
     await settle();
     expect(pieces().every((p) => p.includes('&age0-6&'))).toBe(true);
+    expect($('.review code.mini').textContent).toBe('183,184,298&age0-6&!#sieve');
+    expect($('.review li:nth-child(2)').textContent).toMatch(/caught in the last 7 days/);
     expect($('#o-days-hint').textContent).toMatch(/age0-6: caught in the last 7 days/);
     recheck();
     tick($('#o-fresh'), true);

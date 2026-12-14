@@ -250,7 +250,8 @@ function show(res: JobResult) {
   const pieces = o.result.pieces;
   shownPieces = pieces.map((p) => p.text);
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
-  const reviewText = `${dexes.join(',')}&!#${REVIEW_TAG}`;
+  // Same catch window as the strings, so the review shows what stays from this batch, not the whole collection.
+  const reviewText = [dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&');
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
   const levelsText = input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51';
@@ -277,7 +278,7 @@ function show(res: JobResult) {
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
-        <li>Paste this to see everything that will stay: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
+        <li>Paste this to see everything that will stay${state.catchDays ? ` from Pokémon caught in the last ${state.catchDays === 1 ? '24 hours' : `${state.catchDays} days`}` : ''}: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
           <code class="mini">${esc(reviewText)}</code>
           <button type="button" class="ghost" data-xcopy="0">Copy review search</button></li>
         <li>Paste this, tap Select All, then transfer.
