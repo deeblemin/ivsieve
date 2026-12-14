@@ -52,6 +52,7 @@ function term(t: string): Pred {
   }
   if ((x = /^cp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.cp >= lo && m.cp <= hi; }
   if ((x = /^hp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.hp >= lo && m.hp <= hi; }
+  // age ranges such as "age0-6" confirmed on device (Dec 2026)
   if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.ageDays >= lo && m.ageDays <= hi; }
   if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return (m) => m.family.includes(d); }
   if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return (m) => m.dex >= lo && m.dex <= hi; }
