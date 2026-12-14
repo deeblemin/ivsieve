@@ -31,7 +31,7 @@ describe('input responsiveness (INP)', () => {
     const ms = timed(() => $<HTMLButtonElement>('[data-addrule="0"][data-league="little"]').click());
     expect(ms).toBeLessThan(150);
     await settle();
-    $<HTMLButtonElement>('[data-delrule="0-2"]').click();
+    $<HTMLButtonElement>('[data-delrule="0-1"]').click();
     await settle();
   });
   it('the IV checker defers its work past the keystroke', async () => {

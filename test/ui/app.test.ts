@@ -23,7 +23,9 @@ function recheck(levels: readonly number[] = ALL_LEVELS) {
 describe('first load', () => {
   it('shows the example species and its strings', () => {
     expect($('.card h3').textContent).toBe('Azumarill');
-    expect($$('.rule')).toHaveLength(2);
+    expect($$('.rule')).toHaveLength(1);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread']);
+    expect($('[data-delrule]')).toBeNull(); // the only spread can't be removed
     expect(pieces().length).toBeGreaterThan(0);
     expect($('.ok').textContent).toMatch(/no keeper IV matches any string, at any level from 1 to 51/);
     expect($('.facts').textContent).toMatch(/left to check/);
@@ -176,30 +178,27 @@ describe('species and rules', () => {
   it('adds and removes a league', async () => {
     $<HTMLButtonElement>('[data-addrule="0"][data-league="little"]').click();
     await settle();
-    expect($$('.rule')).toHaveLength(3);
-    $<HTMLButtonElement>('[data-delrule="0-2"]').click();
-    await settle();
     expect($$('.rule')).toHaveLength(2);
+    $<HTMLButtonElement>('[data-delrule="0-1"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(1);
   });
   it('adds a second spread for a league that already has one, and duplicates a spread', async () => {
     $<HTMLButtonElement>('[data-addrule="0"][data-league="great"]').click();
     await settle();
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great #1 League spread', 'Great #2 League spread']);
+    type($('select[data-t="0"][data-r="1"][data-k="rankBy"]'), 'bulk');
+    await settle();
+    $<HTMLButtonElement>('[data-duprule="0-0"]').click();
+    await settle();
     expect($$('.rule')).toHaveLength(3);
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great #1 League spread', 'Ultra League spread', 'Great #2 League spread']);
-    type($('select[data-t="0"][data-r="2"][data-k="rankBy"]'), 'bulk');
-    await settle();
-    expect($('[data-klist="0"]').closest('details')).not.toBeNull();
-    $<HTMLButtonElement>('[data-duprule="0-1"]').click();
-    await settle();
-    expect($$('.rule')).toHaveLength(4);
-    expect($$('.rhead')[2].textContent).toBe('Ultra #2 League spread');
+    expect($$<HTMLSelectElement>('select[data-k="rankBy"]').map((x) => x.value)).toEqual(['product', 'product', 'bulk']);
     recheck();
-    $<HTMLButtonElement>('[data-delrule="0-3"]').click();
-    await settle();
     $<HTMLButtonElement>('[data-delrule="0-2"]').click();
     await settle();
-    expect($$('.rule')).toHaveLength(2);
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread', 'Ultra League spread']);
+    $<HTMLButtonElement>('[data-delrule="0-1"]').click();
+    await settle();
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread']);
   });
   it('switches a rule to custom stat limits with a range hint, and warns when nothing qualifies', async () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
