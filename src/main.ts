@@ -6,7 +6,7 @@ import { bestStats, type IV } from './engine';
 import { SPECIES } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, byName, ivReport, plan, rangeHint } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
@@ -44,12 +44,15 @@ function ensureDatalist() {
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
 const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
-function ruleHtml(r: Rule, ti: number, ri: number, count: number): string {
+function ruleHtml(rules: Rule[], ti: number, ri: number): string {
+  const r = rules[ri];
+  const name = spreadName(rules, ri);
   const k = (name: string) => `data-t="${ti}" data-r="${ri}" data-k="${name}"`;
   const statRow = (label: string, a: string, b: string | null, mode: string) => `<span>${label}</span>
     <input inputmode="${mode}" ${k(a)} value="${esc((r as unknown as Record<string, string>)[a])}" aria-label="${label} at least">
     ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
-  return `<div class="rule">
+  return `<div class="rule" role="group" aria-label="${name} League spread">
+    <p class="rhead">${name} League spread</p>
     <div class="grid">
       <label>League<select ${k('league')}>${LEAGUES.map((l) => opt(l, LEAGUE_NAMES[l], r.league)).join('')}</select></label>
       <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
@@ -66,7 +69,7 @@ function ruleHtml(r: Rule, ti: number, ri: number, count: number): string {
         ${statRow('Attack', 'atkMin', 'atkMax', 'decimal')}${statRow('Defense', 'defMin', 'defMax', 'decimal')}
         ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}
       </div></fieldset><p class="hint" data-range="${ti}-${ri}"></p>` : ''}
-    ${count > 1 ? `<div class="row"><button type="button" class="ghost" data-delrule="${ti}-${ri}">Remove ${SHORT[r.league]} League</button></div>` : ''}
+    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}" aria-label="Duplicate ${name} spread">Duplicate</button>${rules.length > 1 ? `<button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${name} spread">Remove</button>` : ''}</div>
   </div>`;
 }
 
@@ -74,14 +77,12 @@ function renderTargets() {
   ensureDatalist();
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
-    const used = new Set(t.rules.map((r) => r.league));
-    const free = LEAGUES.filter((l) => !used.has(l));
     return `<div class="card" data-i="${i}">
       <header><h3>${s ? esc(s.name) : 'Choose a species'}</h3>${state.targets.length > 1 ? `<button type="button" class="ghost" data-del="${i}">Remove</button>` : ''}</header>
       <label>Species (what it evolves into)<input list="species-list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" enterkeyhint="done"></label>
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Apply to the whole evolution family')}
-      ${t.rules.map((r, ri) => ruleHtml(r, i, ri, t.rules.length)).join('')}
-      ${free.length ? `<div class="row">${free.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>` : ''}
+      ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
+      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
       <details><summary data-ksum="${i}">Matching IVs</summary><div class="scroll" data-klist="${i}" tabindex="0" role="region" aria-label="Matching IVs for ${s ? esc(s.name) : 'this species'}"></div></details>
       <details class="ivcheck"><summary>Check one Pokémon's IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
@@ -431,6 +432,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'bar-go') { $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (b.dataset.del) { state.targets.splice(+b.dataset.del, 1); return refresh(true); }
   if (b.dataset.addrule) { state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
+  if (b.dataset.duprule) { const [ti, ri] = b.dataset.duprule.split('-').map(Number); const rs = state.targets[ti].rules; rs.splice(ri + 1, 0, { ...rs[ri] }); return refresh(true); }
   if (b.dataset.delrule) { const [ti, ri] = b.dataset.delrule.split('-').map(Number); state.targets[ti].rules.splice(ri, 1); return refresh(true); }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;

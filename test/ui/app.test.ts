@@ -181,6 +181,26 @@ describe('species and rules', () => {
     await settle();
     expect($$('.rule')).toHaveLength(2);
   });
+  it('adds a second spread for a league that already has one, and duplicates a spread', async () => {
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="great"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(3);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great #1 League spread', 'Ultra League spread', 'Great #2 League spread']);
+    type($('select[data-t="0"][data-r="2"][data-k="rankBy"]'), 'bulk');
+    await settle();
+    expect($('[data-klist="0"]').closest('details')).not.toBeNull();
+    $<HTMLButtonElement>('[data-duprule="0-1"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(4);
+    expect($$('.rhead')[2].textContent).toBe('Ultra #2 League spread');
+    recheck();
+    $<HTMLButtonElement>('[data-delrule="0-3"]').click();
+    await settle();
+    $<HTMLButtonElement>('[data-delrule="0-2"]').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(2);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread', 'Ultra League spread']);
+  });
   it('switches a rule to custom stat limits with a range hint, and warns when nothing qualifies', async () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
     await settle();

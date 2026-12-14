@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
+  ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
 import { byId, byName, ivReport, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
@@ -141,6 +141,19 @@ describe('plan', () => {
     st.targets[0].rules = [{ ...rule(), cpMin: '1495' }];
     const [best] = top;
     expect(plan(st).targets[0]!.why.get(best.join('/'))).toContain('Great top 100, CP 1495+');
+  });
+  it('names and tags several spreads for the same league', () => {
+    const rules = [rule('great'), { ...rule('great'), rankBy: 'bulk' as const, topN: '50' }, rule('ultra')];
+    expect(rules.map((_, i) => spreadName(rules, i))).toEqual(['Great #1', 'Great #2', 'Ultra']);
+    const st = example();
+    st.targets[0].rules = rules;
+    const { targets } = plan(st);
+    const tags = [...targets[0]!.why.values()].flat();
+    expect(tags).toContain('Great #1 top 100');
+    expect(tags).toContain('Great #2 top 50 bulk');
+    expect(tags).toContain('Ultra top 100');
+    st.targets[0].rules = [{ ...rule('great'), mode: 'stats', defMin: '9999' }, { ...rule('great'), mode: 'stats', defMin: '9999' }];
+    expect(plan(st).warnings.join()).toMatch(/Great #2 League: no IV combination/);
   });
   it('treats a bad N as zero', () => {
     expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);

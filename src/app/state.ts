@@ -40,6 +40,13 @@ export const clampDays = (n: number) => (Number.isFinite(n) && n >= 1 ? Math.min
 export const ageTerm = (days: number): string | null => (days >= 1 ? (days === 1 ? 'age0' : `age0-${days - 1}`) : null);
 export const clampLen = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(MAX_LEN, Math.max(MIN_LEN, Math.floor(n))) : ANDROID_SAFE);
 
+/** Short name of one spread: "Great", or "Great #2" when a species has several Great League spreads. */
+export function spreadName(rules: Rule[], ri: number): string {
+  const r = rules[ri];
+  const same = rules.filter((x) => x.league === r.league);
+  return same.length > 1 ? `${SHORT[r.league]} #${rules.slice(0, ri + 1).filter((x) => x.league === r.league).length}` : SHORT[r.league];
+}
+
 export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
