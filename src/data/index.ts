@@ -1,8 +1,23 @@
 import raw from './species.json';
 import type { DexInfo } from '../engine/verify';
 
-export interface SpeciesRow { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null }
-export const SPECIES = raw as SpeciesRow[];
+export interface SpeciesRow {
+  id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;
+  /** Set on Mega and Primal forms: the id of the form the game stores them as. */
+  mega?: string;
+}
+const ROWS = raw as SpeciesRow[];
+/** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
+export const SPECIES = ROWS.filter((s) => !s.mega);
+/** Mega and Primal forms. */
+export const MEGAS = ROWS.filter((s) => s.mega);
+/** Everything a user can pick as the species to sort for. */
+export const PICKABLE = ROWS;
+
+/** The form the game stores this species as: the regular form for a Mega, otherwise itself. */
+export function storageForm(s: SpeciesRow): SpeciesRow {
+  return s.mega ? SPECIES.find((x) => x.id === s.mega) ?? s : s;
+}
 
 /** Dex numbers in the same family as this species (all forms collapse to their dex number). */
 export function familyDex(s: SpeciesRow): number[] {

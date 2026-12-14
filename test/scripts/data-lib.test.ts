@@ -7,10 +7,11 @@ type Row = { id: string; name: string; dex: number; base: { atk: number; def: nu
 const row = (id: string, dex: number, atk = 100, def = 100, hp = 100): Row => ({ id, name: id, dex, base: { atk, def, hp }, family: null });
 
 describe('pvpoke import', () => {
-  it('keeps released species and drops mega, primal, shadow and unreleased entries', () => {
+  it('keeps released species, marks Mega and Primal forms, and drops shadow and unreleased entries', () => {
     const p = (speciesId: string, extra = {}) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family: { id: 'F' }, ...extra });
     const gm = { pokemon: [p('bulbasaur'), p('venusaur_mega'), p('charizard_mega_x'), p('kyogre_primal'), p('bulbasaur_shadow'), p('mew', { released: false }), { speciesId: 'nostats' }] };
-    expect(fromPvpokeJson(gm)).toEqual([{ id: 'bulbasaur', name: 'bulbasaur', dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F' }]);
+    const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', ...extra });
+    expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' })]);
   });
 });
 
@@ -21,6 +22,17 @@ describe('PokeMiners import', () => {
     const out = fromPokeminersJson(gm);
     expect(out.map((r: Row) => r.id)).toEqual(['bulbasaur', 'stunfisk_galarian']);
     expect(out[1]).toMatchObject({ name: 'Stunfisk Galarian', dex: 618, base: { atk: 118, def: 111, hp: 128 } });
+  });
+});
+
+describe('PokeMiners megas', () => {
+  it('adds Mega and Primal forms from temporary evolution overrides', () => {
+    const gm = [{ templateId: 'V0003_POKEMON_VENUSAUR', data: { pokemonSettings: { stats: { baseAttack: 198, baseDefense: 189, baseStamina: 190 }, familyId: 'FAMILY_BULBASAUR',
+      tempEvoOverrides: [{ tempEvoId: 'TEMP_EVOLUTION_MEGA', stats: { baseAttack: 241, baseDefense: 246, baseStamina: 190 } }, { tempEvoId: 'TEMP_EVOLUTION_GIGANTAMAX' }] } } }];
+    expect(fromPokeminersJson(gm)).toEqual([
+      { id: 'venusaur', name: 'Venusaur', dex: 3, base: { atk: 198, def: 189, hp: 190 }, family: 'FAMILY_BULBASAUR' },
+      { id: 'venusaur_mega', name: 'Venusaur (Mega)', dex: 3, base: { atk: 241, def: 246, hp: 190 }, family: 'FAMILY_BULBASAUR', mega: 'venusaur' },
+    ]);
   });
 });
 

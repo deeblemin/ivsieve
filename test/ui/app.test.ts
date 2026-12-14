@@ -130,6 +130,27 @@ describe('protections', () => {
   });
 });
 
+describe('megas and paste preference', () => {
+  it('explains a Mega target and keeps working on the stored form', async () => {
+    const sp = $<HTMLInputElement>('[data-t="0"][data-k="speciesName"]');
+    type(sp, 'Medicham (Mega)');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toMatch(/Ranked by Medicham \(Mega\) stats\. The strings sort regular Medicham/);
+    expect(pieces()[0].startsWith('307,308&')).toBe(true);
+    type(sp, 'Azumarill');
+    await settle();
+    expect($('[data-fam="0"]').textContent).not.toMatch(/Mega/);
+  });
+  it('remembers the paste preference', async () => {
+    type($('#o-prefer'), 'left');
+    await settle();
+    expect(decodeState(new URLSearchParams(location.search).get('s')!).prefer).toBe('left');
+    type($('#o-prefer'), 'pastes');
+    await settle();
+    expect(decodeState(new URLSearchParams(location.search).get('s')!).prefer).toBe('pastes');
+  });
+});
+
 describe('keeper count breakdown', () => {
   it('explains where the keeper total comes from, including best buddy extras', async () => {
     const box = $('.why-count');

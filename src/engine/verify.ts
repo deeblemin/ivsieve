@@ -2,7 +2,7 @@ import { ALL_LEVELS } from './cpm';
 import { compile, type Mon } from './simulate';
 import { ALL_IVS, cpOf, hpOf } from './stats';
 import type { BaseStats, IV } from './types';
-import type { Entry, Piece } from './build';
+import { capOf, type Entry, type Piece } from './build';
 
 export interface DexInfo { base: BaseStats; family: number[]; native: string; variants: string[]; forms: { region: string; base: BaseStats }[] }
 
@@ -44,7 +44,9 @@ export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number)
     for (const dex of e.scope) {
       const info = dexInfo(dex);
       const { covered, protectedRegions } = regionsFor(e, info);
-      for (const region of covered) for (const base of basesIn(info, region)) for (const iv of e.keepers) for (const L of levels) {
+      const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
+      for (const region of covered) for (const base of basesIn(info, region)) for (const [ki, iv] of e.keepers.entries()) for (const L of levels) {
+        if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
         const m = plain(dex, info, iv, L, region, base);
         const hit = preds.findIndex((p) => p(m));
         if (hit >= 0) {

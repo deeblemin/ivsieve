@@ -124,7 +124,9 @@ function famText(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   const others = s && t.family ? familyOthers(s) : [];
-  return others.length ? `Also covers ${esc(others.join(' and '))}: they keep their IVs when they evolve.` : '';
+  const mega = s?.mega ? byId.get(s.mega) : undefined;
+  const megaNote = s && mega ? `Ranked by ${esc(s.name)} stats. The strings sort regular ${esc(mega.name)} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
+  return megaNote + (others.length ? `Also covers ${esc(others.join(' and '))}: they keep their IVs when they evolve.` : '');
 }
 
 function renderSession() {
@@ -158,6 +160,10 @@ function renderOpts() {
     ${choice === 'custom' ? `<label>Custom limit<input type="number" id="o-max" min="${MIN_LEN}" max="${MAX_LEN}" step="1" value="${state.maxLen}" inputmode="numeric"></label>` : ''}
   </div>
   <p class="hint">Pokémon GO on Android cuts a pasted search at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
+  <div class="grid">
+    <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
+  </div>
+  <p class="hint">Several species usually share a paste. "Fewest left to check" can split them over more pastes so each has room for sharper CP and HP filters.</p>
   <details class="guards-box" open><summary>Never transfer Pokémon that are… <span class="meta" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -224,7 +230,7 @@ function compute() {
   const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const input: OptimizeInput = {
     entries, guards, userTerms, extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
-    keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined,
+    keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined, prefer: state.prefer,
   };
   const named = targets.filter(Boolean).length > 1;
   const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${tp.species.name}: ${b.reason}` : b.reason })) : []));
@@ -309,7 +315,7 @@ function show(res: JobResult) {
   const reviewText = [dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&');
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
-  const levelsText = input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51';
+  const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
   const cmpLeft = cmp ? cmp.check.leftoverShare * 100 : 0;
   const all = [...o.result.warnings, ...warnings];
@@ -451,6 +457,7 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { state.maxLen = clampLen(+el.value); return later(); }
+  if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
     const had = state.catchDays > 0;
     state.catchDays = clampDays(+el.value);
