@@ -181,7 +181,7 @@ describe('options', () => {
     type($('#o-days'), '1');
     await settle();
     expect(pieces().every((p) => p.includes('&age0&'))).toBe(true);
-    expect($('#o-days-hint').textContent).toMatch(/age0: caught today/);
+    expect($('#o-days-hint').textContent).toMatch(/age0: caught in the last 24 hours/);
     expect($<HTMLInputElement>('#o-fresh').disabled).toBe(false);
     type($('#o-days'), '7');
     await settle();
