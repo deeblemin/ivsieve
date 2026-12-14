@@ -56,6 +56,12 @@ describe('state', () => {
     expect(g).not.toContain('!shiny');
     expect(g.slice(-3)).toEqual(['!#pvp', '!traded', '!buddy']);
   });
+  it('has no legendary or mythical toggles (a species always is or never is one)', () => {
+    const terms = GUARD_LABELS.map(([t]) => t);
+    expect(terms).not.toContain('!legendary');
+    expect(terms).not.toContain('!mythical');
+    expect(migrate({ guardsOff: ['!legendary', '!mythical', '!shiny'] }).guardsOff).toEqual(['!shiny']);
+  });
   it('labels every default guard', () => {
     expect(GUARD_LABELS.map(([t]) => t).sort()).toEqual([...DEFAULT_GUARDS].sort());
   });
