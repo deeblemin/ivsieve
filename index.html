@@ -8,7 +8,9 @@
 <meta name="claude:search" content="A web tool that builds Pokémon GO search strings for sorting PvP IVs. Pick a species, league and stat rules, and copy strings that select only Pokémon that cannot be keepers, for safe bulk transfers. Black and white layout with a yellow accent, copy buttons and a paste test.">
 <link rel="canonical" href="https://ivsieve.com/">
 <meta name="robots" content="index,follow,max-image-preview:large">
-<meta name="theme-color" content="#ffe600">
+<meta name="theme-color" content="#ececE8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem('ivsieve-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
@@ -67,20 +69,20 @@
   <h1>PvP IV search strings for Pokémon GO</h1>
   <p class="lede"><strong>Transfer the trash, never the keepers.</strong> Pick a species, the leagues you play and the IVs you want. You get search strings that match only Pokémon whose IVs can never be keepers, so you can select all and transfer in seconds.</p>
 </div></header>
-<main class="wrap layout" id="app">
+<main id="app">
+<div class="wrap layout">
   <div class="settings">
     <h2 class="sr">Your species and rules</h2>
     <section id="targets" aria-label="Species and league rules"></section>
     <button type="button" id="add" class="ghost wide">+ Add another species</button>
   </div>
-  <section class="result" id="result" aria-live="polite" tabindex="-1">
-    <h2>Your search strings</h2>
+  <section class="result" id="result" tabindex="-1" aria-labelledby="result-h">
+    <h2 id="result-h">Your search strings</h2>
     <noscript><p class="warn">IV Sieve needs JavaScript to build and check your strings.</p></noscript>
   </section>
   <section class="opts" id="opts" aria-label="Options"></section>
-</main>
-<div class="bar" id="bar" hidden><span id="bar-text"></span><button type="button" id="bar-go" class="copy">Show strings</button></div>
-<article class="wrap content">
+</div>
+<div class="wrap content">
   <section class="how" id="how">
     <h2>How to use it in the game</h2>
     <ol>
@@ -101,8 +103,12 @@
     <details><summary>Does it work if my game is not in English?</summary><p>The strings use Pokédex numbers for species, but search keywords such as attack, shiny and lucky are in English. If your game is in another language and a string finds nothing, switch the game to English while you sort.</p></details>
     <details><summary>Where does the data come from?</summary><p>Base stats and CP multipliers come from the open source <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> project (MIT License) and are refreshed automatically every week.</p></details>
   </section>
-</article>
+</div>
+</main>
+<aside class="bar" id="bar" aria-label="Summary" hidden><span id="bar-text"></span><button type="button" id="bar-go" class="copy">Show strings</button></aside>
+<div id="announce" class="sr" role="status" aria-live="polite"></div>
 <footer><div class="wrap">
+  <label class="theme">Color theme <select id="theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). IV Sieve's code is MIT licensed.</p>
 </div></footer>
 <script type="module" src="/src/main.ts"></script>

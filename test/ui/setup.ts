@@ -6,6 +6,8 @@ export async function boot(search = '') {
   const html = readFileSync(process.cwd() + '/index.html', 'utf8');
   const body = /<body>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[^>]*src=[^>]*><\/script>/, '');
   document.body.innerHTML = body;
+  document.documentElement.lang = /<html lang="([^"]+)"/.exec(html)![1];
+  document.title = /<title>([^<]+)<\/title>/.exec(html)![1];
   history.replaceState(null, '', '/' + search);
   const clip: string[] = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(async (t: string) => { clip.push(t); }) } });
