@@ -136,3 +136,4 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .suggest li[aria-selected=true]{background:var(--acc);color:#111}
 .suggest li[aria-selected=true] small{color:#111}
 @media (forced-colors:active){.suggest{border:1px solid CanvasText}.suggest li[aria-selected=true]{outline:2px solid Highlight}}
+.cmp p{margin:0 0 6px}
