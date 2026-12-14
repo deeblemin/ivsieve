@@ -302,7 +302,7 @@ function show(res: JobResult) {
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-    ${cmp && left - cmpLeft >= 0.5 ? `<div class="hint cmp"><p>With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Before switching, check that your device takes that much: copy this test, paste it into the search box, and switch only if all your Pokémon show up.</p><button type="button" class="copy" data-canary="20000">Copy 20,000-character test</button></div>` : ''}
+    ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}
     ${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
