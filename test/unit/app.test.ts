@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
-import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, keeperBreakdown, specOf } from '../../src/app/plan';
+import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, keeperBreakdown, levelCapFor, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { run } from '../../src/app/worker';
 import { compile, DEFAULT_GUARDS, type Entry } from '../../src/engine';
@@ -111,6 +111,37 @@ describe('plan', () => {
     const extras = [...tp.why].filter(([, tags]) => tags[0] === bb.reason).map(([k]) => k);
     expect(extras).toHaveLength(bb.count);
     for (const k of extras) expect(regular.has(k)).toBe(false);
+  });
+  it('offers Megas as targets, ranked by Mega stats but sorting the stored form at any CP', () => {
+    expect(searchSpecies('mega medi').map((s) => s.name)[0]).toBe('Medicham (Mega)');
+    const mega = findSpecies('Medicham (Mega)')!;
+    expect(mega.mega).toBe('medicham');
+    const st = { ...example(), keepHundo: false, keepFunctional: false, keepNundo: false, targets: [{ species: mega.id, family: true, rules: [rule('great')] }] };
+    const { entries, targets } = plan(st);
+    expect(entries[0].scope).toEqual([307, 308]);
+    expect(entries[0].levelCaps).toBeUndefined(); // the game scales a Mega down, so no level is past the cap
+    const regular = ruleKeepers(byId.get('medicham')!, rule('great')).map((k) => k.join(','));
+    expect(targets[0]!.keepers.map((k) => k.join(',')).sort()).not.toEqual(regular.sort()); // different stats, different ranking
+  });
+  it('caps each keeper at the last level under its league cap, except Master League and collector keeps', () => {
+    const azu = byId.get('azumarill')!;
+    const iv = [0, 15, 15] as [number, number, number];
+    const capL = levelCapFor(azu, rule('great'), iv);
+    expect(capL).toBeGreaterThan(30);
+    expect(levelCapFor(azu, rule('master'), iv)).toBe(Infinity);
+    const { entries } = plan({ ...example(), targets: [{ species: 'azumarill', family: true, rules: [rule('great'), rule('ultra')] }] });
+    const caps = entries[0].levelCaps!;
+    expect(caps['15,15,15']).toBeUndefined(); // hundo: kept at every level
+    // each keeper is protected up to the highest cap among the leagues it is a keeper for
+    const gl = new Set(ruleKeepers(azu, rule('great')).map((k) => k.join(',')));
+    const ul = new Set(ruleKeepers(azu, rule('ultra')).map((k) => k.join(',')));
+    let checked = 0;
+    for (const [k, c] of Object.entries(caps)) {
+      const ivk = k.split(',').map(Number) as [number, number, number];
+      const want = Math.max(gl.has(k) ? levelCapFor(azu, rule('great'), ivk) : -Infinity, ul.has(k) ? levelCapFor(azu, rule('ultra'), ivk) : -Infinity);
+      if (Number.isFinite(want)) { expect(c, k).toBe(want); checked++; }
+    }
+    expect(checked).toBeGreaterThan(150);
   });
   it('finds species by id and by name', () => {
     expect(byId.get('azumarill')?.dex).toBe(184);

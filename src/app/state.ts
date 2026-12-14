@@ -14,6 +14,7 @@ export interface State {
   keepHundo: boolean; keepFunctional: boolean; keepNundo: boolean;
   guardsOff: string[];    // protection terms the user switched off
   extraGuards: string;    // extra terms to exclude, joined by "&"
+  prefer: 'pastes' | 'left'; // with several species: fewest pastes, or fewest left to check
 }
 
 export const GUARD_LABELS: [term: string, label: string][] = [
@@ -52,7 +53,7 @@ export const blankTarget = (): Target => ({ species: '', family: true, rules: [r
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
   catchDays: 0, fresh: false, maxLen: ANDROID_SAFE,
-  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '',
+  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes',
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
@@ -78,6 +79,7 @@ export function migrate(input: unknown): State {
   st.guardsOff = st.guardsOff.filter((g) => g !== '!legendary' && g !== '!mythical');
   if (typeof st.extraGuards !== 'string') st.extraGuards = '';
   if (!st.catchDays) st.fresh = false;
+  if (st.prefer !== 'left') st.prefer = 'pastes';
   return st;
 }
 

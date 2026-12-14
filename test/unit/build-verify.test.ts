@@ -61,9 +61,61 @@ describe('buildTransfer', () => {
     const e1: Entry = { label: 'Azumarill', scope: [184], keepers: azuEntry().keepers };
     const r = buildTransfer([e1, e2], base);
     expect(r.pieces).toHaveLength(1);
-    expect(r.pieces[0].note).toMatch(/All 2 species/);
+    expect(r.pieces[0].note).toBe('Azumarill, Medicham in one string');
     expect(r.pieces[0].text.startsWith('184,308&')).toBe(true);
     expect(verify([e1, e2], r.pieces, dexInfo).ok).toBe(true);
+  });
+});
+
+describe('packing several species', () => {
+  const stun = get('stunfisk_galarian');
+  const stunEntry = (): Entry => ({ label: 'Stunfisk (Galarian)', scope: [618], formTerms: formTerms(stun, [618]), keepers: topKeepers(stun.base, 1500, 50, true, 100, 'product') });
+  const med = get('medicham');
+  const medEntry = (): Entry => ({ label: 'Medicham', scope: familyDex(med), formTerms: formTerms(med, familyDex(med)), keepers: topKeepers(med.base, 1500, 50, true, 100, 'product') });
+  it('shares a paste with a regional form, keeping the other forms of its number out', () => {
+    const es = [azuEntry(), stunEntry(), medEntry()];
+    const r = buildTransfer(es, { ...base, useStars: true, formBases });
+    expect(r.pieces).toHaveLength(1);
+    expect(r.pieces[0].text).toContain('&!618,galar&');
+    const v = verify(es, r.pieces, dexInfo);
+    expect(v.ok, v.failures.join('\n')).toBe(true);
+    // a Unova Stunfisk is never selected, whatever its IVs
+    const sel = compile(r.pieces[0].text);
+    const info = dexInfo(618);
+    for (const iv of [[0, 0, 1], [7, 7, 7], [15, 0, 3]] as const) {
+      expect(sel({ dex: 618, family: info.family, iv: [...iv], cp: 500, hp: 80, flags: new Set(), tags: new Set(), ageDays: 0, region: 'unova' })).toBe(false);
+    }
+  });
+  it('packs into as few pastes as fit, or one per species with pack 0', () => {
+    const es = [azuEntry(), stunEntry(), medEntry()];
+    const tight = buildTransfer(es, { ...base, useStars: true, formBases, maxLen: 1800 });
+    const each = buildTransfer(es, { ...base, useStars: true, formBases, pack: 0 });
+    expect(each.pieces).toHaveLength(3);
+    expect(tight.pieces.length).toBeLessThan(3 * 2);
+    for (const r of [tight, each]) {
+      for (const p of r.pieces) expect(p.text.length).toBeLessThanOrEqual(r === tight ? 1800 : 4999);
+      expect(verify(es, r.pieces, dexInfo).ok).toBe(true);
+    }
+    expect(verify(es, each.pieces, dexInfo).leftoverShare).toBeLessThan(verify(es, buildTransfer(es, { ...base, useStars: true, formBases }).pieces, dexInfo).leftoverShare);
+  });
+});
+
+describe('level caps', () => {
+  it('stops protecting a keeper past its cap level, and only there', () => {
+    const e: Entry = { ...azuEntry(), levelCaps: Object.fromEntries(azuEntry().keepers.map((k) => [k.join(','), 30])) };
+    const r = buildTransfer([e], { ...base, useStars: true, formBases });
+    expect(verify([e], r.pieces, dexInfo).ok).toBe(true);
+    const uncapped = buildTransfer([azuEntry()], { ...base, useStars: true, formBases });
+    expect(verify([e], r.pieces, dexInfo).leftoverShare).toBeLessThanOrEqual(verify([azuEntry()], uncapped.pieces, dexInfo).leftoverShare);
+    // the capped strings may select a keeper above level 30, which the uncapped check catches
+    expect(verify([azuEntry()], r.pieces, dexInfo).ok).toBe(false);
+  });
+  it('merges caps by taking the higher one', () => {
+    const a: Entry = { label: 'A', scope: [184], keepers: [[1, 1, 1], [2, 2, 2]], levelCaps: { '1,1,1': 20, '2,2,2': 25 } };
+    const b: Entry = { label: 'B', scope: [184], keepers: [[1, 1, 1], [3, 3, 3]], levelCaps: { '1,1,1': 30 } };
+    const m = mergeOverlapping([a, b])[0];
+    expect(m.levelCaps).toEqual({ '1,1,1': 30, '2,2,2': 25 });
+    expect(m.keepers).toHaveLength(3); // 3/3/3 has no cap, so it is protected at every level
   });
 });
 

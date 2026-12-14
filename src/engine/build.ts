@@ -10,7 +10,15 @@ export interface Entry {
   scope: number[];        // Pokedex numbers the string applies to (target, or whole family)
   formTerms?: string[];   // AND-ed terms that pin the form, e.g. ["galar"] or ["!galar", "!alola"]
   keepers: IV[];
+  /**
+   * Highest level each keeper ("a,d,s") needs protecting at. A Pokemon past its league's CP cap
+   * can't be used there, so it stops being a keeper. Keepers not listed are protected at every level.
+   */
+  levelCaps?: Record<string, number>;
 }
+
+/** Highest level this keeper must be protected at (Infinity when it has no cap). */
+export const capOf = (caps: Record<string, number> | undefined, iv: IV): number => caps?.[iv.join(',')] ?? Infinity;
 
 export interface BuildOptions {
   useStars: boolean;
@@ -23,6 +31,11 @@ export interface BuildOptions {
   keeperLevels?: readonly number[];
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
   perDex?: boolean;
+  /**
+   * How full to pack several species into one paste before refining, as a share of maxLen.
+   * 1 packs as many as fit (fewest pastes); lower values leave room for CP and HP terms; 0 gives each species its own paste.
+   */
+  pack?: number;
 }
 
 export interface Piece { text: string; note: string }
@@ -44,6 +57,7 @@ interface Group extends BoxGroup {
   dexes: number[];        // dex numbers whose CPs this group must respect
   formTerms: string[];
   keepers: IV[];
+  levelCaps?: Record<string, number>;
   extra: string[];        // CP terms added by refinement
 }
 
@@ -75,7 +89,10 @@ function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
     const items: { cp: number; hp: number }[] = [];
     for (const dex of g.dexes) {
       const bases = o.formBases!(dex, g.formTerms);
-      for (const b of bases) for (const iv of ks) for (const L of levels) { Kcp.add(cpOf(b, iv, L)); Khp.add(hpOf(b, iv, L)); }
+      for (const iv of ks) {
+        const cap = capOf(g.levelCaps, iv);
+        for (const b of bases) for (const L of levels) if (L <= cap) { Kcp.add(cpOf(b, iv, L)); Khp.add(hpOf(b, iv, L)); }
+      }
       const b0 = bases[0];
       if (!b0) continue;
       for (const iv of ALL_IVS) {
@@ -138,8 +155,8 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
     if (bg === null) return; // every IV in this region could be a keeper: nothing to transfer here
     const split = o.perDex && o.formBases && e.scope.length > 1;
     const groups: Group[] = split
-      ? e.scope.flatMap((dex) => bg.map((g) => ({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, extra: [] })))
-      : bg.map((g) => ({ ...g, prefix: [], dexes: e.scope, formTerms: e.formTerms ?? [], keepers: e.keepers, extra: [] }));
+      ? e.scope.flatMap((dex) => bg.map((g) => ({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] })))
+      : bg.map((g) => ({ ...g, prefix: [], dexes: e.scope, formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] }));
     const assemble = () => [scope, ...restrictionTerms(r), ...groups.map(groupText), ...tail].join('&');
     let text = assemble();
     if (text.length <= o.maxLen) {
@@ -171,22 +188,46 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
 export function mergeOverlapping(entries: Entry[]): Entry[] {
   const groups: Entry[] = [];
   for (const e of entries) {
-    let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers] };
+    let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers], levelCaps: e.levelCaps };
     for (let i = groups.length - 1; i >= 0; i--) {
       if (groups[i].scope.some((d) => cur.scope.includes(d))) {
         const g = groups.splice(i, 1)[0];
         const seen = new Set(g.keepers.map((k) => k.join(',')));
+        const keepers = [...g.keepers, ...cur.keepers.filter((k) => !seen.has(k.join(',')))];
+        // a keeper of either entry is protected up to the higher of its two caps
+        const capIn = (x: Entry, k: IV) => (x.keepers.some((y) => y.join(',') === k.join(',')) ? capOf(x.levelCaps, k) : -Infinity);
+        const levelCaps: Record<string, number> = {};
+        for (const k of keepers) { const c = Math.max(capIn(g, k), capIn(cur, k)); if (Number.isFinite(c)) levelCaps[k.join(',')] = c; }
         cur = {
           label: `${g.label} + ${cur.label}`,
           scope: [...new Set([...g.scope, ...cur.scope])],
           formTerms: (g.formTerms ?? []).filter((t) => (cur.formTerms ?? []).includes(t)),
-          keepers: [...g.keepers, ...cur.keepers.filter((k) => !seen.has(k.join(',')))],
+          keepers,
+          levelCaps: Object.keys(levelCaps).length ? levelCaps : undefined,
         };
       }
     }
     groups.push(cur);
   }
   return groups;
+}
+
+/** Groups and fixed terms for several entries sharing one paste, or null if one has nothing to transfer. */
+function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
+  const groups: Group[] = [];
+  const fixed: string[] = [];
+  for (const { e, box } of es) {
+    const bg = boxGroups(box, fullRestriction(o));
+    if (bg === null) return null;
+    for (const dex of e.scope) {
+      // "not this dex, or the right form": keeps other forms of a shared Pokedex number out
+      for (const t of e.formTerms ?? []) fixed.push(`!${dex},${t}`);
+      for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] });
+    }
+  }
+  const scope = [...new Set(es.flatMap(({ e }) => e.scope))].join(',');
+  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...o.extraTerms, ...o.guards].join('&');
+  return { groups, assemble };
 }
 
 export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
@@ -199,23 +240,29 @@ export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
       warnings.push(`${e.label}: every appraisal combination could hide a keeper, so nothing can be transferred safely.`);
   });
   const state = { refined: false };
+  const items = entries.map((e, i) => ({ e, box: boxes[i], i }));
+  const transferable = items.filter((x) => boxGroups(x.box, fullRestriction(o)) !== null);
 
-  if (entries.length > 1 && entries.every((e) => !e.formTerms?.length)) {
-    const scope = [...new Set(entries.flatMap((e) => e.scope))].join(',');
-    const groups: Group[] = [];
-    let ok = true;
-    entries.forEach((e, i) => {
-      const bg = boxGroups(boxes[i], fullRestriction(o));
-      if (bg === null) { ok = false; return; }
-      for (const dex of e.scope) for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: [], keepers: e.keepers, extra: [] });
-    });
-    const assemble = () => [scope, ...groups.map(groupText), ...o.extraTerms, ...o.guards].join('&');
-    let text = assemble();
-    if (ok && text.length <= o.maxLen) {
-      if (refine(groups, o.maxLen - text.length, o)) { state.refined = true; text = assemble(); }
-      return { pieces: [{ text, note: `All ${entries.length} species in one string` }], warnings, refined: state.refined };
-    }
+  // Pack species into shared pastes: first fit, largest first, up to pack x maxLen before CP and HP terms.
+  const cap = Math.floor((o.pack ?? 1) * o.maxLen);
+  const sizeAlone = new Map(transferable.map((x) => [x, combined([x], o)!.assemble().length]));
+  const bins: (typeof transferable)[] = [];
+  const alone: typeof transferable = [];
+  for (const x of [...transferable].sort((a, b) => sizeAlone.get(b)! - sizeAlone.get(a)!)) {
+    if (sizeAlone.get(x)! > Math.max(cap, 0) || cap <= 0) { alone.push(x); continue; }
+    const bin = bins.find((b) => combined([...b, x], o)!.assemble().length <= cap);
+    if (bin) bin.push(x); else bins.push([x]);
   }
-  const pieces = entries.flatMap((e, i) => buildEntry(e, boxes[i], o, warnings, state));
-  return { pieces, warnings, refined: state.refined };
+  const out: { order: number; pieces: Piece[] }[] = [];
+  for (const bin of bins) {
+    if (bin.length === 1) { alone.push(bin[0]); continue; }
+    bin.sort((a, b) => a.i - b.i);
+    const c = combined(bin, o)!;
+    let text = c.assemble();
+    if (refine(c.groups, o.maxLen - text.length, o)) { state.refined = true; text = c.assemble(); }
+    out.push({ order: bin[0].i, pieces: [{ text, note: `${bin.map((x) => x.e.label).join(', ')} in one string` }] });
+  }
+  for (const x of alone) out.push({ order: x.i, pieces: buildEntry(x.e, x.box, o, warnings, state) });
+  out.sort((a, b) => a.order - b.order);
+  return { pieces: out.flatMap((x) => x.pieces), warnings, refined: state.refined };
 }

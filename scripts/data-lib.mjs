@@ -1,30 +1,41 @@
 // Pure helpers for scripts/build-data.mjs, kept separate so they can be unit tested.
 
-/** pvpoke game master -> species rows. Skips unreleased, mega, primal and shadow entries. */
+const MEGA_ID = /_(mega|mega_x|mega_y|primal)$/;
+
+/**
+ * pvpoke game master -> species rows. Skips unreleased and shadow entries. Mega and Primal
+ * forms are kept with `mega` set to the id of the form they evolve from: they are only ever
+ * targets to rank against, since the game stores them as that form.
+ */
 export function fromPvpokeJson(gm) {
   return gm.pokemon
-    .filter((p) => p.released !== false && p.baseStats && !p.speciesId.endsWith('_mega') && !/_mega_[xy]$/.test(p.speciesId) && !p.speciesId.endsWith('_primal'))
-    .filter((p) => !p.speciesId.endsWith('_shadow'))
+    .filter((p) => p.released !== false && p.baseStats && !p.speciesId.endsWith('_shadow'))
     .map((p) => ({
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
+      ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
     }));
 }
 
-/** PokeMiners game master -> species rows (fallback source). */
+/** PokeMiners game master -> species rows (fallback source), with Mega and Primal forms from tempEvoOverrides. */
 export function fromPokeminersJson(gm) {
   const out = [];
+  const title = (id) => id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   for (const t of gm) {
     const s = t.data?.pokemonSettings;
     const m = /^V(\d{4})_POKEMON_(.+)$/.exec(t.templateId ?? '');
     if (!s || !m || !s.stats?.baseAttack || /_(NORMAL|MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.test(m[2])) continue;
     const id = m[2].toLowerCase();
-    out.push({
-      id, name: id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), dex: +m[1],
-      base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina },
-      family: s.familyId ?? null,
-    });
+    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null };
+    out.push(row);
+    for (const o of s.tempEvoOverrides ?? []) {
+      const kind = /^TEMP_EVOLUTION_(MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.exec(o.tempEvoId ?? '')?.[1];
+      if (!kind || !o.stats?.baseAttack) continue;
+      const suffix = kind.toLowerCase();
+      const label = { mega: 'Mega', mega_x: 'Mega X', mega_y: 'Mega Y', primal: 'Primal' }[suffix];
+      out.push({ id: `${id}_${suffix}`, name: `${row.name} (${label})`, dex: row.dex, base: { atk: o.stats.baseAttack, def: o.stats.baseDefense, hp: o.stats.baseStamina }, family: row.family, mega: id });
+    }
   }
   return out;
 }
