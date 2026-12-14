@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
-import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, specOf } from '../../src/app/plan';
+import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, keeperBreakdown, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { run } from '../../src/app/worker';
 import { compile, DEFAULT_GUARDS, type Entry } from '../../src/engine';
@@ -97,6 +97,20 @@ describe('plan', () => {
     ];
     for (const [typed, want] of cases) expect(findSpecies(typed)?.name, typed).toBe(want);
     expect(nameKey('Stunfisk (Galarian)')).toBe(nameKey('galarian stunfisk'));
+  });
+  it('breaks the keeper total into reasons, counting each IV once (Galarian Corsola, best buddy)', () => {
+    const st = { ...example(), targets: [{ species: findSpecies('galarian corsola')!.id, family: true, rules: [{ ...rule('great'), bestBuddy: true }] }] };
+    const tp = plan(st).targets[0]!;
+    const parts = keeperBreakdown(tp);
+    expect(parts.reduce((a, p) => a + p.count, 0)).toBe(tp.keepers.length);
+    expect(parts[0]).toEqual({ reason: 'Great top 100', count: 100 });
+    const bb = parts.find((p) => p.reason.includes('best buddy (level 51)'))!;
+    expect(bb.count).toBeGreaterThan(0);
+    // The extras really are outside the regular top 100 and inside the level-51 one.
+    const regular = new Set(ruleKeepers(tp.species, { ...rule('great'), bestBuddy: false }).map((iv) => iv.join('/')));
+    const extras = [...tp.why].filter(([, tags]) => tags[0] === bb.reason).map(([k]) => k);
+    expect(extras).toHaveLength(bb.count);
+    for (const k of extras) expect(regular.has(k)).toBe(false);
   });
   it('finds species by id and by name', () => {
     expect(byId.get('azumarill')?.dex).toBe(184);

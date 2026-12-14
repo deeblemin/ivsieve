@@ -146,15 +146,20 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const why = new Map<string, string[]>();
     const add = (ivs: IV[], tag: string) => ivs.forEach((iv) => { const k = iv.join('/'); why.set(k, [...(why.get(k) ?? []), tag]); });
     const others = inseparableForms(s);
+    // Reasons are added most important first; the first reason of each IV is the one the breakdown counts.
+    const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
+    const all = t.rules.map((r) => ruleKeepers(s, r));
     t.rules.forEach((r, ri) => {
       const name = spreadName(t.rules, ri);
-      const ks = ruleKeepers(s, r);
-      // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
-      for (const o of others) add(ruleKeepers(o, r), `${name} (${o.name})`);
-      add(ks, `${name}${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`);
+      const ks = all[ri];
+      add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}`);
       if (!ks.length) warnings.push(`${s.name}, ${name} League: no IV combination meets these requirements.`);
       if (ks.length === 4096) warnings.push(`${s.name}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
+    // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
+    t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)} as a best buddy (level ${r.maxLevel + 1})`); });
+    // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
+    t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${o.name})`); });
     if (state.keepHundo) add([HUNDO], 'Hundo');
     if (state.keepFunctional) {
       const fh = [s, ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);
@@ -168,6 +173,13 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     return { species: s, keepers: ks, why };
   });
   return { entries, targets, warnings };
+}
+
+/** How many keepers each reason adds, counting every IV once under its first (most important) reason. */
+export function keeperBreakdown(tp: TargetPlan): { reason: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const tags of tp.why.values()) counts.set(tags[0], (counts.get(tags[0]) ?? 0) + 1);
+  return [...counts].map(([reason, count]) => ({ reason, count }));
 }
 
 export const guardTerms = GUARD_LABELS.map(([t]) => t);
