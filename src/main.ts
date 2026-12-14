@@ -8,7 +8,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { byId, findSpecies, ivReport, plan, rangeHint, searchSpecies } from './app/plan';
+import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 
@@ -175,7 +175,7 @@ const markEngine = () => { document.documentElement.dataset.engine = worker ? 'w
 let jobId = 0;
 let pending: Job | null = null;
 let busy = false;
-let lastInput: { input: OptimizeInput; total: number; warnings: string[] } | null = null;
+let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakdown: { reason: string; count: number }[] } | null = null;
 
 function dispatch(job: Job) {
   if (!worker) { setTimeout(() => { markEngine(); show(run(job)); }, 0); return; }
@@ -226,11 +226,30 @@ function compute() {
     entries, guards, userTerms, extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
     keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined,
   };
-  lastInput = { input, total: entries.reduce((a, e) => a + e.keepers.length, 0), warnings };
+  const named = targets.filter(Boolean).length > 1;
+  const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${tp.species.name}: ${b.reason}` : b.reason })) : []));
+  lastInput = { input, total: entries.reduce((a, e) => a + e.keepers.length, 0), warnings, breakdown };
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
   dispatch({ id: ++jobId, input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
+}
+
+/** Where the keeper count comes from, so a total bigger than "top 100" doesn't look like a mistake. */
+function breakdownHtml(total: number, parts: { reason: string; count: number }[]): string {
+  if (!parts.length) return '';
+  const bb = parts.some((p) => p.reason.includes('best buddy'));
+  const ties = parts.some((p) => { const m = /top (\d+)/.exec(p.reason); return m && !p.reason.includes('best buddy') && !p.reason.includes('(') && p.count > +m[1]; });
+  const forms = parts.some((p) => /\)$/.test(p.reason) && !p.reason.includes('best buddy'));
+  const notes = [
+    bb ? 'A best buddy is one level higher, which changes which IVs fit under the cap and rank best. So its top list includes IVs that aren\'t in the regular top list, and those are kept too.' : '',
+    ties ? 'IVs tied with the last place in a top list are all kept, so a list can be slightly longer than its number.' : '',
+    forms ? 'Forms the search can\'t tell apart add their own keepers.' : '',
+    'Each IV is counted once, under the first reason it is kept.',
+  ].filter(Boolean);
+  return `<details class="why-count"><summary>What makes up the ${n(total)} keeper IVs?</summary>
+    <ul class="tight">${parts.map((p) => `<li><b>${n(p.count)}</b> ${p !== parts[0] ? 'more ' : ''}for ${esc(p.reason)}</li>`).join('')}</ul>
+    <p class="meta">${notes.map(esc).join(' ')}</p></details>`;
 }
 
 function keeperTable(i: number): string {
@@ -274,7 +293,7 @@ function show(res: JobResult) {
   if (res.id !== jobId || !lastInput) return; // a newer request is on its way
   const out = $('#result');
   out.classList.remove('busy');
-  const { input, total, warnings } = lastInput;
+  const { input, total, warnings, breakdown } = lastInput;
   const o = res.outcome;
   if (!o || !o.check.ok) {
     shownPieces = [];
@@ -301,6 +320,7 @@ function show(res: JobResult) {
       <div><b>${left.toFixed(1)}%</b><span class="meta">of other catches left to check</span></div>
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
+    ${breakdownHtml(total, breakdown)}
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}
     ${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}

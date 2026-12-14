@@ -130,6 +130,30 @@ describe('protections', () => {
   });
 });
 
+describe('keeper count breakdown', () => {
+  it('explains where the keeper total comes from, including best buddy extras', async () => {
+    const box = $('.why-count');
+    expect(box.querySelector('summary')!.textContent).toMatch(/What makes up the [\d,]+ keeper IVs/);
+    const total = +$('.facts div:nth-child(3) b').textContent!.replace(/,/g, '');
+    const sum = () => [...$$('.why-count li b')].reduce((a, b) => a + +b.textContent!.replace(/,/g, ''), 0);
+    expect(sum()).toBe(total);
+    const sp = $<HTMLInputElement>('[data-t="0"][data-k="speciesName"]');
+    type(sp, 'Corsola (Galarian)');
+    await settle();
+    expect($('.why-count').textContent).toMatch(/138 keeper IVs/);
+    expect($('.why-count').textContent).toMatch(/100 for Great top 100/);
+    expect($('.why-count').textContent).toMatch(/35 more for Great top 100 as a best buddy \(level 51\)/);
+    expect($('.why-count').textContent).toMatch(/A best buddy is one level higher/);
+    expect(sum()).toBe(+$('.facts div:nth-child(3) b').textContent!.replace(/,/g, ''));
+    tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), false);
+    await settle();
+    expect($('.why-count').textContent).not.toMatch(/best buddy/);
+    tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), true);
+    type(sp, 'Azumarill');
+    await settle();
+  });
+});
+
 describe('options', () => {
   it('offers longer limits and runs the paste test at that length', async () => {
     type($('#o-len'), '20000');
