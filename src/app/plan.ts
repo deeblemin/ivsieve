@@ -26,6 +26,59 @@ export function findSpecies(typed: string): SpeciesRow | undefined {
   return byName.get(t.toLowerCase()) ?? byKey.get(nameKey(t));
 }
 
+/** Lower-case, accent-free words, for matching what people type against species names. */
+const plain = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/♀/g, ' female ').replace(/♂/g, ' male ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const SEARCH = SPECIES.map((s) => { const n = plain(s.name); return { s, n, words: n.split(' '), key: nameKey(s.name) }; });
+
+/** Edit distance with swaps counted as one edit, stopping early once it passes max. */
+function typoDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let rowMin = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 1);
+      d[i][j] = v; rowMin = Math.min(rowMin, v);
+    }
+    if (rowMin > max) return max + 1;
+  }
+  return d[a.length][b.length];
+}
+const isSubsequence = (q: string, n: string) => { let i = 0; for (const ch of n) if (ch === q[i]) i++; return i === q.length; };
+
+/**
+ * Autocomplete suggestions for the species box, best first. Matches the start of the name or any
+ * word in it, then anywhere in it, then small typos ("azumaril", "medichamp"), then letters in order.
+ */
+export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
+  const q = plain(typed);
+  if (!q) return [];
+  const qWords = q.split(' ');
+  const qKey = nameKey(typed);
+  const dex = /^\d+$/.test(q) ? +q : 0;
+  const maxTypos = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
+  const scored: { s: SpeciesRow; score: number }[] = [];
+  for (const e of SEARCH) {
+    let score: number;
+    if (dex) score = e.s.dex === dex ? 0 : Infinity;
+    else if (e.n === q || e.key === qKey) score = 0;
+    else if (e.n.startsWith(q)) score = 1;
+    else if (qWords.every((w) => e.words.some((x) => x.startsWith(w)))) score = 2;
+    else if (e.n.includes(q)) score = 3;
+    else {
+      const t = maxTypos ? Math.min(typoDistance(q, e.n.slice(0, q.length), maxTypos), typoDistance(q, e.n, maxTypos)) : maxTypos + 1;
+      score = t <= maxTypos ? 4 + t : q.length >= 3 && isSubsequence(q, e.n) && e.n[0] === q[0] ? 8 : Infinity;
+    }
+    if (score < Infinity) scored.push({ s: e.s, score });
+  }
+  scored.sort((a, b) => a.score - b.score || a.s.name.length - b.s.name.length || a.s.dex - b.s.dex || a.s.name.localeCompare(b.s.name));
+  return scored.slice(0, limit).map((x) => x.s);
+}
+
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 const bound = (min: string, max: string): Bound | undefined => {
   const b: Bound = { min: num(min), max: num(max) };

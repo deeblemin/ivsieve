@@ -53,9 +53,8 @@ describe('input responsiveness (INP)', () => {
     for (const g of ['!shiny', '!lucky', '!shadow']) tick($(`[data-guard="${g}"]`), true);
     await settle();
   });
-  it('builds the species list once, outside the re-rendered form', () => {
-    expect(document.querySelectorAll('datalist#species-list')).toHaveLength(1);
-    expect($('#targets datalist')).toBeNull();
-    expect(document.querySelectorAll('#species-list option').length).toBeGreaterThan(900);
+  it('keeps the species list small: suggestions only, no 1,000-option list in the page', () => {
+    expect(document.querySelector('datalist')).toBeNull();
+    expect(document.querySelectorAll('[role=option]').length).toBeLessThanOrEqual(8);
   });
 });

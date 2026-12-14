@@ -203,13 +203,52 @@ describe('species and rules', () => {
     expect(pieces().join()).toMatch(/(^|[,&!])308([,&]|$)/);
     recheck();
   });
-  it('ignores names that are not species, and says so', async () => {
-    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medich');
+  it('ignores names that are not species, and says so when leaving the box', async () => {
+    const el = $$<HTMLInputElement>('[data-k="speciesName"]')[1];
+    el.focus();
+    type(el, 'Medizzzz');
     await settle();
     expect($$('.card h3')[1].textContent).toBe('Medicham');
-    expect($$('[data-shint]')[1].textContent).toMatch(/No species matches "Medich" yet/);
-    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'medicham');
+    expect($$('[data-shint]')[1].textContent).toMatch(/Nothing matches "Medizzzz"/);
+    expect($$('[data-shint]')[1].classList.contains('warn')).toBe(false);
+    el.blur();
+    expect($$('[data-shint]')[1].textContent).toMatch(/still using Medicham/);
+    expect($$('[data-shint]')[1].classList.contains('warn')).toBe(true);
+    type(el, 'medicham');
     expect($$('[data-shint]')[1].textContent).toBe('');
+  });
+  it('suggests species as you type, forgiving typos, and picks with the keyboard or a tap', async () => {
+    const el = $$<HTMLInputElement>('[data-k="speciesName"]')[1];
+    el.focus();
+    type(el, 'medi');
+    const ul = document.getElementById(el.getAttribute('aria-controls')!)!;
+    expect(el.getAttribute('aria-expanded')).toBe('true');
+    expect(ul.hidden).toBe(false);
+    const names = () => [...ul.querySelectorAll('[role=option] span')].map((x) => x.textContent);
+    expect(names().slice(0, 2)).toEqual(['Meditite', 'Medicham']);
+    expect(el.getAttribute('aria-activedescendant')).toBe(ul.children[0].id);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(el.getAttribute('aria-activedescendant')).toBe(ul.children[1].id);
+    expect(ul.children[1].getAttribute('aria-selected')).toBe('true');
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(el.value).toBe('Medicham');
+    expect(el.getAttribute('aria-expanded')).toBe('false');
+    expect(ul.hidden).toBe(true);
+    type(el, 'azumaril');
+    expect(names()[0]).toBe('Azumarill');
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(ul.hidden).toBe(true);
+    type(el, 'galar stun');
+    expect(names()[0]).toBe('Stunfisk (Galarian)');
+    (ul.children[0] as HTMLElement).click();
+    await settle();
+    expect(el.value).toBe('Stunfisk (Galarian)');
+    expect($$('.card h3')[1].textContent).toBe('Stunfisk (Galarian)');
+    type(el, 'Medicham');
+    el.blur();
+    await settle();
+    expect($$('.card h3')[1].textContent).toBe('Medicham');
+    expect(ul.hidden).toBe(true);
   });
   it('removes a species', async () => {
     $<HTMLButtonElement>('[data-del="1"]').click();

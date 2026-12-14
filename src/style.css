@@ -127,3 +127,12 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .toast[hidden]{display:none}
 .toast button{background:var(--acc);color:#111;border-color:#d9c400;font-weight:700}
 .row.end{justify-content:flex-end;margin-top:12px}
+.combo{position:relative;display:flex;flex-direction:column;gap:4px}
+.combo>label{display:block}
+.suggest{position:absolute;left:0;right:0;top:100%;z-index:30;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.18);max-height:min(50vh,340px);overflow:auto;overscroll-behavior:contain}
+.suggest li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--ink)}
+.suggest li small{color:var(--mute);font-size:13px}
+.suggest li:hover{background:var(--plane)}
+.suggest li[aria-selected=true]{background:var(--acc);color:#111}
+.suggest li[aria-selected=true] small{color:#111}
+@media (forced-colors:active){.suggest{border:1px solid CanvasText}.suggest li[aria-selected=true]{outline:2px solid Highlight}}
