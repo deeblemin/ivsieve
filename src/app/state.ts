@@ -8,7 +8,7 @@ export interface Rule {
 export interface Target { species: string; family: boolean; rules: Rule[] }
 export interface State {
   targets: Target[];
-  age0: boolean;          // only Pokemon caught in the last 24 hours
+  catchDays: number;      // only Pokemon caught in the last N days (0 = any time)
   fresh: boolean;         // ...and never powered up: keepers can only be at whole levels 1 to 35
   maxLen: number;         // characters per paste
   keepHundo: boolean; keepFunctional: boolean; keepNundo: boolean;
@@ -34,13 +34,17 @@ export const ANDROID_SAFE = 4999;
 export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000] as const;
 export const MIN_LEN = 60;
 export const MAX_LEN = 100000;
+export const MAX_DAYS = 3650;
+export const clampDays = (n: number) => (Number.isFinite(n) && n >= 1 ? Math.min(MAX_DAYS, Math.floor(n)) : 0);
+/** Search term for "caught in the last N days": age counts whole days since the catch, so today is age0. */
+export const ageTerm = (days: number): string | null => (days >= 1 ? (days === 1 ? 'age0' : `age0-${days - 1}`) : null);
 export const clampLen = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(MAX_LEN, Math.max(MIN_LEN, Math.floor(n))) : ANDROID_SAFE);
 
 export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great'), rule('ultra')] }],
-  age0: false, fresh: false, maxLen: ANDROID_SAFE,
+  catchDays: 0, fresh: false, maxLen: ANDROID_SAFE,
   keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '',
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
@@ -48,8 +52,11 @@ export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 /** Fill in missing fields and convert older saved shapes (one league per target, a stars toggle). */
 export function migrate(input: unknown): State {
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const st = { ...example(), ...raw } as State & { stars?: unknown };
+  const st = { ...example(), ...raw } as State & { stars?: unknown; age0?: unknown };
   delete st.stars; // stars are now chosen automatically
+  if (raw.catchDays === undefined && raw.age0 === true) st.catchDays = 1; // the old "last 24 hours" checkbox
+  delete st.age0;
+  st.catchDays = clampDays(Number(st.catchDays));
   if (!Array.isArray(st.targets)) st.targets = example().targets;
   st.targets = st.targets.filter((t) => t && typeof t === 'object').map((t) => {
     const old = t as unknown as Rule & { species?: string; family?: boolean; rules?: Rule[] };
@@ -63,7 +70,7 @@ export function migrate(input: unknown): State {
   // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
   st.guardsOff = st.guardsOff.filter((g) => g !== '!legendary' && g !== '!mythical');
   if (typeof st.extraGuards !== 'string') st.extraGuards = '';
-  if (!st.age0) st.fresh = false;
+  if (!st.catchDays) st.fresh = false;
   return st;
 }
 
