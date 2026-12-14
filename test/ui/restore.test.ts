@@ -12,5 +12,6 @@ describe('opening a shared link', () => {
     expect($('.card h3').textContent).toBe('Medicham');
     expect($<HTMLSelectElement>('#o-len').value).toBe('10000');
     expect(pieces()[0].startsWith('308&')).toBe(true);
+    expect(document.querySelector('.example-note')).toBeNull(); // not a first visit: no example note
   }, 60_000);
 });
