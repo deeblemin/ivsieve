@@ -7,6 +7,7 @@ import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
 
 let clip: string[];
+const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
@@ -222,16 +223,16 @@ describe('IV tools', () => {
     expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
     expect($('[data-klist="0"]').textContent).toMatch(/Great top 100/);
   });
-  it('checks a single IV', () => {
+  it('checks a single IV', async () => {
     const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);
-    type(box(0), '15');
+    type(box(0), '15'); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/Enter three IVs/);
-    type(box(1), '15'); type(box(2), '15');
+    type(box(1), '15'); type(box(2), '15'); await flush(); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/Keeper \(.*Hundo.*\)\. The strings never select it\./);
     expect($('[data-ivout="0"]').textContent).toMatch(/Great: rank [\d,]+ of 4,096, CP [\d,]+ at level/);
-    type(box(0), '9'); type(box(1), '3');
+    type(box(0), '9'); type(box(1), '3'); await flush(); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/Not a keeper/);
-    type(box(2), '16');
+    type(box(2), '16'); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/whole number from 0 to 15/);
   });
 });

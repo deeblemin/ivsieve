@@ -13,13 +13,18 @@ export function hpOf(b: BaseStats, iv: IV, level: number): number {
 
 /** Stats at the highest level <= maxLevel whose CP is within the cap. Null if even level 1 exceeds it. */
 export function bestStats(b: BaseStats, iv: IV, cap: number | null, maxLevel: number): BestStats | null {
-  let best: number | null = null;
-  for (const L of ALL_LEVELS) {
-    if (L > maxLevel) break;
-    if (cap === null || cpOf(b, iv, L) <= cap) best = L;
-    else break; // CP rises with level, so nothing higher fits
+  // highest level index allowed by maxLevel
+  let hi = Math.min(ALL_LEVELS.length - 1, Math.floor((maxLevel - 1) * 2 + 1e-9));
+  if (hi < 0) return null;
+  let bestIdx = hi;
+  if (cap !== null && cpOf(b, iv, ALL_LEVELS[hi]) > cap) {
+    // CP never falls as level rises, so binary search for the last level within the cap
+    if (cpOf(b, iv, ALL_LEVELS[0]) > cap) return null;
+    let lo = 0; // cp(lo) <= cap < cp(hi)
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cpOf(b, iv, ALL_LEVELS[mid]) <= cap) lo = mid; else hi = mid; }
+    bestIdx = lo;
   }
-  if (best === null) return null;
+  const best = ALL_LEVELS[bestIdx];
   const c = cpmAt(best);
   const atk = (b.atk + iv[0]) * c;
   const def = (b.def + iv[1]) * c;

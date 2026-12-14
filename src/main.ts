@@ -31,7 +31,16 @@ function save() {
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* ignore */ }
 }
 
-const datalist = `<datalist id="species-list">${SPECIES.map((s) => `<option value="${esc(s.name)}">`).join('')}</datalist>`;
+// The species list is built once; re-rendering 1,000+ options on every change would slow interactions.
+let datalistReady = false;
+function ensureDatalist() {
+  if (datalistReady) return;
+  datalistReady = true;
+  const dl = document.createElement('datalist');
+  dl.id = 'species-list';
+  dl.innerHTML = SPECIES.map((s) => `<option value="${esc(s.name)}">`).join('');
+  document.body.append(dl);
+}
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
 const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
@@ -62,7 +71,8 @@ function ruleHtml(r: Rule, ti: number, ri: number, count: number): string {
 }
 
 function renderTargets() {
-  $('#targets').innerHTML = datalist + state.targets.map((t, i) => {
+  ensureDatalist();
+  $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
     const used = new Set(t.rules.map((r) => r.league));
     const free = LEAGUES.filter((l) => !used.has(l));
@@ -252,6 +262,7 @@ function show(res: JobResult) {
   if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
 }
 let lastSummary = '';
+const ivChecks: (() => void)[] = [];
 
 function bar(info: { pieces: number; left: number } | null) {
   const b = $('#bar');
@@ -268,14 +279,29 @@ function focusKey(el: Element | null): string | null {
   return attrs ? el.tagName.toLowerCase() + attrs : null;
 }
 
+/**
+ * Run work after the browser has painted the response to the user's input (keeps INP low):
+ * a frame callback, then a task, so the click or keystroke shows before any heavy work starts.
+ * Several requests before then are merged into one run.
+ */
+const queued = new Set<() => void>();
+export function afterPaint(fn: () => void) {
+  if (queued.size === 0) {
+    const flush = () => { const fns = [...queued]; queued.clear(); fns.forEach((f) => f()); };
+    if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') requestAnimationFrame(() => setTimeout(flush, 0));
+    else setTimeout(flush, 0);
+  }
+  queued.add(fn);
+}
+const saveAndCompute = () => { save(); compute(); };
+
 function refresh(full = false) {
   if (full) {
     const key = focusKey(document.activeElement);
     renderTargets(); renderOpts();
     if (key) (document.querySelector(key) as HTMLElement | null)?.focus();
   }
-  save();
-  compute();
+  afterPaint(saveAndCompute);
 }
 
 /* ---------- events ---------- */
@@ -287,7 +313,7 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'theme') return;
-  if (el.dataset.iv) return ivCheck(+el.dataset.iv.split('-')[0]);
+  if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
     const t = state.targets[+el.dataset.t];
