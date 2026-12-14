@@ -103,15 +103,9 @@ describe('copying', () => {
     await Promise.resolve();
     expect(clip.at(-1)).toHaveLength(4999);
   });
-  it('offers a 20,000-character test right beside the longer-limit suggestion', async () => {
-    const btn = document.querySelector<HTMLButtonElement>('.cmp [data-canary]');
-    expect(btn).not.toBeNull(); // the default example gains enough from 20,000 to show the suggestion
-    if (!btn) return;
-    expect(btn.closest('.cmp')!.textContent).toMatch(/With a 20,000-character limit.*copy this test/s);
-    btn.click();
-    await Promise.resolve();
-    expect(clip.at(-1)).toHaveLength(20000);
-    expect(clip.at(-1)!.endsWith(',cp99999,hp10-')).toBe(true);
+  it('says to run the paste test at 20,000 before switching to that limit', () => {
+    expect($('#result').textContent).toMatch(/With a 20,000-character limit.*Only switch if the paste test passes on your device at 20,000 characters/s);
+    expect($$('#result [data-canary]')).toHaveLength(1);
   });
 });
 
