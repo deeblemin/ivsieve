@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats, type IV } from './engine';
 import { SPECIES } from './data';
 import {
-  ANDROID_SAFE, CAPS, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, byName, ivReport, plan, rangeHint } from './app/plan';
@@ -105,9 +105,12 @@ function renderOpts() {
   </div>
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50, or 51 with Best Buddy, because HP rounds down.</p>
   <h3>Which catches</h3>
-  ${check('id="o-age0"', state.age0, 'Only Pokémon caught in the last 24 hours')}
-  ${check('id="o-fresh"', state.fresh, 'They have not been powered up (sharper strings)', state.age0 ? '' : ' disabled')}
-  <p class="hint">Fresh catches arrive at whole levels 1 to 35, so the strings can use CP and HP more aggressively. Don't use this if you powered any of today's catches up.</p>
+  <div class="grid">
+    <label>Only Pokémon caught in the last … days<input type="number" id="o-days" min="1" max="${MAX_DAYS}" step="1" inputmode="numeric" placeholder="Any time" value="${state.catchDays || ''}"></label>
+  </div>
+  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
+  ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
+  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if you powered up any Pokémon from that period.</p>
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
@@ -180,8 +183,8 @@ function compute() {
   const guards = guardsFor(state);
   const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const input: OptimizeInput = {
-    entries, guards, userTerms, extraTerms: state.age0 ? ['age0'] : [], maxLen: clampLen(state.maxLen),
-    keeperLevels: state.age0 && state.fresh ? FRESH_LEVELS : undefined,
+    entries, guards, userTerms, extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
+    keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined,
   };
   lastInput = { input, total: entries.reduce((a, e) => a + e.keepers.length, 0), warnings };
   out.classList.add('busy');
@@ -358,7 +361,18 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { state.maxLen = clampLen(+el.value); return later(); }
-  if (el.id === 'o-age0') { state.age0 = el.checked; if (!el.checked) state.fresh = false; return refresh(true); }
+  if (el.id === 'o-days') {
+    const had = state.catchDays > 0;
+    state.catchDays = clampDays(+el.value);
+    if (!state.catchDays) state.fresh = false;
+    const hint = $('#o-days-hint');
+    hint.innerHTML = state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
+    const fresh = $<HTMLInputElement>('#o-fresh');
+    fresh.disabled = !state.catchDays; fresh.checked = state.fresh;
+    fresh.closest('label')!.classList.toggle('off', !state.catchDays);
+    if (had !== state.catchDays > 0) return refresh();
+    return later();
+  }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });

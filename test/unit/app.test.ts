@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANDROID_SAFE, EXAMPLE, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
+  ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
 import { byId, byName, ivReport, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
@@ -37,8 +37,25 @@ describe('state', () => {
     }
   });
   it('turns off fresh-catch mode without the 24-hour filter', () => {
-    expect(migrate({ age0: false, fresh: true }).fresh).toBe(false);
-    expect(migrate({ age0: true, fresh: true }).fresh).toBe(true);
+    expect(migrate({ catchDays: 0, fresh: true }).fresh).toBe(false);
+    expect(migrate({ catchDays: 3, fresh: true }).fresh).toBe(true);
+  });
+  it('converts the old 24-hour checkbox and clamps the number of days', () => {
+    expect(migrate({ age0: true }).catchDays).toBe(1);
+    expect(migrate({ age0: true })).not.toHaveProperty('age0');
+    expect(migrate({ age0: false }).catchDays).toBe(0);
+    expect(migrate({ age0: true, catchDays: 5 }).catchDays).toBe(5);
+    expect(migrate({ catchDays: -2 }).catchDays).toBe(0);
+    expect(migrate({ catchDays: 'x' }).catchDays).toBe(0);
+    expect(migrate({ catchDays: 7.9 }).catchDays).toBe(7);
+    expect(migrate({ catchDays: 1e9 }).catchDays).toBe(MAX_DAYS);
+  });
+  it('writes the age term for the last N days', () => {
+    expect(ageTerm(0)).toBeNull();
+    expect(ageTerm(1)).toBe('age0');
+    expect(ageTerm(7)).toBe('age0-6');
+    expect(compile('age0-6')(mon([0, 0, 0], { ageDays: 6 }))).toBe(true);
+    expect(compile('age0-6')(mon([0, 0, 0], { ageDays: 7 }))).toBe(false);
   });
   it('clamps the paste length', () => {
     expect(clampLen(10)).toBe(MIN_LEN);

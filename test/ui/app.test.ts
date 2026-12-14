@@ -118,18 +118,27 @@ describe('options', () => {
     await settle();
     expect($('#o-max')).toBeNull();
   });
-  it('fresh-catch mode needs the 24-hour filter and narrows the checked levels', async () => {
+  it('filters by catch age in days, with fresh-catch mode only when an age is set', async () => {
     expect($<HTMLInputElement>('#o-fresh').disabled).toBe(true);
-    tick($('#o-age0'), true);
+    type($('#o-days'), '1');
     await settle();
     expect(pieces().every((p) => p.includes('&age0&'))).toBe(true);
+    expect($('#o-days-hint').textContent).toMatch(/age0: caught today/);
+    expect($<HTMLInputElement>('#o-fresh').disabled).toBe(false);
+    type($('#o-days'), '7');
+    await settle();
+    expect(pieces().every((p) => p.includes('&age0-6&'))).toBe(true);
+    expect($('#o-days-hint').textContent).toMatch(/age0-6: caught in the last 7 days/);
+    recheck();
     tick($('#o-fresh'), true);
     await settle();
     expect($('.ok').textContent).toMatch(/whole level from 1 to 35/);
     recheck(Array.from({ length: 35 }, (_, i) => i + 1));
-    tick($('#o-age0'), false);
+    type($('#o-days'), '');
     await settle();
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
+    expect($<HTMLInputElement>('#o-fresh').disabled).toBe(true);
+    expect(pieces().join()).not.toMatch(/age\d/);
   });
   it('collector toggles change the keeper count', async () => {
     const count = () => $('[data-ksum="0"]').textContent;
