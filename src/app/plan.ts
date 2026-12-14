@@ -11,11 +11,11 @@ const bound = (min: string, max: string): Bound | undefined => {
   return b.min === undefined && b.max === undefined ? undefined : b;
 };
 export function specOf(r: Rule): KeeperSpec {
-  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, '') };
+  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, ''), cp: bound(r.cpMin, '') };
 }
 
 export function ruleKeepers(s: SpeciesRow, r: Rule): IV[] {
-  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy);
+  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy, Number(r.cpMin) || 0);
   return keepers(s.base, specOf(r));
 }
 
@@ -46,7 +46,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
       const ks = ruleKeepers(s, r);
       // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
       for (const o of others) add(ruleKeepers(o, r), `${SHORT[r.league]} (${o.name})`);
-      add(ks, `${SHORT[r.league]}${r.mode === 'top' ? ` top ${r.topN}` : ''}`);
+      add(ks, `${SHORT[r.league]}${r.mode === 'top' ? ` top ${r.topN}` : ''}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`);
       if (!ks.length) warnings.push(`${s.name}, ${SHORT[r.league]} League: no IV combination meets these requirements.`);
       if (ks.length === 4096) warnings.push(`${s.name}, ${SHORT[r.league]} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     }

@@ -7,7 +7,7 @@ const within = (v: number, b?: Bound) => !b || ((b.min === undefined || v >= b.m
 export function qualifies(base: BaseStats, iv: IV, spec: KeeperSpec, maxLevel: number): boolean {
   const s = bestStats(base, iv, spec.cap, maxLevel);
   if (!s) return false;
-  return within(s.atk, spec.atk) && within(s.def, spec.def) && within(s.hp, spec.hp) && within(s.product, spec.product);
+  return within(s.atk, spec.atk) && within(s.def, spec.def) && within(s.hp, spec.hp) && within(s.product, spec.product) && within(s.cp, spec.cp);
 }
 
 /** All IV combinations that meet the spec. With Best Buddy on, an IV qualifies at either level limit. */
@@ -19,18 +19,21 @@ export function keepers(base: BaseStats, spec: KeeperSpec): IV[] {
 
 export type RankBy = 'product' | 'bulk';
 
-/** Top N IVs by stat product (Atk x Def x HP) or bulk (Def x HP) at the best level; ties at the cut-off are all kept. */
-export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy): IV[] {
+/**
+ * Top N IVs by stat product (Atk x Def x HP) or bulk (Def x HP) at the best level; ties at the cut-off are all kept.
+ * With minCp, a ranked IV is kept only if its CP at that level reaches it (ranks are still out of every IV).
+ */
+export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0): IV[] {
   const keep = new Set<string>();
   const levels = bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel];
   for (const L of levels) {
     const scored = ALL_IVS.map((iv) => {
       const s = bestStats(base, iv, cap, L);
-      return { iv, v: s ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
+      return { iv, cp: s?.cp ?? 0, v: s ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
     }).filter((x) => x.v >= 0).sort((a, b) => b.v - a.v);
     if (!scored.length || n <= 0) continue;
     const cut = scored[Math.min(n, scored.length) - 1].v;
-    for (const x of scored) if (x.v >= cut - 1e-9) keep.add(x.iv.join(','));
+    for (const x of scored) if (x.v >= cut - 1e-9 && x.cp >= minCp) keep.add(x.iv.join(','));
   }
   return ALL_IVS.filter((iv) => keep.has(iv.join(',')));
 }
