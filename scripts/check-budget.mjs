@@ -1,0 +1,26 @@
+// Fails when the built site grows past its size budget (gzip sizes, what phones actually download).
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+
+const dist = new URL('../dist/', import.meta.url);
+const gz = (p) => gzipSync(readFileSync(new URL(p, dist))).length;
+const assets = readdirSync(new URL('assets/', dist));
+const pick = (re) => assets.filter((f) => re.test(f)).map((f) => 'assets/' + f);
+const KB = 1024;
+const budgets = [
+  ['index.html', ['index.html'], 8 * KB],
+  ['main script', pick(/^index-.*\.js$/), 60 * KB],
+  ['worker script', pick(/^worker-.*\.js$/), 50 * KB],
+  ['styles', pick(/\.css$/), 6 * KB],
+];
+let ok = true;
+for (const [name, files, max] of budgets) {
+  if (!files.length) { console.error(`missing ${name}`); ok = false; continue; }
+  const size = files.reduce((n, f) => n + gz(f), 0);
+  const line = `${name.padEnd(14)} ${(size / KB).toFixed(1).padStart(6)} KB gzip (budget ${max / KB} KB)`;
+  if (size > max) { console.error('OVER  ' + line); ok = false; } else console.log('ok    ' + line);
+}
+const fonts = pick(/\.woff2$/).reduce((n, f) => n + statSync(new URL(f, dist)).size, 0);
+console.log(`fonts          ${(fonts / KB).toFixed(1).padStart(6)} KB woff2 (budget 60 KB)`);
+if (fonts > 60 * KB) ok = false;
+process.exit(ok ? 0 : 1);
