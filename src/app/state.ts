@@ -50,7 +50,7 @@ export function spreadName(rules: Rule[], ri: number): string {
 export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
-  targets: [{ species: 'azumarill', family: true, rules: [rule('great'), rule('ultra')] }],
+  targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
   catchDays: 0, fresh: false, maxLen: ANDROID_SAFE,
   keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '',
 };
