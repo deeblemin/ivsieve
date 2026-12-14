@@ -45,6 +45,14 @@ describe('first load', () => {
     }
   });
   it('passes an independent safety check of what is on screen', () => { recheck(); });
+  it('marks the example on a first visit and explains the essentials in place', () => {
+    expect($('.example-note').textContent).toMatch(/This is an example/);
+    expect($('[data-fam="0"]').textContent).toBe('Also covers Marill and Azurill: they keep their IVs when they evolve.');
+    expect($('.steps').textContent).toMatch(/Select All, transfer/);
+    expect($('.left-explain').textContent).toMatch(/appraise by hand/);
+    expect($('#session #o-days')).not.toBeNull(); // the catch-age setting sits with the species, not in Options
+    expect($('#opts #o-days')).toBeNull();
+  });
   it('saves settings to the URL and local storage', () => {
     expect(location.search).toMatch(/^\?s=/);
     expect(JSON.parse(localStorage.getItem('ivsieve2')!).targets[0].species).toBe('azumarill');
@@ -164,6 +172,14 @@ describe('options', () => {
     expect($<HTMLInputElement>('#o-fresh').disabled).toBe(true);
     expect(pieces().join()).not.toMatch(/age\d/);
   });
+  it('flashes the bottom bar when the strings change', async () => {
+    $('#bar').classList.remove('flash');
+    tick($('#o-func'), false);
+    await settle();
+    expect($('#bar').classList.contains('flash')).toBe(true);
+    tick($('#o-func'), true);
+    await settle();
+  });
   it('collector toggles change the keeper count', async () => {
     const count = () => $('[data-ksum="0"]').textContent;
     const before = count();
@@ -187,10 +203,13 @@ describe('species and rules', () => {
     expect(pieces().join()).toMatch(/(^|[,&!])308([,&]|$)/);
     recheck();
   });
-  it('ignores names that are not species', async () => {
+  it('ignores names that are not species, and says so', async () => {
     type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medich');
     await settle();
     expect($$('.card h3')[1].textContent).toBe('Medicham');
+    expect($$('[data-shint]')[1].textContent).toMatch(/No species matches "Medich" yet/);
+    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'medicham');
+    expect($$('[data-shint]')[1].textContent).toBe('');
   });
   it('removes a species', async () => {
     $<HTMLButtonElement>('[data-del="1"]').click();
@@ -299,21 +318,45 @@ describe('reset to defaults', () => {
     expect($$('.card')).toHaveLength(1);
     expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('100');
     expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(true);
-    expect($('.undo').textContent).toMatch(/Settings reset to defaults/);
+    expect($('#toast').hidden).toBe(false);
+    expect($('#toast').textContent).toMatch(/Settings reset to defaults/);
     expect(document.activeElement?.id).toBe('undo');
     $<HTMLButtonElement>('#undo').click();
     await settle();
     expect(location.search).toBe(before);
     expect($$('.card')).toHaveLength(2);
     expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('33');
-    expect($('.undo')).toBeNull();
+    expect($('#toast').hidden).toBe(true);
   });
   it('drops the Undo offer after the next change', async () => {
     $<HTMLButtonElement>('#reset').click();
     await settle();
-    expect($('.undo')).not.toBeNull();
+    expect($('#toast').hidden).toBe(false);
     tick($('#o-nundo'), false);
     await settle();
-    expect($('.undo')).toBeNull();
+    expect($('#toast').hidden).toBe(true);
+  });
+  it('offers Undo after removing a species or a spread', async () => {
+    $<HTMLButtonElement>('#add').click();
+    await settle();
+    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medicham');
+    await settle();
+    expect($('.card header [data-del]')).toBeNull(); // Remove is no longer next to the name
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+    expect($$('.card')).toHaveLength(1);
+    expect($('#toast').textContent).toMatch(/Removed Medicham\./);
+    expect(document.activeElement?.id).toBe('undo');
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Azumarill', 'Medicham']);
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+    await settle();
+    $<HTMLButtonElement>('[data-delrule="0-1"]').click();
+    await settle();
+    expect($('#toast').textContent).toMatch(/Removed the Ultra League spread\./);
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(3);
   });
 });

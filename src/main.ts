@@ -3,12 +3,12 @@ import '@fontsource/hanken-grotesk/latin-500.css';
 import '@fontsource/hanken-grotesk/latin-700.css';
 import './style.css';
 import { bestStats, type IV } from './engine';
-import { SPECIES } from './data';
+import { SPECIES, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { byId, byName, ivReport, plan, rangeHint } from './app/plan';
+import { byId, findSpecies, ivReport, plan, rangeHint } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 
@@ -23,11 +23,31 @@ function load(): State {
     if (h) return decodeState(h);
   } catch { /* fall through */ }
   try { const s = localStorage.getItem(STORE); if (s) return migrate(JSON.parse(s)); } catch { /* ignore */ }
+  firstVisit = true;
   return example();
 }
+/** True on a first visit (no saved settings and no shared link): the page shows an example to start from. */
+let firstVisit = false;
 let state = load();
 /** The settings just before a reset, so it can be undone; cleared by the next change. */
 let undoState: State | null = null;
+
+/** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom. */
+function withUndo(message: string, change: () => void) {
+  undoState = JSON.parse(JSON.stringify(state));
+  change();
+  refresh(true);
+  const toast = document.getElementById('toast')!;
+  toast.querySelector('span')!.textContent = message;
+  toast.hidden = false;
+  (document.getElementById('undo') as HTMLButtonElement).focus();
+  announce(`${message} Undo is available.`);
+}
+function clearUndo() {
+  undoState = null;
+  const toast = document.getElementById('toast');
+  if (toast) toast.hidden = true;
+}
 function save() {
   try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* ignore */ }
@@ -80,9 +100,12 @@ function renderTargets() {
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
     return `<div class="card" data-i="${i}">
-      <header><h3>${s ? esc(s.name) : 'Choose a species'}</h3>${state.targets.length > 1 ? `<button type="button" class="ghost" data-del="${i}">Remove</button>` : ''}</header>
-      <label>Species (what it evolves into)<input list="species-list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" enterkeyhint="done"></label>
+      <header><h3>${s ? esc(s.name) : 'Choose a species'}</h3></header>
+      <label>Species you're sorting for (its evolved form)<input list="species-list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}"></label>
+      <p class="hint" data-shint id="shint-${i}" aria-live="polite"></p>
+      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Apply to the whole evolution family')}
+      <p class="hint fam" data-fam="${i}">${famText(i)}</p>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
       <details><summary data-ksum="${i}">Matching IVs</summary><div class="scroll" data-klist="${i}" tabindex="0" role="region" aria-label="Matching IVs for ${s ? esc(s.name) : 'this species'}"></div></details>
@@ -90,8 +113,35 @@ function renderTargets() {
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
+      ${state.targets.length > 1 ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(s.name) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
   }).join('');
+}
+
+/** Names of the other species in the family (pre-evolutions and other branches), one per Pokedex number. */
+function familyOthers(s: SpeciesRow): string[] {
+  if (!s.family) return [];
+  const seen = new Set<number>([s.dex]);
+  const out: string[] = [];
+  for (const x of SPECIES) if (x.family === s.family && !seen.has(x.dex) && !/\(/.test(x.name)) { seen.add(x.dex); out.push(x.name); }
+  return out;
+}
+
+function famText(i: number): string {
+  const t = state.targets[i];
+  const s = byId.get(t.species);
+  const others = s && t.family ? familyOthers(s) : [];
+  return others.length ? `Also covers ${esc(others.join(' and '))}: they keep their IVs when they evolve.` : '';
+}
+
+function renderSession() {
+  $('#session').innerHTML = `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
+  <div class="grid">
+    <label>Only Pokémon caught in the last … days<input type="number" id="o-days" min="1" max="${MAX_DAYS}" step="1" inputmode="numeric" placeholder="Any time" value="${state.catchDays || ''}"></label>
+  </div>
+  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
+  ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
+  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if you powered up any Pokémon from that period.</p>`;
 }
 
 function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
@@ -107,13 +157,6 @@ function renderOpts() {
     ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
   </div>
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50, or 51 with Best Buddy, because HP rounds down.</p>
-  <h3>Which catches</h3>
-  <div class="grid">
-    <label>Only Pokémon caught in the last … days<input type="number" id="o-days" min="1" max="${MAX_DAYS}" step="1" inputmode="numeric" placeholder="Any time" value="${state.catchDays || ''}"></label>
-  </div>
-  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught today (the last 24 hours)' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
-  ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
-  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if you powered up any Pokémon from that period.</p>
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
@@ -127,7 +170,7 @@ function renderOpts() {
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to these settings</button><button type="button" id="reset" class="ghost">Reset everything to defaults</button></div>
-  ${undoState ? `<p class="undo" role="status">Settings reset to defaults. <button type="button" id="undo">Undo</button></p>` : ''}`;
+`;
 }
 
 /* ---------- computing (in a worker when available) ---------- */
@@ -268,6 +311,8 @@ function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test below passes on your device.</p>` : ''}
     ${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
+    <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(p.text.length)} of ${n(input.maxLen)} characters</span></div>
       <p class="meta">${esc(p.note)}</p>
@@ -307,6 +352,9 @@ function bar(info: { pieces: number; left: number } | null) {
   const b = $('#bar');
   if (!info) { b.hidden = true; return; }
   b.hidden = false;
+  const changed = b.dataset.last !== undefined && b.dataset.last !== `${info.pieces}|${info.left.toFixed(1)}`;
+  b.dataset.last = `${info.pieces}|${info.left.toFixed(1)}`;
+  if (changed) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
   $('#bar-text').textContent = `${info.pieces} ${info.pieces === 1 ? 'paste' : 'pastes'} · ${info.left.toFixed(1)}% left to check`;
 }
 
@@ -337,8 +385,10 @@ const saveAndCompute = () => { save(); compute(); };
 function refresh(full = false) {
   if (full) {
     const key = focusKey(document.activeElement);
-    renderTargets(); renderOpts();
+    renderSession(); renderTargets(); renderOpts();
+    restoringFocus = true;
     if (key) (document.querySelector(key) as HTMLElement | null)?.focus();
+    restoringFocus = false;
   }
   afterPaint(saveAndCompute);
 }
@@ -352,18 +402,27 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'theme') return;
-  if (undoState) { undoState = null; $('.undo')?.remove(); }
+  if (undoState) clearUndo();
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
     const t = state.targets[+el.dataset.t];
     if (el.dataset.r === undefined) {
       if (k === 'speciesName') {
-        const s = byName.get(el.value.trim().toLowerCase());
-        if (!s) return;
+        const s = findSpecies(el.value);
+        const hint = el.closest('.card')!.querySelector('[data-shint]') as HTMLElement;
+        if (!s) {
+          hint.textContent = el.value.trim() ? `No species matches "${el.value.trim()}" yet. Keep typing or pick from the list.` : 'Type a name, for example Medicham.';
+          hint.classList.toggle('warn', el.value.trim().length >= 3);
+          return;
+        }
+        hint.textContent = ''; hint.classList.remove('warn');
+        if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
         t.species = s.id;
         el.closest('.card')!.querySelector('h3')!.textContent = s.name;
       } else if (k === 'family') t.family = el.checked;
+      const fam = document.querySelector(`[data-fam="${el.dataset.t}"]`);
+      if (fam) fam.innerHTML = famText(+el.dataset.t);
       return refresh();
     }
     const r = t.rules[+el.dataset.r] as unknown as Record<string, unknown>;
@@ -451,26 +510,30 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
   if (b.id === 'add') { state.targets.push(blankTarget()); return refresh(true); }
+  if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'share') return copyText(location.href, b, 'Link copied');
   if (b.id === 'reset') {
-    undoState = JSON.parse(JSON.stringify(state));
-    state = example();
-    refresh(true);
-    $<HTMLButtonElement>('#undo')?.focus();
-    return announce('Settings reset to defaults. Undo is available.');
+    withUndo('Settings reset to defaults.', () => { state = example(); });
+    return;
   }
   if (b.id === 'undo' && undoState) {
-    state = undoState; undoState = null;
+    state = undoState; clearUndo();
     refresh(true);
-    $<HTMLButtonElement>('#reset')?.focus();
-    return announce('Settings restored.');
+    return announce('Undone.');
   }
-  if (undoState && b.closest('#app')) { undoState = null; $('.undo')?.remove(); }
+  if (undoState && b.closest('#app')) clearUndo();
   if (b.id === 'bar-go') { $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  if (b.dataset.del) { state.targets.splice(+b.dataset.del, 1); return refresh(true); }
+  if (b.dataset.del) {
+    const name = byId.get(state.targets[+b.dataset.del].species)?.name ?? 'species';
+    return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
+  }
   if (b.dataset.addrule) { state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
   if (b.dataset.duprule) { const [ti, ri] = b.dataset.duprule.split('-').map(Number); const rs = state.targets[ti].rules; rs.splice(ri + 1, 0, { ...rs[ri] }); return refresh(true); }
-  if (b.dataset.delrule) { const [ti, ri] = b.dataset.delrule.split('-').map(Number); state.targets[ti].rules.splice(ri, 1); return refresh(true); }
+  if (b.dataset.delrule) {
+    const [ti, ri] = b.dataset.delrule.split('-').map(Number);
+    const name = spreadName(state.targets[ti].rules, ri);
+    return withUndo(`Removed the ${name} League spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
+  }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;
     b.closest('.piece')?.classList.add('done');
@@ -478,6 +541,13 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary), b, 'Test copied ✓');
+});
+
+let restoringFocus = false;
+// Tapping the species box selects its text, so typing replaces the current name.
+document.addEventListener('focusin', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => el.select(), 0);
 });
 
 document.addEventListener('toggle', (e) => {

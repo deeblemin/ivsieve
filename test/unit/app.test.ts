@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
-import { byId, byName, ivReport, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
+import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { run } from '../../src/app/worker';
 import { compile, DEFAULT_GUARDS, type Entry } from '../../src/engine';
@@ -89,6 +89,15 @@ describe('state', () => {
 });
 
 describe('plan', () => {
+  it('finds species from loosely typed names', () => {
+    const cases: [string, string | undefined][] = [
+      ['Azumarill', 'Azumarill'], [' azumarill ', 'Azumarill'], ['galarian stunfisk', 'Stunfisk (Galarian)'],
+      ['Stunfisk Galar', 'Stunfisk (Galarian)'], ['farfetchd', "Farfetch'd"], ['nidoran f', 'Nidoran Female'],
+      ['Nidoran♂', 'Nidoran Male'], ['MR MIME', 'Mr. Mime'], ['xyz', undefined], ['', undefined],
+    ];
+    for (const [typed, want] of cases) expect(findSpecies(typed)?.name, typed).toBe(want);
+    expect(nameKey('Stunfisk (Galarian)')).toBe(nameKey('galarian stunfisk'));
+  });
   it('finds species by id and by name', () => {
     expect(byId.get('azumarill')?.dex).toBe(184);
     expect(byName.get('azumarill')?.id).toBe('azumarill');

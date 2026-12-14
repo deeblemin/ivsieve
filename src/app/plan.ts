@@ -5,6 +5,27 @@ import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './
 export const byId = new Map(SPECIES.map((s) => [s.id, s]));
 export const byName = new Map(SPECIES.map((s) => [s.name.toLowerCase(), s]));
 
+/**
+ * A forgiving key for species names: case, accents, punctuation and word order don't matter, and
+ * common shorthands are understood ("galarian stunfisk", "farfetchd", "nidoran f", "Flabebe").
+ */
+export function nameKey(name: string): string {
+  const words = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/♀/g, ' female ').replace(/♂/g, ' male ')
+    .replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+    .map((w) => ({ f: 'female', m: 'male', galar: 'galarian', alola: 'alolan', alolan: 'alolan', hisui: 'hisuian', paldea: 'paldean' } as Record<string, string>)[w] ?? w);
+  return words.sort().join(' ');
+}
+const byKey = new Map<string, SpeciesRow>();
+for (const s of SPECIES) if (!byKey.has(nameKey(s.name))) byKey.set(nameKey(s.name), s);
+
+/** Find a species by what someone typed, or undefined. */
+export function findSpecies(typed: string): SpeciesRow | undefined {
+  const t = typed.trim();
+  if (!t) return undefined;
+  return byName.get(t.toLowerCase()) ?? byKey.get(nameKey(t));
+}
+
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 const bound = (min: string, max: string): Bound | undefined => {
   const b: Bound = { min: num(min), max: num(max) };
