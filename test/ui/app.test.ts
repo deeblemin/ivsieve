@@ -264,3 +264,34 @@ describe('IV tools', () => {
     expect($('[data-ivout="0"]').textContent).toMatch(/whole number from 0 to 15/);
   });
 });
+
+describe('reset to defaults', () => {
+  it('resets every setting, offers Undo, and Undo brings them back', async () => {
+    type($('input[data-k="topN"]'), '33');
+    tick($('[data-guard="!shiny"]'), false);
+    $<HTMLButtonElement>('#add').click();
+    await settle();
+    const before = location.search;
+    $<HTMLButtonElement>('#reset').click();
+    await settle();
+    expect($$('.card')).toHaveLength(1);
+    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('100');
+    expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(true);
+    expect($('.undo').textContent).toMatch(/Settings reset to defaults/);
+    expect(document.activeElement?.id).toBe('undo');
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect(location.search).toBe(before);
+    expect($$('.card')).toHaveLength(2);
+    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('33');
+    expect($('.undo')).toBeNull();
+  });
+  it('drops the Undo offer after the next change', async () => {
+    $<HTMLButtonElement>('#reset').click();
+    await settle();
+    expect($('.undo')).not.toBeNull();
+    tick($('#o-nundo'), false);
+    await settle();
+    expect($('.undo')).toBeNull();
+  });
+});
