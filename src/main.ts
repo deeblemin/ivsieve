@@ -367,6 +367,18 @@ function show(res: JobResult) {
 let lastSummary = '';
 const ivChecks: (() => void)[] = [];
 
+/** Scrolls the strings into view and marks them, falling back to an instant jump where smooth scrolling is ignored (some embedded web views). */
+function jumpToStrings() {
+  const r = $('#result');
+  const top = Math.max(0, r.getBoundingClientRect().top + window.scrollY - 8);
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = window.scrollY;
+  window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+  setTimeout(() => { if (Math.abs(window.scrollY - from) < 2 && Math.abs(top - from) > 2) { window.scrollTo(0, top); r.scrollIntoView(); } }, 400);
+  r.focus({ preventScroll: true });
+  r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
+}
+
 function bar(info: { pieces: number; left: number } | null) {
   const b = $('#bar');
   if (!info) { b.hidden = true; return; }
@@ -536,7 +548,7 @@ document.addEventListener('click', (e) => {
     return announce('Undone.');
   }
   if (undoState && b.closest('#app')) clearUndo();
-  if (b.id === 'bar-go') { $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (b.id === 'bar-go') return jumpToStrings();
   if (b.dataset.del) {
     const name = byId.get(state.targets[+b.dataset.del].species)?.name ?? 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
@@ -685,9 +697,10 @@ if ('serviceWorker' in navigator && window.top === window && location.protocol =
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
 }
 
-// Hide the bottom bar while the strings themselves are on screen.
+// Hide the bottom bar while the strings themselves are on screen, and point its button at them.
 if ('IntersectionObserver' in window) {
-  let visible = false;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; $('#bar').classList.toggle('away', visible); }).observe($('#result'));
-  void visible;
+  new IntersectionObserver(([e]) => {
+    $('#bar').classList.toggle('away', e.isIntersecting);
+    if (!e.isIntersecting) $('#bar-go').textContent = e.boundingClientRect.top < 0 ? 'Jump to strings ↑' : 'Jump to strings ↓';
+  }).observe($('#result'));
 }

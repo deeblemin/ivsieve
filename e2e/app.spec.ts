@@ -89,4 +89,10 @@ test('fits a phone screen without sideways scrolling', async ({ page, isMobile }
   expect(width).toBeGreaterThan(280);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('#bar')).toBeVisible();
+  await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↓');
+  await page.locator('#bar-go').click();
+  await expect(page.locator('#bar')).toBeHidden();
+  await expect.poll(() => page.locator('#result').evaluate((r) => Math.round(r.getBoundingClientRect().top))).toBeLessThan(40);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↑');
 });

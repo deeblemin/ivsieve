@@ -60,8 +60,11 @@ describe('first load', () => {
   it('fills the bottom bar summary', () => {
     expect($('#bar').hidden).toBe(false);
     expect($('#bar-text').textContent).toMatch(/^\d+ pastes? · \d+\.\d% left to check$/);
+    expect($('#bar-go').textContent).toMatch(/^Jump to strings [↑↓]$/);
     $<HTMLButtonElement>('#bar-go').click();
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(window.scrollTo).toHaveBeenCalled();
+    expect(document.activeElement).toBe($('#result'));
+    expect($('#result').classList.contains('arrived')).toBe(true);
   });
 });
 
