@@ -173,6 +173,14 @@ describe('keeper count breakdown', () => {
     await settle();
     expect($('.why-count').textContent).not.toMatch(/best buddy/);
     tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), true);
+    // Mega Sableye has two IVs tied for 100th place: the list shows 100 plus the tie, never "101 for top 100".
+    type(sp, 'Sableye (Mega)');
+    await settle();
+    expect($('.why-count').textContent).toMatch(/100 for Great top 100/);
+    expect($('.why-count').textContent).toMatch(/1 more tied for 100th place/);
+    expect($('.why-count').textContent).not.toMatch(/101 for/);
+    expect($('.why-count').textContent).toMatch(/Tied IVs have exactly the same stats/);
+    expect(sum()).toBe(+$('.facts div:nth-child(3) b').textContent!.replace(/,/g, ''));
     type(sp, 'Azumarill');
     await settle();
   });
