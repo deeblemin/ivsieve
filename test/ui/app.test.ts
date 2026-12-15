@@ -181,6 +181,16 @@ describe('keeper count breakdown', () => {
     expect($('.why-count').textContent).not.toMatch(/101 for/);
     expect($('.why-count').textContent).toMatch(/Tied IVs have exactly the same stats/);
     expect(sum()).toBe(+$('.facts div:nth-child(3) b').textContent!.replace(/,/g, ''));
+    // Ranking by bulk ignores Attack, so ties are common there too (Bulbasaur: 112 IVs share the top 100).
+    type(sp, 'Bulbasaur');
+    await settle();
+    tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), false);
+    type($('select[data-t="0"][data-r="0"][data-k="rankBy"]'), 'bulk');
+    await settle();
+    expect($('.why-count').textContent).toMatch(/100 for Great top 100 bulk/);
+    expect($('.why-count').textContent).toMatch(/12 more tied for 100th place/);
+    type($('select[data-t="0"][data-r="0"][data-k="rankBy"]'), 'product');
+    tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), true);
     type(sp, 'Azumarill');
     await settle();
   });
