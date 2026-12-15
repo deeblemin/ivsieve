@@ -242,19 +242,32 @@ function compute() {
 }
 
 /** Where the keeper count comes from, so a total bigger than "top 100" doesn't look like a mistake. */
+const ordinal = (k: number) => n(k) + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] ?? 'th');
+
 function breakdownHtml(total: number, parts: { reason: string; count: number }[]): string {
   if (!parts.length) return '';
   const bb = parts.some((p) => p.reason.includes('best buddy'));
-  const ties = parts.some((p) => { const m = /top (\d+)/.exec(p.reason); return m && !p.reason.includes('best buddy') && !p.reason.includes('(') && p.count > +m[1]; });
   const forms = parts.some((p) => /\)$/.test(p.reason) && !p.reason.includes('best buddy'));
+  // A top list that ran long because of ties is shown as its number plus the ties, so "top 100" never reads as 101.
+  const rows: string[] = [];
+  let ties = false;
+  parts.forEach((p, i) => {
+    const more = i ? 'more ' : '';
+    const m = /^(\w+) top (\d+)$/.exec(p.reason);
+    if (m && p.count > +m[2]) {
+      ties = true;
+      const extra = p.count - +m[2];
+      rows.push(`<li><b>${n(+m[2])}</b> ${more}for ${esc(p.reason)}</li>`, `<li><b>${n(extra)}</b> more tied for ${ordinal(+m[2])} place</li>`);
+    } else rows.push(`<li><b>${n(p.count)}</b> ${more}for ${esc(p.reason)}</li>`);
+  });
   const notes = [
     bb ? 'A best buddy is one level higher, which changes which IVs fit under the cap and rank best. So its top list includes IVs that aren\'t in the regular top list, and those are kept too.' : '',
-    ties ? 'IVs tied with the last place in a top list are all kept, so a list can be slightly longer than its number.' : '',
+    ties ? 'Tied IVs have exactly the same stats at their best level, so none of them is worse than the last place and all are kept.' : '',
     forms ? 'Forms the search can\'t tell apart add their own keepers.' : '',
     'Each IV is counted once, under the first reason it is kept.',
   ].filter(Boolean);
   return `<details class="why-count"><summary>What makes up the ${n(total)} keeper IVs?</summary>
-    <ul class="tight">${parts.map((p) => `<li><b>${n(p.count)}</b> ${p !== parts[0] ? 'more ' : ''}for ${esc(p.reason)}</li>`).join('')}</ul>
+    <ul class="tight">${rows.join('')}</ul>
     <p class="meta">${notes.map(esc).join(' ')}</p></details>`;
 }
 
