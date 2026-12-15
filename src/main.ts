@@ -253,7 +253,7 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
   let ties = false;
   parts.forEach((p, i) => {
     const more = i ? 'more ' : '';
-    const m = /^(\w+) top (\d+)$/.exec(p.reason);
+    const m = /^(\w+) top (\d+)(?: bulk)?(?:, CP \d+\+)?$/.exec(p.reason);
     if (m && p.count > +m[2]) {
       ties = true;
       const extra = p.count - +m[2];
