@@ -69,7 +69,7 @@
   <h1>PvP IV search strings for Pokémon GO</h1>
   <p class="lede"><strong>Transfer the trash, never the keepers.</strong> Pick a species, the leagues you play and the IVs you want. You get search strings that match only Pokémon whose IVs can never be keepers, so you can select all and transfer in seconds.</p>
 </div></header>
-<main id="app">
+<main id="app" tabindex="-1">
 <div class="wrap layout">
   <div class="settings">
     <h2 class="sr">Your species and rules</h2>
@@ -108,7 +108,7 @@
 </main>
 <aside class="bar" id="bar" aria-label="Summary" hidden><span id="bar-text"></span><button type="button" id="bar-go" class="copy">Jump to strings ↓</button></aside>
 <div id="announce" class="sr" role="status" aria-live="polite"></div>
-<div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button></div>
+<div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button><button type="button" id="undo-close" class="x" aria-label="Dismiss">✕</button></div>
 <footer><div class="wrap">
   <label class="theme">Color theme <select id="theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). IV Sieve's code is MIT licensed.</p>

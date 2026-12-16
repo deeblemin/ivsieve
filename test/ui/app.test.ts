@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { $, $$, boot, pieces, settle, tick, type } from './setup';
 import { verify, compile, ALL_LEVELS } from '../../src/engine';
 import { mon } from '../helpers';
@@ -467,5 +467,27 @@ describe('reset to defaults', () => {
     $<HTMLButtonElement>('#undo').click();
     await settle();
     expect($$('.rule')).toHaveLength(3);
-  });
+  }, 90_000);
+  it('lets the Undo note be dismissed, and closes it after 10 seconds', async () => {
+    const removeAndRestore = async (dismiss: () => void) => {
+      $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+      await settle();
+      const n = $$('.rule').length;
+      const dels = $$<HTMLButtonElement>('[data-delrule^="0-"]');
+      dels[dels.length - 1].click();
+      await settle();
+      expect($('#toast').hidden).toBe(false);
+      dismiss();
+      expect($('#toast').hidden).toBe(true);
+      expect(document.activeElement?.id).toBe('app'); // focus isn't lost to the page body
+      expect($$('.rule')).toHaveLength(n - 1); // dismissing keeps the removal
+    };
+    await removeAndRestore(() => $<HTMLButtonElement>('#undo-close').click());
+    await removeAndRestore(() => $('#undo').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await removeAndRestore(() => { vi.advanceTimersByTime(9_000); expect($('#toast').hidden).toBe(false); vi.advanceTimersByTime(1_001); });
+    } finally { vi.useRealTimers(); }
+    await settle();
+  }, 120_000);
 });
