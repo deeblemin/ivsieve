@@ -63,6 +63,8 @@ describe('search model', () => {
 });
 
 // deterministic PRNG so failures reproduce
+// These property tests take 1-2 minutes locally and several times that on shared CI machines with coverage on.
+const SLOW = process.env.CI ? 600_000 : 180_000;
 let seed = 12345;
 const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)];
@@ -109,7 +111,7 @@ describe('zero false negatives (property test)', () => {
       if (entry.keepers.length) { leftover += v.leftoverShare; runs++; }
     }
     console.log(`mean leftover ${(100 * leftover / runs).toFixed(1)}% over ${runs} runs`);
-  }, 120_000);
+  }, SLOW);
 
   it('handles several targets, including the same species in two leagues', () => {
     for (let i = 0; i < 40; i++) {
@@ -126,7 +128,7 @@ describe('zero false negatives (property test)', () => {
       const v = verify(entries, res.pieces, dexInfo);
       expect(v.failures).toEqual([]);
     }
-  }, 120_000);
+  }, SLOW);
 
   it('pins regional forms with region terms', () => {
     const g = SPECIES.find((x) => x.id === 'stunfisk_galarian')!;
