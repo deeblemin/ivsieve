@@ -8,8 +8,10 @@ const CHROME = process.env.CHROME ?? 'google-chrome';
 const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${tmpdir()}/ivsieve-vitals-${port}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); if (ver.length) break; } catch {} await sleep(200); }
-const ws = new WebSocket(ver.find((t) => t.type === 'page').webSocketDebuggerUrl);
+// Chrome can take a while to start on a busy shared CI machine, so wait up to 30 seconds for its page target.
+let target; for (let i = 0; i < 150 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch {} if (!target) await sleep(200); }
+if (!target) { console.error(`Chrome (${CHROME}) didn't open a debuggable page within 30 seconds.`); chrome.kill(); process.exit(2); }
+const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const pending = new Map();
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) pending.get(d.id)?.(d); else if (d.method === 'Runtime.exceptionThrown') console.log('exception', d.params.exceptionDetails.exception?.description); };
