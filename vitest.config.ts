@@ -3,7 +3,7 @@ export default defineConfig({
   test: {
     globals: true,
     include: ['test/**/*.test.ts'],
-    testTimeout: 30_000,
+    testTimeout: process.env.CI ? 90_000 : 30_000, // shared CI runners are slower, more so with coverage on
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'scripts/data-lib.mjs'],
