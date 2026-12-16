@@ -50,3 +50,18 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  release:
+    # Cloudflare deploys only the `production` branch. It moves here, and only after every test above passes.
+    needs: [test, browsers]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward production to this commit
+        run: git push origin "${GITHUB_SHA}:refs/heads/production"
