@@ -1,0 +1,15 @@
+# Weekly check for updates. Everything is grouped into at most one pull request per ecosystem,
+# and CI must pass before anything can deploy. Security fixes get their own pull requests right away.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      all-dev-tools: { patterns: ['*'] }
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

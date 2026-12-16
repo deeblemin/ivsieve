@@ -3,5 +3,9 @@
 /sw.js
   Cache-Control: no-cache
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-VGLF0yqz8nj/cVXBsw5R6qlt/GMPUOZffq2Ck4g+Ab0='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin

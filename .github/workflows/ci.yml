@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # the weekly data refresh starts a run, since its own push can't
 permissions:
   contents: read
 jobs:
@@ -54,7 +55,7 @@ jobs:
   release:
     # Cloudflare deploys only the `production` branch. It moves here, and only after every test above passes.
     needs: [test, browsers]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: release
     permissions:
