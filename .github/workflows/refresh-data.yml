@@ -1,7 +1,9 @@
 name: Refresh game data
 on:
   schedule:
-    - cron: '17 9 * * 1' # Mondays 09:17 UTC
+    # Daily, 2:17 AM Pacific. pvpoke adds species on no fixed schedule (about 3 times a month, any weekday,
+    # usually afternoon or evening US Central), so a daily check keeps the gap under a day. Days with no change take about a minute.
+    - cron: '17 10 * * *'
   workflow_dispatch:
     inputs:
       source:
@@ -19,14 +21,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
       - name: Build species data (refuses suspicious changes)
         run: node scripts/build-data.mjs --source=${{ inputs.source || 'pvpoke' }}
-      - run: npm test
+      - name: Check for changes
+        id: diff
+        run: git diff --quiet src/data/species.json && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.diff.outputs.changed == 'true'
+        run: npm ci
+      - if: steps.diff.outputs.changed == 'true'
+        run: npm test
       - name: Commit if changed
+        if: steps.diff.outputs.changed == 'true'
         run: |
-          if git diff --quiet src/data/species.json; then echo "No changes"; exit 0; fi
           git config user.name "ivsieve-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Refresh species data"
