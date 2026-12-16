@@ -32,7 +32,9 @@ let state = load();
 /** The settings just before a reset, so it can be undone; cleared by the next change. */
 let undoState: State | null = null;
 
-/** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom. */
+/** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
+const UNDO_MS = 10_000;
+let undoTimer = 0;
 function withUndo(message: string, change: () => void) {
   undoState = JSON.parse(JSON.stringify(state));
   change();
@@ -41,12 +43,21 @@ function withUndo(message: string, change: () => void) {
   toast.querySelector('span')!.textContent = message;
   toast.hidden = false;
   (document.getElementById('undo') as HTMLButtonElement).focus();
-  announce(`${message} Undo is available.`);
+  announce(`${message} Undo is available for 10 seconds.`);
+  startUndoTimer();
+}
+function startUndoTimer() {
+  clearTimeout(undoTimer);
+  undoTimer = window.setTimeout(clearUndo, UNDO_MS);
 }
 function clearUndo() {
+  clearTimeout(undoTimer);
   undoState = null;
   const toast = document.getElementById('toast');
-  if (toast) toast.hidden = true;
+  if (!toast || toast.hidden) return;
+  const hadFocus = toast.contains(document.activeElement);
+  toast.hidden = true;
+  if (hadFocus) $('#app').focus({ preventScroll: true });
 }
 function save() {
   try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
@@ -708,6 +719,15 @@ refresh(true);
 
 if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
+}
+
+// The Undo note closes itself after a while, with ✕ or Escape; the timer waits while a mouse is over it.
+{
+  const toast = document.getElementById('toast')!;
+  document.getElementById('undo-close')!.addEventListener('click', clearUndo);
+  toast.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearUndo(); });
+  toast.addEventListener('mouseenter', () => clearTimeout(undoTimer));
+  toast.addEventListener('mouseleave', () => { if (!toast.hidden) startUndoTimer(); });
 }
 
 // Hide the bottom bar while the strings themselves are on screen, and point its button at them.
