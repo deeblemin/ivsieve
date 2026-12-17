@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CHECK_GUARDS, LANGUAGES, translate } from '../../src/app/i18n';
+import { CHECK_GUARDS, LANGUAGES, WORD_LIST, keepTokens, langSig, translate, translateWith, usableLang, wordsFor } from '../../src/app/i18n';
+import { attempt, canary, optimize, type OptimizeInput } from '../../src/app/optimize';
 import { DEFAULT_GUARDS } from '../../src/engine';
-import { GUARD_LABELS } from '../../src/app/state';
+import { GUARD_LABELS, migrate } from '../../src/app/state';
 import { buildTransfer, type Entry } from '../../src/engine';
 
 describe('search word translation', () => {
@@ -29,5 +30,67 @@ describe('search word translation', () => {
     const e: Entry = { label: 'x', scope: [184], keepers: [[0, 15, 15], [1, 15, 14], [0, 14, 15]] };
     const { pieces } = buildTransfer([e], { useStars: true, guards: DEFAULT_GUARDS, extraTerms: ['age0-6'], maxLen: 4999 });
     for (const code of Object.keys(LANGUAGES)) for (const p of pieces) expect(() => translate(p.text, code)).not.toThrow();
+  });
+});
+
+describe('strings in another game language', () => {
+  const e: Entry = { label: 'Azumarill', scope: [183, 184, 298], keepers: [[0, 15, 15], [1, 15, 14], [0, 14, 15], [2, 13, 15], [0, 15, 13]] };
+  const base: OptimizeInput = { entries: [e], guards: DEFAULT_GUARDS, userTerms: [], extraTerms: ['age0-6'], maxLen: 300 };
+
+  it('sizes pastes by their translated length, so every translated paste fits', () => {
+    for (const code of ['spanish', 'german', 'russian', 'brazilianportuguese']) {
+      const words = wordsFor(code);
+      const o = optimize({ ...base, words })!;
+      expect(o.check.ok, code).toBe(true);
+      for (const p of o.result.pieces) expect(translateWith(p.text, words).length, code).toBeLessThanOrEqual(300);
+    }
+  });
+  it('still builds the English strings unchanged without words', () => {
+    expect(optimize(base)!.result.pieces.map((p) => p.text)).toEqual(optimize({ ...base, words: undefined })!.result.pieces.map((p) => p.text));
+  });
+  it('warns when a translated paste cannot fit at all', () => {
+    const en = attempt({ ...base, maxLen: 230 }, { useStars: true, perDex: false });
+    expect(en.result.warnings).toEqual([]);
+    const o = attempt({ ...base, maxLen: 230, words: wordsFor('spanish') }, { useStars: true, perDex: false });
+    expect(o.result.warnings.join(' ')).toMatch(/over the 230-character limit/);
+  });
+  it('keeps terms the player typed exactly as typed', () => {
+    const keep = keepTokens(['!traded', '!#pvp']);
+    expect(translateWith('!shiny&!traded&!#pvp', wordsFor('spanish'), keep)).toBe('!variocolor&!traded&!#pvp');
+    expect(() => translateWith('!traded', wordsFor('spanish'))).toThrow(/traded/);
+  });
+  it('applies the player\'s corrections, ignoring blanks and unknown words', () => {
+    const w = wordsFor('spanish', { hp: ' PS ', shiny: '  ', sparkly: 'x' });
+    expect(w.hp).toBe('ps');
+    expect(w.shiny).toBe('variocolor');
+    expect(w).not.toHaveProperty('sparkly');
+  });
+  it('asks for confirmation again when the language or a word changes', () => {
+    expect(langSig('spanish')).toBe(langSig('spanish', { hp: 'puntos de salud' }));
+    expect(langSig('spanish', { hp: 'ps' })).not.toBe(langSig('spanish'));
+    expect(langSig('latinamericanspanish')).not.toBe(langSig('spanish'));
+  });
+  it('only offers languages whose words can be typed', () => {
+    expect(usableLang('spanish')).toBe('spanish');
+    expect(usableLang('thai')).toBe('english');
+    expect(usableLang('klingon')).toBe('english');
+  });
+  it('writes the paste test in the game language at the exact length', () => {
+    const w = wordsFor('spanish');
+    for (const n of [40, 4999, 20000]) {
+      const c = canary(n, w.cp, w.hp);
+      expect(c).toHaveLength(n);
+      expect(c.endsWith(',pc99999,puntos de salud10-')).toBe(true);
+    }
+  });
+  it('saves only sensible language settings', () => {
+    const st = migrate({ lang: 'Spanish!', words: { hp: '  PS ', '<b>': 'x', shiny: 3, cp: '' } });
+    expect(st.lang).toBe('english');
+    expect(st.words).toEqual({ hp: 'ps' });
+    expect(migrate({}).lang).toBe('english');
+    expect(migrate({}).words).toEqual({});
+  });
+  it('lists every word the player can correct', () => {
+    for (const [code, l] of Object.entries(LANGUAGES)) for (const [w] of WORD_LIST) expect(l.terms[w], `${code} ${w}`).toBeTruthy();
   });
 });

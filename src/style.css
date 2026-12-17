@@ -147,3 +147,10 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 @media (forced-colors:active){.suggest{border:1px solid CanvasText}.suggest li[aria-selected=true]{outline:2px solid Highlight}}
 .why-count{margin:8px 0}.why-count summary{cursor:pointer;font-size:14px}
 main:focus{outline:none}
+.lang-box{margin-top:16px}.lang-box>summary{font-weight:700}.lang-box h3{margin-top:14px}
+.lang-check>li{margin-bottom:12px}.lang-check .lc-pair{display:grid;grid-template-columns:1fr;gap:6px 12px;margin-top:4px}
+@media (min-width:720px){.lang-check .lc-pair{grid-template-columns:1fr 1fr}}
+.lang-check .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lang-check code.mini{flex:1 1 100%;margin:0}
+.lang-check input.count{width:7em}
+.ok-mark{color:var(--good);font-weight:700}.bad-mark{color:var(--bad);font-weight:700}
+.words-box{margin-top:12px}.words-box summary{font-weight:500}

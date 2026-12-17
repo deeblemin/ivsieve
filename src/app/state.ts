@@ -15,6 +15,8 @@ export interface State {
   guardsOff: string[];    // protection terms the user switched off
   extraGuards: string;    // extra terms to exclude, joined by "&"
   prefer: 'pastes' | 'left'; // with several species: fewest pastes, or fewest left to check
+  lang: string;           // game language of the strings (advanced)
+  words: Record<string, string>; // the player's corrections to that language's words
 }
 
 export const GUARD_LABELS: [term: string, label: string][] = [
@@ -54,7 +56,7 @@ export const blankTarget = (): Target => ({ species: '', family: true, rules: [r
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
   catchDays: 0, fresh: false, maxLen: ANDROID_SAFE,
-  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes',
+  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {},
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
@@ -81,6 +83,10 @@ export function migrate(input: unknown): State {
   if (typeof st.extraGuards !== 'string') st.extraGuards = '';
   if (!st.catchDays) st.fresh = false;
   if (st.prefer !== 'left') st.prefer = 'pastes';
+  if (typeof st.lang !== 'string' || !/^[a-z]+$/.test(st.lang)) st.lang = 'english';
+  const words: Record<string, string> = {};
+  if (st.words && typeof st.words === 'object') for (const [k, v] of Object.entries(st.words)) if (/^[a-z]+$/.test(k) && typeof v === 'string' && v.trim()) words[k] = v.trim().toLowerCase().slice(0, 60);
+  st.words = words;
   return st;
 }
 
