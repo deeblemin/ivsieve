@@ -157,3 +157,12 @@ describe('zero false negatives (property test)', () => {
     expect(verify([entry], [{ text: broken, note: '' }], dexInfo).ok).toBe(false);
   });
 });
+
+describe('backgrounds', () => {
+  it('the background protection names every kind of background', async () => {
+    const { GUARD_LABELS } = await import('../../src/app/state');
+    const g = GUARD_LABELS.find(([, l]) => /background/i.test(l))![0];
+    expect(g).toBe('!background&!specialbackground&!locationbackground');
+    expect(GUARD_LABELS.filter(([, l]) => /background/i.test(l))).toHaveLength(1);
+  });
+});

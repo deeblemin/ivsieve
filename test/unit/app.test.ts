@@ -80,7 +80,7 @@ describe('state', () => {
     expect(migrate({ guardsOff: ['!legendary', '!mythical', '!shiny'] }).guardsOff).toEqual(['!shiny']);
   });
   it('labels every default guard', () => {
-    expect(GUARD_LABELS.map(([t]) => t).sort()).toEqual([...DEFAULT_GUARDS].sort());
+    expect(GUARD_LABELS.flatMap(([t]) => t.split('&')).sort()).toEqual([...DEFAULT_GUARDS].sort());
   });
   it('lists whole levels 1 to 35 for fresh catches', () => {
     expect(FRESH_LEVELS).toHaveLength(35);

@@ -35,6 +35,7 @@ export const TERM_KEYS = {
   xxs: ['general_xxs'],
   xxl: ['general_xxl'],
   background: ['filter_key_any_background'],
+  specialbackground: ['filter_key_special_background'],
   locationbackground: ['filter_key_location_card'],
   hypertraining: ['filter_key_hyper_training'],
   gigantamax: ['filter_key_dough'],
