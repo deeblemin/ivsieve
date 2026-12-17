@@ -16,6 +16,14 @@ const ROWS: [id: string, label: string, text: string][] = [
   ['forms', 'Regional forms', 'alola,galar,hisui,paldea'],
   ['sample', 'A full string, shaped like IV Sieve\'s', SAMPLE],
   ...words.map((w): [string, string, string] => [`w-${w}`, `Just "${w.replace(/^@/, '')}"`, w]),
+  ['w-cp', 'Just CP', 'cp1500-'],
+  ['w-hp', 'Just HP', 'hp100-'],
+  ['w-attack', 'Just the attack bar', '0-1attack'],
+  ['w-defense', 'Just the defense bar', '4defense'],
+  ['w-hpbar', 'Just the HP bar', '2-3hp'],
+  ['u-cp', 'Just CP, in capitals', 'CP1500-'],
+  ['u-hp', 'Just HP, in capitals', 'HP100-'],
+  ['u-hpbar', 'Just the HP bar, in capitals', '2-3HP'],
 ];
 const FIRST_DETAIL = 9; // rows after this are per-word, to narrow down a mismatch
 
@@ -41,7 +49,8 @@ function status(id: string, lang: string): string {
 
 function row([id, label, text]: [string, string, string], lang: string): string {
   let tr: string;
-  try { tr = translate(text, lang); } catch (e) { tr = `(${(e as Error).message})`; }
+  const upper = text !== text.toLowerCase();
+  try { tr = translate(text.toLowerCase(), lang); if (upper) tr = tr.toUpperCase(); } catch (e) { tr = `(${(e as Error).message})`; }
   const box = (who: string, v: string | undefined) => `<input inputmode="numeric" pattern="[0-9]*" data-count="${who}|${id}" value="${esc(v ?? '')}" aria-label="${esc(label)}: count in ${who === 'en' ? 'English' : LANGUAGES[lang].name}">`;
   return `<section class="lc-row" data-row="${id}"><h3>${esc(label)} <span class="lc-status" data-status="${id}">${status(id, lang)}</span></h3>
     <div class="lc-pair"><div><p class="meta">English</p><code>${esc(text)}</code><p><button type="button" class="copy" data-copy="${esc(text)}">Copy</button> ${box('en', store.en[id])}</p></div>
