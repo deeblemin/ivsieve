@@ -2,8 +2,8 @@ import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
 import '@fontsource/hanken-grotesk/latin-700.css';
 import './style.css';
-import { bestStats, type IV } from './engine';
-import { SPECIES, type SpeciesRow } from './data';
+import { bestStats, selectedLevels, type IV } from './engine';
+import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -219,6 +219,7 @@ worker?.addEventListener('error', (e) => {
 });
 
 function compute() {
+  piecesCurrent = false; // the strings on screen are for the previous settings until the new ones arrive
   const { entries, targets, warnings } = plan(state);
   targets.forEach((tp, i) => {
     const t = state.targets[i];
@@ -307,7 +308,29 @@ function ivCheck(i: number) {
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
   const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
-  out.innerHTML = `<b class="${why ? 'ok' : ''}">${why ? `Keeper (${esc(why.join(', '))}). The strings never select it.` : 'Not a keeper under these rules.'}</b><br>${ranks.map(esc).join('<br>')}`;
+  const verdict = why ? `Keeper (${why.join(', ')}). The strings never select it.` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
+  out.innerHTML = `<b class="${why ? 'ok' : ''}">${esc(verdict.trim())}</b><br>${ranks.map(esc).join('<br>')}`;
+}
+
+const CATCH_LEVELS = Array.from({ length: 35 }, (_, k) => k + 1);
+/** Runs of consecutive whole levels, e.g. [1,2,3,7] -> "1 to 3 and 7". */
+function levelRuns(ls: number[]): string {
+  const runs: string[] = [];
+  for (let i = 0; i < ls.length; ) {
+    let j = i; while (j + 1 < ls.length && ls[j + 1] === ls[j] + 1) j++;
+    runs.push(i === j ? `${ls[i]}` : `${ls[i]} to ${ls[j]}`); i = j + 1;
+  }
+  return runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0];
+}
+/** Whether the strings shown now would transfer a non-keeper with these IVs, at the whole levels catches come in. */
+function transferText(s: SpeciesRow, iv: IV): string {
+  if (!piecesCurrent || !shownPieces.length) return '';
+  const st = storageForm(s);
+  const hit = selectedLevels(shownPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms);
+  if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
+  if (!hit.length) return 'The strings don\'t select it, so it stays for you to check by hand.';
+  const miss = CATCH_LEVELS.filter((L) => !hit.includes(L));
+  return `The strings select it for transfer at levels ${levelRuns(hit)}. At levels ${levelRuns(miss)} it stays for you to check by hand.`;
 }
 
 function ending(text: string): string {
@@ -316,6 +339,8 @@ function ending(text: string): string {
 }
 
 let shownPieces: string[] = [];
+let shownUserTerms: string[] = [];
+let piecesCurrent = false;
 let extraCopies: string[] = [];
 /** Tag for the review-first workflow. */
 export const REVIEW_TAG = 'sieve';
@@ -334,6 +359,9 @@ function show(res: JobResult) {
   }
   const pieces = o.result.pieces;
   shownPieces = pieces.map((p) => p.text);
+  shownUserTerms = input.userTerms;
+  piecesCurrent = true;
+  state.targets.forEach((_, i) => ivCheck(i)); // the IV checker reports what these strings do
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
   // Same catch window as the strings, so the review shows what stays from this batch, not the whole collection.
   const reviewText = [dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&');

@@ -410,6 +410,19 @@ describe('IV tools', () => {
     expect($('[data-ivout="0"]').textContent).toMatch(/Great: rank [\d,]+ of 4,096, CP [\d,]+ at level/);
     type(box(0), '9'); type(box(1), '3'); await flush(); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/Not a keeper/);
+    // A non-keeper also says what the strings do with it.
+    const said = (iv: string[]) => { iv.forEach((v, j) => type(box(j), v)); };
+    const seen = new Set<string>();
+    for (const iv of [['0', '0', '1'], ['9', '3', '15'], ['0', '15', '15'], ['1', '15', '15'], ['2', '14', '15'], ['3', '15', '14']]) {
+      said(iv); await flush(); await flush();
+      const t = $('[data-ivout="0"]').textContent!;
+      if (/^Keeper/.test(t)) continue;
+      const m = /Not a keeper under these rules\. (The strings select it for transfer\.|The strings don't select it, so it stays for you to check by hand\.|The strings select it for transfer at levels [\d ,toand]+\. At levels [\d ,toand]+ it stays for you to check by hand\.)/.exec(t);
+      expect(m, t).not.toBeNull();
+      seen.add(m![1].slice(0, 22));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    type(box(0), '9'); type(box(1), '3'); type(box(2), '15'); await flush(); await flush();
     type(box(2), '16'); await flush();
     expect($('[data-ivout="0"]').textContent).toMatch(/whole number from 0 to 15/);
   });
