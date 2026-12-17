@@ -1,5 +1,6 @@
 import { buildTransfer, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo, formBases } from '../data';
+import { keepTokens, translateWith } from './translate';
 
 export interface OptimizeInput {
   entries: Entry[];
@@ -10,6 +11,8 @@ export interface OptimizeInput {
   keeperLevels?: readonly number[];
   /** "pastes" (default): fewest pastes, then fewest left. "left": fewest left to check, even if that takes more pastes. */
   prefer?: Prefer;
+  /** Game language words (English word -> that language). Strings are built in English and sized by their translated length. */
+  words?: Readonly<Record<string, string>>;
 }
 
 export type Prefer = 'pastes' | 'left';
@@ -44,10 +47,26 @@ export function configsFor(entries: Entry[], prefer: Prefer = 'pastes'): Config[
 
 /** One build with a given strategy, checked by brute force. */
 export function attempt(inp: OptimizeInput, config: Config): Outcome {
-  const result = buildTransfer(inp.entries, {
+  const build = (maxLen: number) => buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen: inp.maxLen, formBases, keeperLevels: inp.keeperLevels, pack: config.pack,
+    maxLen, formBases, keeperLevels: inp.keeperLevels, pack: config.pack,
   });
+  let result = build(inp.maxLen);
+  if (inp.words) {
+    // Another language's words are usually longer: shrink the English limit until every translated paste fits.
+    const keep = keepTokens(inp.userTerms);
+    const longest = (r: BuildResult) => Math.max(0, ...r.pieces.map((p) => translateWith(p.text, inp.words!, keep).length));
+    const warned = result.warnings.length;
+    let len = inp.maxLen;
+    for (let i = 0, l = longest(result); l > inp.maxLen && i < 12; i++, l = longest(result)) {
+      len = Math.max(1, Math.min(len - 1, Math.floor((len * inp.maxLen) / l)));
+      const next = build(len);
+      if (next.warnings.length > warned) break; // a piece can't get that short: keep the last build and say so below
+      result = next;
+    }
+    const l = longest(result);
+    if (l > inp.maxLen) result.warnings.push(`In this language a paste is ${l} characters, over the ${inp.maxLen}-character limit. Raise the limit or turn off some protections.`);
+  }
   const check = verify(inp.entries, result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
   return { result, check, config, tried: 1 };
 }
@@ -73,9 +92,9 @@ export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.
  * (the last term, "hp10-", is true for all of them). If the device cuts it short anywhere,
  * only impossible terms remain and the search shows nothing.
  */
-export function canary(n: number): string {
-  const tail = ',hp10-';
-  const filler = 'cp99999'; // no Pokemon has this CP, and neither do its cut-off prefixes
+export function canary(n: number, cp = 'cp', hp = 'hp'): string {
+  const tail = `,${hp}10-`;
+  const filler = `${cp}99999`; // no Pokemon has this CP, and neither do its cut-off prefixes
   if (!Number.isInteger(n) || n < filler.length + tail.length) throw new Error(`canary length too short: ${n}`);
   const count = Math.floor((n - tail.length + 1) / (filler.length + 1));
   const parts = Array.from({ length: count }, () => filler);

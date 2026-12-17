@@ -11,6 +11,7 @@ import {
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
+import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -179,8 +180,100 @@ function renderOpts() {
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
+  ${langHtml()}
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to these settings</button><button type="button" id="reset" class="ghost">Reset everything to defaults</button></div>
 `;
+}
+
+/* ---------- game language (advanced) ---------- */
+
+const REPO = 'https://github.com/deeblemin/ivsieve';
+const OK_KEY = 'ivsieve-langok';
+/** Languages and words this device's player confirmed in their game. Kept on the device only, never in a shared link. */
+const confirmedSigs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(OK_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+let sessionSigs: string[] = []; // in case storage is unavailable (private browsing, sandboxed frames)
+const langConfirmed = (sig: string) => sessionSigs.includes(sig) || confirmedSigs().includes(sig);
+function setConfirmed(sig: string, on: boolean) {
+  const keep = (list: string[]) => [...list.filter((x) => x !== sig && x.split(':')[0] !== sig.split(':')[0]), ...(on ? [sig] : [])];
+  sessionSigs = keep(sessionSigs);
+  try { localStorage.setItem(OK_KEY, JSON.stringify(keep(confirmedSigs()))); } catch { /* ignore */ }
+}
+const langNow = () => usableLang(state.lang);
+const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang].name);
+
+/** Short searches to run in both languages: the counts must match. */
+const CHECK_ROWS: [label: string, text: string][] = [
+  ['Every protection, excluded', CHECK_GUARDS.join('&')],
+  ['Every protection, included', CHECK_GUARDS.map((g) => g.slice(1)).filter((w) => w !== '#').join(',')],
+  ['Appraisal bars', '0-1attack,4defense,2-3hp'],
+  ['CP and HP', 'cp1500-&hp100-'],
+  ['Caught in the last 7 days', 'age0-6'],
+  ['Regions', WORD_LIST.slice(-10).map(([w]) => w).join(',')],
+];
+const checkCounts: Record<string, string> = {}; // "en|i" or "xx|i" -> count typed by the player
+
+function checkRowsHtml(lang: string): string {
+  const words = wordsFor(lang, state.words);
+  return CHECK_ROWS.map(([label, text], i) => {
+    let tr: string;
+    try { tr = translateWith(text, words); } catch (e) { tr = `(${(e as Error).message})`; }
+    const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
+    const mark = a && b ? (a === b ? '<span class="ok-mark">✓ same</span>' : '<span class="bad-mark">✗ different</span>') : '';
+    const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-lcount="${who}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(label)}: how many in ${esc(name)}">`;
+    return `<li><b>${esc(label)}</b> <span data-lmark="${i}">${mark}</span>
+      <div class="lc-pair"><div><span class="meta">English</span><code class="mini">${esc(text)}</code><button type="button" class="ghost" data-lcopy="en|${i}">Copy</button>${box('en', a, 'English')}</div>
+      <div><span class="meta">${esc(langName(lang))}</span><code class="mini">${esc(tr)}</code><button type="button" class="ghost" data-lcopy="${lang}|${i}">Copy</button>${box(lang, b, langName(lang))}</div></div></li>`;
+  }).join('');
+}
+
+function reportUrl(lang: string): string {
+  const base = LANGUAGES[lang].terms;
+  const fixes = Object.entries(state.words).filter(([w, v]) => base[w] !== undefined && base[w] !== v);
+  const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, '', fixes.length ? 'Words that work in my game:' : 'Which word is wrong, and what works instead:',
+    ...fixes.map(([w, v]) => `- ${w}: "${base[w]}" should be "${v}"`), '', 'Checked with the counts on the page: yes / no', 'Device: Android / iPhone / iPad'].join('\n');
+  return `${REPO}/issues/new?title=${encodeURIComponent(`Word fix for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
+}
+
+function langHtml(): string {
+  const lang = langNow();
+  const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(c === 'english' ? l.name : `${l.name} (${VERIFIED[c] ? 'checked on a device' : 'not checked yet'})`), lang)).join('');
+  const other = lang !== 'english';
+  return `<details class="lang-box"${other ? ' open' : ''}><summary>Game language (advanced) <span class="meta">${esc(langName(lang))}</span></summary>
+    <p class="hint">Pokémon GO only understands search words in the language your game is set to. The words below come from the game's own text files, but a wrong word can make a search match Pokémon it shouldn't, and a wrong protection word could let a Pokémon you meant to protect be transferred. So check them in your game before you rely on them.</p>
+    <label>Language of my game<select id="o-lang">${options}</select></label>
+    ${other ? langDetailHtml(lang) : ''}
+  </details>`;
+}
+
+function langDetailHtml(lang: string): string {
+  const base = LANGUAGES[lang].terms;
+  const ok = langConfirmed(langSig(lang, state.words));
+  const verified = VERIFIED[lang];
+  return `${verified ? `<p class="hint">These words were checked on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
+      : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Run every check below before you transfer anything.</p>`}
+    <h3>1. Run each search in English, then in ${esc(langName(lang))}</h3>
+    <p class="hint">Switch your game to English, paste each English search and type how many Pokémon it finds. Then switch back and do the same with the other column. Each pair must find the same number.</p>
+    <ol class="tight lang-check" id="lang-check">${checkRowsHtml(lang)}</ol>
+    <p class="meta">If a pair differs, the <a href="check.html?lang=${lang}" target="_blank" rel="noopener">full language check</a> tests one word at a time to find the wrong one.</p>
+    <details class="words-box"${Object.keys(state.words).length ? ' open' : ''}><summary>2. Fix a word that's wrong in your game</summary>
+      <div class="grid words">${WORD_LIST.map(([w, meaning]) => `<label>${esc(meaning)}<input data-word="${w}" value="${esc(state.words[w] ?? '')}" placeholder="${esc(base[w] ?? '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}</div>
+      <p class="meta">Leave a box empty to use the game's word, shown in grey. <button type="button" class="ghost" id="words-reset">Use the game's words again</button></p>
+      <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).</p>
+    </details>
+    <h3>3. Confirm</h3>
+    ${check('id="o-langok"', ok, `I ran these searches in my game, set to ${esc(langName(lang))}, and every pair found the same number of Pokémon.`)}
+    <p class="hint">Strings in ${esc(langName(lang))} appear only after you confirm. Changing the language or any word asks again.</p>`;
+}
+
+/** After a word changes: new check rows, a new report link, and the confirmation cleared unless these exact words were confirmed. */
+function refreshLangDetail() {
+  const lang = langNow();
+  const rows = document.getElementById('lang-check');
+  if (rows) rows.innerHTML = checkRowsHtml(lang);
+  const link = document.getElementById('report-fix') as HTMLAnchorElement | null;
+  if (link) link.href = reportUrl(lang);
+  const ok = document.getElementById('o-langok') as HTMLInputElement | null;
+  if (ok) ok.checked = langConfirmed(langSig(lang, state.words));
 }
 
 /* ---------- computing (in a worker when available) ---------- */
@@ -238,11 +331,24 @@ function compute() {
     bar(null);
     return;
   }
+  const lang = langNow();
+  if (lang !== 'english' && !langConfirmed(langSig(lang, state.words))) {
+    lastInput = null;
+    shownPieces = []; modelPieces = [];
+    out.classList.remove('busy');
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2>
+      <p class="warn">Strings in ${esc(langName(lang))} are ready once you confirm the words work in your game.</p>
+      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch back to English.</p>
+      <button type="button" class="ghost" id="go-lang">Go to the language check</button>`;
+    bar(null);
+    return;
+  }
   const guards = guardsFor(state);
   const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const input: OptimizeInput = {
     entries, guards, userTerms, extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
     keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined, prefer: state.prefer,
+    words: lang === 'english' ? undefined : wordsFor(lang, state.words),
   };
   const named = targets.filter(Boolean).length > 1;
   const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${tp.species.name}: ${b.reason}` : b.reason })) : []));
@@ -324,9 +430,9 @@ function levelRuns(ls: number[]): string {
 }
 /** Whether the strings shown now would transfer a non-keeper with these IVs, at the whole levels catches come in. */
 function transferText(s: SpeciesRow, iv: IV): string {
-  if (!piecesCurrent || !shownPieces.length) return '';
+  if (!piecesCurrent || !modelPieces.length) return '';
   const st = storageForm(s);
-  const hit = selectedLevels(shownPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms);
+  const hit = selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms);
   if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
   if (!hit.length) return 'The strings don\'t select it, so it stays for you to check by hand.';
   const miss = CATCH_LEVELS.filter((L) => !hit.includes(L));
@@ -338,7 +444,9 @@ function ending(text: string): string {
   return '…' + text.slice(cut >= 0 && text.length - cut <= 28 ? cut : Math.max(0, text.length - 20));
 }
 
-let shownPieces: string[] = [];
+let shownPieces: string[] = []; // as copied: in the game's language
+let modelPieces: string[] = []; // in English, as the safety check and the IV checker read them
+let canaryWords: [cp: string, hp: string] = ['cp', 'hp'];
 let shownUserTerms: string[] = [];
 let piecesCurrent = false;
 let extraCopies: string[] = [];
@@ -351,26 +459,42 @@ function show(res: JobResult) {
   const { input, total, warnings, breakdown } = lastInput;
   const o = res.outcome;
   if (!o || !o.check.ok) {
-    shownPieces = [];
+    shownPieces = []; modelPieces = [];
     out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Please report this with a link to this page.</p>`;
     if (o) console.error(o.check.failures); else console.error(res.error);
     bar(null);
     return;
   }
   const pieces = o.result.pieces;
-  shownPieces = pieces.map((p) => p.text);
+  const words = input.words;
+  const keep = keepTokens(input.userTerms);
+  const tr = (t: string) => (words ? translateWith(t, words, keep) : t);
+  let texts: string[];
+  try { texts = pieces.map((p) => tr(p.text)); } catch (e) {
+    shownPieces = []; modelPieces = [];
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings can't be written in ${esc(langName(langNow()))}: ${esc((e as Error).message)}. Check the words under Game language.</p>`;
+    bar(null);
+    return;
+  }
+  modelPieces = pieces.map((p) => p.text);
+  shownPieces = texts;
+  canaryWords = words ? [words.cp, words.hp] : ['cp', 'hp'];
+  const lang = words ? langNow() : 'english';
   shownUserTerms = input.userTerms;
   piecesCurrent = true;
   state.targets.forEach((_, i) => ivCheck(i)); // the IV checker reports what these strings do
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
   // Same catch window as the strings, so the review shows what stays from this batch, not the whole collection.
-  const reviewText = [dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&');
+  const reviewText = tr([dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
   const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
   const cmpLeft = cmp ? cmp.check.leftoverShare * 100 : 0;
   const all = [...o.result.warnings, ...warnings];
+  const langNote = !words ? '' : VERIFIED[lang]
+    ? `<p class="hint lang-note">Written in ${esc(langName(lang))}. You confirmed these words in your game.</p>`
+    : `<p class="warn lang-note">Written in ${esc(langName(lang))}, which nobody has checked on a device yet. You confirmed the words in your game, so look at what each paste selects before you transfer.</p>`;
   out.innerHTML = `<h2 id="result-h">Your search strings</h2>
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
@@ -381,15 +505,15 @@ function show(res: JobResult) {
     ${breakdownHtml(total, breakdown)}
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}
-    ${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
-      <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(p.text.length)} of ${n(input.maxLen)} characters</span></div>
+      <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
       <p class="meta">${esc(p.note)}</p>
-      <code id="p-${i}" tabindex="0">${esc(p.text)}</code>
+      <code id="p-${i}" tabindex="0">${esc(texts[i])}</code>
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
-      <p class="endcheck">After pasting, the search box must end with <code>${esc(ending(p.text))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
+      <p class="endcheck">After pasting, the search box must end with <code>${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
@@ -404,12 +528,12 @@ function show(res: JobResult) {
       <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code>hp10-</code>, at the very end.</p>
+      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code>${esc(canaryWords[1])}10-</code>, at the very end.</p>
       <ul class="tight">
         <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
         <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
       </ul>
-      <p class="meta">You can also scroll to the end of the search box: it should end with <code>,cp99999,hp10-</code>.</p>
+      <p class="meta">You can also scroll to the end of the search box: it should end with <code>,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}10-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>`;
   bar({ pieces: pieces.length, left });
@@ -521,6 +645,22 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { state.maxLen = clampLen(+el.value); return later(); }
+  if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = {}; return refresh(true); }
+  if (el.id === 'o-langok') { setConfirmed(langSig(langNow(), state.words), el.checked); return refresh(); }
+  if (el.dataset.word) {
+    const w = el.dataset.word, v = el.value.trim().toLowerCase();
+    if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
+    refreshLangDetail();
+    return later();
+  }
+  if (el.dataset.lcount) {
+    checkCounts[el.dataset.lcount] = el.value.replace(/\D/g, '');
+    const i = el.dataset.lcount.split('|')[1], lang = langNow();
+    const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
+    const m = document.querySelector(`[data-lmark="${i}"]`);
+    if (m) m.innerHTML = a && b ? (a === b ? '<span class="ok-mark">✓ same</span>' : '<span class="bad-mark">✗ different</span>') : '';
+    return;
+  }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
     const had = state.catchDays > 0;
@@ -618,7 +758,18 @@ document.addEventListener('click', (e) => {
     return copyText(shownPieces[i] ?? '', b, `Copied paste ${i + 1} ✓`);
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
-  if (b.dataset.canary) return copyText(canary(+b.dataset.canary), b, 'Test copied ✓');
+  if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryWords), b, 'Test copied ✓');
+  if (b.dataset.lcopy) {
+    const [who, i] = b.dataset.lcopy.split('|');
+    const text = CHECK_ROWS[+i][1];
+    return copyText(who === 'en' ? text : translateWith(text, wordsFor(who, state.words)), b, 'Copied ✓');
+  }
+  if (b.id === 'words-reset') { state.words = {}; return refresh(true); }
+  if (b.id === 'go-lang') {
+    const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
+    if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
+    return;
+  }
 });
 
 /* ---------- species autocomplete (ARIA combobox with a listbox popup) ---------- */
