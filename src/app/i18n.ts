@@ -4,7 +4,7 @@ export interface Language { name: string; terms: Record<string, string>; notes: 
 export const LANGUAGES = TERMS.languages as Record<string, Language>;
 export const TERMS_BUILT = TERMS.built;
 /** The default protections (same as the engine's DEFAULT_GUARDS; a test keeps them in step), here so the check page stays small. */
-export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!hypertraining', '!gigantamax', '!dynamax', '!@special'];
+export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special'];
 
 const SEP = /([&|,:;])/;
 const RANGE = '(\\d+-\\d*|-?\\d+)';
