@@ -42,7 +42,7 @@ export const TERM_KEYS = {
   // numbers and appraisal
   age: ['filter_key_age'],
   cp: ['general_cp'],
-  hp: ['general_hp'],
+  hp: ['pokedex_sort_hp', 'general_hp'], // the sort name is the search word: Spanish "puntos de salud" works, "ps" doesn't (device test, Dec 2026)
   attack: ['filter_key_attack'],
   defense: ['filter_key_defense'],
   // regions: the search key when the game has one, otherwise the region's name
