@@ -34,6 +34,12 @@ function regionsFor(e: Entry, info: DexInfo): { covered: string[]; protectedRegi
   return { covered: all.filter(pass), protectedRegions: all.filter((r) => !pass(r)) };
 }
 
+/** The levels (of those given) at which any of these strings would select a plain Pokémon with these IVs. */
+export function selectedLevels(texts: readonly string[], dex: number, info: DexInfo, iv: IV, base: BaseStats, region: string, levels: readonly number[], assumeTrue: readonly string[] = []): number[] {
+  const preds = texts.map((t) => compile(t, assumeTrue));
+  return levels.filter((L) => preds.some((p) => p(plain(dex, info, iv, L, region, base))));
+}
+
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
 export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
   const preds = pieces.map((p) => compile(p.text, assumeTrue));
