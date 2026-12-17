@@ -157,13 +157,3 @@ describe('zero false negatives (property test)', () => {
     expect(verify([entry], [{ text: broken, note: '' }], dexInfo).ok).toBe(false);
   });
 });
-
-describe('background', () => {
-  it('one !background protects location and special backgrounds', async () => {
-    const { compile } = await import('../../src/engine');
-    const { mon } = await import('../helpers');
-    const p = compile('!background');
-    for (const f of ['background', 'locationbackground', 'specialbackground']) expect(p(mon([0, 0, 0], { flags: new Set([f]) }))).toBe(false);
-    expect(p(mon([0, 0, 0]))).toBe(true);
-  });
-});

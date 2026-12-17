@@ -19,7 +19,7 @@ export interface Mon {
 
 const FLAGS = new Set([
   'shiny', 'lucky', 'favorite', 'shadow', 'purified', 'costume', 'legendary', 'mythical', 'xxs', 'xs', 'xl', 'xxl',
-  'background', 'locationbackground', 'specialbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched', '@special',
+  'background', 'locationbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched', '@special',
 ]);
 
 const REGIONS = new Set(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']);
@@ -58,8 +58,6 @@ function term(t: string): Pred {
   if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return (m) => m.dex >= lo && m.dex <= hi; }
   if (t === '#') return (m) => m.tags.size > 0;
   if (t.startsWith('#')) { const tag = t.slice(1); return (m) => m.tags.has(tag); }
-  // "background" matches a location background or a special background (Bulbapedia, Background (GO)).
-  if (t === 'background') return (m) => m.flags.has('background') || m.flags.has('locationbackground') || m.flags.has('specialbackground');
   if (FLAGS.has(t)) return (m) => m.flags.has(t);
   if (REGIONS.has(t)) return (m) => m.region === t;
   throw new Error(`term not modelled: ${t}`);
