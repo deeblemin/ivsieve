@@ -2,7 +2,7 @@ import './check.css';
 import { CHECK_GUARDS as DEFAULT_GUARDS, LANGUAGES, TERMS_BUILT, translate } from './app/i18n';
 
 /** A string shaped like IV Sieve's own: family numbers, the default protections, age, appraisal, stars, CP and HP. */
-const SAMPLE = '183,184,298&!shiny&!lucky&!favorite&!shadow&!purified&!costume&!#&!xxs&!xxl&!background&!locationbackground&!hypertraining&!gigantamax&!dynamax&!@special&age0-6&0-1attack,3*,4*&cp-1500,hp-150';
+const SAMPLE = '183,184,298&!shiny&!lucky&!favorite&!shadow&!purified&!costume&!#&!xxs&!xxl&!background&!hypertraining&!gigantamax&!dynamax&!@special&age0-6&0-1attack,3*,4*&cp-1500,hp-150';
 
 const words = DEFAULT_GUARDS.map((g) => g.slice(1)).filter((w) => w !== '#');
 const ROWS: [id: string, label: string, text: string][] = [

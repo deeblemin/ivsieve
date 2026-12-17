@@ -21,7 +21,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!shiny', 'Shiny'], ['!lucky', 'Lucky'], ['!shadow', 'Shadow'], ['!purified', 'Purified'],
   ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'], ['!favorite', 'Favorited'],
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
-  ['!xxl', 'XXL'], ['!xxs', 'XXS'], ['!background', 'Special background'], ['!locationbackground', 'Location background'],
+  ['!xxl', 'XXL'], ['!xxs', 'XXS'], ['!background', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Hyper trained'],
 ];
 
