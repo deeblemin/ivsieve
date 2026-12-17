@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IV Sieve: language check</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top"><a class="brand" href="./">IV Sieve</a></header>
+<main id="check">
+  <h1>Language check</h1>
+  <p>This page checks IV Sieve's translated search words against the game, without needing to read the language. The same search should find the same number of Pokémon in English and in the other language.</p>
+  <ol class="steps">
+    <li>With the game in English, paste each string from the English column into your Pokémon storage search, and type the count the game shows into the English box. English counts are shared by every language, so you only do this once.</li>
+    <li>Switch the game language (Settings, General, Language) to the language picked below.</li>
+    <li>Paste each translated string and type its count. A ✓ means the counts match; a ✗ points to a word to fix.</li>
+    <li>Switch back to English and tap "Copy results" to send them.</li>
+  </ol>
+  <p class="hint">Do the English and translated rounds close together, since catches, transfers and the age search change counts.</p>
+  <label class="lang">Language <select id="lang"></select></label>
+  <div id="notes"></div>
+  <div id="rows"></div>
+  <p><button type="button" id="copy-results" class="copy">Copy results</button> <button type="button" id="clear" class="ghost">Clear this language's counts</button></p>
+  <p class="hint" id="built"></p>
+</main>
+<script type="module" src="/src/check.ts"></script>
+</body>
+</html>

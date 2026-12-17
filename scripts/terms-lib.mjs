@@ -1,0 +1,94 @@
+// Turns the game's own text files (as published by PokeMiners) into the search words IV Sieve needs in each language.
+// Only these short keywords are kept; the game's other text is not copied.
+
+/** Game languages: file name in PokeMiners' Texts/Latest APK/JSON folder, and the name players see. */
+export const LANGUAGES = [
+  ['english', 'English'],
+  ['spanish', 'Español (España)'],
+  ['latinamericanspanish', 'Español (Latinoamérica)'],
+  ['brazilianportuguese', 'Português (Brasil)'],
+  ['german', 'Deutsch'],
+  ['french', 'Français'],
+  ['italian', 'Italiano'],
+  ['japanese', '日本語'],
+  ['korean', '한국어'],
+  ['chinesetraditional', '繁體中文'],
+  ['thai', 'ไทย'],
+  ['russian', 'Русский'],
+  ['indonesian', 'Bahasa Indonesia'],
+  ['hindi', 'हिन्दी'],
+  ['turkish', 'Türkçe'],
+];
+
+/**
+ * Every word IV Sieve writes, and where the game keeps its translation (first key that exists wins).
+ * Symbols (! & , * # @ -), numbers and Pokédex numbers are the same in every language.
+ */
+export const TERM_KEYS = {
+  // protections
+  shiny: ['filter_key_shiny'],
+  lucky: ['filter_key_lucky'],
+  favorite: ['favorite_filter_group_key'],
+  shadow: ['filter_key_shadow'],
+  purified: ['filter_key_purified'],
+  costume: ['filter_key_costume'],
+  xxs: ['general_xxs'],
+  xxl: ['general_xxl'],
+  background: ['filter_key_any_background'],
+  locationbackground: ['filter_key_location_card'],
+  hypertraining: ['filter_key_hyper_training'],
+  gigantamax: ['filter_key_dough'],
+  dynamax: ['filter_key_bread'],
+  special: ['filter_key_special_move'], // written as @special
+  // numbers and appraisal
+  age: ['filter_key_age'],
+  cp: ['general_cp'],
+  hp: ['general_hp'],
+  attack: ['filter_key_attack'],
+  defense: ['filter_key_defense'],
+  // regions: the search key when the game has one, otherwise the region's name
+  kanto: ['filter_key_kanto', 'region_kanto', 'badge_pokedex_entries_title'],
+  johto: ['filter_key_johto', 'badge_pokedex_entries_gen2_title'],
+  hoenn: ['filter_key_hoenn', 'badge_pokedex_entries_gen3_title'],
+  sinnoh: ['filter_key_sinnoh', 'badge_pokedex_entries_gen4_title'],
+  unova: ['filter_key_unova', 'badge_pokedex_entries_gen5_title'],
+  kalos: ['filter_key_kalos', 'badge_pokedex_entries_gen6_title'],
+  alola: ['filter_key_alola', 'badge_pokedex_entries_gen7_title'],
+  galar: ['filter_key_galar', 'badge_pokedex_entries_gen8_title'],
+  hisui: ['filter_key_hisui', 'badge_pokedex_entries_gen8a_title'],
+  paldea: ['filter_key_paldea', 'badge_pokedex_entries_gen9_title'],
+};
+
+/** The game's text file is a flat [key, value, key, value, ...] list. */
+export function textMap(json) {
+  const d = json.data;
+  const m = new Map();
+  for (let i = 0; i + 1 < d.length; i += 2) m.set(d[i], d[i + 1]);
+  return m;
+}
+
+/** Search words for one language, plus notes on anything that needs a closer look on a device. */
+export function termsFor(map) {
+  const terms = {};
+  const notes = [];
+  const fromName = [];
+  for (const [word, keys] of Object.entries(TERM_KEYS)) {
+    const key = keys.find((k) => map.has(k) && String(map.get(k)).trim() !== '');
+    if (!key) { notes.push(`${word}: no translation found`); continue; }
+    const v = String(map.get(key)).trim().toLowerCase();
+    terms[word] = v;
+    if (key !== keys[0]) fromName.push(word);
+    if (/[\s,&:;|!#@*-]/.test(v)) notes.push(`${word}: "${v}" contains a space or symbol the search may read differently`);
+    if (/[\ue000-\uf8ff]/u.test(v)) notes.push(`${word}: uses the game's private font codes, so it can't be typed as written`);
+    if (/^\?+$/.test(v)) notes.push(`${word}: placeholder text`);
+  }
+  // Two words that translate the same would be indistinguishable in search.
+  const seen = new Map();
+  for (const [w, v] of Object.entries(terms)) {
+    if (seen.has(v) && !(w === 'hp')) notes.push(`${w} and ${seen.get(v)} are both "${v}"`);
+    seen.set(v, w);
+  }
+  // Thai and Hindi text in the game files is stored in the game's own font encoding, not in the letters people type.
+  const blocked = notes.some((n) => n.includes('private font codes'));
+  return { terms, notes, fromName, blocked };
+}
