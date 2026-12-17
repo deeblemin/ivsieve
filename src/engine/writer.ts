@@ -4,7 +4,7 @@ export const STAT_WORDS = ['attack', 'defense', 'hp'] as const;
 
 export const DEFAULT_GUARDS = [
   '!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume',
-  '!#', '!xxs', '!xxl', '!background', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special',
+  '!#', '!xxs', '!xxl', '!background', '!hypertraining', '!gigantamax', '!dynamax', '!@special',
 ];
 
 const rng = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}-${hi}`);
