@@ -39,7 +39,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const sel = $<HTMLSelectElement>('#lang');
 const codes = Object.keys(LANGUAGES).filter((c) => c !== 'english');
 sel.innerHTML = codes.map((c) => `<option value="${c}"${LANGUAGES[c].blocked ? ' disabled' : ''}>${esc(LANGUAGES[c].name)}${LANGUAGES[c].blocked ? ' (not available yet)' : ''}</option>`).join('');
-sel.value = new URLSearchParams(location.search).get('lang') ?? 'spanish';
+const asked = new URLSearchParams(location.search).get('lang') ?? '';
+sel.value = codes.includes(asked) && !LANGUAGES[asked].blocked ? asked : 'spanish'; // only a known language; anything else falls back
 $('#built').textContent = `Words taken from the game's text files on ${TERMS_BUILT}. Thai and Hindi aren't available: the game stores their text in its own font encoding, not in letters that can be typed.`;
 
 function status(id: string, lang: string): string {
