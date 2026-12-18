@@ -40,8 +40,12 @@ test('the policy lets the visit counter load and report, and nothing else from o
   const flag = (name: string) => page.evaluate((n) => (window as unknown as Record<string, unknown>)[n] === true, name);
   const blocked = () => page.evaluate(() => (window as unknown as { __blocked: string[] }).__blocked.join(' | '));
 
-  await page.evaluate(() => { const s = document.createElement('script'); s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; document.head.append(s); });
-  await expect.poll(() => flag('__ran')).toBe(true); // the script was allowed to load and run
+  const seen: string[] = [];
+  page.on('request', (r) => seen.push(r.url()));
+  page.on('requestfailed', (r) => seen.push(`failed ${r.url()} ${r.failure()?.errorText}`));
+  page.on('console', (m) => seen.push(`console ${m.text()}`));
+  await page.evaluate(() => { const s = document.createElement('script'); s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; s.onerror = () => { (window as unknown as Record<string, unknown>).__err = true; }; document.head.append(s); });
+  await expect.poll(async () => (await flag('__ran')) || `not run; error event: ${await flag('__err')}; violations: ${await blocked()}; seen: ${seen.join(' ; ')}`).toBe(true); // the script was allowed to load and run
   await expect.poll(() => flag('__sent')).toBe(true); // its report finished (sent, or refused)
   expect(await blocked()).not.toContain('cloudflareinsights'); // ...and nothing about it was refused
 
