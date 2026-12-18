@@ -29,7 +29,7 @@ test('a shared link never overwrites saved settings, and setups survive a reload
 
   await page.goto(link);
   await strings(page);
-  await expect(page.locator('.shared-note')).toContainText('You opened shared settings');
+  await expect(page.locator('.shared-note')).toContainText('You opened settings from a link');
   await page.getByRole('button', { name: 'Back to my settings' }).click();
   await expect(page.locator('.card h3')).toHaveText('Medicham');
 

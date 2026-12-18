@@ -40,3 +40,5 @@ export const langSig = (lang: string, fixes: Record<string, string> = {}) => { c
 
 /** Languages the strings can be written in: English and every language whose words can be typed. */
 export const usableLang = (lang: string) => (LANGUAGES[lang] && !LANGUAGES[lang].blocked ? lang : 'english');
+/** A game language's name in English ("English" for the default, or an unknown code as is). */
+export const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang]?.name ?? lang);
