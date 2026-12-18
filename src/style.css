@@ -161,3 +161,4 @@ main:focus{outline:none}
 #setup-manage[open]{border:1px solid var(--line);border-radius:8px;padding:0 12px 10px}
 #setup-manage .row{margin-top:8px}
 .shared-note{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--plane)}.shared-note p{margin:0 0 8px}
+.open-link{margin-top:12px}.open-link .row input{flex:1;min-width:0}

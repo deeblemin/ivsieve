@@ -198,6 +198,14 @@ export function decodeState(s: string): State {
   return migrate(upgradeState(expand(JSON.parse(unb64(m[2]))), v));
 }
 
+/** The settings part of a pasted link (a whole address, or just its "1.…" value), if it opens as settings. */
+export function linkValue(text: string): string | null {
+  const t = text.trim();
+  const m = /[?&]s=([^&#\s]+)/.exec(t) ?? /^(\d{1,4}\.[A-Za-z0-9_-]+)$/.exec(t);
+  if (!m) return null;
+  try { decodeState(m[1]); return m[1]; } catch { return null; }
+}
+
 /** Terms AND-ed onto every string to protect Pokemon the user never wants transferred. */
 export function guardsFor(st: State): string[] {
   return [
