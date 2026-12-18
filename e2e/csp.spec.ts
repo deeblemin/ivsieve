@@ -16,7 +16,7 @@ test('works under the production Content-Security-Policy', async ({ page }) => {
   expect(blocked).toEqual([]);
 });
 
-test('the policy lets the visit counter load and report, and nothing else from outside', async ({ page }) => {
+test('the policy lets the visit counter load and report, and nothing else from outside', async ({ page, browserName }) => {
   // Every engine reports what the policy blocks as a securitypolicyviolation event; collect them from the start.
   await page.addInitScript(() => {
     const w = window as unknown as { __blocked: string[] };
@@ -40,20 +40,26 @@ test('the policy lets the visit counter load and report, and nothing else from o
   const flag = (name: string) => page.evaluate((n) => (window as unknown as Record<string, unknown>)[n] === true, name);
   const blocked = () => page.evaluate(() => (window as unknown as { __blocked: string[] }).__blocked.join(' | '));
 
-  const seen: string[] = [];
-  page.on('request', (r) => seen.push(r.url()));
-  page.on('requestfailed', (r) => seen.push(`failed ${r.url()} ${r.failure()?.errorText}`));
-  page.on('console', (m) => seen.push(`console ${m.text()}`));
-  await page.evaluate(() => { const s = document.createElement('script'); s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; s.onerror = () => { (window as unknown as Record<string, unknown>).__err = true; }; document.head.append(s); });
-  await expect.poll(async () => (await flag('__ran')) || `not run; error event: ${await flag('__err')}; violations: ${await blocked()}; seen: ${seen.join(' ; ')}`).toBe(true); // the script was allowed to load and run
-  await expect.poll(() => flag('__sent')).toBe(true); // its report finished (sent, or refused)
-  expect(await blocked()).not.toContain('cloudflareinsights'); // ...and nothing about it was refused
+  // The policy is checked before anything loads, so violations are the engine-independent signal. (WebKit under
+  // Playwright never finishes loading a routed cross-origin script, so whether it ran is checked only where it does.)
+  await page.evaluate(() => {
+    const s = document.createElement('script'); s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; document.head.append(s);
+    fetch('https://cloudflareinsights.com/cdn-cgi/rum', { method: 'POST', body: '{}' }).catch(() => undefined);
+  });
+  // A refused load is reported within milliseconds (see the example.com checks below); give it ample time.
+  await page.waitForTimeout(1500);
+  expect(await blocked()).not.toContain('cloudflareinsights'); // neither the script nor its report was refused
+  if (browserName !== 'webkit') {
+    await expect.poll(() => flag('__ran')).toBe(true); // it loaded and ran
+    await expect.poll(() => flag('__sent')).toBe(true);
+    expect(reported.length).toBeGreaterThan(0);
+  }
 
   await page.evaluate(() => { const s = document.createElement('script'); s.src = 'https://example.com/x.js'; document.head.append(s); });
   await expect.poll(blocked).toContain('example.com');
   expect(await flag('__outside')).toBe(false);
   await page.evaluate(() => fetch('https://example.com/collect', { method: 'POST', body: '{}' }).catch(() => undefined));
   await expect.poll(blocked).toMatch(/connect-src https:\/\/example\.com/);
-  // Where the browser lets the test see it (all but WebKit), the report really went out.
-  if (reported.length) expect(reported[0]).toContain('/cdn-cgi/rum');
+  // Where the browser lets the test see them (all but WebKit), the reports really went out.
+  for (const r of reported) expect(r).toContain('/cdn-cgi/rum');
 });
