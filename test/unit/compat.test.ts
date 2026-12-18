@@ -1,0 +1,139 @@
+/**
+ * Compatibility: links people shared and setups people saved must keep opening as the same settings, release after
+ * release. If a test here fails after you changed the settings, read docs/compatibility.md before touching the test.
+ */
+import { describe, expect, it } from 'vitest';
+import links from '../fixtures/links-v1.json';
+import saved from '../fixtures/setups-v1.json';
+import {
+  FROZEN_V1, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, migrate, rule, upgradeState, type State,
+} from '../../src/app/state';
+import { loadState, parseStore, serialize } from '../../src/app/setups';
+
+const HOW = 'The settings shape or its defaults changed. Bump SCHEMA, freeze the old defaults, add an upgrade step and new fixtures: see docs/compatibility.md.';
+
+/** The fields of each settings version, recorded when that version shipped. */
+const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[] }> = {
+  1: {
+    state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
+    target: ['family', 'rules', 'species'],
+    rule: ['atkMax', 'atkMin', 'bestBuddy', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topN'],
+  },
+};
+const FROZEN: Record<number, typeof FROZEN_V1> = { 1: FROZEN_V1 };
+const sorted = (o: object) => Object.keys(o).sort();
+
+describe('settings contract (fails when the settings change without a new version)', () => {
+  it('has the fields recorded for this version', () => {
+    const st = example();
+    expect(sorted(st), HOW).toEqual(FIELDS[SCHEMA].state);
+    expect(sorted(st.targets[0]), HOW).toEqual(FIELDS[SCHEMA].target);
+    expect(sorted(rule()), HOW).toEqual(FIELDS[SCHEMA].rule);
+  });
+  it("leaves out exactly the app's current defaults", () => {
+    const { targets, ...top } = example();
+    const { rules, ...target } = blankTarget();
+    expect(top, HOW).toEqual(FROZEN[SCHEMA].top);
+    expect(target, HOW).toEqual(FROZEN[SCHEMA].target);
+    expect(rules, HOW).toEqual([FROZEN[SCHEMA].rule]);
+    expect(targets[0].rules[0], HOW).toEqual(FROZEN[SCHEMA].rule);
+  });
+  it('freezes the defaults so nothing can change them at run time', () => {
+    expect(Object.isFrozen(FROZEN_V1.rule) && Object.isFrozen(FROZEN_V1.top) && Object.isFrozen(FROZEN_V1.target)).toBe(true);
+  });
+});
+
+describe('links people already shared', () => {
+  for (const f of links) {
+    it(`opens "${f.name}" as the same settings`, () => {
+      expect(decodeState(f.link)).toEqual(f.settings);
+    });
+  }
+  it('still writes version 1 links the same way (until SCHEMA moves on)', () => {
+    if (SCHEMA !== 1) return; // links of older versions only need to be read
+    for (const f of links) expect(encodeState(f.settings as State), f.name).toBe(f.link);
+  });
+});
+
+describe('setups people already saved', () => {
+  it('opens a list saved by this version', () => {
+    const { store, corrupt, schema } = parseStore(saved.stamped, null);
+    expect(corrupt).toBe(false);
+    expect(schema).toBe(1);
+    expect(store).toEqual(saved.expected);
+  });
+  it('opens a list saved before lists carried a version (they are version 1)', () => {
+    const { store, schema } = parseStore(saved.unstamped, null);
+    expect(schema).toBe(1);
+    expect(store).toEqual(saved.expected);
+  });
+  it('reads the single settings slot an older page wrote', () => {
+    const { store } = parseStore(null, saved.legacySlot);
+    expect(store!.setups[0].state).toEqual(migrate(JSON.parse(saved.legacySlot)));
+  });
+  it('stamps the version on every save', () => {
+    expect(JSON.parse(serialize(saved.expected as never)).schema).toBe(SCHEMA);
+  });
+});
+
+describe('links', () => {
+  it('leave out every default: the example is a short link', () => {
+    expect(encodeState(example()).length).toBeLessThan(60);
+    expect(compact(example())).toEqual({ t: [{ species: 'azumarill' }] });
+  });
+  it('stay far below the size limit for a large but realistic setup', () => {
+    const st = example();
+    st.targets = Array.from({ length: 12 }, (_, i) => ({ species: `species${i}`, family: true, rules: [rule('great'), rule('ultra'), { ...rule('little'), mode: 'stats', atkMax: '2', defMin: '13', hpMin: '13' }] }));
+    st.extraGuards = '!#pvp&!traded&!4*';
+    const len = encodeState(st).length;
+    expect(len).toBeLessThan(MAX_LINK / 2);
+    expect(decodeState(encodeState(st))).toEqual(st);
+  });
+  it('round-trip any settings that pass migrate', () => {
+    const st = migrate({ targets: [{ species: 'x', family: false, rules: [{ league: 'master', maxLevel: 40, bestBuddy: false, mode: 'stats', rankBy: 'bulk', topN: '', cpMin: '1' }, {}] }, {}], words: { a: 'b' }, guardsOff: ['!shiny'] });
+    expect(decodeState(encodeState(st))).toEqual(st);
+  });
+  it('fill a missing target list and rule list from the defaults', () => {
+    expect(expandV1({}).targets).toEqual([]);
+    expect(expandV1({ t: [{}] }).targets).toEqual([{ species: '', family: true, rules: [FROZEN_V1.rule] }]);
+    expect(expandV1(null)).toMatchObject({ maxLen: 4999 });
+    expect(expandV1({ t: [null, { r: [null] }] }).targets).toHaveLength(2);
+  });
+  it.each([
+    ['no version', 'eyJ0IjpbXX0'],
+    ['an unknown version', '9.eyJ0IjpbXX0'],
+    ['a newer version', `${SCHEMA + 1}.eyJ0IjpbXX0`],
+    ['junk after the version', '1.@@@'],
+    ['text that is not JSON', '1.bm90IGpzb24'],
+  ])('reject a link with %s (the page then ignores it)', (_, link) => {
+    expect(() => decodeState(link)).toThrow();
+  });
+});
+
+describe('upgrade steps (tested with made-up versions 1 to 3)', () => {
+  const steps = {
+    1: (st: Record<string, unknown>) => ({ ...st, renamed: st.old, old: undefined }),
+    2: (st: Record<string, unknown>) => ({ ...st, added: 'default' }),
+  };
+  it('run in order from the saved version', () => {
+    expect(upgradeState({ old: 1 }, 1, steps, 3)).toEqual({ renamed: 1, old: undefined, added: 'default' });
+    expect(upgradeState({ renamed: 1 }, 2, steps, 3)).toEqual({ renamed: 1, added: 'default' });
+    expect(upgradeState({ x: 1 }, 3, steps, 3)).toEqual({ x: 1 });
+  });
+  it('fail loudly when a step is missing', () => {
+    expect(() => upgradeState({}, 1, { 1: steps[1] }, 3)).toThrow(/version 2/);
+  });
+  it('run on every saved setup, and on the single slot', () => {
+    const ver = { steps: { 1: (st: Record<string, unknown>) => ({ ...st, maxLen: 6000 }) }, to: 2 };
+    const { store, schema } = parseStore(saved.unstamped, saved.legacySlot, ver);
+    expect(schema).toBe(1);
+    expect(store!.setups.every((s) => s.state.maxLen === 6000)).toBe(true);
+    // A list already at version 2 is not upgraded again.
+    const v2 = JSON.stringify({ ...JSON.parse(saved.stamped), schema: 2 });
+    expect(parseStore(v2, null, ver).store!.setups.map((s) => s.state.maxLen)).toEqual(saved.expected.setups.map((s) => s.state.maxLen));
+  });
+  it('keep what still fits when an upgrade fails, rather than lose the setup', () => {
+    const ver = { steps: { 1: () => { throw new Error('bug'); } }, to: 2 };
+    expect(loadState({ maxLen: 7000 }, 1, ver).maxLen).toBe(7000);
+  });
+});

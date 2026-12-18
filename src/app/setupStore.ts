@@ -1,6 +1,9 @@
 /** Where setups live on the device. Every access is guarded: storage can be missing, blocked or full. */
 import { parseStore, serialize, type Store } from './setups';
-import type { State } from './state';
+import { SCHEMA, type State } from './state';
+
+/** Where the list as saved by settings version n is kept, the first time a different version reads it. */
+export const backupKey = (schema: number) => `ivsieve-setups-v${schema}`;
 
 export const KEYS = { setups: 'ivsieve-setups', legacy: 'ivsieve2', bad: 'ivsieve-setups-bad', tab: 'ivsieve-tab-setup', tip: 'ivsieve-tip-setups', mark: 'ivsieve2-written' } as const;
 
@@ -25,8 +28,10 @@ export function readStore(): Store | null {
   const raw = get(KEYS.setups);
   // The single settings slot counts only if an older version of the page wrote it (it differs from what this version last wrote).
   const legacy = get(KEYS.legacy);
-  const { store, corrupt } = parseStore(raw, raw && legacy === get(KEYS.mark) ? null : legacy);
+  const { store, corrupt, schema } = parseStore(raw, raw && legacy === get(KEYS.mark) ? null : legacy);
   if (corrupt && raw) set(KEYS.bad, raw.slice(0, 200_000));
+  // Saved by another settings version (older, or a newer page in another tab): keep that exact list before it's rewritten.
+  if (raw && store && schema !== SCHEMA && get(backupKey(schema)) === null) set(backupKey(schema), raw);
   return store;
 }
 

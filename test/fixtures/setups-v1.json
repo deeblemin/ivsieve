@@ -1,0 +1,159 @@
+{
+  "stamped": "{\"v\":1,\"current\":\"a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc\",\"setups\":[{\"id\":\"2203738c-1044-46ba-b9ac-4cf9274552e2\",\"name\":\"Medicham and friends\",\"state\":{\"targets\":[{\"species\":\"medicham\",\"family\":false,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"},{\"league\":\"little\",\"maxLevel\":40,\"bestBuddy\":false,\"mode\":\"top\",\"rankBy\":\"bulk\",\"topN\":\"250\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]},{\"species\":\"registeel\",\"family\":true,\"rules\":[{\"league\":\"ultra\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"stats\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"2400\",\"atkMin\":\"0\",\"atkMax\":\"3\",\"defMin\":\"12\",\"defMax\":\"15\",\"hpMin\":\"10\",\"hpMax\":\"15\",\"productMin\":\"2100\"}]},{\"species\":\"flabébé\",\"family\":true,\"rules\":[{\"league\":\"master\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]}],\"catchDays\":7,\"fresh\":true,\"maxLen\":10000,\"keepHundo\":false,\"keepFunctional\":false,\"keepNundo\":false,\"guardsOff\":[\"!shiny\",\"!#\"],\"extraGuards\":\"!#pvp&!traded\",\"prefer\":\"left\",\"lang\":\"english\",\"words\":{}}},{\"id\":\"a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc\",\"name\":\"Español\",\"state\":{\"targets\":[{\"species\":\"azumarill\",\"family\":true,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]}],\"catchDays\":0,\"fresh\":false,\"maxLen\":4999,\"keepHundo\":true,\"keepFunctional\":true,\"keepNundo\":true,\"guardsOff\":[],\"extraGuards\":\"\",\"prefer\":\"pastes\",\"lang\":\"spanish\",\"words\":{\"shiny\":\"variocolor\",\"lucky\":\"con suerte\"}}}],\"schema\":1}",
+  "unstamped": "{\"v\":1,\"current\":\"a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc\",\"setups\":[{\"id\":\"2203738c-1044-46ba-b9ac-4cf9274552e2\",\"name\":\"Medicham and friends\",\"state\":{\"targets\":[{\"species\":\"medicham\",\"family\":false,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"},{\"league\":\"little\",\"maxLevel\":40,\"bestBuddy\":false,\"mode\":\"top\",\"rankBy\":\"bulk\",\"topN\":\"250\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]},{\"species\":\"registeel\",\"family\":true,\"rules\":[{\"league\":\"ultra\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"stats\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"2400\",\"atkMin\":\"0\",\"atkMax\":\"3\",\"defMin\":\"12\",\"defMax\":\"15\",\"hpMin\":\"10\",\"hpMax\":\"15\",\"productMin\":\"2100\"}]},{\"species\":\"flabébé\",\"family\":true,\"rules\":[{\"league\":\"master\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]}],\"catchDays\":7,\"fresh\":true,\"maxLen\":10000,\"keepHundo\":false,\"keepFunctional\":false,\"keepNundo\":false,\"guardsOff\":[\"!shiny\",\"!#\"],\"extraGuards\":\"!#pvp&!traded\",\"prefer\":\"left\",\"lang\":\"english\",\"words\":{}}},{\"id\":\"a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc\",\"name\":\"Español\",\"state\":{\"targets\":[{\"species\":\"azumarill\",\"family\":true,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]}],\"catchDays\":0,\"fresh\":false,\"maxLen\":4999,\"keepHundo\":true,\"keepFunctional\":true,\"keepNundo\":true,\"guardsOff\":[],\"extraGuards\":\"\",\"prefer\":\"pastes\",\"lang\":\"spanish\",\"words\":{\"shiny\":\"variocolor\",\"lucky\":\"con suerte\"}}}]}",
+  "legacySlot": "{\"targets\":[{\"species\":\"azumarill\",\"family\":true,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]},{\"species\":\"\",\"family\":true,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\"}]}],\"catchDays\":0,\"fresh\":false,\"maxLen\":4999,\"keepHundo\":true,\"keepFunctional\":true,\"keepNundo\":true,\"guardsOff\":[],\"extraGuards\":\"\",\"prefer\":\"pastes\",\"lang\":\"english\",\"words\":{}}",
+  "expected": {
+    "v": 1,
+    "current": "a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc",
+    "setups": [
+      {
+        "id": "2203738c-1044-46ba-b9ac-4cf9274552e2",
+        "name": "Medicham and friends",
+        "state": {
+          "targets": [
+            {
+              "species": "medicham",
+              "family": false,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": ""
+                },
+                {
+                  "league": "little",
+                  "maxLevel": 40,
+                  "bestBuddy": false,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "250",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": ""
+                }
+              ]
+            },
+            {
+              "species": "registeel",
+              "family": true,
+              "rules": [
+                {
+                  "league": "ultra",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "stats",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "2400",
+                  "atkMin": "0",
+                  "atkMax": "3",
+                  "defMin": "12",
+                  "defMax": "15",
+                  "hpMin": "10",
+                  "hpMax": "15",
+                  "productMin": "2100"
+                }
+              ]
+            },
+            {
+              "species": "flabébé",
+              "family": true,
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 7,
+          "fresh": true,
+          "maxLen": 10000,
+          "keepHundo": false,
+          "keepFunctional": false,
+          "keepNundo": false,
+          "guardsOff": [
+            "!shiny",
+            "!#"
+          ],
+          "extraGuards": "!#pvp&!traded",
+          "prefer": "left",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "id": "a9a09b4a-d42c-43b8-9c7a-4c7fe61be8cc",
+        "name": "Español",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 4999,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "spanish",
+          "words": {
+            "shiny": "variocolor",
+            "lucky": "con suerte"
+          }
+        }
+      }
+    ]
+  }
+}

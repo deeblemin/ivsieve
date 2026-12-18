@@ -6,7 +6,7 @@ import { bestStats, selectedLevels, type IV } from './engine';
 import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
@@ -83,7 +83,9 @@ function persist(): boolean {
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
-  try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
+  // A setup too large for a link keeps a plain address, so a reload can't hit the server's address limit.
+  const link = encodeState(state);
+  try { history.replaceState(null, '', link.length <= MAX_LINK ? `?s=${link}` : location.pathname); } catch { /* sandboxed preview */ }
   const key = canonical(state);
   if (key === savedKey) return;
   savedKey = key;
@@ -913,7 +915,15 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'add') { state.targets.push(blankTarget()); return refresh(true); }
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
-  if (b.id === 'share') return copyText(location.href, b, 'Link copied');
+  if (b.id === 'share') {
+    const link = encodeState(state);
+    if (link.length > MAX_LINK) {
+      b.textContent = 'Too large to share as a link';
+      announce('This setup is too large to share as a link. Remove some species or spreads to share it.');
+      return;
+    }
+    return copyText(`${location.href.split(/[?#]/)[0]}?s=${link}`, b, 'Link copied');
+  }
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');

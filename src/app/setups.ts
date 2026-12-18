@@ -2,10 +2,19 @@
  * Named setups: several saved sets of settings on one device. Pure functions only (no storage, no DOM),
  * so every rule here is unit tested; src/app/setupStore.ts reads and writes them.
  */
-import { example, migrate, type State } from './state';
+import { example, migrate, SCHEMA, upgradeState, UPGRADES, type State } from './state';
 
 export interface Setup { id: string; name: string; state: State }
+/** In memory, settings are always the current SCHEMA; on the device the list also records which SCHEMA wrote it. */
 export interface Store { v: 1; current: string; setups: Setup[] }
+
+/** Settings saved by settings version `from`, upgraded to this one. Never throws: if an upgrade fails, keeps what still fits. */
+export function loadState(raw: unknown, from: number, ver: Versions = CURRENT): State {
+  try { return migrate(upgradeState(raw, from, ver.steps, ver.to)); } catch { return migrate(raw); }
+}
+/** The upgrade steps and the version they lead to: the real ones, or made-up ones in tests. */
+export interface Versions { steps: typeof UPGRADES; to: number }
+const CURRENT: Versions = { steps: UPGRADES, to: SCHEMA };
 
 export const MAX_SETUPS = 20;
 export const MAX_NAME = 40;
@@ -43,14 +52,18 @@ export const fresh = (st: State = example(), name = 'My setup'): Store => {
  * (and of this version, which keeps writing it): when it differs from the open setup, an older version of the
  * page changed it since, so it wins. Never throws.
  */
-export function parseStore(raw: string | null, legacy: string | null): { store: Store | null; corrupt: boolean } {
+export function parseStore(raw: string | null, legacy: string | null, ver: Versions = CURRENT): { store: Store | null; corrupt: boolean; schema: number } {
   let legacyState: State | null = null;
-  try { if (legacy) legacyState = migrate(JSON.parse(legacy)); } catch { legacyState = null; }
+  // The single slot always holds version 1 settings when an older page wrote it (and it only counts then).
+  try { if (legacy) legacyState = loadState(JSON.parse(legacy), 1, ver); } catch { legacyState = null; }
   let data: unknown = null;
   let corrupt = false;
   try { if (raw) data = JSON.parse(raw); } catch { corrupt = true; }
   const list = data && typeof data === 'object' && Array.isArray((data as Store).setups) ? (data as Store).setups : null;
   if (raw && !list) corrupt = true;
+  // Lists saved before the version stamp are version 1.
+  const stamp = list ? (data as { schema?: unknown }).schema : undefined;
+  const schema = typeof stamp === 'number' && Number.isInteger(stamp) && stamp >= 1 ? stamp : 1;
   const seen = new Set<string>();
   const names = new Set<string>();
   const setups: Setup[] = [];
@@ -61,9 +74,9 @@ export function parseStore(raw: string | null, legacy: string | null): { store: 
     seen.add(id);
     const name = uniqueName(cleanName(s.name) || `Setup ${setups.length + 1}`, names);
     names.add(name);
-    setups.push({ id, name, state: migrate(s.state) });
+    setups.push({ id, name, state: loadState(s.state, schema, ver) });
   }
-  if (!setups.length) return { store: legacyState ? fresh(legacyState) : null, corrupt };
+  if (!setups.length) return { store: legacyState ? fresh(legacyState) : null, corrupt, schema };
   const cur = (data as Store).current;
   const current = setups.some((s) => s.id === cur) ? cur : setups[0].id;
   const store: Store = { v: 1, current, setups };
@@ -71,10 +84,10 @@ export function parseStore(raw: string | null, legacy: string | null): { store: 
     const open = store.setups.find((s) => s.id === current)!;
     if (!sameSettings(open.state, legacyState)) open.state = legacyState;
   }
-  return { store, corrupt };
+  return { store, corrupt, schema };
 }
 
-export const serialize = (store: Store) => JSON.stringify(store);
+export const serialize = (store: Store) => JSON.stringify({ ...store, schema: SCHEMA });
 export const byId = (store: Store, id: string) => store.setups.find((s) => s.id === id);
 
 /** "Azumarill", "Azumarill (2)", ...: a name not already taken. */
