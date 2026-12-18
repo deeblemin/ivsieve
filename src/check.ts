@@ -1,4 +1,5 @@
 import './check.css';
+import { startAnalytics } from './app/analytics';
 import { CHECK_GUARDS as DEFAULT_GUARDS, LANGUAGES, TERMS_BUILT, translate } from './app/i18n';
 
 /** A string shaped like IV Sieve's own: family numbers, the default protections, age, appraisal, stars, CP and HP. */
@@ -98,3 +99,4 @@ function copy(text: string, b: HTMLButtonElement, done: string) {
 }
 
 render();
+startAnalytics();

@@ -15,6 +15,7 @@ import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
   renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
 } from './app/setups';
+import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
@@ -1117,6 +1118,8 @@ window.addEventListener('storage', (e) => { if (e.key === KEYS.setups || e.key =
 window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage(); });
 window.addEventListener('pagehide', flushRename);
 document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(); });
+
+if (document.readyState === 'complete') startAnalytics(); else addEventListener('load', () => startAnalytics(), { once: true });
 
 if ('serviceWorker' in navigator && window.top === window && isSecureContext) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
