@@ -6,7 +6,7 @@ import { bestStats, selectedLevels, type IV } from './engine';
 import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
@@ -176,6 +176,22 @@ function deleteOpenSetup() {
   writeStore(store, setupById(store, store.current)!.state);
   openSetup(store.current, true);
   showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
+}
+
+/** Running from a home screen icon, without an address bar to paste a link into. */
+function installed(): boolean {
+  try { return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true; } catch { return false; }
+}
+
+/** Opens a pasted link the way tapping it would (the page reloads with it, so a link to a new setup gets the usual note). */
+function openPastedLink() {
+  const input = document.getElementById('link-in') as HTMLInputElement | null;
+  const err = document.getElementById('link-err');
+  const value = linkValue(input?.value ?? '');
+  if (!value) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
+  if (err) err.hidden = true;
+  flushRename();
+  location.assign(`${location.pathname}?s=${value}`);
 }
 
 /** The setup picker (only with 2 or more setups) and the note about a shared link. */
@@ -376,6 +392,11 @@ function renderOpts() {
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   <p class="hint">A link includes everything on this page. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off.</p>
   <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
+  ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
+    <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
+    <div class="row"><input id="link-in" type="url" placeholder="https://…?s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
+    <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
+  </details>` : ''}
   ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
 `;
 }
@@ -802,7 +823,7 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.id === 'theme') return;
+  if (el.id === 'theme' || el.id === 'link-in') return;
   if (el.id === 'setup-pick') return openSetup(el.value);
   if (el.id === 'setup-name') { clearTimeout(renameTimer); renameTimer = window.setTimeout(flushRename, 400); return; }
   if (undoState) clearUndo();
@@ -925,6 +946,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'add') { state.targets.push(blankTarget()); return refresh(true); }
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
+  if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {
     const link = encodeState(state);
     if (link.length > MAX_LINK) {
@@ -1055,6 +1077,7 @@ function choose(el: HTMLInputElement, j: number) {
 
 document.addEventListener('keydown', (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.id === 'link-in' && e.key === 'Enter') { e.preventDefault(); return openPastedLink(); }
   if (el.dataset?.k !== 'speciesName') return;
   const st = suggestions.get(el);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

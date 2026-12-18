@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import links from '../fixtures/links-v1.json';
 import saved from '../fixtures/setups-v1.json';
 import {
-  FROZEN_V1, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, migrate, rule, upgradeState, type State,
+  FROZEN_V1, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
 import { loadState, parseStore, serialize } from '../../src/app/setups';
 
@@ -135,5 +135,18 @@ describe('upgrade steps (tested with made-up versions 1 to 3)', () => {
   it('keep what still fits when an upgrade fails, rather than lose the setup', () => {
     const ver = { steps: { 1: () => { throw new Error('bug'); } }, to: 2 };
     expect(loadState({ maxLen: 7000 }, 1, ver).maxLen).toBe(7000);
+  });
+});
+
+describe('pasted links', () => {
+  const v = encodeState(example());
+  it.each([
+    [`https://ivsieve.com/?s=${v}`, v],
+    [`Try my setup: https://ivsieve.com/?s=${v} (great league)`, v],
+    [`https://ivsieve.com/?x=1&s=${v}#top`, v],
+    [`  ${v}  `, v],
+  ])('finds the settings in %s', (text, want) => { expect(linkValue(text)).toBe(want); });
+  it.each(['', 'hello', 'https://ivsieve.com/', 'https://ivsieve.com/?s=eyJ0IjpbXX0', '1.@@@'])('rejects %j', (text) => {
+    expect(linkValue(text)).toBeNull();
   });
 });
