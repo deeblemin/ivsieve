@@ -17,6 +17,9 @@ describe('security headers', () => {
     const csp = /Content-Security-Policy: (.*)/.exec(headers)![1];
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|https?:/);
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
+    // The only outside addresses: Cloudflare's anonymous visit counter (script, and where it reports).
+    expect([...csp.matchAll(/https?:\/\/[^\s;]+/g)].map((m) => m[0])).toEqual(['https://static.cloudflareinsights.com', 'https://cloudflareinsights.com']);
+    expect(/script-src ([^;]*)/.exec(csp)![1]).not.toContain('https://cloudflareinsights.com');
   });
 });
