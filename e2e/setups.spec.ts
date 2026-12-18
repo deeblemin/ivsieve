@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
+
+test('a shared link never overwrites saved settings, and setups survive a reload', async ({ page, context }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.locator('[data-k="speciesName"]').fill('Medicham');
+  await page.locator('[data-k="speciesName"]').press('Tab');
+  await expect(page.locator('.card h3')).toHaveText('Medicham');
+  await strings(page);
+  const mine = page.url();
+
+  // a friend's link, in another tab
+  const friend = await context.newPage();
+  await friend.goto('./');
+  await strings(friend);
+  await friend.locator('[data-k="speciesName"]').fill('Registeel');
+  await friend.locator('[data-k="speciesName"]').press('Tab');
+  await expect(friend.locator('.card h3')).toHaveText('Registeel');
+  const link = friend.url();
+  await friend.close();
+  // that tab's edit saved Registeel into the same device's only setup; start over with a clean device
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto(mine);
+  await strings(page);
+  await page.locator('[data-k="topN"]').fill('80'); // an edit saves Medicham as "My setup"
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ivsieve-setups'))).toContain('"80"');
+
+  await page.goto(link);
+  await strings(page);
+  await expect(page.locator('.shared-note')).toContainText('You opened shared settings');
+  await page.getByRole('button', { name: 'Back to my settings' }).click();
+  await expect(page.locator('.card h3')).toHaveText('Medicham');
+
+  await page.goto(link);
+  await page.getByRole('button', { name: 'Keep as a new setup' }).click();
+  await expect(page.locator('#setup-pick option')).toHaveText(['My setup', 'Shared: Registeel']);
+  await page.reload();
+  await strings(page);
+  await expect(page.locator('.card h3')).toHaveText('Registeel');
+  await expect(page.locator('.shared-note')).toHaveCount(0);
+  await page.locator('#setup-pick').selectOption({ label: 'My setup' });
+  await expect(page.locator('.card h3')).toHaveText('Medicham');
+  await strings(page);
+});
+
+test('two tabs on different setups keep their own', async ({ page, context }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.getByRole('button', { name: 'Save as a new setup' }).click();
+  await expect(page.locator('#setup-pick')).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('./');
+  await strings(other);
+  await other.locator('#setup-pick').selectOption({ index: 0 });
+  await other.locator('[data-k="topN"]').fill('25');
+  await strings(other);
+  await page.bringToFront();
+  await page.locator('[data-k="topN"]').fill('75');
+  await strings(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ivsieve-setups')!).setups.map((s: { state: { targets: { rules: { topN: string }[] }[] } }) => s.state.targets[0].rules[0].topN))).toEqual(['25', '75']);
+  await page.reload();
+  await expect(page.locator('[data-k="topN"]')).toHaveValue('75');
+});

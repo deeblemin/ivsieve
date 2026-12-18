@@ -1,0 +1,141 @@
+/**
+ * Named setups: several saved sets of settings on one device. Pure functions only (no storage, no DOM),
+ * so every rule here is unit tested; src/app/setupStore.ts reads and writes them.
+ */
+import { example, migrate, type State } from './state';
+
+export interface Setup { id: string; name: string; state: State }
+export interface Store { v: 1; current: string; setups: Setup[] }
+
+export const MAX_SETUPS = 20;
+export const MAX_NAME = 40;
+const ID = /^[a-z0-9-]{1,40}$/;
+
+export function newId(): string {
+  try { if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); } catch { /* not a secure context */ }
+  return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** A name as shown and saved: no control characters, single spaces, at most 40 characters. */
+export function cleanName(name: unknown): string {
+  // eslint-disable-next-line no-control-regex
+  return String(name ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+}
+
+/** Settings written the same way whatever order fields, protections or words were set in, for comparing. */
+export function canonical(st: State): string {
+  const s = migrate(st);
+  const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return JSON.stringify({ ...s, guardsOff: [...s.guardsOff].sort(), words: sorted(s.words) });
+}
+export const sameSettings = (a: State, b: State) => canonical(a) === canonical(b);
+
+/** The first-visit example, untouched: a device with only this has nothing worth protecting from a shared link. */
+export const isUntouchedExample = (store: Store) => store.setups.length === 1 && sameSettings(store.setups[0].state, example());
+
+export const fresh = (st: State = example(), name = 'My setup'): Store => {
+  const id = newId();
+  return { v: 1, current: id, setups: [{ id, name, state: migrate(st) }] };
+};
+
+/**
+ * Reads a saved list of setups, repairing anything odd. `legacy` is the single saved settings of older versions
+ * (and of this version, which keeps writing it): when it differs from the open setup, an older version of the
+ * page changed it since, so it wins. Never throws.
+ */
+export function parseStore(raw: string | null, legacy: string | null): { store: Store | null; corrupt: boolean } {
+  let legacyState: State | null = null;
+  try { if (legacy) legacyState = migrate(JSON.parse(legacy)); } catch { legacyState = null; }
+  let data: unknown = null;
+  let corrupt = false;
+  try { if (raw) data = JSON.parse(raw); } catch { corrupt = true; }
+  const list = data && typeof data === 'object' && Array.isArray((data as Store).setups) ? (data as Store).setups : null;
+  if (raw && !list) corrupt = true;
+  const seen = new Set<string>();
+  const names = new Set<string>();
+  const setups: Setup[] = [];
+  for (const s of list ?? []) {
+    if (!s || typeof s !== 'object' || setups.length >= MAX_SETUPS) continue;
+    let id = typeof s.id === 'string' && ID.test(s.id) ? s.id : newId();
+    if (seen.has(id)) id = newId();
+    seen.add(id);
+    const name = uniqueName(cleanName(s.name) || `Setup ${setups.length + 1}`, names);
+    names.add(name);
+    setups.push({ id, name, state: migrate(s.state) });
+  }
+  if (!setups.length) return { store: legacyState ? fresh(legacyState) : null, corrupt };
+  const cur = (data as Store).current;
+  const current = setups.some((s) => s.id === cur) ? cur : setups[0].id;
+  const store: Store = { v: 1, current, setups };
+  if (legacyState) {
+    const open = store.setups.find((s) => s.id === current)!;
+    if (!sameSettings(open.state, legacyState)) open.state = legacyState;
+  }
+  return { store, corrupt };
+}
+
+export const serialize = (store: Store) => JSON.stringify(store);
+export const byId = (store: Store, id: string) => store.setups.find((s) => s.id === id);
+
+/** "Azumarill", "Azumarill (2)", ...: a name not already taken. */
+export function uniqueName(name: string, taken: Iterable<string>): string {
+  const used = new Set([...taken].map((t) => t.toLowerCase()));
+  if (!used.has(name.toLowerCase())) return name;
+  for (let i = 2; ; i++) {
+    const suffix = ` (${i})`;
+    const cand = name.slice(0, MAX_NAME - suffix.length).trim() + suffix;
+    if (!used.has(cand.toLowerCase())) return cand;
+  }
+}
+
+/** A name from the species in a setup: "Azumarill, Medicham", "Azumarill, Medicham, Registeel +2". */
+export function autoName(st: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, prefix = ''): string {
+  const names = [...new Set(st.targets.map((t) => speciesName(t.species)).filter((x): x is string => !!x))];
+  let base = names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
+  if (!base) base = 'New setup';
+  return uniqueName(cleanName(prefix + base), taken);
+}
+
+export function addSetup(store: Store, st: State, name: string): { store: Store; id: string } {
+  if (store.setups.length >= MAX_SETUPS) throw new Error('too many setups');
+  const id = newId();
+  const setup = { id, name: uniqueName(cleanName(name) || 'New setup', store.setups.map((s) => s.name)), state: migrate(st) };
+  return { store: { ...store, current: id, setups: [...store.setups, setup] }, id };
+}
+
+/** Renames a setup; an empty name keeps the old one. */
+export function renameSetup(store: Store, id: string, name: string): Store {
+  const clean = cleanName(name);
+  if (!clean) return store;
+  const others = store.setups.filter((s) => s.id !== id).map((s) => s.name);
+  return { ...store, setups: store.setups.map((s) => (s.id === id ? { ...s, name: uniqueName(clean, others) } : s)) };
+}
+
+/** Removes a setup and opens the one before it (or the new first). The last setup can't be deleted. */
+export function deleteSetup(store: Store, id: string): { store: Store; removed: Setup; index: number } | null {
+  const index = store.setups.findIndex((s) => s.id === id);
+  if (index < 0 || store.setups.length < 2) return null;
+  const setups = store.setups.filter((s) => s.id !== id);
+  const current = store.current === id ? setups[Math.max(0, index - 1)].id : store.current;
+  return { store: { ...store, current, setups }, removed: store.setups[index], index };
+}
+
+/** Puts a deleted setup back where it was (undo), unless the list is full or it already came back. */
+export function restoreSetup(store: Store, removed: Setup, index: number): Store {
+  if (byId(store, removed.id) || store.setups.length >= MAX_SETUPS) return store;
+  const setups = [...store.setups];
+  setups.splice(Math.min(index, setups.length), 0, { ...removed, name: uniqueName(removed.name, setups.map((s) => s.name)) });
+  return { ...store, setups };
+}
+
+/** Saves the open setup's settings (only that setup changes). */
+export function updateSetup(store: Store, id: string, st: State): Store {
+  return { ...store, setups: store.setups.map((s) => (s.id === id ? { ...s, state: migrate(st) } : s)) };
+}
+
+/** The setup with these settings, preferring the given ids in order (this tab's setup, then the last open). */
+export function matchSetup(store: Store, st: State, prefer: (string | null | undefined)[] = []): Setup | undefined {
+  const key = canonical(st);
+  for (const id of prefer) { const s = id ? byId(store, id) : undefined; if (s && canonical(s.state) === key) return s; }
+  return store.setups.find((s) => canonical(s.state) === key);
+}

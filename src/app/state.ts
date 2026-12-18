@@ -60,33 +60,56 @@ export const EXAMPLE: State = {
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
-/** Fill in missing fields and convert older saved shapes (one league per target, a stars toggle). */
+/** Text fields of a rule (numbers typed by the player, kept as typed). */
+const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin'] as const;
+export const MAX_TARGETS = 30;
+export const MAX_RULES = 12;
+
+/** A rule with every field present and of the right type, whatever was saved or linked. */
+function cleanRule(input: unknown, mode?: Rule['mode']): Rule {
+  const r = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const out = rule((LEAGUES as string[]).includes(r.league as string) ? (r.league as League) : 'great');
+  out.maxLevel = r.maxLevel === 40 || r.maxLevel === '40' ? 40 : 50;
+  out.bestBuddy = r.bestBuddy === undefined ? out.bestBuddy : r.bestBuddy === true;
+  out.mode = mode ?? (r.mode === 'stats' ? 'stats' : 'top');
+  out.rankBy = r.rankBy === 'bulk' ? 'bulk' : 'product';
+  for (const k of RULE_TEXT) if (r[k] !== undefined && r[k] !== null) out[k] = String(r[k]).slice(0, 12);
+  return out;
+}
+
+/**
+ * Fill in missing fields, convert older saved shapes (one league per target, a stars toggle), and keep only
+ * known fields of the right type and size. Saved settings and shared links both pass through here, so a
+ * tampered or junk-filled link can't break the page or fill the device's storage.
+ */
 export function migrate(input: unknown): State {
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const st = { ...example(), ...raw } as State & { stars?: unknown; age0?: unknown };
-  delete st.stars; // stars are now chosen automatically
-  if (raw.catchDays === undefined && raw.age0 === true) st.catchDays = 1; // the old "last 24 hours" checkbox
-  delete st.age0;
-  st.catchDays = clampDays(Number(st.catchDays));
-  if (!Array.isArray(st.targets)) st.targets = example().targets;
-  st.targets = st.targets.filter((t) => t && typeof t === 'object').map((t) => {
-    const old = t as unknown as Rule & { species?: string; family?: boolean; rules?: Rule[] };
-    if (Array.isArray(old.rules)) return { species: String(old.species ?? ''), family: old.family !== false, rules: old.rules.map((r) => ({ ...rule(), ...r })) };
-    const { species, family, ...r } = old;
-    return { species: String(species ?? ''), family: family !== false, rules: [{ ...rule(), ...r, mode: 'stats' as const }] };
-  });
-  if (!st.targets.length) st.targets = [blankTarget()];
-  st.maxLen = clampLen(Number(st.maxLen));
-  if (!Array.isArray(st.guardsOff)) st.guardsOff = [];
+  const st = example();
+  const bool = (k: keyof State) => { if (typeof raw[k] === 'boolean') (st as unknown as Record<string, unknown>)[k] = raw[k]; };
+  st.catchDays = raw.catchDays === undefined && raw.age0 === true ? 1 : clampDays(Number(raw.catchDays)); // age0: the old "last 24 hours" checkbox
+  if (Array.isArray(raw.targets)) {
+    st.targets = raw.targets.filter((t) => t && typeof t === 'object').slice(0, MAX_TARGETS).map((t) => {
+      const old = t as Record<string, unknown>;
+      const base = { species: String(old.species ?? '').slice(0, 60), family: old.family !== false };
+      if (Array.isArray(old.rules)) {
+        const rules = old.rules.slice(0, MAX_RULES).map((r) => cleanRule(r));
+        return { ...base, rules: rules.length ? rules : [rule('great')] };
+      }
+      return { ...base, rules: [cleanRule(old, 'stats')] }; // one league per target, from before spreads
+    });
+    if (!st.targets.length) st.targets = [blankTarget()];
+  }
+  st.maxLen = clampLen(Number(raw.maxLen));
+  for (const k of ['fresh', 'keepHundo', 'keepFunctional', 'keepNundo'] as const) bool(k);
   // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
-  st.guardsOff = st.guardsOff.filter((g) => g !== '!legendary' && g !== '!mythical');
-  if (typeof st.extraGuards !== 'string') st.extraGuards = '';
+  if (Array.isArray(raw.guardsOff)) st.guardsOff = [...new Set(raw.guardsOff.filter((g): g is string => typeof g === 'string' && g.length <= 80 && g !== '!legendary' && g !== '!mythical'))].slice(0, 40);
+  if (typeof raw.extraGuards === 'string') st.extraGuards = raw.extraGuards.slice(0, 500);
   if (!st.catchDays) st.fresh = false;
-  if (st.prefer !== 'left') st.prefer = 'pastes';
-  if (typeof st.lang !== 'string' || !/^[a-z]+$/.test(st.lang)) st.lang = 'english';
-  const words: Record<string, string> = {};
-  if (st.words && typeof st.words === 'object') for (const [k, v] of Object.entries(st.words)) if (/^[a-z]+$/.test(k) && typeof v === 'string' && v.trim()) words[k] = v.trim().toLowerCase().slice(0, 60);
-  st.words = words;
+  st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
+  if (typeof raw.lang === 'string' && /^[a-z]{1,30}$/.test(raw.lang)) st.lang = raw.lang;
+  if (raw.words && typeof raw.words === 'object' && !Array.isArray(raw.words)) {
+    for (const [k, v] of Object.entries(raw.words).slice(0, 60)) if (/^[a-z]{1,30}$/.test(k) && typeof v === 'string' && v.trim()) st.words[k] = v.trim().toLowerCase().slice(0, 60);
+  }
   return st;
 }
 

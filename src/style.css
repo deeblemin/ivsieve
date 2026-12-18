@@ -154,3 +154,9 @@ main:focus{outline:none}
 .lang-check input.count{width:7em}
 .ok-mark{color:var(--good);font-weight:700}.bad-mark{color:var(--bad);font-weight:700}
 .words-box{margin-top:12px}.words-box summary{font-weight:500}
+.setup-bar{margin:0 0 12px;display:grid;gap:8px}
+.setup-pick{display:flex;align-items:center;gap:8px}.setup-pick label{font-weight:500}.setup-pick select{flex:1;min-width:0}
+#setup-manage summary{font-weight:500;min-height:44px;display:flex;align-items:center;cursor:pointer}
+#setup-manage[open]{border:1px solid var(--line);border-radius:8px;padding:0 12px 10px}
+#setup-manage .row{margin-top:8px}
+.shared-note{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--plane)}.shared-note p{margin:0 0 8px}
