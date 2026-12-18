@@ -50,6 +50,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
 .guards-box{margin-top:16px}
 .guards-box summary{font-weight:700}
+.nowrap{white-space:nowrap}
 .result{scroll-margin-top:8px}
 .result.busy .pieces,.result.busy .facts{opacity:.45;transition:opacity .2s}
 .pieces{list-style:none;margin:0;padding:0}

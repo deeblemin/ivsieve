@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { adjustForNewcomer, list } from '../../src/app/linkSafety';
+import { ANDROID_SAFE, example } from '../../src/app/state';
+
+describe('settings from someone else\'s link', () => {
+  it('leaves default settings alone and says nothing', () => {
+    expect(adjustForNewcomer(example())).toEqual({ state: example(), changed: [], carried: [] });
+  });
+  it('turns "never powered up" off: it describes the sharer\'s catches', () => {
+    const st = { ...example(), catchDays: 7, fresh: true };
+    const r = adjustForNewcomer(st);
+    expect(r.state.fresh).toBe(false);
+    expect(r.state.catchDays).toBe(7); // only narrows what is selected, so it stays
+    expect(r.changed[0]).toMatch(/Never powered up/);
+  });
+  it('brings a longer paste limit down to the Android-safe one, but keeps a shorter one', () => {
+    expect(adjustForNewcomer({ ...example(), maxLen: 20000 }).state.maxLen).toBe(ANDROID_SAFE);
+    expect(adjustForNewcomer({ ...example(), maxLen: 20000 }).changed[0]).toContain('the link had 20,000');
+    expect(adjustForNewcomer({ ...example(), maxLen: 3000 })).toMatchObject({ state: { maxLen: 3000 }, changed: [] });
+  });
+  it('carries switched-off protections over by default, and names them', () => {
+    const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false };
+    const r = adjustForNewcomer(st);
+    expect(r.state).toEqual(st);
+    expect(r.changed).toEqual([]);
+    expect(r.carried[0]).toContain('turns off protection for Shiny, Knows a special move and Hundos');
+  });
+  it('can switch protections back on instead', () => {
+    const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false, extraGuards: '!traded' };
+    const r = adjustForNewcomer(st, true);
+    expect(r.state.guardsOff).toEqual([]);
+    expect(r.state.keepHundo).toBe(true);
+    expect(r.state.extraGuards).toBe('!traded'); // extra exclusions only protect more
+    expect(r.changed[0]).toContain('Shiny, Knows a special move and Hundos');
+  });
+  it('lists a single switched-off protection', () => {
+    const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky'] }, false);
+    expect(r.state.guardsOff).toEqual(['!lucky']);
+    expect(r.carried[0]).toMatch(/^This link turns off protection for Lucky\./);
+  });
+  it('mentions a game language, which needs confirming on each device', () => {
+    expect(adjustForNewcomer({ ...example(), lang: 'spanish' }).carried[0]).toMatch(/Español.*this device/);
+  });
+  it('does not change what it was given', () => {
+    const st = { ...example(), fresh: true, catchDays: 3 };
+    adjustForNewcomer(st);
+    expect(st.fresh).toBe(true);
+  });
+  it('joins names in plain English', () => {
+    expect([list([]), list(['a']), list(['a', 'b']), list(['a', 'b', 'c'])]).toEqual(['', 'a', 'a and b', 'a, b and c']);
+  });
+});

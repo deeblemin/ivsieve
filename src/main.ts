@@ -17,7 +17,8 @@ import {
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
-import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
+import { adjustForNewcomer, type Adjusted } from './app/linkSafety';
+import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langName, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -36,6 +37,8 @@ let keptName = '';
 const canStore = storageWorks();
 /** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
 let firstVisit = false;
+/** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
+let linkNote: Adjusted | null = null;
 
 function boot(): State {
   let linked: State | null = null;
@@ -43,8 +46,9 @@ function boot(): State {
   const tab = tabSetup();
   if (store && isUntouchedExample(store) && linked) store = null; // only the example was ever saved: nothing to protect
   if (!store) {
-    if (!linked) firstVisit = true;
-    return linked ?? example();
+    if (!linked) { firstVisit = true; return example(); }
+    linkNote = adjustForNewcomer(linked);
+    return linkNote.state;
   }
   const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
   openId = own.id;
@@ -52,7 +56,8 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return match.state; }
   sharedPending = true;
-  return linked;
+  linkNote = adjustForNewcomer(linked);
+  return linkNote.state;
 }
 let state = boot();
 /** Settings as last saved, so only real changes are written (see save). */
@@ -115,7 +120,7 @@ function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
   clearUndo();
-  sharedPending = false; keptName = '';
+  sharedPending = false; keptName = ''; linkNote = null;
   openId = id;
   state = migrate(st.state);
   savedKey = writtenKey = canonical(state); priorKey = '';
@@ -179,9 +184,14 @@ function renderSetupBar() {
   const count = store?.setups.length ?? 0;
   const full = count >= MAX_SETUPS;
   let note = '';
+  const about = linkNote && (linkNote.changed.length || linkNote.carried.length)
+    ? `<p>Check before you transfer:</p><ul class="tight">${[...linkNote.changed, ...linkNote.carried].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   if (sharedPending) {
-    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p><b>You opened shared settings.</b> Your saved settings are unchanged.${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b> Your saved settings are unchanged.${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row"><button type="button" id="shared-keep" class="ghost"${full ? ' disabled' : ''}>Keep as a new setup</button><button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
+  } else if (about && !keptName) {
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (keptName) {
     note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
@@ -357,13 +367,14 @@ function renderOpts() {
     <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
   </div>
   <p class="hint">Several species usually share a paste. "Fewest left to check" can split them over more pastes so each has room for sharper CP and HP filters.</p>
-  <details class="guards-box" open><summary>Never transfer Pokémon that are… <span class="meta" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></summary>
+  <details class="guards-box" open><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
   ${langHtml()}
   <h3>Setups</h3>
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
+  <p class="hint">A link includes everything on this page. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off.</p>
   <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
   ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
 `;
@@ -383,7 +394,6 @@ function setConfirmed(sig: string, on: boolean) {
   try { localStorage.setItem(OK_KEY, JSON.stringify(keep(confirmedSigs()))); } catch { /* ignore */ }
 }
 const langNow = () => usableLang(state.lang);
-const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang].name);
 
 /** Short searches to run in both languages: the counts must match. */
 const CHECK_ROWS: [label: string, text: string][] = [
@@ -422,7 +432,7 @@ function langHtml(): string {
   const lang = langNow();
   const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(c === 'english' ? l.name : `${l.name} (${VERIFIED[c] ? 'checked on a device' : 'not checked yet'})`), lang)).join('');
   const other = lang !== 'english';
-  return `<details class="lang-box"${other ? ' open' : ''}><summary>Game language (advanced) <span class="meta">${esc(langName(lang))}</span></summary>
+  return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language (advanced) <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
     <p class="hint">Pokémon GO only understands search words in the language your game is set to. The words below come from the game's own text files, but a wrong word can make a search match Pokémon it shouldn't, and a wrong protection word could let a Pokémon you meant to protect be transferred. So check them in your game before you rely on them.</p>
     <label>Language of my game<select id="o-lang">${options}</select></label>
     ${other ? langDetailHtml(lang) : ''}
@@ -446,7 +456,7 @@ function langDetailHtml(lang: string): string {
     </details>
     <h3>3. Confirm</h3>
     ${check('id="o-langok"', ok, `I ran these searches in my game, set to ${esc(langName(lang))}, and every pair found the same number of Pokémon.`)}
-    <p class="hint">Strings in ${esc(langName(lang))} appear only after you confirm. Changing the language or any word asks again.</p>`;
+    <p class="hint">Strings in ${esc(langName(lang))} appear only after you confirm. Changing the language or any word asks again, and each device asks once.</p>`;
 }
 
 /** After a word changes: new check rows, a new report link, and the confirmation cleared unless these exact words were confirmed. */
@@ -522,7 +532,7 @@ function compute() {
     out.classList.remove('busy');
     out.innerHTML = `<h2 id="result-h">Your search strings</h2>
       <p class="warn">Strings in ${esc(langName(lang))} are ready once you confirm the words work in your game.</p>
-      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch back to English.</p>
+      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch to English.</p>
       <button type="button" class="ghost" id="go-lang">Go to the language check</button>`;
     bar(null);
     return;
@@ -937,6 +947,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'shared-keep') return keepShared();
   if (b.id === 'shared-back') { sharedPending = false; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
+  if (b.id === 'link-close') { linkNote = null; renderSetupBar(); return; }
   if (b.id === 'shared-rename') {
     keptName = ''; renderSetupBar();
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
