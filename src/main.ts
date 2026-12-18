@@ -11,35 +11,206 @@ import {
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
+import {
+  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
+  renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
+} from './app/setups';
+import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const n = (x: number) => x.toLocaleString('en-US');
-const STORE = 'ivsieve2';
 
-function load(): State {
-  try {
-    const h = new URLSearchParams(location.search).get('s');
-    if (h) return decodeState(h);
-  } catch { /* fall through */ }
-  try { const s = localStorage.getItem(STORE); if (s) return migrate(JSON.parse(s)); } catch { /* ignore */ }
-  firstVisit = true;
-  return example();
-}
-/** True on a first visit (no saved settings and no shared link): the page shows an example to start from. */
+/* ---------- settings and named setups ---------- */
+
+/** This tab's view of the saved setups (null: nothing saved on this device yet). */
+let store: Store | null = readStore();
+/** The setup this tab has open. */
+let openId = '';
+/** A shared link whose settings match none of the saved setups: shown, but saved only once the player keeps or edits it. */
+let sharedPending = false;
+/** After keeping a shared link: its name, for the note at the top. */
+let keptName = '';
+const canStore = storageWorks();
+/** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
 let firstVisit = false;
-let state = load();
-/** The settings just before a reset, so it can be undone; cleared by the next change. */
-let undoState: State | null = null;
+
+function boot(): State {
+  let linked: State | null = null;
+  try { const h = new URLSearchParams(location.search).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
+  const tab = tabSetup();
+  if (store && isUntouchedExample(store) && linked) store = null; // only the example was ever saved: nothing to protect
+  if (!store) {
+    if (!linked) firstVisit = true;
+    return linked ?? example();
+  }
+  const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
+  openId = own.id;
+  if (!linked) return own.state;
+  const match = matchSetup(store, linked, [tab, store.current]);
+  if (match) { openId = match.id; return match.state; }
+  sharedPending = true;
+  return linked;
+}
+let state = boot();
+/** Settings as last saved, so only real changes are written (see save). */
+let savedKey = canonical(state);
+if (openId) setTabSetup(openId);
+
+const speciesName = (id: string) => byId.get(id)?.name;
+const setupNames = () => store?.setups.map((x) => x.name) ?? [];
+
+/** The open setup as this tab last wrote it, and the version before (to spot a write another tab overwrote). */
+let writtenKey = savedKey;
+let priorKey = '';
+/** Writes the open setup, re-reading first so setups another tab added or renamed aren't lost. */
+function persist(): boolean {
+  const key = canonical(state);
+  if (key !== writtenKey) { priorKey = writtenKey; writtenKey = key; }
+  const latest = readStore() ?? store;
+  if (!latest) { store = fresh(state); openId = store.current; }
+  else if (!setupById(latest, openId)) {
+    // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
+    const name = setupById(store ?? latest, openId)?.name ?? 'My setup';
+    store = latest.setups.length >= MAX_SETUPS ? latest : addSetup(latest, state, name).store;
+    openId = store.current;
+  } else store = updateSetup(latest, openId, state);
+  setTabSetup(openId);
+  return writeStore(store, state);
+}
+
+/** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
+function save() {
+  try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
+  const key = canonical(state);
+  if (key === savedKey) return;
+  savedKey = key;
+  if (sharedPending) return keepShared(true);
+  persist();
+}
+
+/** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). */
+function keepShared(auto = false) {
+  const base = readStore() ?? store;
+  if (base && base.setups.length >= MAX_SETUPS) { renderSetupBar(); return; } // stays on screen, unsaved: the note says why
+  const name = autoName(state, speciesName, base?.setups.map((x) => x.name) ?? [], 'Shared: ');
+  store = base ? addSetup(base, state, name).store : fresh(state, name);
+  openId = store.current;
+  sharedPending = false;
+  keptName = name;
+  savedKey = canonical(state);
+  setTabSetup(openId);
+  writeStore(store, state);
+  renderSetupBar();
+  renderOpts();
+  if (!auto) announce(`Kept as a new setup, ${name}.`);
+}
+
+/** Opens another setup. The screen updates right away; the strings follow after a short pause (arrow keys in the list switch on every press). */
+function openSetup(id: string, quiet = false) {
+  const st = store && setupById(store, id);
+  if (!st) return;
+  clearUndo();
+  sharedPending = false; keptName = '';
+  openId = id;
+  state = migrate(st.state);
+  savedKey = writtenKey = canonical(state); priorKey = '';
+  const latest = readStore();
+  store = { ...(latest && setupById(latest, id) ? latest : store!), current: id };
+  writeStore(store, state);
+  setTabSetup(id);
+  firstVisit = false;
+  renderSetupBar();
+  renderSession(); renderTargets(); renderOpts();
+  later();
+  if (!quiet) announce(`Opened ${st.name}.`);
+}
+
+function newSetup(copy: boolean) {
+  if (!store) persist(); // the settings so far become "My setup"
+  if (!store || store.setups.length >= MAX_SETUPS) return;
+  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()] };
+  const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
+  const r = addSetup(readStore() ?? store, st, name);
+  store = r.store;
+  writeStore(store, st);
+  openSetup(r.id, true);
+  const manage = document.getElementById('setup-manage') as HTMLDetailsElement | null;
+  if (manage) manage.open = true;
+  const nameBox = document.getElementById('setup-name') as HTMLInputElement | null;
+  nameBox?.focus(); nameBox?.select();
+  announce(`${copy ? 'Saved as' : 'Started'} a new setup, ${setupById(store, r.id)?.name ?? name}. Type a name to rename it.`);
+}
+
+let renameTimer = 0;
+function flushRename() {
+  clearTimeout(renameTimer);
+  const box = document.getElementById('setup-name') as HTMLInputElement | null;
+  if (!box || !store || box.dataset.id !== openId) return;
+  const latest = readStore() ?? store;
+  const next = renameSetup(latest, openId, box.value);
+  if (next === latest) return;
+  store = next;
+  writeStore(store, state);
+  const name = setupById(store, openId)!.name;
+  const opt = document.querySelector(`#setup-pick option[value="${CSS.escape(openId)}"]`);
+  if (opt) opt.textContent = name;
+  const del = document.getElementById('setup-delete');
+  if (del) del.textContent = `Delete "${name}"`;
+}
+
+function deleteOpenSetup() {
+  if (!store) return;
+  const r = deleteSetup(readStore() ?? store, openId);
+  if (!r) return;
+  store = r.store;
+  writeStore(store, setupById(store, store.current)!.state);
+  openSetup(store.current, true);
+  showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
+}
+
+/** The setup picker (only with 2 or more setups) and the note about a shared link. */
+function renderSetupBar() {
+  const bar = $('#setup-bar');
+  const count = store?.setups.length ?? 0;
+  const full = count >= MAX_SETUPS;
+  let note = '';
+  if (sharedPending) {
+    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p><b>You opened shared settings.</b> Your saved settings are unchanged.${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>
+      <div class="row"><button type="button" id="shared-keep" class="ghost"${full ? ' disabled' : ''}>Keep as a new setup</button><button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
+  } else if (keptName) {
+    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>
+      <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
+  }
+  const current = store && setupById(store, openId);
+  const wasOpen = (document.getElementById('setup-manage') as HTMLDetailsElement | null)?.open;
+  const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <details id="setup-manage"${wasOpen ? ' open' : ''}><summary>Manage setups</summary>
+      <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>New setup</button><button type="button" id="setup-dup" class="ghost"${full ? ' disabled' : ''}>Duplicate</button><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
+      ${full ? `<p class="hint">You have ${MAX_SETUPS} setups. Delete one to add another.</p>` : ''}
+      <p class="meta">Setups are saved in this browser on this device only. Copying a link to a setup (under Options) keeps a backup.</p>
+    </details>` : '';
+  bar.innerHTML = note + picker;
+  bar.hidden = !note && !picker;
+}
+
 
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
+type Undo = { kind: 'state'; state: State; setup: string } | { kind: 'delete'; removed: Setup; index: number };
+/** What Undo puts back: the open setup's settings, or a deleted setup. Cleared by the next change. */
+let undoState: Undo | null = null;
 function withUndo(message: string, change: () => void) {
-  undoState = JSON.parse(JSON.stringify(state));
+  const before: State = JSON.parse(JSON.stringify(state));
   change();
   refresh(true);
+  showUndo(message, { kind: 'state', state: before, setup: openId });
+}
+function showUndo(message: string, undo: Undo) {
+  undoState = undo;
   const toast = document.getElementById('toast')!;
   toast.querySelector('span')!.textContent = message;
   toast.hidden = false;
@@ -51,6 +222,17 @@ function startUndoTimer() {
   clearTimeout(undoTimer);
   undoTimer = window.setTimeout(clearUndo, UNDO_MS);
 }
+function applyUndo() {
+  const u = undoState;
+  clearUndo();
+  if (!u) return;
+  if (u.kind === 'state') { if (u.setup === openId) { state = u.state; refresh(true); } }
+  else if (store) {
+    store = restoreSetup(readStore() ?? store, u.removed, u.index);
+    if (setupById(store, u.removed.id)) { writeStore(store, state); openSetup(u.removed.id, true); }
+  }
+  announce('Undone.');
+}
 function clearUndo() {
   clearTimeout(undoTimer);
   undoState = null;
@@ -59,10 +241,6 @@ function clearUndo() {
   const hadFocus = toast.contains(document.activeElement);
   toast.hidden = true;
   if (hadFocus) $('#app').focus({ preventScroll: true });
-}
-function save() {
-  try { history.replaceState(null, '', `?s=${encodeState(state)}`); } catch { /* sandboxed preview */ }
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* ignore */ }
 }
 
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
@@ -181,7 +359,10 @@ function renderOpts() {
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
   ${langHtml()}
-  <div class="row"><button type="button" id="share" class="ghost">Copy a link to these settings</button><button type="button" id="reset" class="ghost">Reset everything to defaults</button></div>
+  <h3>Setups</h3>
+  <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
+  <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
+  ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
 `;
 }
 
@@ -609,6 +790,8 @@ const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'theme') return;
+  if (el.id === 'setup-pick') return openSetup(el.value);
+  if (el.id === 'setup-name') { clearTimeout(renameTimer); renameTimer = window.setTimeout(flushRename, 400); return; }
   if (undoState) clearUndo();
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
@@ -731,15 +914,26 @@ document.addEventListener('click', (e) => {
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'share') return copyText(location.href, b, 'Link copied');
   if (b.id === 'reset') {
-    withUndo('Settings reset to defaults.', () => { state = example(); });
+    const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
+    if (tip) setStored(KEYS.tip, '1');
+    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save as a new setup" under Options keeps more than one.' : ''}`, () => { state = example(); });
     return;
   }
-  if (b.id === 'undo' && undoState) {
-    state = undoState; clearUndo();
-    refresh(true);
-    return announce('Undone.');
+  if (b.id === 'undo' && undoState) return applyUndo();
+  if (b.id === 'setup-save' || b.id === 'setup-dup') return newSetup(true);
+  if (b.id === 'setup-new') return newSetup(false);
+  if (b.id === 'setup-delete') return deleteOpenSetup();
+  if (b.id === 'shared-keep') return keepShared();
+  if (b.id === 'shared-back') { sharedPending = false; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
+  if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
+  if (b.id === 'shared-rename') {
+    keptName = ''; renderSetupBar();
+    const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
+    if (m) m.open = true;
+    (document.getElementById('setup-name') as HTMLInputElement | null)?.focus();
+    return;
   }
-  if (undoState && b.closest('#app')) clearUndo();
+  if (undoState && b.closest('#app') && !b.closest('#setup-bar')) clearUndo();
   if (b.id === 'bar-go') return jumpToStrings();
   if (b.dataset.del) {
     const name = byId.get(state.targets[+b.dataset.del].species)?.name ?? 'species';
@@ -894,7 +1088,35 @@ document.addEventListener('toggle', (e) => {
   if (d.open && list) list.innerHTML = keeperTable(+list.dataset.klist!);
 }, true);
 
+renderSetupBar();
 refresh(true);
+
+// Keep this tab in step with setups changed in another tab (or while this page sat in the back/forward cache).
+function syncFromStorage() {
+  const latest = readStore();
+  if (!latest) return;
+  store = latest;
+  const own = setupById(latest, openId);
+  if (!own) { if (!sharedPending && openId) openSetup(latest.current, false); else renderSetupBar(); return; }
+  const theirs = canonical(own.state);
+  const mine = canonical(state);
+  // Edits typed here but not saved yet win; they'll be saved in a moment.
+  if (!sharedPending && theirs !== mine && mine === savedKey) {
+    // Two tabs saved at the same moment and the other one wrote back our previous version: write ours again.
+    if (theirs === priorKey && savedKey === canonical(state)) { persist(); return; }
+    clearUndo();
+    state = migrate(own.state); savedKey = canonical(state);
+    renderSetupBar();
+    refresh(true);
+    return;
+  }
+  const focused = document.activeElement?.id;
+  if (focused !== 'setup-name' && focused !== 'setup-pick') renderSetupBar();
+}
+window.addEventListener('storage', (e) => { if (e.key === KEYS.setups || e.key === null) syncFromStorage(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage(); });
+window.addEventListener('pagehide', flushRename);
+document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(); });
 
 if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });

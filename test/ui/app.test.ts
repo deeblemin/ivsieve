@@ -53,9 +53,10 @@ describe('first load', () => {
     expect($('#session #o-days')).not.toBeNull(); // the catch-age setting sits with the species, not in Options
     expect($('#opts #o-days')).toBeNull();
   });
-  it('saves settings to the URL and local storage', () => {
+  it('puts the settings in the URL, but saves nothing on the device until something changes', () => {
     expect(location.search).toMatch(/^\?s=/);
-    expect(JSON.parse(localStorage.getItem('ivsieve2')!).targets[0].species).toBe('azumarill');
+    expect(localStorage.getItem('ivsieve2')).toBeNull();
+    expect(localStorage.getItem('ivsieve-setups')).toBeNull();
   });
   it('fills the bottom bar summary', () => {
     expect($('#bar').hidden).toBe(false);
@@ -441,7 +442,7 @@ describe('reset to defaults', () => {
     expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('100');
     expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(true);
     expect($('#toast').hidden).toBe(false);
-    expect($('#toast').textContent).toMatch(/Settings reset to defaults/);
+    expect($('#toast').textContent).toMatch(/This setup was reset to defaults/);
     expect(document.activeElement?.id).toBe('undo');
     $<HTMLButtonElement>('#undo').click();
     await settle();

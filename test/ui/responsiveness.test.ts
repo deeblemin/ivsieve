@@ -34,6 +34,16 @@ describe('input responsiveness (INP)', () => {
     $<HTMLButtonElement>('[data-delrule="0-1"]').click();
     await settle();
   });
+  it('saving and switching setups re-render quickly and defer the strings', async () => {
+    const save = timed(() => $<HTMLButtonElement>('#setup-save').click());
+    expect(save).toBeLessThan(150);
+    await settle();
+    const pick = $<HTMLSelectElement>('#setup-pick');
+    const ms = timed(() => type(pick, pick.options[0].value));
+    expect(ms).toBeLessThan(150);
+    expect($('#result').classList.contains('busy')).toBe(false);
+    await settle();
+  });
   it('the IV checker defers its work past the keystroke', async () => {
     const ms = timed(() => type($('[data-iv="0-0"]'), '15'));
     expect(ms).toBeLessThan(20);
