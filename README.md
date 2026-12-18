@@ -12,7 +12,7 @@ Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, 
 4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters).
 5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number the string covers, and refuse to show a string that matches any keeper.
 
-Strings scope by Pokédex number, so they work in every game language.
+Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option (advanced) translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from PokeMiners), and requires the player to confirm with side-by-side searches before showing translated strings. `check.html` tests one word at a time.
 
 ## Development
 
@@ -23,11 +23,11 @@ npm test           # unit and property tests (zero false negatives)
 npm run data       # rebuild src/data/species.json from pvpoke
 ```
 
-`node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The weekly GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead.
+`node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead.
 
 ## Credits
 
-Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke).
+Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke). Search words for other game languages come from the game's text files as published by [PokeMiners](https://github.com/PokeMiners).
 
 ## License
 
