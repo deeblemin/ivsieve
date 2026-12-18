@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+
+// Service workers are tested in Chromium (Android and desktop Chrome); other engines' test builds vary in support.
+test.skip(({ browserName }) => browserName !== 'chromium', 'service worker test runs in Chromium');
+
+const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
+
+test('works offline after the first visit, including the language check page', async ({ page, context }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // now controlled by the service worker, which saves what the page loads
+  await strings(page);
+  await page.goto('./check.html');
+  await expect(page.locator('#rows section').first()).toBeVisible();
+  await page.goto('./');
+  await strings(page);
+
+  await context.setOffline(true);
+  await page.reload();
+  await strings(page);
+  await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
+  await page.goto('./check.html');
+  await expect(page.locator('h1')).toHaveText('Language check');
+  await context.setOffline(false);
+});
+
+test('shows a new release on the next visit (pages come from the network first)', async ({ page, context }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await strings(page);
+  await context.route((u) => u.pathname === '/', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace('<h1>', '<h1 data-release="new">');
+    await route.fulfill({ response: res, body });
+  });
+  await page.reload();
+  await expect(page.locator('h1')).toHaveAttribute('data-release', 'new');
+});

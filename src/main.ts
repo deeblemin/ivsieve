@@ -1118,7 +1118,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage();
 window.addEventListener('pagehide', flushRename);
 document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(); });
 
-if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && window.top === window && isSecureContext) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
 }
 
