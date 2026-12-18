@@ -1,0 +1,69 @@
+# Keeping shared links and saved setups working
+
+People share links and save setups. Both must keep opening as the same settings after every release. A link
+someone posted a year ago has to work, and so does a setup saved on a phone that hasn't opened the site in months.
+
+## How settings are stored
+
+- **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
+  means, and the defaults that links leave out. It is 1 today.
+- **Links.** `?s=1.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
+- **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
+  saved before the stamp existed counts as version 1.
+- **Reading either one** goes through the same steps:
+  1. Fill in that version's frozen defaults (links only).
+  2. Run the upgrade steps up to the current version (`upgradeState`).
+  3. Run `migrate`, which keeps only known fields of the right type and size.
+- **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
+  Settings found there are treated as version 1.
+
+## Changes that need no new version
+
+- New code that reads existing settings in a new way, as long as the same settings still mean the same thing to
+  the player.
+- A new optional field whose missing value means exactly what happened before the field existed. Add it to
+  `migrate`, but **not** to the defaults links leave out. Prefer bumping the version anyway, because it's cheap and
+  the contract test asks for it.
+
+## Changes that need a new version
+
+You need a new version when you add, remove or rename a field, change a field's type or what its values mean, or
+change any default (including the example setup). Steps:
+
+1. **Bump `SCHEMA`** to n + 1.
+2. **Freeze the new defaults.** Add `RULE_V2`, `TOP_V2` and so on as literals, plus `expandV2`, and register it in
+   `EXPANDERS`. Never edit the version 1 literals: old links depend on them.
+3. **Add the upgrade step** `UPGRADES[n]`. It takes full version n settings and returns version n + 1. Fill in a
+   new field with the value that keeps the old behaviour, which is not always the new default. Never change or
+   remove an old step.
+4. **Record the fields.** Add the new version's field lists and frozen defaults to the maps in
+   `test/unit/compat.test.ts`.
+5. **Add fixtures.** Add `test/fixtures/links-v2.json` and `setups-v2.json`. Keep the version 1 fixtures and their
+   tests: they must now decode to the upgraded settings, so update their expected settings only by running them
+   through the new step, and say so in the commit message.
+6. **Update `compact`** to diff against the new defaults and write `2.`.
+
+The contract test fails until steps 1 to 4 are done. It fails when the field list or defaults no longer match the
+recorded ones for `SCHEMA`.
+
+## Safety nets
+
+- **Backups.** When the page reads a list saved by a different version, it first copies the exact saved text to
+  `ivsieve-setups-v<n>` (once per version). A bad upgrade step can be fixed in a later release that restores from
+  it.
+- **A failed upgrade** keeps the setup with whatever `migrate` can still read, rather than dropping it.
+- **A newer list.** If a stale tab of an older release reads a list from a newer release, it backs the list up
+  first, then opens the fields it knows. If that tab then saves, the newer fields are lost from the live list but
+  remain in the backup. Service worker updates make this window short.
+- **Unknown link versions**, and links from before versioning, are ignored. The page then opens the player's own
+  setup.
+- **Size.** A link longer than `MAX_LINK` (8,000 characters) is not put in the address bar, because Cloudflare
+  refuses addresses over about 16 KB and a reload would fail. "Copy a link" then says the setup is too large to share.
+  Realistic setups are a few hundred characters.
+
+## Never
+
+- Change a frozen default, an expander or an upgrade step after it has shipped.
+- Delete a fixture to make a test pass.
+- Reuse a version number.

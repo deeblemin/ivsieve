@@ -113,11 +113,89 @@ export function migrate(input: unknown): State {
   return st;
 }
 
-export function encodeState(st: State): string {
-  return btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* ---------- Versioned settings (links and saved setups) ----------
+ * SCHEMA is the version of the State shape and of the defaults links leave out. Change either and you must bump
+ * SCHEMA, freeze the old defaults below, and add an upgrade step: see docs/compatibility.md. The contract test
+ * (test/unit/compat.test.ts) fails until you do.
+ */
+export const SCHEMA = 1;
+
+/** Version 1 defaults, frozen as literals: links leave these out, so they must never change. */
+const RULE_V1: Readonly<Rule> = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
+const TARGET_V1 = Object.freeze({ species: '', family: true });
+const TOP_V1: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+/** For the contract test. */
+export const FROZEN_V1 = { rule: RULE_V1, target: TARGET_V1, top: TOP_V1 };
+
+type Raw = Record<string, unknown>;
+/** Steps that turn version n settings (expanded, every field present) into version n + 1. Never edit or remove one. */
+export const UPGRADES: Record<number, (st: Raw) => Raw> = {};
+
+/** Runs the upgrade steps from version `from` up to SCHEMA. `steps` is replaceable for tests. */
+export function upgradeState(raw: unknown, from: number, steps: Record<number, (st: Raw) => Raw> = UPGRADES, to = SCHEMA): Raw {
+  let st = (raw && typeof raw === 'object' ? raw : {}) as Raw;
+  for (let v = from; v < to; v++) {
+    const step = steps[v];
+    if (!step) throw new Error(`No upgrade from settings version ${v}`);
+    st = step(st);
+  }
+  return st;
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function diff<T extends object>(value: T, defaults: Readonly<Partial<T>>): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(value) as (keyof T)[]) if (!(k in defaults) || !same(value[k], defaults[k])) out[k] = value[k];
+  return out;
+}
+
+/** The settings with every default value left out (version 1 defaults): what goes in a link. */
+export function compact(st: State): Raw {
+  const { targets, ...top } = migrate(st);
+  return {
+    t: targets.map((t) => {
+      const out: Raw = diff({ species: t.species, family: t.family }, TARGET_V1);
+      if (!(t.rules.length === 1 && same(t.rules[0], RULE_V1))) out.r = t.rules.map((r) => diff(r, RULE_V1));
+      return out;
+    }),
+    ...diff(top, TOP_V1),
+  };
+}
+
+/** Undoes compact: the full version 1 settings. */
+export function expandV1(c: unknown): Raw {
+  const raw = (c && typeof c === 'object' ? c : {}) as Raw;
+  const { t, ...top } = raw;
+  const targets = (Array.isArray(t) ? t : []).map((x) => {
+    const { r, ...rest } = (x && typeof x === 'object' ? x : {}) as Raw;
+    const rules = Array.isArray(r) ? r : [{}];
+    return { ...TARGET_V1, ...rest, rules: rules.map((y) => ({ ...RULE_V1, ...(y && typeof y === 'object' ? y : {}) })) };
+  });
+  return { ...JSON.parse(JSON.stringify(TOP_V1)), ...top, targets };
+}
+
+/** How each link version is read. Keep every entry forever: links outlive releases. */
+const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1 };
+
+/** Links longer than this aren't kept in the address bar (servers refuse very long addresses). */
+export const MAX_LINK = 8000;
+
+const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+/** The `s` value of a link: "1." (the settings version) and the compact settings, as URL-safe base64 JSON. */
+export function encodeState(st: State): string {
+  return `${SCHEMA}.${b64(JSON.stringify(compact(st)))}`;
+}
+
+/** Reads any link version this or an earlier release made. Throws on anything else (the page then ignores the link). */
 export function decodeState(s: string): State {
-  return migrate(JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))));
+  const m = /^(\d{1,4})\.([A-Za-z0-9_-]*)$/.exec(s);
+  if (!m) throw new Error('Not a settings link');
+  const v = Number(m[1]);
+  const expand = EXPANDERS[v];
+  if (!expand || v > SCHEMA) throw new Error(`Unknown settings version ${v}`);
+  return migrate(upgradeState(expand(JSON.parse(unb64(m[2]))), v));
 }
 
 /** Terms AND-ed onto every string to protect Pokemon the user never wants transferred. */

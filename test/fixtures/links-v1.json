@@ -1,0 +1,254 @@
+[
+  {
+    "name": "the example",
+    "link": "1.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dfQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 4999,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "an empty species row",
+    "link": "1.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn0se31dfQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        },
+        {
+          "species": "",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 4999,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "every field changed, accents and symbols",
+    "link": "1.eyJ0IjpbeyJzcGVjaWVzIjoibWVkaWNoYW0iLCJmYW1pbHkiOmZhbHNlLCJyIjpbe30seyJsZWFndWUiOiJsaXR0bGUiLCJtYXhMZXZlbCI6NDAsImJlc3RCdWRkeSI6ZmFsc2UsInJhbmtCeSI6ImJ1bGsiLCJ0b3BOIjoiMjUwIn1dfSx7InNwZWNpZXMiOiJyZWdpc3RlZWwiLCJyIjpbeyJsZWFndWUiOiJ1bHRyYSIsIm1vZGUiOiJzdGF0cyIsImNwTWluIjoiMjQwMCIsImF0a01pbiI6IjAiLCJhdGtNYXgiOiIzIiwiZGVmTWluIjoiMTIiLCJkZWZNYXgiOiIxNSIsImhwTWluIjoiMTAiLCJocE1heCI6IjE1IiwicHJvZHVjdE1pbiI6IjIxMDAifV19LHsic3BlY2llcyI6ImZsYWLDqWLDqSIsInIiOlt7ImxlYWd1ZSI6Im1hc3RlciJ9XX1dLCJjYXRjaERheXMiOjcsImZyZXNoIjp0cnVlLCJtYXhMZW4iOjEwMDAwLCJrZWVwSHVuZG8iOmZhbHNlLCJrZWVwRnVuY3Rpb25hbCI6ZmFsc2UsImtlZXBOdW5kbyI6ZmFsc2UsImd1YXJkc09mZiI6WyIhc2hpbnkiLCIhIyJdLCJleHRyYUd1YXJkcyI6IiEjcHZwJiF0cmFkZWQiLCJwcmVmZXIiOiJsZWZ0In0",
+    "settings": {
+      "targets": [
+        {
+          "species": "medicham",
+          "family": false,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            },
+            {
+              "league": "little",
+              "maxLevel": 40,
+              "bestBuddy": false,
+              "mode": "top",
+              "rankBy": "bulk",
+              "topN": "250",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        },
+        {
+          "species": "registeel",
+          "family": true,
+          "rules": [
+            {
+              "league": "ultra",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "stats",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "2400",
+              "atkMin": "0",
+              "atkMax": "3",
+              "defMin": "12",
+              "defMax": "15",
+              "hpMin": "10",
+              "hpMax": "15",
+              "productMin": "2100"
+            }
+          ]
+        },
+        {
+          "species": "flabébé",
+          "family": true,
+          "rules": [
+            {
+              "league": "master",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 7,
+      "fresh": true,
+      "maxLen": 10000,
+      "keepHundo": false,
+      "keepFunctional": false,
+      "keepNundo": false,
+      "guardsOff": [
+        "!shiny",
+        "!#"
+      ],
+      "extraGuards": "!#pvp&!traded",
+      "prefer": "left",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "a game language with corrected words",
+    "link": "1.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dLCJsYW5nIjoic3BhbmlzaCIsIndvcmRzIjp7InNoaW55IjoidmFyaW9jb2xvciIsImx1Y2t5IjoiY29uIHN1ZXJ0ZSJ9fQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 4999,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "spanish",
+      "words": {
+        "shiny": "variocolor",
+        "lucky": "con suerte"
+      }
+    }
+  }
+]

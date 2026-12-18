@@ -14,7 +14,7 @@ describe('state', () => {
     st.extraGuards = '!#pvp&!traded';
     st.targets[0].species = 'flabébé';
     const enc = encodeState(st);
-    expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(enc).toMatch(/^1\.[A-Za-z0-9_-]+$/);
     expect(decodeState(enc)).toEqual(st);
   });
   it('fills in defaults and drops the old stars option', () => {
