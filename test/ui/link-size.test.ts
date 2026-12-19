@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, boot, settle, type } from './setup';
-import { MAX_LINK, encodeState, example, type State } from '../../src/app/state';
+import { MAX_LINK, encodeState, example, rule, type State } from '../../src/app/state';
 
 /** Allowed settings, but far too many of them for a link: long extra terms, many switched-off protections and word fixes. */
 function huge(): State {
   const st = example();
   st.extraGuards = Array.from({ length: 50 }, (_, i) => `!#tag${i}`).join('&').slice(0, 500);
   st.guardsOff = Array.from({ length: 40 }, (_, i) => `!unused-protection-number-${i}-`.padEnd(80, 'x'));
-  st.words = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`word${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, 'w'.repeat(60)]));
+  // Species the page doesn't know (so nothing slow is computed), each with many spreads of long but valid limits.
+  const big = { mode: 'stats' as const, cpMin: '999999999999', atkMin: '1', defMin: '1', hpMin: '1', productMin: '1', bulkMin: '1' };
+  st.targets.push(...Array.from({ length: 10 }, (_, i) => ({ species: `unknown-species-${i}`.padEnd(60, 'x'), family: false, rules: Array.from({ length: 6 }, () => ({ ...rule('ultra'), ...big })) })));
   return st;
 }
 let clip: string[];

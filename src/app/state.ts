@@ -62,6 +62,13 @@ export const EXAMPLE: State = {
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
+/**
+ * A word the game could use in a search: letters, accents and marks, spaces, hyphens, and the private-use glyphs
+ * some languages' game text has. Never search syntax (, : ; & | ! @ # * digits), so a corrected word can't add an
+ * OR, a negation or a number to a string. Every word in the game's own text files passes (tested).
+ */
+export const isGameWord = (v: string) => /^[\p{L}\p{M}\p{Zs}\p{Co}-]{1,60}$/u.test(v) && v.trim() === v && !/^-|-$/.test(v);
+
 /** Text fields of a rule (numbers typed by the player, kept as typed). */
 const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin', 'topAtkMin'] as const;
 export const MAX_TARGETS = 30;
@@ -110,7 +117,7 @@ export function migrate(input: unknown): State {
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
   if (typeof raw.lang === 'string' && /^[a-z]{1,30}$/.test(raw.lang)) st.lang = raw.lang;
   if (raw.words && typeof raw.words === 'object' && !Array.isArray(raw.words)) {
-    for (const [k, v] of Object.entries(raw.words).slice(0, 60)) if (/^[a-z]{1,30}$/.test(k) && typeof v === 'string' && v.trim()) st.words[k] = v.trim().toLowerCase().slice(0, 60);
+    for (const [k, v] of Object.entries(raw.words).slice(0, 60)) if (/^[a-z]{1,30}$/.test(k) && typeof v === 'string' && isGameWord(v.trim().toLowerCase().slice(0, 60))) st.words[k] = v.trim().toLowerCase().slice(0, 60);
   }
   return st;
 }

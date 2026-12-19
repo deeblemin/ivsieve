@@ -6,7 +6,7 @@ import { bestStats, selectedLevels, type IV } from './engine';
 import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput } from './app/optimize';
@@ -41,6 +41,7 @@ let firstVisit = false;
 /** Fields the page can't read right now (the strings wait for them). */
 let daysBad = false;
 let maxBad = false;
+const badWords = new Set<string>();
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
 
@@ -384,7 +385,7 @@ function renderSession() {
 function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
 function renderOpts() {
-  maxBad = false; // the field is redrawn from the saved, valid value
+  maxBad = false; badWords.clear(); // the fields are redrawn from the saved, valid values
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const choice = lenChoice();
   $('#opts').innerHTML = `<h2>Options</h2>
@@ -573,7 +574,7 @@ function compute() {
   const problems = ruleProblems(state, speciesName);
   for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
   for (const p of problems) { const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`); if (el) markField(el, p.message); }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Options, caught in the last … days: ${daysProblem('x')}`] : []), ...(maxBad ? ['Options, custom limit: use a whole number of characters.'] : [])];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Options, caught in the last … days: ${daysProblem('x')}`] : []), ...(maxBad ? ['Options, custom limit: use a whole number of characters.'] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
     lastInput = null;
     shownPieces = []; modelPieces = [];
@@ -904,6 +905,8 @@ document.addEventListener('input', (e) => {
   if (el.id === 'o-langok') { setConfirmed(langSig(langNow(), state.words), el.checked); return refresh(); }
   if (el.dataset.word) {
     const w = el.dataset.word, v = el.value.trim().toLowerCase();
+    if (markField(el, v && !isGameWord(v) ? 'Letters only: search symbols such as , & ! * and digits can\'t be part of a word.' : null)) { badWords.add(w); return later(); }
+    badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
     refreshLangDetail();
     return later();
