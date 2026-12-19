@@ -598,6 +598,7 @@ function openWordPanel(focusFirst = true) {
     <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).<span id="report-works-wrap">${reportWorksHtml(lang, progress().ready)}</span></p>
     <p><button type="button" id="words-done-2">Done</button></p>`;
   if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
+  document.documentElement.classList.add('panel-open'); // the page behind stays put while the panel scrolls
   try { sessionStorage.setItem(PANEL_KEY, lang); } catch { /* ignore */ }
   const first = dlg.querySelector('[data-wans]') as HTMLElement | null;
   if (focusFirst && first && !st.ready) first.focus(); else (dlg.querySelector('#words-done') as HTMLElement | null)?.focus();
@@ -608,6 +609,7 @@ function closeWordPanel() {
   if (typeof dlg.close === 'function') dlg.close(); else { dlg.removeAttribute('open'); closedWordPanel(); }
 }
 function closedWordPanel() {
+  document.documentElement.classList.remove('panel-open');
   try { sessionStorage.removeItem(PANEL_KEY); } catch { /* ignore */ }
   renderOpts();
   (document.getElementById('words-open') as HTMLElement | null)?.focus();

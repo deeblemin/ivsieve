@@ -175,3 +175,4 @@ input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--ba
 .wp-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:8px}
 .wp-head h2{margin:0;font-size:1.15rem}
 .checked-words{margin-top:12px}.checked-words>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
