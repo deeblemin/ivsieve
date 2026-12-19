@@ -9,8 +9,9 @@ const pick = (re) => assets.filter((f) => re.test(f)).map((f) => 'assets/' + f);
 const KB = 1024;
 const budgets = [
   ['index.html', ['index.html'], 8 * KB],
-  // 62 KB since Dec 2026: the language check page (its own 4.5 KB script) was folded into the main page's word check.
-  ['main script', pick(/^index-.*\.js$/), 62 * KB],
+  // 64 KB since Dec 2026: the language check page (its own 4.5 KB script) was folded into the main page's word check,
+  // then the device-wide language and its safety checks (link-fix confirmation, words marked as not working) were added.
+  ['main script', pick(/^index-.*\.js$/), 64 * KB],
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
   ['worker script', pick(/^worker-.*\.js$/), 50 * KB],
   ['styles', pick(/\.css$/), 6 * KB],

@@ -54,7 +54,7 @@ describe('game language (advanced)', () => {
   it('saves each answer at once, and opens the fix box for a word marked wrong', async () => {
     tick($<HTMLInputElement>('[data-wans="shiny"][value="wrong"]'), true);
     expect(($('[data-wrow="shiny"] .word-fix') as HTMLElement).hidden).toBe(false);
-    expect(JSON.parse(localStorage.getItem('ivsieve-words')!).spanish.shiny).toEqual({ as: 'variocolor', s: 'wrong' });
+    expect(JSON.parse(localStorage.getItem('ivsieve-words')!).spanish.shiny).toEqual({ as: 'variocolor', s: 'wrong', bad: ['variocolor'] });
     await settle();
     expect($('#result').textContent).toMatch(/Marked as not working: shiny \(variocolor\)/);
   });
