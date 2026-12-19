@@ -63,14 +63,17 @@ describe('top N keepers', () => {
     expect(bb.length).toBeGreaterThanOrEqual(plain.length);
     for (const k of plain.map(key)) expect(bb.map(key)).toContain(k);
   });
-  it('drops ranked IVs below a minimum CP without changing the ranking', () => {
+  it('with a minimum CP, keeps the top N of the IVs reaching it (never fewer, and every IV the plain top N kept that reaches it)', () => {
     const all = topKeepers(b, 1500, 50, false, 100, 'product');
     const floor = topKeepers(b, 1500, 50, false, 100, 'product', 1495);
-    expect(floor.length).toBeGreaterThan(0);
-    expect(floor.length).toBeLessThan(all.length);
-    const allKeys = new Set(all.map(key));
-    for (const iv of floor) { expect(allKeys.has(key(iv))).toBe(true); expect(bestStats(b, iv, 1500, 50)!.cp).toBeGreaterThanOrEqual(1495); }
-    for (const iv of all) if (bestStats(b, iv, 1500, 50)!.cp >= 1495) expect(floor.map(key)).toContain(key(iv));
+    expect(floor.length).toBeGreaterThanOrEqual(100);
+    expect(floor.length).toBeLessThan(110);
+    const score = (iv: readonly [number, number, number]) => bestStats(b, iv, 1500, 50)!.product;
+    const reaches = (iv: readonly [number, number, number]) => bestStats(b, iv, 1500, 50)!.cp >= 1495;
+    for (const iv of floor) expect(reaches(iv)).toBe(true);
+    const kept = new Set(floor.map(key)), worstKept = Math.min(...floor.map(score));
+    for (const iv of ALL_IVS) if (reaches(iv) && !kept.has(key(iv))) expect(score(iv)).toBeLessThanOrEqual(worstKept + 1e-9);
+    for (const iv of all) if (reaches(iv)) expect(kept.has(key(iv))).toBe(true);
   });
   it('keeps nothing for N = 0 or when nothing fits', () => {
     expect(topKeepers(b, 1500, 50, false, 0, 'product')).toEqual([]);

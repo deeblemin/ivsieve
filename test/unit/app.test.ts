@@ -189,7 +189,7 @@ describe('plan', () => {
   it('passes the CP floor to both rule modes and labels it', () => {
     const s = get('azumarill');
     const top = ruleKeepers(s, { ...rule(), cpMin: '1495' });
-    expect(top.length).toBeLessThan(ruleKeepers(s, rule()).length);
+    expect(top.length).toBeGreaterThanOrEqual(100); // the top 100 of the IVs reaching CP 1495
     expect(specOf({ ...rule(), cpMin: '1490' }).cp).toEqual({ min: 1490, max: undefined });
     const st = example();
     st.targets[0].rules = [{ ...rule(), cpMin: '1495' }];
