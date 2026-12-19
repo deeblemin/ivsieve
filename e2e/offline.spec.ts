@@ -5,23 +5,17 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'service worker test 
 
 const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
 
-test('works offline after the first visit, including the language check page', async ({ page, context }) => {
+test('works offline after the first visit', async ({ page, context }) => {
   await page.goto('./');
   await strings(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // now controlled by the service worker, which saves what the page loads
-  await strings(page);
-  await page.goto('./check.html');
-  await expect(page.locator('#rows section').first()).toBeVisible();
-  await page.goto('./');
   await strings(page);
 
   await context.setOffline(true);
   await page.reload();
   await strings(page);
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
-  await page.goto('./check.html');
-  await expect(page.locator('h1')).toHaveText('Language check');
   await context.setOffline(false);
 });
 

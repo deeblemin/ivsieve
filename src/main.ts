@@ -460,7 +460,7 @@ function readWords(): WordStore {
 function writeWords(st: WordStore) {
   try { localStorage.setItem(WORDS_KEY, JSON.stringify(st)); sessionWords = null; } catch { sessionWords = st; }
 }
-try { sessionStorage.removeItem('ivsieve-checkcounts'); } catch { /* counts from the old check */ }
+try { sessionStorage.removeItem('ivsieve-checkcounts'); localStorage.removeItem('ivsieve-langcheck'); } catch { /* counts from the old checks */ }
 const langNow = () => usableLang(state.lang);
 const askNow = () => wordsToAsk(state);
 /** English words are built in and checked on a device, so only a word the player changed must be checked there. */
@@ -504,8 +504,45 @@ function wordRowInner(lang: string, w: string): string {
     <div class="w-answers">${ANSWERS.map(([v, label]) => `<label><input type="radio" name="wa-${w}" value="${v}" data-wans="${w}"${a === v ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>
     <div class="word-fix"${a === 'wrong' || state.words[w] ? '' : ' hidden'}>
       <label>The word that works in my game<input data-word="${w}" value="${esc(state.words[w] ?? '')}" placeholder="${esc(base)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <p class="meta">Changing the word asks about it again. Not sure which word is right? The <a href="check.html?lang=${lang}" target="_blank" rel="noopener">full language check</a> compares each word with English. Or leave it for later: strings that use it wait until it's fixed.</p>
-    </div>`;
+      <p class="meta">Changing the word asks about it again. Not sure which word is right? Compare it with English below. Or leave it for later: strings that use it wait until it's fixed.</p>
+    </div>
+    ${lang === 'english' ? '' : compareHtml(lang, w, a === 'wrong')}`;
+}
+
+/* Comparing one word with English: the same search in both game languages must find the same number. Counts are kept
+   for this tab's session (switching the game's language means leaving the browser, and a phone may reload the page). */
+const COMPARE_KEY = 'ivsieve-compare';
+const compareCounts: Record<string, string> = (() => {
+  try { const v = JSON.parse(sessionStorage.getItem(COMPARE_KEY) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k.length < 120 && typeof x === 'string' && /^\d{0,7}$/.test(x))) as Record<string, string> : {}; } catch { return {}; }
+})();
+/** The count's key: the other language's side is tied to the word in use, so a new word starts a new count. */
+const compareKey = (who: string, w: string, i: number) => (who === 'en' ? `en|${w}|${i}` : `${who}|${w}|${i}|${wordIn(who, w)}`);
+/** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
+function pairMark(a: string | undefined, b: string | undefined): string {
+  if (!a || !b) return '';
+  if (a !== b) return '<span class="bad-mark">✗ different: this word is wrong</span>';
+  return +a === 0 ? '<span class="meta">– none to compare</span>' : '<span class="ok-mark">✓ same</span>';
+}
+function compareHtml(lang: string, w: string, open: boolean): string {
+  const rows = (WORD_INFO[w]?.samples ?? [w]).map((t, i) => {
+    const a = compareCounts[compareKey('en', w, i)], b = compareCounts[compareKey(lang, w, i)];
+    const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-ccount="${who}|${w}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(meaningOf(w))}: how many in ${esc(name)}">`;
+    return `<div class="lc-pair">
+      <div><span class="meta">English</span><code translate="no" class="mini">${esc(t)}</code><button type="button" class="ghost" data-ccopy="${w}|${i}">Copy</button>${box('en', a, 'English')}</div>
+      <div><span class="meta">${esc(langName(lang))}</span><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}">Copy</button>${box(lang, b, langName(lang))}</div>
+      <p class="meta" data-cmark="${w}|${i}">${pairMark(a, b)}</p></div>`;
+  }).join('');
+  return `<details class="w-compare"${open ? ' open' : ''}><summary>Compare with English</summary>
+    <p class="meta">Switch your game to English, run the English search and type how many it finds. Switch back and do the same with the other one. Different counts mean the word is wrong: try another above until the counts match.</p>${rows}</details>`;
+}
+function refreshCompareMarks(w: string) {
+  const lang = langNow();
+  (WORD_INFO[w]?.samples ?? [w]).forEach((_, i) => {
+    const m = document.querySelector(`[data-cmark="${w}|${i}"]`);
+    if (m) m.innerHTML = pairMark(compareCounts[compareKey('en', w, i)], compareCounts[compareKey(lang, w, i)]);
+    const box = document.querySelector(`[data-ccount="${lang}|${w}|${i}"]`) as HTMLInputElement | null;
+    if (box && document.activeElement !== box) box.value = compareCounts[compareKey(lang, w, i)] ?? '';
+  });
 }
 function wordRowsHtml(lang: string): string {
   const ask = askNow(), store = readWords();
@@ -622,7 +659,7 @@ function refreshWordRow(w: string) {
   const lang = langNow();
   const row = document.querySelector(`[data-wrow="${w}"]`);
   if (row) {
-    WORD_INFO[w]?.samples.forEach((t, i) => { const c = row.querySelector(`[data-wsample="${w}|${i}"]`); if (c) c.textContent = sampleIn(lang, t); });
+    WORD_INFO[w]?.samples.forEach((t, i) => row.querySelectorAll(`[data-wsample="${w}|${i}"]`).forEach((c) => { c.textContent = sampleIn(lang, t); }));
     const a = answerOf(readWords(), lang, w, wordIn(lang, w));
     row.querySelectorAll<HTMLInputElement>('[data-wans]').forEach((r) => { r.checked = r.value === a; });
   }
@@ -1043,11 +1080,20 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
   if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
+  if (el.dataset.ccount) {
+    const [who, w, i] = el.dataset.ccount.split('|');
+    compareCounts[compareKey(who, w, +i)] = el.value.replace(/\D/g, '').slice(0, 7);
+    try { sessionStorage.setItem(COMPARE_KEY, JSON.stringify(compareCounts)); } catch { /* ignore */ }
+    refreshCompareMarks(w);
+    return;
+  }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
     writeWords(answer(readWords(), lang, w, v, state.words));
     const fix = el.closest('.word-row')?.querySelector('.word-fix') as HTMLElement | null;
     if (fix) fix.hidden = v !== 'wrong' && !state.words[w];
+    const cmp = el.closest('.word-row')?.querySelector('.w-compare') as HTMLDetailsElement | null;
+    if (cmp && v === 'wrong') cmp.open = true;
     refreshWordsMeta();
     announce(`Saved. ${leftText()}.`);
     return refresh();
@@ -1058,6 +1104,7 @@ document.addEventListener('input', (e) => {
     badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
     refreshWordRow(w);
+    refreshCompareMarks(w);
     return later();
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
@@ -1192,6 +1239,10 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryWords), b, 'Test copied ✓');
+  if (b.dataset.ccopy) {
+    const [w, i] = b.dataset.ccopy.split('|');
+    return copyText(WORD_INFO[w]?.samples[+i] ?? w, b, 'Copied ✓');
+  }
   if (b.dataset.wcopy) {
     const [w, i] = b.dataset.wcopy.split('|');
     return copyText(sampleIn(langNow(), WORD_INFO[w]?.samples[+i] ?? w), b, 'Copied ✓');
