@@ -162,3 +162,4 @@ main:focus{outline:none}
 #setup-manage .row{margin-top:8px}
 .shared-note{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--plane)}.shared-note p{margin:0 0 8px}
 .open-link{margin-top:12px}.open-link .row input{flex:1;min-width:0}
+input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}.field-err{display:block;color:var(--bad);font-size:13px;margin-top:4px}

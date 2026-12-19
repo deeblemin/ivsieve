@@ -18,6 +18,7 @@ import {
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { adjustForNewcomer, type Adjusted } from './app/linkSafety';
+import { daysProblem, numberProblem, ruleProblems } from './app/fields';
 import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langName, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -37,6 +38,9 @@ let keptName = '';
 const canStore = storageWorks();
 /** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
 let firstVisit = false;
+/** Fields the page can't read right now (the strings wait for them). */
+let daysBad = false;
+let maxBad = false;
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
 
@@ -182,6 +186,16 @@ function deleteOpenSetup() {
   writeStore(store, setupById(store, store.current)!.state);
   openSetup(store.current, true);
   showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
+}
+
+/** Marks a field as unreadable (with a short note under it, where there's room) or clears it. Returns whether it's marked. */
+function markField(el: HTMLInputElement, problem: string | null): boolean {
+  el.setAttribute('aria-invalid', problem ? 'true' : 'false');
+  const label = el.closest('label');
+  let note = label?.querySelector<HTMLElement>('.field-err') ?? null;
+  if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }
+  if (note) { note.textContent = problem ?? ''; note.hidden = !problem; }
+  return !!problem;
 }
 
 /** Running from a home screen icon, without an address bar to paste a link into. */
@@ -357,9 +371,10 @@ function famText(i: number): string {
 }
 
 function renderSession() {
+  daysBad = false; // the field is redrawn from the saved, valid value
   $('#session').innerHTML = `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
-    <label>Only Pokémon caught in the last … days<input type="number" id="o-days" min="1" max="${MAX_DAYS}" step="1" inputmode="numeric" placeholder="Any time" value="${state.catchDays || ''}"></label>
+    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${state.catchDays || ''}"></label>
   </div>
   <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
   ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
@@ -369,6 +384,7 @@ function renderSession() {
 function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
 function renderOpts() {
+  maxBad = false; // the field is redrawn from the saved, valid value
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const choice = lenChoice();
   $('#opts').innerHTML = `<h2>Options</h2>
@@ -384,7 +400,7 @@ function renderOpts() {
     <label>Characters per paste<select id="o-len">
       ${opt(String(ANDROID_SAFE), '4,999 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
-    ${choice === 'custom' ? `<label>Custom limit<input type="number" id="o-max" min="${MIN_LEN}" max="${MAX_LEN}" step="1" value="${state.maxLen}" inputmode="numeric"></label>` : ''}
+    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${state.maxLen}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
   <p class="hint">Pokémon GO on Android cuts a pasted search at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
   <div class="grid">
@@ -551,6 +567,20 @@ function compute() {
   if (!entries.length) {
     lastInput = null;
     out.innerHTML = '<h2 id="result-h">Your search strings</h2><p class="hint">Choose a species to get started.</p>';
+    bar(null);
+    return;
+  }
+  const problems = ruleProblems(state, speciesName);
+  for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
+  for (const p of problems) { const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`); if (el) markField(el, p.message); }
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Options, caught in the last … days: ${daysProblem('x')}`] : []), ...(maxBad ? ['Options, custom limit: use a whole number of characters.'] : [])];
+  if (where.length) {
+    lastInput = null;
+    shownPieces = []; modelPieces = [];
+    out.classList.remove('busy');
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2>
+      <p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
+      <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     bar(null);
     return;
   }
@@ -869,7 +899,7 @@ document.addEventListener('input', (e) => {
     state.maxLen = el.value === 'custom' ? (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? 7500 : state.maxLen : +el.value;
     return refresh(true);
   }
-  if (el.id === 'o-max') { state.maxLen = clampLen(+el.value); return later(); }
+  if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
   if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = {}; return refresh(true); }
   if (el.id === 'o-langok') { setConfirmed(langSig(langNow(), state.words), el.checked); return refresh(); }
   if (el.dataset.word) {
@@ -888,6 +918,8 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
+    daysBad = markField(el, daysProblem(el.value));
+    if (daysBad) return later();
     const had = state.catchDays > 0;
     state.catchDays = clampDays(+el.value);
     if (!state.catchDays) state.fresh = false;
