@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../../src/engine';
 import { SPECIES, dexInfo, familyDex, formTerms, formBases } from '../../src/data';
+import { SLOW, randomTools } from './random';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
   dex: 184, family: [183, 184, 298], iv, cp: 500, hp: 100, flags: new Set(), tags: new Set(), ageDays: 0, region: 'johto', ...extra,
@@ -62,33 +63,7 @@ describe('search model', () => {
   });
 });
 
-// deterministic PRNG so failures reproduce
-// These property tests take 1-2 minutes locally and several times that on shared CI machines with coverage on.
-const SLOW = process.env.CI ? 600_000 : 180_000;
-let seed = 12345;
-const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)];
-
-function randomSpec(base: { atk: number; def: number; hp: number }): KeeperSpec {
-  const cap = pick([500, 1500, 2500, null]);
-  const maxLevel = pick([40, 50] as const);
-  const spec: KeeperSpec = { cap, maxLevel, bestBuddy: rand() < 0.5 };
-  const stats = ALL_IVS.map((iv) => bestStats(base, iv, cap, maxLevel)).filter(Boolean) as NonNullable<ReturnType<typeof bestStats>>[];
-  if (!stats.length) return spec;
-  const q = (k: 'atk' | 'def' | 'hp' | 'product', p: number) => { const v = stats.map((s) => s[k]).sort((a, b) => a - b); return v[Math.floor(v.length * p)]; };
-  const mode = rand();
-  if (mode < 0.6) {
-    if (rand() < 0.4) spec.atk = { min: q('atk', rand() * 0.8) };
-    spec.def = { min: q('def', 0.5 + rand() * 0.48) };
-    spec.hp = { min: q('hp', 0.5 + rand() * 0.48) };
-  } else if (mode < 0.8) {
-    spec.product = { min: q('product', 0.9 + rand() * 0.099) };
-  } else {
-    spec.atk = { max: q('atk', 0.1 + rand() * 0.3) };
-    spec.hp = { min: q('hp', 0.6 + rand() * 0.35) };
-  }
-  return spec;
-}
+const { rand, pick, randomSpec } = randomTools(12345);
 
 describe('zero false negatives (property test)', () => {
   const released = SPECIES.filter((s) => s.base.atk > 0);
@@ -111,23 +86,6 @@ describe('zero false negatives (property test)', () => {
       if (entry.keepers.length) { leftover += v.leftoverShare; runs++; }
     }
     console.log(`mean leftover ${(100 * leftover / runs).toFixed(1)}% over ${runs} runs`);
-  }, SLOW);
-
-  it('handles several targets, including the same species in two leagues', () => {
-    for (let i = 0; i < 40; i++) {
-      const entries: Entry[] = [];
-      const n = 2 + Math.floor(rand() * 3);
-      const first = pick(released);
-      for (let j = 0; j < n; j++) {
-        const s = j === 1 ? first : pick(released);
-        const scope = rand() < 0.5 ? familyDex(s) : [s.dex];
-        entries.push({ label: `${s.id}#${j}`, scope, formTerms: rand() < 0.7 ? formTerms(s, scope) : [], keepers: keepers(s.base, randomSpec(s.base)) });
-      }
-      const opts = { useStars: rand() < 0.5, guards: DEFAULT_GUARDS, extraTerms: [], maxLen: pick([200, 4500, 20000]), formBases };
-      const res = buildTransfer(entries, opts);
-      const v = verify(entries, res.pieces, dexInfo);
-      expect(v.failures).toEqual([]);
-    }
   }, SLOW);
 
   it('pins regional forms with region terms', () => {

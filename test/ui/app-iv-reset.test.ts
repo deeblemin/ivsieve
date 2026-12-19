@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+/** The IV tools, and reset with Undo. (each file starts from a fresh page, so the files can run in parallel). */
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { verify, compile, ALL_LEVELS } from '../../src/engine';
+import { mon } from '../helpers';
+import { dexInfo } from '../../src/data';
+import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
+import { plan } from '../../src/app/plan';
+
+let clip: string[];
+const flush = () => new Promise((r) => setTimeout(r, 80));
+beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
+
+/** Independently re-check what is on screen against the state saved in the URL. */
+function recheck(levels: readonly number[] = ALL_LEVELS) {
+  const st = decodeState(new URLSearchParams(location.search).get('s')!);
+  const { entries } = plan(st);
+  const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
+  const v = verify(entries, pieces().map((text) => ({ text, note: '' })), dexInfo, levels, user);
+  expect(v.failures).toEqual([]);
+  return st;
+}
+
+describe('IV tools', () => {
+  it('lists matching IVs when opened', async () => {
+    const d = $<HTMLDetailsElement>('[data-klist="0"]').closest('details')!;
+    d.open = true;
+    d.dispatchEvent(new Event('toggle'));
+    expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
+    expect($('[data-klist="0"]').textContent).toMatch(/Great top 100/);
+  });
+  it('shows the level each IV reaches its CP at, marking those that need a best buddy', () => {
+    expect($$('[data-klist="0"] thead th').map((t) => t.textContent)).toContain('Level');
+    const levels = $$('[data-klist="0"] tbody tr').map((tr) => tr.lastElementChild!.textContent!);
+    for (const l of levels) {
+      const v = parseFloat(l);
+      expect(v).toBeGreaterThanOrEqual(1);
+      if (l.includes('best buddy')) expect(v).toBe(51); else expect(v).toBeLessThanOrEqual(50);
+    }
+    expect($('[data-klist="0"]').textContent).toMatch(/up to level 50, or 51 as a best buddy/);
+  });
+  it('checks a single IV', async () => {
+    const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);
+    type(box(0), '15'); await flush();
+    expect($('[data-ivout="0"]').textContent).toMatch(/Enter three IVs/);
+    type(box(1), '15'); type(box(2), '15'); await flush(); await flush();
+    expect($('[data-ivout="0"]').textContent).toMatch(/Keeper \(.*Hundo.*\)\. The strings never select it\./);
+    expect($('[data-ivout="0"]').textContent).toMatch(/Great: rank [\d,]+ of 4,096, CP [\d,]+ at level/);
+    type(box(0), '9'); type(box(1), '3'); await flush(); await flush();
+    expect($('[data-ivout="0"]').textContent).toMatch(/Not a keeper/);
+    // A non-keeper also says what the strings do with it.
+    const said = (iv: string[]) => { iv.forEach((v, j) => type(box(j), v)); };
+    const seen = new Set<string>();
+    for (const iv of [['0', '0', '1'], ['9', '3', '15'], ['0', '15', '15'], ['1', '15', '15'], ['2', '14', '15'], ['3', '15', '14']]) {
+      said(iv); await flush(); await flush();
+      const t = $('[data-ivout="0"]').textContent!;
+      if (/^Keeper/.test(t)) continue;
+      const m = /Not a keeper under these rules\. (The strings select it for transfer\.|The strings don't select it, so it stays for you to check by hand\.|The strings select it for transfer at levels [\d ,toand]+\. At levels [\d ,toand]+ it stays for you to check by hand\.)/.exec(t);
+      expect(m, t).not.toBeNull();
+      seen.add(m![1].slice(0, 22));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    type(box(0), '9'); type(box(1), '3'); type(box(2), '15'); await flush(); await flush();
+    type(box(2), '16'); await flush();
+    expect($('[data-ivout="0"]').textContent).toMatch(/whole number from 0 to 15/);
+  });
+});
+
+describe('reset to defaults', () => {
+  it('resets every setting, offers Undo, and Undo brings them back', async () => {
+    type($('input[data-k="topN"]'), '33');
+    tick($('[data-guard="!shiny"]'), false);
+    $<HTMLButtonElement>('#add').click();
+    await settle();
+    const before = location.search;
+    $<HTMLButtonElement>('#reset').click();
+    await settle();
+    expect($$('.card')).toHaveLength(1);
+    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('100');
+    expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(true);
+    expect($('#toast').hidden).toBe(false);
+    expect($('#toast').textContent).toMatch(/This setup was reset to defaults/);
+    expect(document.activeElement?.id).toBe('undo');
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect(location.search).toBe(before);
+    expect($$('.card')).toHaveLength(2);
+    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('33');
+    expect($('#toast').hidden).toBe(true);
+  });
+  it('drops the Undo offer after the next change', async () => {
+    $<HTMLButtonElement>('#reset').click();
+    await settle();
+    expect($('#toast').hidden).toBe(false);
+    tick($('#o-nundo'), false);
+    await settle();
+    expect($('#toast').hidden).toBe(true);
+  });
+  it('offers Undo after removing a species or a spread', async () => {
+    $<HTMLButtonElement>('#add').click();
+    await settle();
+    type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medicham');
+    await settle();
+    expect($('.card header [data-del]')).toBeNull(); // Remove is no longer next to the name
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+    expect($$('.card')).toHaveLength(1);
+    expect($('#toast').textContent).toMatch(/Removed Medicham\./);
+    expect(document.activeElement?.id).toBe('undo');
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Azumarill', 'Medicham']);
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+    await settle();
+    $<HTMLButtonElement>('[data-delrule="0-1"]').click();
+    await settle();
+    expect($('#toast').textContent).toMatch(/Removed the Ultra League spread\./);
+    $<HTMLButtonElement>('#undo').click();
+    await settle();
+    expect($$('.rule')).toHaveLength(3);
+  }, 90_000);
+  it('lets the Undo note be dismissed, and closes it after 10 seconds', async () => {
+    const removeAndRestore = async (dismiss: () => void) => {
+      $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+      await settle();
+      const n = $$('.rule').length;
+      const dels = $$<HTMLButtonElement>('[data-delrule^="0-"]');
+      dels[dels.length - 1].click();
+      await settle();
+      expect($('#toast').hidden).toBe(false);
+      dismiss();
+      expect($('#toast').hidden).toBe(true);
+      expect(document.activeElement?.id).toBe('app'); // focus isn't lost to the page body
+      expect($$('.rule')).toHaveLength(n - 1); // dismissing keeps the removal
+    };
+    await removeAndRestore(() => $<HTMLButtonElement>('#undo-close').click());
+    await removeAndRestore(() => $('#undo').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await removeAndRestore(() => { vi.advanceTimersByTime(9_000); expect($('#toast').hidden).toBe(false); vi.advanceTimersByTime(1_001); });
+    } finally { vi.useRealTimers(); }
+    await settle();
+  }, 120_000);
+});
