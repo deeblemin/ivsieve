@@ -15,6 +15,10 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   1. Fill in that version's frozen defaults (links only).
   2. Run the upgrade steps up to the current version (`upgradeState`).
   3. Run `migrate`, which keeps only known fields of the right type and size.
+- **Word check answers.** localStorage `ivsieve-words` holds, per game language and word, the word the player
+  checked and their answer (`ok`, `none` or `wrong`), and whether that word was their own fix. An answer holds only
+  while that word is still the one in use, so a changed default or a new fix asks about that word alone. These are
+  never part of a link. Confirmations from the earlier check (`ivsieve-langok`) are carried over once, then removed.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
 
