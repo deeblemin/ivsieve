@@ -9,7 +9,8 @@ export default defineConfig({
       include: ['src/**/*.ts', 'scripts/data-lib.mjs'],
       exclude: ['src/vite-env.d.ts', 'src/engine/types.ts'],
       reporter: ['text', 'html', 'json-summary'],
-      thresholds: { lines: 90, functions: 90, branches: 80, statements: 90 },
+      // In CI the tests run in parallel shards; the thresholds apply once their coverage is merged (VITEST_SHARD is set per shard).
+      thresholds: process.env.VITEST_SHARD ? undefined : { lines: 90, functions: 90, branches: 80, statements: 90 },
     },
   },
 });
