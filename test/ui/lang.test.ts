@@ -40,6 +40,11 @@ describe('game language (advanced)', () => {
     expect($('[data-lmark="0"]').textContent).toMatch(/different/);
     type($<HTMLInputElement>('[data-lcount="spanish|0"]'), '1288');
     expect($('[data-lmark="0"]').textContent).toMatch(/same/);
+    // Two zeros prove nothing (an unknown word finds nothing too), so they don't count as a match.
+    type($<HTMLInputElement>('[data-lcount="en|5"]'), '0');
+    type($<HTMLInputElement>('[data-lcount="spanish|5"]'), '0');
+    expect($('[data-lmark="5"]').textContent).toMatch(/none to compare/);
+    expect($('[data-lmark="5"]').textContent).not.toMatch(/same/);
   });
 
   it('copies both columns of the check', async () => {

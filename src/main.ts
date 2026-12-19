@@ -452,13 +452,20 @@ const CHECK_ROWS: [label: string, text: string][] = [
 ];
 const checkCounts: Record<string, string> = {}; // "en|i" or "xx|i" -> count typed by the player
 
+/** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
+function pairMark(a: string | undefined, b: string | undefined): string {
+  if (!a || !b) return '';
+  if (a !== b) return '<span class="bad-mark">✗ different</span>';
+  return +a === 0 ? '<span class="meta">– none to compare</span>' : '<span class="ok-mark">✓ same</span>';
+}
+
 function checkRowsHtml(lang: string): string {
   const words = wordsFor(lang, state.words);
   return CHECK_ROWS.map(([label, text], i) => {
     let tr: string;
     try { tr = translateWith(text, words); } catch (e) { tr = `(${(e as Error).message})`; }
     const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
-    const mark = a && b ? (a === b ? '<span class="ok-mark">✓ same</span>' : '<span class="bad-mark">✗ different</span>') : '';
+    const mark = pairMark(a, b);
     const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-lcount="${who}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(label)}: how many in ${esc(name)}">`;
     return `<li><b>${esc(label)}</b> <span data-lmark="${i}">${mark}</span>
       <div class="lc-pair"><div><span class="meta">English</span><code class="mini">${esc(text)}</code><button type="button" class="ghost" data-lcopy="en|${i}">Copy</button>${box('en', a, 'English')}</div>
@@ -493,6 +500,7 @@ function langDetailHtml(lang: string): string {
       : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Run every check below before you transfer anything.</p>`}
     <h3>1. Run each search in English, then in ${esc(langName(lang))}</h3>
     <p class="hint">Switch your game to English, paste each English search and type how many Pokémon it finds. Then switch back and do the same with the other column. Each pair must find the same number.</p>
+    <p class="hint">A word is only checked if you have at least one Pokémon it should find: with none (no Gigantamax, say), both searches find nothing either way. Those words come from the game's own text files. Run the checks again after you catch one, or use the full language check below to see word by word.</p>
     <ol class="tight lang-check" id="lang-check">${checkRowsHtml(lang)}</ol>
     <p class="meta">If a pair differs, the <a href="check.html?lang=${lang}" target="_blank" rel="noopener">full language check</a> tests one word at a time to find the wrong one.</p>
     <details class="words-box"${Object.keys(state.words).length ? ' open' : ''}><summary>2. Fix a word that's wrong in your game</summary>
@@ -916,7 +924,7 @@ document.addEventListener('input', (e) => {
     const i = el.dataset.lcount.split('|')[1], lang = langNow();
     const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
     const m = document.querySelector(`[data-lmark="${i}"]`);
-    if (m) m.innerHTML = a && b ? (a === b ? '<span class="ok-mark">✓ same</span>' : '<span class="bad-mark">✗ different</span>') : '';
+    if (m) m.innerHTML = pairMark(a, b);
     return;
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }

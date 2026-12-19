@@ -46,7 +46,8 @@ $('#built').textContent = `Words taken from the game's text files on ${TERMS_BUI
 function status(id: string, lang: string): string {
   const a = store.en[id], b = store[lang]?.[id];
   if (!a || !b) return '';
-  return a === b ? '✓' : '✗';
+  if (a !== b) return '✗';
+  return +a === 0 ? '– none to compare' : '✓'; // an unknown word finds nothing too, so two zeros prove nothing
 }
 
 function row([id, label, text]: [string, string, string], lang: string): string {
