@@ -23,6 +23,7 @@ describe('a word the player owns none of, in a language not checked on a device'
     expect($('#result').textContent).toContain(`Not checked, you own none: shiny (${wordsFor('german').shiny}). When you catch one, check its word under Options`);
   });
   it('drops the warning once the word is checked', async () => {
+    ($('#words-open') as HTMLButtonElement).click();
     tick($<HTMLInputElement>('[data-wans="shiny"][value="ok"]'), true);
     await settle();
     expect($('#result').textContent).not.toContain('you own none');

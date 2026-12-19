@@ -4,7 +4,7 @@
  * strings can use is checked on its own, in the player's game, and the answer is kept on this device per language
  * and per word: it holds while the word in use is the one checked. Never part of a shared link. Pure, so it is unit tested.
  */
-import { LANGUAGES, WORD_LIST, wordsFor } from './i18n';
+import { LANGUAGES, WORD_INFO, WORD_LIST, wordsFor } from './i18n';
 import { GUARD_LABELS, isGameWord, type State } from './state';
 import { keywordOf } from './translate';
 
@@ -14,34 +14,7 @@ export interface WordAnswer { as: string; s: Answer; fix?: boolean }
 export type WordStore = Record<string, Record<string, WordAnswer>>; // language -> word -> answer
 export const WORDS_KEY = 'ivsieve-words';
 
-export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars';
-/** Every word the check can ask about: its group, sample searches (English) and what they should find. */
-export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds: string }> = {
-  shiny: { group: 'Protections', samples: ['shiny'], finds: 'Your shiny Pokémon (different colors, with a sparkle icon)' },
-  lucky: { group: 'Protections', samples: ['lucky'], finds: 'Your lucky Pokémon (from trades, with a gold background)' },
-  shadow: { group: 'Protections', samples: ['shadow'], finds: 'Your Shadow Pokémon (purple flames)' },
-  purified: { group: 'Protections', samples: ['purified'], finds: 'Pokémon you purified from Shadow' },
-  special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
-  favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
-  costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },
-  xxl: { group: 'Protections', samples: ['xxl'], finds: 'Pokémon of size XXL' },
-  xxs: { group: 'Protections', samples: ['xxs'], finds: 'Pokémon of size XXS' },
-  background: { group: 'Protections', samples: ['background'], finds: 'Pokémon with a background (location or special)' },
-  specialbackground: { group: 'Protections', samples: ['specialbackground'], finds: 'Pokémon with a special (event) background, not a location one' },
-  locationbackground: { group: 'Protections', samples: ['locationbackground'], finds: 'Pokémon with a location background (a place name on their page)' },
-  dynamax: { group: 'Protections', samples: ['dynamax'], finds: 'Pokémon that can Dynamax (Gigantamax ones may be included)' },
-  gigantamax: { group: 'Protections', samples: ['gigantamax'], finds: 'Pokémon that can Gigantamax (G-Max)' },
-  hypertraining: { group: 'Protections', samples: ['hypertraining'], finds: 'Pokémon being hyper trained right now' },
-  alola: { group: 'Regional forms', samples: ['alola'], finds: 'Alolan forms (like Alolan Vulpix) and Pokémon first found in Alola (like Rowlet)' },
-  galar: { group: 'Regional forms', samples: ['galar'], finds: 'Galarian forms (like Galarian Ponyta) and Pokémon first found in Galar (like Grookey)' },
-  hisui: { group: 'Regional forms', samples: ['hisui'], finds: 'Hisuian forms (like Hisuian Growlithe) and Pokémon first found in Hisui (like Wyrdeer)' },
-  paldea: { group: 'Regional forms', samples: ['paldea'], finds: 'Paldean forms (like Paldean Wooper) and Pokémon first found in Paldea (like Sprigatito)' },
-  cp: { group: 'Numbers and bars', samples: ['cp1500-'], finds: 'Pokémon with CP 1,500 or more' },
-  hp: { group: 'Numbers and bars', samples: ['hp100-', '4hp'], finds: 'First: Pokémon with 100 HP or more. Second: Pokémon whose appraisal shows a full HP bar' },
-  attack: { group: 'Numbers and bars', samples: ['4attack'], finds: 'Pokémon whose appraisal shows a full attack bar' },
-  defense: { group: 'Numbers and bars', samples: ['4defense'], finds: 'Pokémon whose appraisal shows a full defense bar' },
-  age: { group: 'Numbers and bars', samples: ['age0-6'], finds: 'Pokémon caught in the last 7 days' },
-};
+export { WORD_INFO, type Group } from './i18n';
 const ALWAYS = ['alola', 'galar', 'hisui', 'paldea', 'cp', 'hp', 'attack', 'defense', 'age'];
 
 /** The words a setup's strings can use, in the order asked: switched-on protections, regional forms, numbers and

@@ -42,3 +42,33 @@ export const langSig = (lang: string, fixes: Record<string, string> = {}) => { c
 export const usableLang = (lang: string) => (LANGUAGES[lang] && !LANGUAGES[lang].blocked ? lang : 'english');
 /** A game language's name in English ("English" for the default, or an unknown code as is). */
 export const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang]?.name ?? lang);
+
+/* The word-by-word check's texts live here, in the chunk shared with the language check page, to keep the main script small. */
+export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars';
+/** Every word the check can ask about: its group, sample searches (English) and what they should find. */
+export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds: string }> = {
+  shiny: { group: 'Protections', samples: ['shiny'], finds: 'Your shiny Pokémon (different colors, with a sparkle icon)' },
+  lucky: { group: 'Protections', samples: ['lucky'], finds: 'Your lucky Pokémon (from trades, with a gold background)' },
+  shadow: { group: 'Protections', samples: ['shadow'], finds: 'Your Shadow Pokémon (purple flames)' },
+  purified: { group: 'Protections', samples: ['purified'], finds: 'Pokémon you purified from Shadow' },
+  special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
+  favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
+  costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },
+  xxl: { group: 'Protections', samples: ['xxl'], finds: 'Pokémon of size XXL' },
+  xxs: { group: 'Protections', samples: ['xxs'], finds: 'Pokémon of size XXS' },
+  background: { group: 'Protections', samples: ['background'], finds: 'Pokémon with a background (location or special)' },
+  specialbackground: { group: 'Protections', samples: ['specialbackground'], finds: 'Pokémon with a special (event) background, not a location one' },
+  locationbackground: { group: 'Protections', samples: ['locationbackground'], finds: 'Pokémon with a location background (a place name on their page)' },
+  dynamax: { group: 'Protections', samples: ['dynamax'], finds: 'Pokémon that can Dynamax (Gigantamax ones may be included)' },
+  gigantamax: { group: 'Protections', samples: ['gigantamax'], finds: 'Pokémon that can Gigantamax (G-Max)' },
+  hypertraining: { group: 'Protections', samples: ['hypertraining'], finds: 'Pokémon being hyper trained right now' },
+  alola: { group: 'Regional forms', samples: ['alola'], finds: 'Alolan forms (like Alolan Vulpix) and Pokémon first found in Alola (like Rowlet)' },
+  galar: { group: 'Regional forms', samples: ['galar'], finds: 'Galarian forms (like Galarian Ponyta) and Pokémon first found in Galar (like Grookey)' },
+  hisui: { group: 'Regional forms', samples: ['hisui'], finds: 'Hisuian forms (like Hisuian Growlithe) and Pokémon first found in Hisui (like Wyrdeer)' },
+  paldea: { group: 'Regional forms', samples: ['paldea'], finds: 'Paldean forms (like Paldean Wooper) and Pokémon first found in Paldea (like Sprigatito)' },
+  cp: { group: 'Numbers and bars', samples: ['cp1500-'], finds: 'Pokémon with CP 1,500 or more' },
+  hp: { group: 'Numbers and bars', samples: ['hp100-', '4hp'], finds: 'First: Pokémon with 100 HP or more. Second: Pokémon whose appraisal shows a full HP bar' },
+  attack: { group: 'Numbers and bars', samples: ['4attack'], finds: 'Pokémon whose appraisal shows a full attack bar' },
+  defense: { group: 'Numbers and bars', samples: ['4defense'], finds: 'Pokémon whose appraisal shows a full defense bar' },
+  age: { group: 'Numbers and bars', samples: ['age0-6'], finds: 'Pokémon caught in the last 7 days' },
+};

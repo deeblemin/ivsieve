@@ -29,6 +29,10 @@ describe('game language (advanced)', () => {
     expect(pieces()).toEqual([]);
     expect($('#result').textContent).toMatch(/To show strings in Español \(España\), check \d+ words in your game/);
     expect($('#bar').hidden).toBe(true);
+    expect($('#words-status').textContent).toMatch(/^\d+ of \d+ words left to check$/);
+    expect($('[data-wrow]')).toBeNull(); // the rows live in their own panel, so Options stays short
+    ($('#words-open') as HTMLButtonElement).click();
+    expect($<HTMLDialogElement>('#word-panel').open).toBe(true);
     // Switched-on protections, the regional forms, and numbers and bars, grouped; plain regions such as Kanto never.
     const rows = $$('[data-wrow]').map((r) => r.dataset.wrow);
     expect(rows).toContain('shiny');
@@ -78,6 +82,16 @@ describe('game language (advanced)', () => {
     await flush();
     expect(clip.at(-1)).toHaveLength(4999);
     expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud10-')).toBe(true);
+  });
+
+  it('closes with Done, back to a short status line', () => {
+    ($('#words-done') as HTMLButtonElement).click();
+    expect($<HTMLDialogElement>('#word-panel').open).toBe(false);
+    expect($('#words-status').textContent).toMatch(/^✓ All \d+ words checked$/);
+    expect($('#words-open').textContent).toBe('Review words');
+    expect(document.activeElement?.id).toBe('words-open');
+    ($('#words-open') as HTMLButtonElement).click();
+    expect($('.checked-words summary').textContent).toMatch(/^Show \d+ checked words$/);
   });
 
   it('offers to report that the words work, listing each one', () => {

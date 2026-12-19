@@ -7,6 +7,7 @@ beforeAll(async () => {
   await boot();
   type($<HTMLSelectElement>('#o-lang'), 'spanish');
   await settle();
+  ($('#words-open') as HTMLButtonElement).click();
 }, 60_000);
 
 describe('correcting a game word', () => {
