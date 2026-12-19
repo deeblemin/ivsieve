@@ -27,7 +27,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], // All three words: in English, !background alone misses some special backgrounds (device test, Dec 2026).
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
-  ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Hyper trained'],
+  ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
 ];
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;
