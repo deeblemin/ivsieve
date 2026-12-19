@@ -66,6 +66,6 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     st.lang = own.lang; st.words = { ...own.words };
     return { state: st, changed, carried, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
-  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(langLine(link));
+  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(`${langLine(link)}${own ? '' : ' This is now your game language on this device; change it under Options.'}`);
   return { state: st, changed, carried };
 }

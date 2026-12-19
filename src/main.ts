@@ -46,29 +46,69 @@ const badWords = new Set<string>();
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
 
+/* ---------- the game language: one per device, not per setup ---------- */
+const LANG_KEY = 'ivsieve-lang';
+/** The player's game language and word fixes on this device; chosen is false until they pick one or follow a link.
+ * fixes keeps each language's own fixes, so switching to another language for a while loses none. Links carry only
+ * the language in use and its fixes. */
+interface DeviceLang { lang: string; words: Record<string, string>; chosen: boolean; fixes?: Record<string, Record<string, string>> }
+let sessionLang: DeviceLang | null = null; // in case storage is unavailable
+function readDeviceLang(): DeviceLang | null {
+  if (sessionLang) return sessionLang;
+  try {
+    const v = JSON.parse(localStorage.getItem(LANG_KEY) ?? 'null');
+    if (!v || typeof v !== 'object' || typeof v.lang !== 'string') return null;
+    const m = migrate({ lang: v.lang, words: v.words }); // the same checks as any settings: known language, typeable words
+    const fixes: Record<string, Record<string, string>> = {};
+    if (v.fixes && typeof v.fixes === 'object') for (const [l, ws] of Object.entries(v.fixes).slice(0, 40)) { const f = migrate({ lang: l, words: ws }); if (f.lang === l && Object.keys(f.words).length) fixes[l] = f.words; }
+    return { lang: m.lang, words: m.words, chosen: v.chosen !== false, fixes };
+  } catch { return null; }
+}
+function writeDeviceLang(d: DeviceLang) {
+  const fixes = { ...(readDeviceLang()?.fixes ?? {}), ...d.fixes };
+  if (Object.keys(d.words).length) fixes[d.lang] = { ...d.words }; else delete fixes[d.lang];
+  d = { ...d, fixes };
+  try { localStorage.setItem(LANG_KEY, JSON.stringify(d)); sessionLang = null; } catch { sessionLang = d; }
+}
+const sameWords = (a: Record<string, string>, b: Record<string, string>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+/** The device's language, set up on first run from the setup last open here (setups used to keep their own). */
+function deviceLang(): DeviceLang {
+  const d = readDeviceLang();
+  if (d) return d;
+  const cur = store && setupById(store, store.current);
+  if (!cur) return { lang: 'english', words: {}, chosen: false };
+  const init = { lang: cur.state.lang, words: { ...cur.state.words }, chosen: !isUntouchedExample(store!) || cur.state.lang !== 'english' };
+  writeDeviceLang(init);
+  return init;
+}
+/** Settings with this device's game language in place of whatever a setup or link stored. */
+const withDevice = (st: State): State => { const d = deviceLang(); return { ...st, lang: d.lang, words: { ...d.words } }; };
+
 function boot(): State {
   let linked: State | null = null;
   try { const h = new URLSearchParams(location.search).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
   const tab = tabSetup();
+  const dev = deviceLang();
+  // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
+  const mine = dev.chosen ? { lang: dev.lang, words: dev.words } : undefined;
   if (store && isUntouchedExample(store) && linked) {
     // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
     openId = store.setups[0].id;
-    linkNote = adjustForNewcomer(linked);
+    linkNote = adjustForNewcomer(linked, mine);
     return linkNote.state;
   }
   if (!store) {
-    if (!linked) { firstVisit = true; return example(); }
-    linkNote = adjustForNewcomer(linked);
+    if (!linked) { firstVisit = true; return withDevice(example()); }
+    linkNote = adjustForNewcomer(linked, mine);
     return linkNote.state;
   }
   const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
   openId = own.id;
-  if (!linked) return own.state;
+  if (!linked) return withDevice(own.state);
   const match = matchSetup(store, linked, [tab, store.current]);
-  if (match) { openId = match.id; return match.state; }
+  if (match) { openId = match.id; return withDevice(match.state); }
   sharedPending = true;
-  // The player already has a game language here: keep theirs, and offer the link's (the note asks).
-  linkNote = adjustForNewcomer(linked, { lang: own.state.lang, words: own.state.words });
+  linkNote = adjustForNewcomer(linked, mine);
   return linkNote.state;
 }
 let state = boot();
@@ -104,6 +144,10 @@ function save() {
   // A setup too large for a link keeps a plain address, so a reload can't hit the server's address limit.
   const link = encodeState(state);
   try { history.replaceState(null, '', link.length <= MAX_LINK ? `?s=${link}` : location.pathname); } catch { /* sandboxed preview */ }
+  // The game language is the device's: any change to it, or following someone's link as a newcomer, sets it.
+  const d = readDeviceLang();
+  if (d ? d.lang !== state.lang || !sameWords(d.words, state.words) || !d.chosen : state.lang !== 'english' || Object.keys(state.words).length || linkNote)
+    writeDeviceLang({ lang: state.lang, words: { ...state.words }, chosen: true });
   const key = canonical(state);
   if (key === savedKey) return;
   savedKey = key;
@@ -135,7 +179,7 @@ function openSetup(id: string, quiet = false) {
   clearUndo();
   sharedPending = false; keptName = ''; linkNote = null;
   openId = id;
-  state = migrate(st.state);
+  state = withDevice(migrate(st.state));
   savedKey = writtenKey = canonical(state); priorKey = '';
   const latest = readStore();
   store = { ...(latest && setupById(latest, id) ? latest : store!), current: id };
@@ -225,10 +269,13 @@ function renderSetupBar() {
   let note = '';
   const choice = linkNote?.lang;
   const usingLink = choice?.using === 'link';
+  const fixesOnly = choice && choice.link.lang === choice.own.lang;
   const langAsk = choice ? `<div class="link-lang"><p>${usingLink
-      ? `Using the link's game language. ${esc(langLine(choice.link))}`
-      : `This link is set up for ${esc(langName(choice.link.lang))}${choice.link.lang === choice.own.lang ? ' with different word fixes' : ''}. You're still using your own game language, ${esc(langName(choice.own.lang))}${choice.own.lang === 'english' ? '' : ', and your word fixes'}.`}</p>
-      <button type="button" id="link-lang" class="ghost">${usingLink ? `Use my language (${esc(langName(choice.own.lang))})` : "Use the link's language"}</button></div>` : '';
+      ? `${fixesOnly ? "Using this link's word fixes." : `Your game language is now ${esc(langName(choice.link.lang))}, for every setup on this device.`} ${esc(langLine(choice.link))}`
+      : fixesOnly ? `This link has its own word fixes for ${esc(langName(choice.link.lang))}. You're still using yours.`
+      : `This link is set up for ${esc(langName(choice.link.lang))}. You're still using your game language, ${esc(langName(choice.own.lang))}.`}</p>
+      <button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `Switch back to ${esc(langName(choice.own.lang))}`) : (fixesOnly ? "Use this link's word fixes" : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>
+      ${usingLink || fixesOnly ? '' : '<p class="meta">This changes it for every setup on this device.</p>'}</div>` : '';
   const items = linkNote ? [...linkNote.changed, ...linkNote.carried] : [];
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
@@ -424,7 +471,7 @@ function renderOpts() {
   ${langHtml()}
   <h3>Setups</h3>
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
-  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. If that device already uses another game language, it keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p>
+  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve starts with the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p>
   <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
@@ -475,7 +522,7 @@ const langStanding = () => standing(readWords(), langNow(), state.words, gateWor
 /** Progress over every word asked about (in English the rest are optional). */
 const progress = () => standing(readWords(), langNow(), state.words, askNow());
 /** The player's own word fixes for a language, so choosing it again needs no new check. */
-const confirmedWords = (lang: string) => playerFixes(readWords(), lang);
+const confirmedWords = (lang: string) => readDeviceLang()?.fixes?.[lang] ?? playerFixes(readWords(), lang);
 const meaningOf = (w: string) => WORD_LIST.find(([k]) => k === w)?.[1] ?? w;
 const wordIn = (lang: string, w: string) => wordsFor(lang, state.words)[w] ?? w;
 /** "shiny (variocolor)" */
@@ -590,7 +637,7 @@ function langHtml(): string {
   const other = lang !== 'english';
   return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language (advanced) <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
     <p class="hint">Pokémon GO only understands search words in the language your game is set to. The default words come from the game's text files, but the game can change and a wrong word can make a search match Pokémon it shouldn't, and a wrong protection word could let a Pokémon you meant to protect be transferred. So check them in your game before you rely on them.</p>
-    <label>Language of my game<select id="o-lang">${options}</select></label>
+    <label>Language of my game (all setups on this device)<select id="o-lang">${options}</select></label>
     ${other ? langDetailHtml(lang) : englishDetailHtml()}
   </details>`;
 }
@@ -1403,7 +1450,7 @@ function syncFromStorage() {
     // Two tabs saved at the same moment and the other one wrote back our previous version: write ours again.
     if (theirs === priorKey && savedKey === canonical(state)) { persist(); return; }
     clearUndo();
-    state = migrate(own.state); savedKey = canonical(state);
+    state = withDevice(migrate(own.state)); savedKey = canonical(state);
     renderSetupBar();
     refresh(true);
     return;

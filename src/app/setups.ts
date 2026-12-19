@@ -34,8 +34,8 @@ export function cleanName(name: unknown): string {
 /** Settings written the same way whatever order fields, protections or words were set in, for comparing. */
 export function canonical(st: State): string {
   const s = migrate(st);
-  const sorted = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  return JSON.stringify({ ...s, guardsOff: [...s.guardsOff].sort(), words: sorted(s.words) });
+  // The game language and word fixes belong to the device, not the setup, so they don't make settings different.
+  return JSON.stringify({ ...s, guardsOff: [...s.guardsOff].sort(), lang: undefined, words: undefined });
 }
 export const sameSettings = (a: State, b: State) => canonical(a) === canonical(b);
 
