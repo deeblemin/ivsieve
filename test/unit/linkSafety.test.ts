@@ -27,14 +27,14 @@ describe('settings from someone else\'s link', () => {
   });
   it('can switch protections back on instead', () => {
     const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false, extraGuards: '!traded' };
-    const r = adjustForNewcomer(st, true);
+    const r = adjustForNewcomer(st, undefined, true);
     expect(r.state.guardsOff).toEqual([]);
     expect(r.state.keepHundo).toBe(true);
     expect(r.state.extraGuards).toBe('!traded'); // extra exclusions only protect more
     expect(r.changed[0]).toContain('Shiny, Knows a special move and Hundos');
   });
   it('lists a single switched-off protection', () => {
-    const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky'] }, false);
+    const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky'] }, undefined, false);
     expect(r.state.guardsOff).toEqual(['!lucky']);
     expect(r.carried[0]).toMatch(/^This link turns off protection for Lucky\./);
   });
@@ -48,5 +48,29 @@ describe('settings from someone else\'s link', () => {
   });
   it('joins names in plain English', () => {
     expect([list([]), list(['a']), list(['a', 'b']), list(['a', 'b', 'c'])]).toEqual(['', 'a', 'a and b', 'a, b and c']);
+  });
+});
+
+describe("a link in another game language than the player's own", () => {
+  const linked = { ...example(), lang: 'spanish', words: { shiny: 'brillante' } };
+  it("keeps the player's language and offers the link's", () => {
+    const r = adjustForNewcomer(linked, { lang: 'english', words: {} });
+    expect(r.state.lang).toBe('english');
+    expect(r.state.words).toEqual({});
+    expect(r.lang).toEqual({ link: { lang: 'spanish', words: { shiny: 'brillante' } }, own: { lang: 'english', words: {} }, using: 'own' });
+    expect(r.carried.join(' ')).not.toMatch(/Strings are in/); // the note asks instead
+  });
+  it('asks when only the word fixes differ', () => {
+    const r = adjustForNewcomer(linked, { lang: 'spanish', words: {} });
+    expect(r.state.words).toEqual({});
+    expect(r.lang?.link.words).toEqual({ shiny: 'brillante' });
+  });
+  it('asks nothing when the language and words match', () => {
+    const r = adjustForNewcomer(linked, { lang: 'spanish', words: { shiny: 'brillante' } });
+    expect(r.lang).toBeUndefined();
+    expect(r.state.lang).toBe('spanish');
+  });
+  it('asks nothing with no language stored, and keeps the link\'s', () => {
+    expect(adjustForNewcomer(linked).state.lang).toBe('spanish');
   });
 });

@@ -22,10 +22,19 @@ describe('corrected game words', () => {
     const words = { ...wordsFor('spanish', {}), shiny: 'x,4*' };
     expect(translateWith('!shiny', words)).toBe('!x,4*'); // "not x, or any 4-star": would select every hundo
   });
-  it("are dropped from someone else's link, so the player's own game words are used", () => {
-    const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: 'variocolor' } });
+  it("come with someone else's link, listed, and the language must be confirmed on this device", () => {
+    const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: 'brillante', shadow: 'tenebroso' } });
+    expect(r.state.words).toEqual({ shiny: 'brillante', shadow: 'tenebroso' });
+    expect(r.carried.join(' ')).toMatch(/Español.*, with 2 words changed from the game's own text: shiny as "brillante" and shadow as "tenebroso"\..*language check/);
+  });
+  it('are dropped from an English link, where they are never used', () => {
+    const r = adjustForNewcomer({ ...example(), words: { shiny: 'x' } });
     expect(r.state.words).toEqual({});
-    expect(r.changed.join(' ')).toMatch(/corrections to game words aren't used/);
+    expect([...r.changed, ...r.carried]).toEqual([]);
+  });
+  it('a fix equal to the game word is not listed as a change', () => {
+    const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: LANGUAGES.spanish.terms.shiny } });
+    expect(r.carried.join(' ')).not.toMatch(/changed/);
   });
 });
 

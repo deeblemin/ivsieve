@@ -2,9 +2,10 @@
  * A link carries the sharer's whole setup, including settings that describe the sharer rather than whoever opens
  * it: their device's paste limit, whether their catches were powered up, the protections they chose to switch off.
  * Opened by someone else (it matches none of their saved setups), the first two go back to the safe default, and
- * the page lists what changed and which protections the link switches off (the owner chose to carry those over). Pure, so it is unit tested.
+ * the page lists what changed, which protections the link switches off (the owner chose to carry those over), and
+ * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
-import { langName } from './i18n';
+import { LANGUAGES, WORD_LIST, langName, langSig } from './i18n';
 import { ANDROID_SAFE, GUARD_LABELS, example, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
@@ -17,10 +18,22 @@ const n = (x: number) => x.toLocaleString('en-US');
 /** "A", "A and B", "A, B and C". */
 export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-export interface Adjusted { state: State; changed: string[]; carried: string[] }
+type Lang = Pick<State, 'lang' | 'words'>;
+/** When the link's game language differs from the one this device's player already uses: both, and which is on. */
+export interface LangChoice { link: Lang; own: Lang; using: 'own' | 'link' }
+export interface Adjusted { state: State; changed: string[]; carried: string[]; lang?: LangChoice }
 
-/** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed. */
-export function adjustForNewcomer(input: State, resetProtections = RESET_PROTECTIONS): Adjusted {
+/** The link's game language in a sentence, with each word fix it carries. */
+export function langLine({ lang, words }: Lang): string {
+  if (lang === 'english') return 'Strings are in English.';
+  const base = LANGUAGES[lang]?.terms ?? {};
+  const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
+  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the game's own text: ${list(fixes)}` : ''}. They appear once you run the language check under Options on this device.`;
+}
+
+/** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.
+ * own: the game language this device's player already uses, if any (kept, with the link's offered as a choice). */
+export function adjustForNewcomer(input: State, own?: Lang, resetProtections = RESET_PROTECTIONS): Adjusted {
   const st: State = JSON.parse(JSON.stringify(input));
   const changed: string[] = [];
   const carried: string[] = [];
@@ -44,10 +57,16 @@ export function adjustForNewcomer(input: State, resetProtections = RESET_PROTECT
       changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
     } else carried.push(`This link turns off protection for ${list(off)}. Turn it back on under Options unless you mean to transfer them.`);
   }
-  if (Object.keys(st.words).length) {
-    st.words = {};
-    changed.push('The link\'s own corrections to game words aren\'t used: they were checked in the sharer\'s game, not yours. Add your own under Options if a word is wrong.');
+  if (st.lang === 'english') st.words = {}; // English strings never use word fixes; drop them so nothing inert is kept.
+  // Word fixes come with the language: strings in it stay hidden until this device runs the language check on
+  // these exact words, and that check catches a wrong word for any kind the player owns (a wrong word for a kind
+  // they own none of can't select anything). So they are kept, and each one is listed.
+  const link: Lang = { lang: st.lang, words: st.words };
+  if (own && langSig(own.lang, own.words) !== langSig(link.lang, link.words)) {
+    // The player already uses another language (their game's): keep it, and offer the link's instead.
+    st.lang = own.lang; st.words = { ...own.words };
+    return { state: st, changed, carried, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
-  if (st.lang !== 'english') carried.push(`Strings are in ${langName(st.lang)}, and need confirming on this device under Options.`);
+  if (st.lang !== 'english') carried.push(langLine(link));
   return { state: st, changed, carried };
 }
