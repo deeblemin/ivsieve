@@ -575,6 +575,8 @@ function langDetailHtml(lang: string): string {
     <p><button type="button" class="${st.ready ? 'ghost' : ''}" id="words-open">${st.ready ? 'Review words' : 'Check words'}</button></p>`;
 }
 
+/** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
+const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.entries(state.words).some(([w, v]) => v && v !== base[w]); };
 const PANEL_KEY = 'ivsieve-wordcheck-open';
 /** The word check, in a full-screen panel: only open while checking, so Options stays short. */
 function openWordPanel(focusFirst = true) {
@@ -594,7 +596,7 @@ function openWordPanel(focusFirst = true) {
     <p class="hint">With your game set to ${esc(langName(lang))}, paste each search and compare what it finds with what it should find: check that some you know are there, and that nothing else is. Own some but the search shows nothing? The word is wrong. Words you already use in the game can be marked straight away. Each answer is saved on this device, so this is needed once.</p>
     <p class="meta" id="words-left" role="status">${esc(leftText())}</p>
     <div class="word-rows" id="word-rows">${wordRowsHtml(lang)}</div>
-    <p class="meta"><button type="button" class="ghost" id="words-reset">Use the default words again</button></p>
+    <p class="meta" id="words-reset-wrap"${hasFixes() ? '' : ' hidden'}><button type="button" class="ghost" id="words-reset">Use the default words again</button></p>
     <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).<span id="report-works-wrap">${reportWorksHtml(lang, progress().ready)}</span></p>
     <p><button type="button" id="words-done-2">Done</button></p>`;
   if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
@@ -632,6 +634,8 @@ function refreshWordsMeta() {
   if (left) left.textContent = leftText();
   const status = document.getElementById('words-status');
   if (status) { const ready = langStanding().ready, en = langNow() === 'english'; status.className = ready ? (en ? 'hint' : 'ok') : 'warn'; status.textContent = `${ready && !en ? '✓ ' : ''}${leftText()}`; }
+  const reset = document.getElementById('words-reset-wrap');
+  if (reset) reset.hidden = !hasFixes();
   const works = document.getElementById('report-works-wrap');
   if (works) works.innerHTML = reportWorksHtml(langNow(), progress().ready);
   const link = document.getElementById('report-fix') as HTMLAnchorElement | null;
