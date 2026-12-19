@@ -1,0 +1,29 @@
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it } from 'vitest';
+import { $, boot, settle, type } from './setup';
+import { decodeState } from '../../src/app/state';
+
+beforeAll(async () => {
+  await boot();
+  type($<HTMLSelectElement>('#o-lang'), 'spanish');
+  await settle();
+}, 60_000);
+
+describe('correcting a game word', () => {
+  it('refuses search symbols, says why, and holds the strings', async () => {
+    const shiny = $<HTMLInputElement>('[data-word="shiny"]');
+    type(shiny, 'variocolor,4*');
+    await settle();
+    expect(shiny.getAttribute('aria-invalid')).toBe('true');
+    expect(shiny.closest('label')!.querySelector('.field-err')!.textContent).toMatch(/Letters only/);
+    expect($('#result').textContent).toMatch(/the word for shiny: letters only/);
+    expect(decodeState(new URLSearchParams(location.search).get('s')!).words.shiny).toBeUndefined(); // never reaches the settings
+  });
+  it('accepts a real word', async () => {
+    const shiny = $<HTMLInputElement>('[data-word="shiny"]');
+    type(shiny, 'variocolor');
+    await settle();
+    expect(shiny.getAttribute('aria-invalid')).toBe('false');
+    expect($('#result').textContent).not.toMatch(/letters only/);
+  });
+});

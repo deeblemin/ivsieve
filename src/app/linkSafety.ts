@@ -44,6 +44,10 @@ export function adjustForNewcomer(input: State, resetProtections = RESET_PROTECT
       changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
     } else carried.push(`This link turns off protection for ${list(off)}. Turn it back on under Options unless you mean to transfer them.`);
   }
+  if (Object.keys(st.words).length) {
+    st.words = {};
+    changed.push('The link\'s own corrections to game words aren\'t used: they were checked in the sharer\'s game, not yours. Add your own under Options if a word is wrong.');
+  }
   if (st.lang !== 'english') carried.push(`Strings are in ${langName(st.lang)}, and need confirming on this device under Options.`);
   return { state: st, changed, carried };
 }
