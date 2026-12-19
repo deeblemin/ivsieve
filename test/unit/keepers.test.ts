@@ -94,3 +94,47 @@ describe('collector keepers', () => {
     expect(NUNDO).toEqual([0, 0, 0]);
   });
 });
+
+describe('bulk minimum (Def x HP) in custom limits', () => {
+  const b = get('registeel').base;
+  it('keeps exactly the IVs whose bulk reaches it', () => {
+    const spec = { cap: 2500, maxLevel: 50 as const, bestBuddy: false, bulk: { min: 40_000 } };
+    const ks = new Set(keepers(b, spec).map(key));
+    expect(ks.size).toBeGreaterThan(0);
+    for (const iv of ALL_IVS) {
+      const s = bestStats(b, iv, 2500, 50)!;
+      expect(ks.has(key(iv))).toBe(s.def * s.hp >= 40_000);
+    }
+  });
+});
+
+describe('top N among IVs with at least some Attack (a breakpoint)', () => {
+  const b = get('medicham').base;
+  /** The rule written out the slow, obvious way: filter by Attack, rank by bulk, keep the top N and ties. */
+  function slow(minAtk: number, n: number, level: number) {
+    const rows = ALL_IVS.map((iv) => ({ iv, s: bestStats(b, iv, 1500, level) })).filter((x) => x.s && x.s.atk >= minAtk);
+    const v = rows.map((x) => x.s!.def * x.s!.hp).sort((p, q) => q - p);
+    const cut = v[Math.min(n, v.length) - 1];
+    return new Set(rows.filter((x) => x.s!.def * x.s!.hp >= cut - 1e-9).map((x) => key(x.iv)));
+  }
+  it('ranks only the IVs that reach the Attack, then keeps the top N of those', () => {
+    const atks = ALL_IVS.map((iv) => bestStats(b, iv, 1500, 50)!.atk).sort((p, q) => p - q);
+    const minAtk = atks[Math.floor(atks.length * 0.6)]; // a breakpoint only the top 40% of Attack reach
+    const got = new Set(topKeepers(b, 1500, 50, false, 30, 'bulk', 0, minAtk).map(key));
+    expect(got).toEqual(slow(minAtk, 30, 50));
+    for (const k of got) expect(bestStats(b, k.split('/').map(Number) as never, 1500, 50)!.atk).toBeGreaterThanOrEqual(minAtk);
+  });
+  it('with Best Buddy, applies the Attack at each level limit separately', () => {
+    const atks = ALL_IVS.map((iv) => bestStats(b, iv, 1500, 50)!.atk).sort((p, q) => p - q);
+    const minAtk = atks[Math.floor(atks.length / 2)];
+    const got = new Set(topKeepers(b, 1500, 50, true, 20, 'bulk', 0, minAtk).map(key));
+    expect(got.size).toBeGreaterThanOrEqual(20);
+    expect(got).toEqual(new Set([...slow(minAtk, 20, 50), ...slow(minAtk, 20, 51)]));
+  });
+  it('is the plain top N with no Attack given', () => {
+    expect(topKeepers(b, 1500, 50, true, 50, 'product', 0, 0)).toEqual(topKeepers(b, 1500, 50, true, 50, 'product'));
+  });
+  it('keeps nothing when no IV reaches the Attack', () => {
+    expect(topKeepers(b, 1500, 50, true, 50, 'bulk', 0, 999)).toEqual([]);
+  });
+});

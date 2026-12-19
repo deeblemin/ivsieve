@@ -6,8 +6,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 ## How settings are stored
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
-  means, and the defaults that links leave out. It is 1 today.
-- **Links.** `?s=1.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  means, and the defaults that links leave out. It is 2 today.
+- **Links.** `?s=2.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
@@ -17,6 +17,12 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   3. Run `migrate`, which keeps only known fields of the right type and size.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
+
+## Version history
+
+- **1** (Dec 2026): the first versioned format.
+- **2** (Dec 2026): spreads gained `bulkMin` (custom limits: Def × HP at least) and `topAtkMin` (Top N: rank only
+  IVs with at least this Attack). The upgrade step sets both blank, which keeps every older spread's keepers the same.
 
 ## Changes that need no new version
 
@@ -39,9 +45,9 @@ change any default (including the example setup). Steps:
    remove an old step.
 4. **Record the fields.** Add the new version's field lists and frozen defaults to the maps in
    `test/unit/compat.test.ts`.
-5. **Add fixtures.** Add `test/fixtures/links-v2.json` and `setups-v2.json`. Keep the version 1 fixtures and their
-   tests: they must now decode to the upgraded settings, so update their expected settings only by running them
-   through the new step, and say so in the commit message.
+5. **Add fixtures.** Generate `test/fixtures/links-v<n+1>.json` and `setups-v<n+1>.json` with the new release, and
+   register them in `LINKS` and `SAVED` in the compat test. Never edit an older fixture: the test runs each one
+   through the upgrade steps and expects exactly that result.
 6. **Update `compact`** to diff against the new defaults and write `2.`.
 
 The contract test fails until steps 1 to 4 are done. It fails when the field list or defaults no longer match the

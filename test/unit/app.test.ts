@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANDROID_SAFE, EXAMPLE, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
+  ANDROID_SAFE, EXAMPLE, SCHEMA, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
 } from '../../src/app/state';
 import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, keeperBreakdown, levelCapFor, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
@@ -14,7 +14,7 @@ describe('state', () => {
     st.extraGuards = '!#pvp&!traded';
     st.targets[0].species = 'flabébé';
     const enc = encodeState(st);
-    expect(enc).toMatch(/^1\.[A-Za-z0-9_-]+$/);
+    expect(enc).toMatch(new RegExp(`^${SCHEMA}\\.[A-Za-z0-9_-]+$`));
     expect(decodeState(enc)).toEqual(st);
   });
   it('fills in defaults and drops the old stars option', () => {

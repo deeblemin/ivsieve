@@ -289,16 +289,18 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
       <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
       ${r.mode === 'top' ? `
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
-      <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
+      <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>
+      <label>Min Attack (optional)<input inputmode="decimal" ${k('topAtkMin')} value="${esc(r.topAtkMin)}" placeholder="e.g. a breakpoint" aria-describedby="atk-help-${ti}-${ri}"></label>` : ''}
       ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
+    ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, N counts only IVs that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
     ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${r.maxLevel + 1})`)}
     ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
       <div class="stats">
         <span></span><span class="hint">At least</span><span class="hint">At most</span>
         ${statRow('Attack', 'atkMin', 'atkMax', 'decimal')}${statRow('Defense', 'defMin', 'defMax', 'decimal')}
-        ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}
+        ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}${statRow('Bulk product', 'bulkMin', null, 'decimal')}
       </div></fieldset><p class="hint" data-range="${ti}-${ri}"></p>` : ''}
     <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}" aria-label="Duplicate ${name} spread">Duplicate</button>${rules.length > 1 ? `<button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${name} spread">Remove</button>` : ''}</div>
   </div>`;
@@ -628,7 +630,7 @@ function ivCheck(i: number) {
   const tp = targets[0];
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
-  const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
+  const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum` : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${r.amongAtk ? ` with Attack ${r.amongAtk}+` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
   const verdict = why ? `Keeper (${why.join(', ')}). The strings never select it.` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
   out.innerHTML = `<b class="${why ? 'ok' : ''}">${esc(verdict.trim())}</b><br>${ranks.map(esc).join('<br>')}`;
 }

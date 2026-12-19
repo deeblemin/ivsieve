@@ -25,7 +25,7 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
   await page.locator('#link-in').fill(`Try my setup: ${link}`);
   await page.locator('#link-in').press('Enter');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
-  expect(new URL(page.url()).search).toContain('s=1.');
+  expect(new URL(page.url()).search).toMatch(/s=\d+\./);
 });
 
 test('a browser tab has an address bar, so the box stays out of the way', async ({ browser }) => {
