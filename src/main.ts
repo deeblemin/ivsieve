@@ -17,7 +17,7 @@ import {
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
-import { adjustForNewcomer, type Adjusted } from './app/linkSafety';
+import { adjustForNewcomer, langLine, type Adjusted } from './app/linkSafety';
 import { daysProblem, numberProblem, ruleProblems } from './app/fields';
 import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langName, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
 
@@ -66,7 +66,8 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return match.state; }
   sharedPending = true;
-  linkNote = adjustForNewcomer(linked);
+  // The player already has a game language here: keep theirs, and offer the link's (the note asks).
+  linkNote = adjustForNewcomer(linked, { lang: own.state.lang, words: own.state.words });
   return linkNote.state;
 }
 let state = boot();
@@ -149,7 +150,7 @@ function openSetup(id: string, quiet = false) {
 function newSetup(copy: boolean) {
   if (!store) persist(); // the settings so far become "My setup"
   if (!store || store.setups.length >= MAX_SETUPS) return;
-  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()] };
+  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang() }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   const r = addSetup(readStore() ?? store, st, name);
   store = r.store;
@@ -221,8 +222,15 @@ function renderSetupBar() {
   const count = store?.setups.length ?? 0;
   const full = count >= MAX_SETUPS;
   let note = '';
-  const about = linkNote && (linkNote.changed.length || linkNote.carried.length)
-    ? `<p>Check before you transfer:</p><ul class="tight">${[...linkNote.changed, ...linkNote.carried].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const choice = linkNote?.lang;
+  const usingLink = choice?.using === 'link';
+  const langAsk = choice ? `<div class="link-lang"><p>${usingLink
+      ? `Using the link's game language. ${esc(langLine(choice.link))}`
+      : `This link is set up for ${esc(langName(choice.link.lang))}${choice.link.lang === choice.own.lang ? ' with different word fixes' : ''}. You're still using your own game language, ${esc(langName(choice.own.lang))}${choice.own.lang === 'english' ? '' : ', and your word fixes'}.`}</p>
+      <button type="button" id="link-lang" class="ghost">${usingLink ? `Use my language (${esc(langName(choice.own.lang))})` : "Use the link's language"}</button></div>` : '';
+  const items = linkNote ? [...linkNote.changed, ...linkNote.carried] : [];
+  const about = items.length || langAsk
+    ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b> Your saved settings are unchanged.${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row"><button type="button" id="shared-keep" class="ghost"${full ? ' disabled' : ''}>Keep as a new setup</button><button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
@@ -415,7 +423,7 @@ function renderOpts() {
   ${langHtml()}
   <h3>Setups</h3>
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
-  <p class="hint">A link includes everything on this page. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off.</p>
+  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. If that device already uses another game language, it keeps its own and offers the link's. Strings in another language appear only after that device runs the language check.</p>
   <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
@@ -440,6 +448,16 @@ function setConfirmed(sig: string, on: boolean) {
   try { localStorage.setItem(OK_KEY, JSON.stringify(keep(confirmedSigs()))); } catch { /* ignore */ }
 }
 const langNow = () => usableLang(state.lang);
+/** The word fixes this device last confirmed for a language (one confirmation is kept per language), so choosing it again needs no new check. */
+function confirmedWords(lang: string): Record<string, string> {
+  const sig = [...sessionSigs, ...confirmedSigs()].reverse().find((x) => x.split(':')[0] === lang);
+  if (!sig || !LANGUAGES[lang]) return {};
+  const vals = sig.slice(lang.length + 1).split('|'), base = LANGUAGES[lang].terms, words: Record<string, string> = {};
+  WORD_LIST.forEach(([w], i) => { const v = vals[i]; if (v && v !== base[w] && isGameWord(v)) words[w] = v; });
+  return langSig(lang, words) === sig ? words : {};
+}
+/** The open setup's game language and word fixes, for a new or reset setup. */
+const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 
 /** Short searches to run in both languages: the counts must match. */
 const CHECK_ROWS: [label: string, text: string][] = [
@@ -450,7 +468,12 @@ const CHECK_ROWS: [label: string, text: string][] = [
   ['Caught in the last 7 days', 'age0-6'],
   ['Regions', WORD_LIST.slice(-10).map(([w]) => w).join(',')],
 ];
-const checkCounts: Record<string, string> = {}; // "en|i" or "xx|i" -> count typed by the player
+const COUNTS_KEY = 'ivsieve-checkcounts';
+/** "en|i" or "xx|i" -> count typed by the player. Kept for this tab's session: switching the game's language means
+ * leaving the browser, and a phone may reload the page meanwhile, which shouldn't lose the counts typed so far. */
+const checkCounts: Record<string, string> = (() => {
+  try { const v = JSON.parse(sessionStorage.getItem(COUNTS_KEY) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^[a-z]+\|\d+$/.test(k) && typeof x === 'string' && /^\d{0,7}$/.test(x))) as Record<string, string> : {}; } catch { return {}; }
+})();
 
 /** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
 function pairMark(a: string | undefined, b: string | undefined): string {
@@ -909,7 +932,7 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
-  if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = {}; return refresh(true); }
+  if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
   if (el.id === 'o-langok') { setConfirmed(langSig(langNow(), state.words), el.checked); return refresh(); }
   if (el.dataset.word) {
     const w = el.dataset.word, v = el.value.trim().toLowerCase();
@@ -920,7 +943,8 @@ document.addEventListener('input', (e) => {
     return later();
   }
   if (el.dataset.lcount) {
-    checkCounts[el.dataset.lcount] = el.value.replace(/\D/g, '');
+    checkCounts[el.dataset.lcount] = el.value.replace(/\D/g, '').slice(0, 7);
+    try { sessionStorage.setItem(COUNTS_KEY, JSON.stringify(checkCounts)); } catch { /* ignore */ }
     const i = el.dataset.lcount.split('|')[1], lang = langNow();
     const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
     const m = document.querySelector(`[data-lmark="${i}"]`);
@@ -1010,7 +1034,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
-    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save as a new setup" under Options keeps more than one.' : ''}`, () => { state = example(); });
+    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save as a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
     return;
   }
   if (b.id === 'undo' && undoState) return applyUndo();
@@ -1021,6 +1045,17 @@ document.addEventListener('click', (e) => {
   if (b.id === 'shared-back') { sharedPending = false; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
   if (b.id === 'link-close') { linkNote = null; renderSetupBar(); return; }
+  if (b.id === 'link-lang' && linkNote?.lang) {
+    const c = linkNote.lang;
+    c.using = c.using === 'own' ? 'link' : 'own';
+    const pick = c.using === 'own' ? c.own : c.link;
+    state.lang = pick.lang; state.words = { ...pick.words };
+    if (sharedPending) savedKey = canonical(state); // part of opening the link, not an edit: saved only on Keep or a real change
+    renderSetupBar();
+    (document.getElementById('link-lang') as HTMLElement | null)?.focus();
+    announce(`Using ${langName(pick.lang)}.`);
+    return refresh(true);
+  }
   if (b.id === 'shared-rename') {
     keptName = ''; renderSetupBar();
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
