@@ -13,9 +13,12 @@ const SUFFIXED = new RegExp(`^${RANGE}(attack|defense|hp)$`);
 export function translateWith(text: string, words: Readonly<Record<string, string>>, keep: ReadonlySet<string> = new Set()): string {
   const word = (w: string) => { const v = words[w]; if (!v) throw new Error(`no word for "${w}"`); return v; };
   return text.split(SEP).map((tok) => {
-    if (SEP.test(tok) || tok === '' || keep.has(tok)) return tok;
+    if (SEP.test(tok) || tok === '') return tok;
     const neg = tok.startsWith('!') ? '!' : '';
     const body = neg ? tok.slice(1) : tok;
+    // A term the player typed stays as typed, unless it is one of IV Sieve's own English words: the strings use those
+    // too (a typed "!alola" must not leave the generated "!alola" form exclusions in English, which match everything).
+    if (keep.has(tok) && !isOwnWord(body, words)) return tok;
     let m: RegExpExecArray | null;
     if (body.startsWith('#')) return tok; // tags are the player's own words
     if (body === '@special') return `${neg}@${word('special')}`;
@@ -26,6 +29,19 @@ export function translateWith(text: string, words: Readonly<Record<string, strin
     throw new Error(`can't translate "${tok}"`);
   }).join('');
 }
+
+/** The site word a term (without "!") is written with, if any: "cp1500-" -> "cp", "4attack" -> "attack", "@special" -> "special". */
+export function keywordOf(body: string): string | null {
+  if (body === '@special') return 'special';
+  const m = PREFIXED.exec(body) ?? SUFFIXED.exec(body);
+  if (m) return PREFIXED.test(body) ? m[1] : m[2];
+  return /^[a-z]+$/.test(body) ? body : null;
+}
+/** Whether a term (without "!") is one IV Sieve itself writes in English and translates. */
+const isOwnWord = (body: string, words: Readonly<Record<string, string>>) => {
+  const w = keywordOf(body);
+  return w !== null && Object.prototype.hasOwnProperty.call(words, w);
+};
 
 /** Every token of the terms the player typed, which pass through translation untouched. */
 export const keepTokens = (terms: readonly string[]) => new Set(terms.flatMap((t) => t.split(SEP)).filter((t) => t && !SEP.test(t)));

@@ -56,8 +56,8 @@ function row([id, label, text]: [string, string, string], lang: string): string 
   try { tr = translate(text.toLowerCase(), lang); if (upper) tr = tr.toUpperCase(); } catch (e) { tr = `(${(e as Error).message})`; }
   const box = (who: string, v: string | undefined) => `<input inputmode="numeric" pattern="[0-9]*" data-count="${who}|${id}" value="${esc(v ?? '')}" aria-label="${esc(label)}: count in ${who === 'en' ? 'English' : LANGUAGES[lang].name}">`;
   return `<section class="lc-row" data-row="${id}"><h3>${esc(label)} <span class="lc-status" data-status="${id}">${status(id, lang)}</span></h3>
-    <div class="lc-pair"><div><p class="meta">English</p><code>${esc(text)}</code><p><button type="button" class="copy" data-copy="${esc(text)}">Copy</button> ${box('en', store.en[id])}</p></div>
-    <div><p class="meta">${esc(LANGUAGES[lang].name)}</p><code>${esc(tr)}</code><p><button type="button" class="copy" data-copy="${esc(tr)}">Copy</button> ${box(lang, store[lang]?.[id])}</p></div></div></section>`;
+    <div class="lc-pair"><div><p class="meta">English</p><code translate="no">${esc(text)}</code><p><button type="button" class="copy" data-copy="${esc(text)}">Copy</button> ${box('en', store.en[id])}</p></div>
+    <div><p class="meta">${esc(LANGUAGES[lang].name)}</p><code translate="no">${esc(tr)}</code><p><button type="button" class="copy" data-copy="${esc(tr)}">Copy</button> ${box(lang, store[lang]?.[id])}</p></div></div></section>`;
 }
 
 function render() {

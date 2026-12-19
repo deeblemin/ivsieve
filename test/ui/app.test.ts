@@ -45,6 +45,11 @@ describe('first load', () => {
     }
   });
   it('passes an independent safety check of what is on screen', () => { recheck(); });
+  it("asks browser translation to leave every search string as it is", () => {
+    const codes = [...document.querySelectorAll('code')];
+    expect(codes.length).toBeGreaterThan(0);
+    for (const c of codes) expect(c.getAttribute('translate'), c.textContent ?? '').toBe('no');
+  });
   it('marks the example on a first visit and explains the essentials in place', () => {
     expect($('.example-note').textContent).toMatch(/This is an example/);
     expect($('[data-fam="0"]').textContent).toBe('Also covers Marill and Azurill: they keep their IVs when they evolve.');
