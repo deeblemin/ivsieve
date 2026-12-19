@@ -44,7 +44,12 @@ function boot(): State {
   let linked: State | null = null;
   try { const h = new URLSearchParams(location.search).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
   const tab = tabSetup();
-  if (store && isUntouchedExample(store) && linked) store = null; // only the example was ever saved: nothing to protect
+  if (store && isUntouchedExample(store) && linked) {
+    // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
+    openId = store.setups[0].id;
+    linkNote = adjustForNewcomer(linked);
+    return linkNote.state;
+  }
   if (!store) {
     if (!linked) { firstVisit = true; return example(); }
     linkNote = adjustForNewcomer(linked);
@@ -76,6 +81,7 @@ function persist(): boolean {
   if (key !== writtenKey) { priorKey = writtenKey; writtenKey = key; }
   const latest = readStore() ?? store;
   if (!latest) { store = fresh(state); openId = store.current; }
+  else if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; store = updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
   else if (!setupById(latest, openId)) {
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
     const name = setupById(store ?? latest, openId)?.name ?? 'My setup';
