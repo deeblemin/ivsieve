@@ -14,6 +14,7 @@ describe('checking and fixing English words', () => {
     ($('#words-open') as HTMLButtonElement).click();
     expect($<HTMLDialogElement>('#word-panel').open).toBe(true);
     expect($('#word-panel').textContent).toMatch(/Optional in English/);
+    expect($('#words-reset-wrap').hidden).toBe(true); // nothing to reset yet
   });
   it('holds the strings back while a changed word is unchecked', async () => {
     tick($<HTMLInputElement>('[data-wans="shiny"][value="wrong"]'), true);
@@ -24,6 +25,7 @@ describe('checking and fixing English words', () => {
     await settle();
     expect(pieces()).toEqual([]);
     expect($('#words-left').textContent).toMatch(/A changed word needs checking: shiny \(glossy\)/);
+    expect($('#words-reset-wrap').hidden).toBe(false);
     expect(decodeURIComponent($<HTMLAnchorElement>('#report-fix').href)).toContain('shiny: "shiny" should be "glossy"');
   });
   it('uses the changed word once it is checked, and a link carries it', async () => {
