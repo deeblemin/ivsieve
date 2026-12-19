@@ -19,6 +19,10 @@ beforeAll(async () => {
   // a saved setup with a hostile name too (tampered storage)
   const s = addSetup(fresh(), example(), P).store;
   localStorage.setItem('ivsieve-setups', serialize(s));
+  // the device's game language, word answers and use-without-checking list, tampered with too
+  localStorage.setItem('ivsieve-lang', JSON.stringify({ lang: 'spanish', words: { shiny: P, [P]: 'x' }, chosen: true, fixes: { german: { hp: P }, [P]: { shiny: 'x' } } }));
+  localStorage.setItem('ivsieve-words', JSON.stringify({ spanish: { shiny: { as: P, s: 'ok', bad: [P, 'x'] }, hp: { as: 'ps', s: P } }, [P]: {} }));
+  localStorage.setItem('ivsieve-trust', JSON.stringify([P, 'german', { x: P }]));
   await boot(`?s=${encodeState(evil as never)}`);
   await settle();
 }, 60_000);
@@ -42,5 +46,14 @@ describe('hostile links and saved data are shown as text, never as page content'
     $$<HTMLDetailsElement>('details').forEach((d) => (d.open = true));
     noInjectedMarkup();
     expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toContain(P.slice(0, 40).trim());
+  });
+  it('the word check, with tampered answers and settings on this device', async () => {
+    ($('#words-open') as HTMLButtonElement).click();
+    $$<HTMLDetailsElement>('#word-panel details').forEach((d) => (d.open = true));
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
+    expect($$('#word-panel img, #word-panel script, #word-panel iframe')).toEqual([]);
+    for (const el of $$('#word-panel *')) for (const a of [...el.attributes]) expect(a.name).not.toMatch(/^on/i);
+    expect($('#word-panel [data-trust="off"]')).toBeNull(); // a planted "german" can't turn off checking for an unverified language
+    for (const box of $$<HTMLInputElement>('#word-panel [data-word]')) expect(box.value).not.toContain('<'); // planted words are dropped on reading
   });
 });

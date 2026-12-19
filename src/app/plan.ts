@@ -215,13 +215,17 @@ export interface RuleReport {
   shortAtk?: { atk: number; min: number };
   /** Set when the rank is among only the IVs with at least this Attack. */
   amongAtk?: number;
+  /** Set when the spread ranks only IVs reaching a CP and this IV falls short: its best CP under the cap. */
+  shortCp?: { cp: number; min: number };
+  /** Set when the rank is among only the IVs reaching this CP. */
+  amongCp?: number;
 }
 
-/** Every IV's score at one level, sorted from best to worst (cached). With minAtk, only IVs reaching that Attack. */
-function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0): Float64Array {
-  return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}`, () => {
+/** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them. */
+function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0, minCp = 0): Float64Array {
+  return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}|${minCp}`, () => {
     const v: number[] = [];
-    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
+    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
     return Float64Array.from(v).sort().reverse();
   });
 }
@@ -233,6 +237,7 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
     const levels = r.bestBuddy ? [r.maxLevel, r.maxLevel + 1] : [r.maxLevel];
     const by = r.mode === 'top' ? r.rankBy : 'product';
     const minAtk = r.mode === 'top' ? Number(r.topAtkMin) || 0 : 0;
+    const minCp = r.mode === 'top' ? Number(r.cpMin) || 0 : 0;
     let best: RuleReport | null = null;
     let short: RuleReport | null = null;
     for (const L of levels) {
@@ -242,13 +247,17 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
         if (!short || me.atk > short.shortAtk!.atk) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortAtk: { atk: me.atk, min: minAtk } };
         continue;
       }
+      if (me.cp < minCp) {
+        if (!short || (short.shortCp && me.cp > short.shortCp.cp)) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortCp: { cp: me.cp, min: minCp } };
+        continue;
+      }
       const mine = by === 'bulk' ? me.def * me.hp : me.product;
-      const sorted = scoresAt(s, cap, L, by, minAtk);
+      const sorted = scoresAt(s, cap, L, by, minAtk, minCp);
       // rank = 1 + number of IVs with a strictly higher score (binary search in the descending list)
       let lo = 0, hi = sorted.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > mine + 1e-9) lo = mid + 1; else hi = mid; }
       const rank = lo + 1;
-      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level, ...(minAtk ? { amongAtk: minAtk } : {}) };
+      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}) };
     }
     if (!best && short) return short;
     return best ?? { league: SHORT[r.league], rank: 0, of: 0, cp: 0, level: 0 };

@@ -21,8 +21,8 @@ export type RankBy = 'product' | 'bulk';
 
 /**
  * Top N IVs by stat product (Atk x Def x HP) or bulk (Def x HP) at the best level; ties at the cut-off are all kept.
- * With minCp, a ranked IV is kept only if its CP at that level reaches it (ranks are still out of every IV).
- * With minAtk (an Attack breakpoint), only IVs reaching that Attack at that level are ranked: the top N of those.
+ * With minCp and minAtk, only IVs reaching that CP and that Attack at that level are ranked: the top N of those
+ * (so a minimum never leaves fewer than N when enough IVs reach it).
  */
 export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0, minAtk = 0): IV[] {
   const keep = new Set<string>();
@@ -30,11 +30,11 @@ export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number
   for (const L of levels) {
     const scored = ALL_IVS.map((iv) => {
       const s = bestStats(base, iv, cap, L);
-      return { iv, cp: s?.cp ?? 0, v: s && s.atk >= minAtk ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
+      return { iv, v: s && s.atk >= minAtk && s.cp >= minCp ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
     }).filter((x) => x.v >= 0).sort((a, b) => b.v - a.v);
     if (!scored.length || n <= 0) continue;
     const cut = scored[Math.min(n, scored.length) - 1].v;
-    for (const x of scored) if (x.v >= cut - 1e-9 && x.cp >= minCp) keep.add(x.iv.join(','));
+    for (const x of scored) if (x.v >= cut - 1e-9) keep.add(x.iv.join(','));
   }
   return ALL_IVS.filter((iv) => keep.has(iv.join(',')));
 }

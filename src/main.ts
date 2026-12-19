@@ -957,7 +957,10 @@ function ivCheck(i: number) {
   const tp = targets[0];
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
-  const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum` : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${r.amongAtk ? ` with Attack ${r.amongAtk}+` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
+  const among = (r: { amongAtk?: number; amongCp?: number }) => [r.amongAtk ? `Attack ${r.amongAtk}+` : '', r.amongCp ? `CP ${n(r.amongCp)}+` : ''].filter(Boolean).join(' and ');
+  const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum`
+    : r.shortCp ? `${r.league}: CP ${n(r.shortCp.cp)} at level ${r.level}, under the ${n(r.shortCp.min)} minimum`
+    : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${among(r) ? ` with ${among(r)}` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
   const verdict = why ? `Keeper (${why.join(', ')}). The strings never select it.` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
   out.innerHTML = `<b class="${why ? 'ok' : ''}">${esc(verdict.trim())}</b><br>${ranks.map(esc).join('<br>')}`;
 }

@@ -367,12 +367,12 @@ describe('species and rules', () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'top');
     await settle();
   });
-  it('a minimum CP keeps fewer IVs and still verifies', async () => {
+  it('a minimum CP still keeps the top N and verifies', async () => {
     const count = () => Number($('[data-ksum="0"]').textContent!.match(/: ([\d,]+) of/)![1].replace(',', ''));
     const before = count();
     type($('input[data-t="0"][data-r="0"][data-k="cpMin"]'), '1495');
     await settle();
-    expect(count()).toBeLessThan(before);
+    expect(count()).toBeGreaterThanOrEqual(100);
     recheck();
     type($('input[data-t="0"][data-r="0"][data-k="cpMin"]'), '');
     await settle();

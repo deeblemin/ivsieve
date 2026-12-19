@@ -66,6 +66,20 @@ describe('caching keeps repeat work cheap', () => {
       expect(rep.rank).toBe(higher + 1);
     }
   });
+  it('with a minimum CP, ranks among the IVs reaching it, agreeing with the keepers', () => {
+    const s = get('azumarill');
+    const r = { ...rule('great'), bestBuddy: false, cpMin: '1495', topN: '100' };
+    const kept = new Set(ruleKeepers(s, r).map((iv) => iv.join(',')));
+    let low = 0;
+    for (const iv of ALL_IVS.filter((_, i) => i % 37 === 0)) {
+      const [rep] = ivReport(s, [r], iv);
+      const b = bestStats(s.base, iv, 1500, 50)!;
+      if (b.cp < 1495) { low++; expect(rep.shortCp).toEqual({ cp: b.cp, min: 1495 }); expect(kept.has(iv.join(','))).toBe(false); continue; }
+      expect(rep.amongCp).toBe(1495);
+      if (rep.rank <= 100) expect(kept.has(iv.join(','))).toBe(true);
+    }
+    expect(low).toBeGreaterThan(0);
+  });
   it('caches range hints', () => {
     const s = get('azumarill');
     expect(rangeHint(s, rule('great'))).toBe(rangeHint(s, { ...rule('great'), topN: '5' }));
