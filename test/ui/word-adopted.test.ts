@@ -19,6 +19,6 @@ describe("a built-in word corrected to the player's own fix", () => {
   it('still counts as checked: strings appear and no change is reported', () => {
     expect(pieces().join(' ')).toContain('brillo');
     expect($('.word-change')).toBeNull();
-    expect($<HTMLInputElement>('#o-langok').checked).toBe(true);
+    expect($('#words-left').textContent).toMatch(/^All \d+ words checked$/);
   });
 });

@@ -25,7 +25,7 @@ describe("opening a link in another language than the player's own", () => {
   it("switches to the link's language and words, without saving a new setup", async () => {
     ($('#link-lang') as HTMLButtonElement).click();
     expect(langSelect()).toBe('spanish');
-    expect($('.shared-note').textContent).toMatch(/shiny as "brillante".*language check/s);
+    expect($('.shared-note').textContent).toMatch(/shiny as "brillante".*check its words/s);
     expect($('#link-lang').textContent).toBe('Use my language (English)');
     await new Promise((r) => setTimeout(r, 400));
     expect(parseStore(localStorage.getItem('ivsieve-setups'), null).store!.setups).toHaveLength(1);

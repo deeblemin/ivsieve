@@ -12,7 +12,6 @@ const mine: State = { ...example(), lang: 'spanish', words };
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(addSetup(fresh(mine, 'Mine'), mine, 'Also mine').store));
   localStorage.setItem('ivsieve-langok', JSON.stringify([langSig('spanish', words)]));
-  sessionStorage.setItem('ivsieve-checkcounts', JSON.stringify({ 'en|2': '41', 'spanish|2': '41', 'bad key': 'x' }));
   await boot();
 }, 60_000);
 
@@ -23,17 +22,13 @@ describe('a player who confirmed their language once', () => {
   it('gets strings in it straight away', () => {
     expect(ready()).toBe(true);
   });
-  it('keeps the counts typed during the check if the page reloads', () => {
-    expect($<HTMLInputElement>('[data-lcount="en|2"]').value).toBe('41');
-    expect($('[data-lmark="2"]').textContent).toMatch(/same/);
-  });
   it('gets their confirmed words back on choosing the language again', async () => {
     type($<HTMLSelectElement>('#o-lang'), 'english');
     await settle();
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillante');
-    expect($<HTMLInputElement>('#o-langok').checked).toBe(true);
+    expect($('#words-left').textContent).toMatch(/^All \d+ words checked$/);
     expect(ready()).toBe(true);
   });
   it('starts a new setup in the same language and words', async () => {

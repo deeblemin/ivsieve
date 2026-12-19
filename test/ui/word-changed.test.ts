@@ -17,17 +17,21 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('a built-in word that changed since the player checked', () => {
-  it('holds the strings back and says exactly what changed and which checks use it', () => {
+  it('holds the strings back and says exactly what changed', () => {
     expect(pieces()).toEqual([]);
     const text = $('#result').textContent ?? '';
     expect(text).toContain(`shiny was "brillo", now "${now}"`);
-    expect(text).toMatch(/only the checks that use it \(Every protection, excluded, Every protection, included\)/);
+    expect(text).toMatch(/check the new word under Options/);
+  });
+  it('asks about that word alone (answers from the old check carried over)', () => {
+    expect($('#words-left').textContent).toMatch(/^1 of \d+ words left/);
+    expect(localStorage.getItem('ivsieve-langok')).toBeNull();
   });
   it('shows the same in Options', () => {
     expect($('.lang-box .word-change')?.textContent).toContain('was "brillo"');
   });
   it('can keep the word that was checked, with no new check', async () => {
-    ($('#keep-checked') as HTMLButtonElement).click();
+    ($('#result [data-keep-checked]') as HTMLButtonElement).click();
     await settle();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillo');
     expect(pieces().join(' ')).toContain('brillo');

@@ -28,7 +28,7 @@ export function langLine({ lang, words }: Lang): string {
   if (lang === 'english') return 'Strings are in English.';
   const base = LANGUAGES[lang]?.terms ?? {};
   const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
-  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the game's own text: ${list(fixes)}` : ''}. They appear once you run the language check under Options on this device.`;
+  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the game's own text: ${list(fixes)}` : ''}. They appear once you check its words under Options on this device.`;
 }
 
 /** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.
