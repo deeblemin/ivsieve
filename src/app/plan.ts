@@ -85,7 +85,7 @@ const bound = (min: string, max: string): Bound | undefined => {
   return b.min === undefined && b.max === undefined ? undefined : b;
 };
 export function specOf(r: Rule): KeeperSpec {
-  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, ''), cp: bound(r.cpMin, '') };
+  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, ''), bulk: bound(r.bulkMin, ''), cp: bound(r.cpMin, '') };
 }
 
 /** Small memo for the expensive per-rule work, so typing and toggling stay fast. */
@@ -106,7 +106,7 @@ const scoreMemo = memo<Float64Array>(100);
 
 const ruleKey = (s: SpeciesRow, r: Rule) => {
   const base = `${s.id}|${s.base.atk},${s.base.def},${s.base.hp}|${r.league}|${r.maxLevel}|${r.bestBuddy}|${r.mode}|${r.cpMin}`;
-  return r.mode === 'top' ? `${base}|${r.rankBy}|${r.topN}` : `${base}|${r.atkMin}|${r.atkMax}|${r.defMin}|${r.defMax}|${r.hpMin}|${r.hpMax}|${r.productMin}`;
+  return r.mode === 'top' ? `${base}|${r.rankBy}|${r.topN}|${r.topAtkMin}` : `${base}|${r.atkMin}|${r.atkMax}|${r.defMin}|${r.defMax}|${r.hpMin}|${r.hpMax}|${r.productMin}|${r.bulkMin}`;
 };
 
 /** IVs kept by one rule (cached: the same species and rule always give the same answer). */
@@ -115,7 +115,7 @@ export function ruleKeepers(s: SpeciesRow, r: Rule): IV[] {
 }
 
 function computeRuleKeepers(s: SpeciesRow, r: Rule): IV[] {
-  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy, Number(r.cpMin) || 0);
+  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy, Number(r.cpMin) || 0, Number(r.topAtkMin) || 0);
   return keepers(s.base, specOf(r));
 }
 
@@ -127,7 +127,8 @@ function computeRangeHint(s: SpeciesRow, r: Rule): string {
   const st = ALL_IVS.map((iv) => bestStats(s.base, iv, CAPS[r.league], r.maxLevel)).filter(Boolean) as NonNullable<ReturnType<typeof bestStats>>[];
   if (!st.length) return 'No IV combination fits under this cap.';
   const f = (k: 'atk' | 'def' | 'hp') => { const v = st.map((x) => x[k]); return `${Math.min(...v).toFixed(k === 'hp' ? 0 : 1)} to ${Math.max(...v).toFixed(k === 'hp' ? 0 : 1)}`; };
-  return `Possible at level ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}.`;
+  const bulk = st.map((x) => x.def * x.hp);
+  return `Possible at level ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${Math.floor(Math.min(...bulk)).toLocaleString('en-US')} to ${Math.ceil(Math.max(...bulk)).toLocaleString('en-US')}.`;
 }
 
 export interface TargetPlan {
@@ -169,7 +170,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const others = inseparableForms(stored);
     const capsFor = (f: SpeciesRow, r: Rule) => (iv: IV) => levelCapFor(f, r, iv);
     // Reasons are added most important first; the first reason of each IV is the one the breakdown counts.
-    const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
+    const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
     const all = t.rules.map((r) => ruleKeepers(s, r));
     t.rules.forEach((r, ri) => {
       const name = spreadName(t.rules, ri);
@@ -208,13 +209,19 @@ export function keeperBreakdown(tp: TargetPlan): { reason: string; count: number
 
 export const guardTerms = GUARD_LABELS.map(([t]) => t);
 
-export interface RuleReport { league: string; rank: number; of: number; cp: number; level: number }
+export interface RuleReport {
+  league: string; rank: number; of: number; cp: number; level: number;
+  /** Set when the spread ranks only IVs with at least this Attack and this IV falls short: its best Attack. */
+  shortAtk?: { atk: number; min: number };
+  /** Set when the rank is among only the IVs with at least this Attack. */
+  amongAtk?: number;
+}
 
-/** Every IV's score at one level, sorted from best to worst (cached). */
-function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk'): Float64Array {
-  return scoreMemo(`${s.id}|${cap}|${L}|${by}`, () => {
+/** Every IV's score at one level, sorted from best to worst (cached). With minAtk, only IVs reaching that Attack. */
+function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0): Float64Array {
+  return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}`, () => {
     const v: number[] = [];
-    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
+    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
     return Float64Array.from(v).sort().reverse();
   });
 }
@@ -225,18 +232,25 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
     const cap = CAPS[r.league];
     const levels = r.bestBuddy ? [r.maxLevel, r.maxLevel + 1] : [r.maxLevel];
     const by = r.mode === 'top' ? r.rankBy : 'product';
+    const minAtk = r.mode === 'top' ? Number(r.topAtkMin) || 0 : 0;
     let best: RuleReport | null = null;
+    let short: RuleReport | null = null;
     for (const L of levels) {
       const me = bestStats(s.base, iv, cap, L);
       if (!me) continue;
+      if (me.atk < minAtk) {
+        if (!short || me.atk > short.shortAtk!.atk) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortAtk: { atk: me.atk, min: minAtk } };
+        continue;
+      }
       const mine = by === 'bulk' ? me.def * me.hp : me.product;
-      const sorted = scoresAt(s, cap, L, by);
+      const sorted = scoresAt(s, cap, L, by, minAtk);
       // rank = 1 + number of IVs with a strictly higher score (binary search in the descending list)
       let lo = 0, hi = sorted.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > mine + 1e-9) lo = mid + 1; else hi = mid; }
       const rank = lo + 1;
-      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level };
+      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level, ...(minAtk ? { amongAtk: minAtk } : {}) };
     }
+    if (!best && short) return short;
     return best ?? { league: SHORT[r.league], rank: 0, of: 0, cp: 0, level: 0 };
   });
 }

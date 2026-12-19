@@ -3,12 +3,22 @@
  * release. If a test here fails after you changed the settings, read docs/compatibility.md before touching the test.
  */
 import { describe, expect, it } from 'vitest';
-import links from '../fixtures/links-v1.json';
-import saved from '../fixtures/setups-v1.json';
+import links1 from '../fixtures/links-v1.json';
+import saved1 from '../fixtures/setups-v1.json';
+import links2 from '../fixtures/links-v2.json';
+import saved2 from '../fixtures/setups-v2.json';
 import {
-  FROZEN_V1, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
+  FROZEN_V1, FROZEN_V2, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
-import { loadState, parseStore, serialize } from '../../src/app/setups';
+import { loadState, parseStore, serialize, type Store } from '../../src/app/setups';
+
+/** Golden fixtures of every version: written once when that version shipped, never edited. */
+const LINKS: Record<number, { name: string; link: string; settings: unknown }[]> = { 1: links1, 2: links2 };
+const SAVED: Record<number, { stamped: string; expected: unknown }> = { 1: saved1, 2: saved2 };
+const saved = saved1;
+/** What settings saved by version v must open as today: that version's settings run through the upgrade steps. */
+const today = (settings: unknown, v: number) => migrate(upgradeState(settings, v));
+const storeToday = (store: unknown, v: number) => { const s = store as Store; return { ...s, setups: s.setups.map((x) => ({ ...x, state: today(x.state, v) })) }; };
 
 const HOW = 'The settings shape or its defaults changed. Bump SCHEMA, freeze the old defaults, add an upgrade step and new fixtures: see docs/compatibility.md.';
 
@@ -19,8 +29,13 @@ const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[]
     target: ['family', 'rules', 'species'],
     rule: ['atkMax', 'atkMin', 'bestBuddy', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topN'],
   },
+  2: {
+    state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
+    target: ['family', 'rules', 'species'],
+    rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
+  },
 };
-const FROZEN: Record<number, typeof FROZEN_V1> = { 1: FROZEN_V1 };
+const FROZEN: Record<number, { rule: object; target: object; top: object }> = { 1: FROZEN_V1, 2: FROZEN_V2 };
 const sorted = (o: object) => Object.keys(o).sort();
 
 describe('settings contract (fails when the settings change without a new version)', () => {
@@ -39,37 +54,47 @@ describe('settings contract (fails when the settings change without a new versio
     expect(targets[0].rules[0], HOW).toEqual(FROZEN[SCHEMA].rule);
   });
   it('freezes the defaults so nothing can change them at run time', () => {
-    expect(Object.isFrozen(FROZEN_V1.rule) && Object.isFrozen(FROZEN_V1.top) && Object.isFrozen(FROZEN_V1.target)).toBe(true);
+    for (const f of Object.values(FROZEN)) expect(Object.isFrozen(f.rule) && Object.isFrozen(f.top) && Object.isFrozen(f.target)).toBe(true);
+  });
+  it('has fixtures and frozen defaults for every version up to this one', () => {
+    for (let v = 1; v <= SCHEMA; v++) { expect(LINKS[v], `links-v${v}.json`).toBeDefined(); expect(SAVED[v], `setups-v${v}.json`).toBeDefined(); expect(FROZEN[v]).toBeDefined(); expect(FIELDS[v]).toBeDefined(); }
   });
 });
 
 describe('links people already shared', () => {
-  for (const f of links) {
-    it(`opens "${f.name}" as the same settings`, () => {
-      expect(decodeState(f.link)).toEqual(f.settings);
-    });
+  for (const [v, list] of Object.entries(LINKS)) {
+    for (const f of list) {
+      it(`opens version ${v} link "${f.name}" as the same settings`, () => {
+        expect(decodeState(f.link)).toEqual(today(f.settings, +v));
+      });
+    }
   }
-  it('still writes version 1 links the same way (until SCHEMA moves on)', () => {
-    if (SCHEMA !== 1) return; // links of older versions only need to be read
-    for (const f of links) expect(encodeState(f.settings as State), f.name).toBe(f.link);
+  it('writes links of this version exactly as its fixtures recorded', () => {
+    for (const f of LINKS[SCHEMA]) expect(encodeState(f.settings as State), f.name).toBe(f.link);
+  });
+  it('upgrades version 1 spreads with the new limits blank, so they keep the same IVs', () => {
+    const st = decodeState(links1[2].link);
+    for (const r of st.targets.flatMap((t) => t.rules)) expect([r.bulkMin, r.topAtkMin]).toEqual(['', '']);
   });
 });
 
 describe('setups people already saved', () => {
-  it('opens a list saved by this version', () => {
-    const { store, corrupt, schema } = parseStore(saved.stamped, null);
-    expect(corrupt).toBe(false);
-    expect(schema).toBe(1);
-    expect(store).toEqual(saved.expected);
-  });
+  for (const [v, f] of Object.entries(SAVED)) {
+    it(`opens a list saved by version ${v}`, () => {
+      const { store, corrupt, schema } = parseStore(f.stamped, null);
+      expect(corrupt).toBe(false);
+      expect(schema).toBe(+v);
+      expect(store).toEqual(storeToday(f.expected, +v));
+    });
+  }
   it('opens a list saved before lists carried a version (they are version 1)', () => {
     const { store, schema } = parseStore(saved.unstamped, null);
     expect(schema).toBe(1);
-    expect(store).toEqual(saved.expected);
+    expect(store).toEqual(storeToday(saved.expected, 1));
   });
-  it('reads the single settings slot an older page wrote', () => {
+  it('reads the single settings slot an older page wrote (always version 1)', () => {
     const { store } = parseStore(null, saved.legacySlot);
-    expect(store!.setups[0].state).toEqual(migrate(JSON.parse(saved.legacySlot)));
+    expect(store!.setups[0].state).toEqual(today(JSON.parse(saved.legacySlot), 1));
   });
   it('stamps the version on every save', () => {
     expect(JSON.parse(serialize(saved.expected as never)).schema).toBe(SCHEMA);

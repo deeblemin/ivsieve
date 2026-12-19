@@ -4,6 +4,8 @@ export type League = 'little' | 'great' | 'ultra' | 'master';
 export interface Rule {
   league: League; maxLevel: 40 | 50; bestBuddy: boolean; mode: 'top' | 'stats'; rankBy: RankBy; topN: string;
   cpMin: string; atkMin: string; atkMax: string; defMin: string; defMax: string; hpMin: string; hpMax: string; productMin: string;
+  bulkMin: string;    // custom limits: Def x HP at least (settings version 2)
+  topAtkMin: string;  // top N: rank only among IVs with at least this Attack, e.g. a breakpoint (settings version 2)
 }
 export interface Target { species: string; family: boolean; rules: Rule[] }
 export interface State {
@@ -51,7 +53,7 @@ export function spreadName(rules: Rule[], ri: number): string {
   return same.length > 1 ? `${SHORT[r.league]} #${rules.slice(0, ri + 1).filter((x) => x.league === r.league).length}` : SHORT[r.league];
 }
 
-export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
+export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' });
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
@@ -61,7 +63,7 @@ export const EXAMPLE: State = {
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
 /** Text fields of a rule (numbers typed by the player, kept as typed). */
-const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin'] as const;
+const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin', 'topAtkMin'] as const;
 export const MAX_TARGETS = 30;
 export const MAX_RULES = 12;
 
@@ -118,18 +120,34 @@ export function migrate(input: unknown): State {
  * SCHEMA, freeze the old defaults below, and add an upgrade step: see docs/compatibility.md. The contract test
  * (test/unit/compat.test.ts) fails until you do.
  */
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 /** Version 1 defaults, frozen as literals: links leave these out, so they must never change. */
-const RULE_V1: Readonly<Rule> = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
+const RULE_V1 = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 const TARGET_V1 = Object.freeze({ species: '', family: true });
 const TOP_V1: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 /** For the contract test. */
 export const FROZEN_V1 = { rule: RULE_V1, target: TARGET_V1, top: TOP_V1 };
 
+/** Version 2 (Dec 2026): spreads gained bulkMin and topAtkMin, both blank by default. */
+const RULE_V2: Readonly<Rule> = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' });
+const TARGET_V2 = Object.freeze({ species: '', family: true });
+const TOP_V2: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+export const FROZEN_V2 = { rule: RULE_V2, target: TARGET_V2, top: TOP_V2 };
+/** The defaults links of the current version leave out. */
+const CUR = FROZEN_V2;
+
 type Raw = Record<string, unknown>;
 /** Steps that turn version n settings (expanded, every field present) into version n + 1. Never edit or remove one. */
-export const UPGRADES: Record<number, (st: Raw) => Raw> = {};
+export const UPGRADES: Record<number, (st: Raw) => Raw> = {
+  // 1 -> 2: new spread fields, blank (no limit), so every spread keeps exactly the same keepers.
+  1: (st) => ({
+    ...st,
+    targets: Array.isArray(st.targets) ? st.targets.map((t) => (t && typeof t === 'object' && Array.isArray((t as Raw).rules)
+      ? { ...(t as Raw), rules: ((t as Raw).rules as unknown[]).map((r) => (r && typeof r === 'object' ? { ...(r as Raw), bulkMin: '', topAtkMin: '' } : r)) }
+      : t)) : st.targets,
+  }),
+};
 
 /** Runs the upgrade steps from version `from` up to SCHEMA. `steps` is replaceable for tests. */
 export function upgradeState(raw: unknown, from: number, steps: Record<number, (st: Raw) => Raw> = UPGRADES, to = SCHEMA): Raw {
@@ -149,33 +167,37 @@ function diff<T extends object>(value: T, defaults: Readonly<Partial<T>>): Parti
   return out;
 }
 
-/** The settings with every default value left out (version 1 defaults): what goes in a link. */
+/** The settings with every default value of the current version left out: what goes in a link. */
 export function compact(st: State): Raw {
   const { targets, ...top } = migrate(st);
   return {
     t: targets.map((t) => {
-      const out: Raw = diff({ species: t.species, family: t.family }, TARGET_V1);
-      if (!(t.rules.length === 1 && same(t.rules[0], RULE_V1))) out.r = t.rules.map((r) => diff(r, RULE_V1));
+      const out: Raw = diff({ species: t.species, family: t.family }, CUR.target);
+      if (!(t.rules.length === 1 && same(t.rules[0], CUR.rule))) out.r = t.rules.map((r) => diff(r, CUR.rule));
       return out;
     }),
-    ...diff(top, TOP_V1),
+    ...diff(top, CUR.top),
   };
 }
 
-/** Undoes compact: the full version 1 settings. */
-export function expandV1(c: unknown): Raw {
-  const raw = (c && typeof c === 'object' ? c : {}) as Raw;
-  const { t, ...top } = raw;
-  const targets = (Array.isArray(t) ? t : []).map((x) => {
-    const { r, ...rest } = (x && typeof x === 'object' ? x : {}) as Raw;
-    const rules = Array.isArray(r) ? r : [{}];
-    return { ...TARGET_V1, ...rest, rules: rules.map((y) => ({ ...RULE_V1, ...(y && typeof y === 'object' ? y : {}) })) };
-  });
-  return { ...JSON.parse(JSON.stringify(TOP_V1)), ...top, targets };
+/** Undoes compact for one version, from that version's frozen defaults. */
+function expandWith(d: { rule: object; target: object; top: object }) {
+  return (c: unknown): Raw => {
+    const raw = (c && typeof c === 'object' ? c : {}) as Raw;
+    const { t, ...top } = raw;
+    const targets = (Array.isArray(t) ? t : []).map((x) => {
+      const { r, ...rest } = (x && typeof x === 'object' ? x : {}) as Raw;
+      const rules = Array.isArray(r) ? r : [{}];
+      return { ...d.target, ...rest, rules: rules.map((y) => ({ ...d.rule, ...(y && typeof y === 'object' ? y : {}) })) };
+    });
+    return { ...JSON.parse(JSON.stringify(d.top)), ...top, targets };
+  };
 }
+export const expandV1 = expandWith(FROZEN_V1);
+export const expandV2 = expandWith(FROZEN_V2);
 
 /** How each link version is read. Keep every entry forever: links outlive releases. */
-const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1 };
+const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2 };
 
 /** Links longer than this aren't kept in the address bar (servers refuse very long addresses). */
 export const MAX_LINK = 8000;

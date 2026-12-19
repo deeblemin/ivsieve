@@ -21,6 +21,7 @@ export interface KeeperSpec {
   def?: Bound;
   hp?: Bound;
   product?: Bound;             // stat product Atk x Def x HP
+  bulk?: Bound;                // bulk product Def x HP
   cp?: Bound;                  // CP at the best level, e.g. at least 1490 for Great League
 }
 
