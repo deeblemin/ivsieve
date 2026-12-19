@@ -149,10 +149,14 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .why-count{margin:8px 0}.why-count summary{cursor:pointer;font-size:14px}
 main:focus{outline:none}
 .lang-box{margin-top:16px}.lang-box>summary{font-weight:700}.lang-box h3{margin-top:14px}
-.lang-check>li{margin-bottom:12px}.lang-check .lc-pair{display:grid;grid-template-columns:1fr;gap:6px 12px;margin-top:4px}
-@media (min-width:720px){.lang-check .lc-pair{grid-template-columns:1fr 1fr}}
-.lang-check .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lang-check code.mini{flex:1 1 100%;margin:0}
-.lang-check input.count{width:7em}
+.word-rows h4{margin:16px 0 4px}
+.word-row{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 12px 10px;margin:0 0 10px;min-width:0}
+.word-row legend{font-weight:600;padding:0 4px}
+.word-row .w-samples{display:flex;flex-wrap:wrap;gap:6px 12px;margin:4px 0}
+.word-row .w-sample{display:inline-flex;align-items:center;gap:6px}.word-row code.mini{margin:0}
+.w-answers{display:grid;gap:2px;margin-top:4px}
+.w-answers label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.word-fix{margin-top:6px}
 .ok-mark{color:var(--good);font-weight:700}.bad-mark{color:var(--bad);font-weight:700}
 .words-box{margin-top:12px}.words-box summary{font-weight:500}
 .setup-bar{margin:0 0 12px;display:grid;gap:8px}

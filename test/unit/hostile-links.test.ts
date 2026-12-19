@@ -25,7 +25,7 @@ describe('corrected game words', () => {
   it("come with someone else's link, listed, and the language must be confirmed on this device", () => {
     const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: 'brillante', shadow: 'tenebroso' } });
     expect(r.state.words).toEqual({ shiny: 'brillante', shadow: 'tenebroso' });
-    expect(r.carried.join(' ')).toMatch(/Español.*, with 2 words changed from the game's own text: shiny as "brillante" and shadow as "tenebroso"\..*language check/);
+    expect(r.carried.join(' ')).toMatch(/Español.*, with 2 words changed from the game's own text: shiny as "brillante" and shadow as "tenebroso"\..*check its words/);
   });
   it('are dropped from an English link, where they are never used', () => {
     const r = adjustForNewcomer({ ...example(), words: { shiny: 'x' } });

@@ -20,45 +20,44 @@ describe('game language (advanced)', () => {
     expect(opts.map((o) => o.value)).not.toContain('thai');
     expect(opts.find((o) => o.value === 'spanish')!.textContent).toMatch(/checked on a device/);
     expect(opts.find((o) => o.value === 'german')!.textContent).toMatch(/not checked yet/);
-    expect($('#o-langok')).toBeNull();
+    expect($('[data-wrow]')).toBeNull();
   });
 
-  it('holds back strings in another language until the player confirms', async () => {
+  it('holds back strings in another language until each word is checked', async () => {
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
     expect(pieces()).toEqual([]);
-    expect($('#result').textContent).toMatch(/ready once you confirm/);
+    expect($('#result').textContent).toMatch(/To show strings in Español \(España\), check \d+ words in your game/);
     expect($('#bar').hidden).toBe(true);
-    expect($$('#lang-check > li')).toHaveLength(6);
-    expect($('#lang-check').textContent).toContain('puntos de salud100-');
-    expect($<HTMLInputElement>('#o-langok').checked).toBe(false);
+    // Switched-on protections, the regional forms, and numbers and bars, grouped; plain regions such as Kanto never.
+    const rows = $$('[data-wrow]').map((r) => r.dataset.wrow);
+    expect(rows).toContain('shiny');
+    expect(rows).toContain('alola');
+    expect(rows).toContain('cp');
+    expect(rows).not.toContain('kanto');
+    expect($$('.word-rows h4').map((h) => h.textContent)).toEqual(['Protections', 'Regional forms', 'Numbers and bars']);
+    expect($('[data-wrow="hp"]').textContent).toContain('puntos de salud100-');
+    expect($('#words-left').textContent).toBe(`${rows.length} of ${rows.length} words left to check`);
   });
 
-  it('shows the counts side by side and marks a mismatch', () => {
-    type($<HTMLInputElement>('[data-lcount="en|0"]'), '1288');
-    type($<HTMLInputElement>('[data-lcount="spanish|0"]'), '1284');
-    expect($('[data-lmark="0"]').textContent).toMatch(/different/);
-    type($<HTMLInputElement>('[data-lcount="spanish|0"]'), '1288');
-    expect($('[data-lmark="0"]').textContent).toMatch(/same/);
-    // Two zeros prove nothing (an unknown word finds nothing too), so they don't count as a match.
-    type($<HTMLInputElement>('[data-lcount="en|5"]'), '0');
-    type($<HTMLInputElement>('[data-lcount="spanish|5"]'), '0');
-    expect($('[data-lmark="5"]').textContent).toMatch(/none to compare/);
-    expect($('[data-lmark="5"]').textContent).not.toMatch(/same/);
-  });
-
-  it('copies both columns of the check', async () => {
-    ($('[data-lcopy="spanish|3"]') as HTMLButtonElement).click();
+  it('copies each sample search in the game language', async () => {
+    ($('[data-wcopy="cp|0"]') as HTMLButtonElement).click();
     await flush();
-    expect(clip.at(-1)).toBe('pc1500-&puntos de salud100-');
-    ($('[data-lcopy="en|3"]') as HTMLButtonElement).click();
-    await flush();
-    expect(clip.at(-1)).toBe('cp1500-&hp100-');
+    expect(clip.at(-1)).toBe('pc1500-');
   });
 
-  it('after confirming, writes the strings in Spanish', async () => {
-    tick($<HTMLInputElement>('#o-langok'), true);
+  it('saves each answer at once, and opens the fix box for a word marked wrong', async () => {
+    tick($<HTMLInputElement>('[data-wans="shiny"][value="wrong"]'), true);
+    expect(($('[data-wrow="shiny"] .word-fix') as HTMLElement).hidden).toBe(false);
+    expect(JSON.parse(localStorage.getItem('ivsieve-words')!).spanish.shiny).toEqual({ as: 'variocolor', s: 'wrong' });
     await settle();
+    expect($('#result').textContent).toMatch(/Marked as not working: shiny \(variocolor\)/);
+  });
+
+  it('after every word is answered, writes the strings in Spanish', async () => {
+    for (const r of $$<HTMLInputElement>('[data-wans][value="ok"]')) tick(r, true);
+    await settle();
+    expect($('#words-left').textContent).toMatch(/^All \d+ words checked$/);
     const es = pieces();
     expect(es.length).toBeGreaterThan(0);
     for (const p of es) {
@@ -81,23 +80,31 @@ describe('game language (advanced)', () => {
     expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud10-')).toBe(true);
   });
 
-  it('keeps the confirmation on this device but not in a shared link', () => {
-    expect(localStorage.getItem('ivsieve-langok')).toContain('spanish:');
-    const st = decodeState(new URLSearchParams(location.search).get('s')!);
-    expect(st.lang).toBe('spanish');
-    expect(JSON.stringify(st)).not.toContain('langOk');
+  it('offers to report that the words work, listing each one', () => {
+    const body = decodeURIComponent($<HTMLAnchorElement>('#report-works').href);
+    expect(body).toContain('Words checked for Español');
+    expect(body).toContain('- shiny: "variocolor"');
   });
 
-  it('asks again when a word is corrected, and uses the correction once confirmed', async () => {
+  it('keeps the answers on this device but not in a shared link', () => {
+    expect(localStorage.getItem('ivsieve-words')).toContain('"spanish"');
+    const st = decodeState(new URLSearchParams(location.search).get('s')!);
+    expect(st.lang).toBe('spanish');
+    expect(JSON.stringify(st)).not.toContain('variocolor');
+  });
+
+  it('asks again about a corrected word only, and uses the correction once checked', async () => {
     const hp = $<HTMLInputElement>('[data-word="hp"]');
     expect(hp.placeholder).toBe('puntos de salud');
     type(hp, 'PS');
-    expect($<HTMLInputElement>('#o-langok').checked).toBe(false);
-    expect($('#lang-check').textContent).toContain('ps100-');
+    expect($('[data-wrow="hp"]').textContent).toContain('ps100-');
+    expect($<HTMLInputElement>('[data-wans="hp"][value="ok"]').checked).toBe(false);
+    expect($<HTMLInputElement>('[data-wans="cp"][value="ok"]').checked).toBe(true);
+    expect($('#words-left').textContent).toMatch(/^1 of \d+ words left/);
     expect(decodeURIComponent($<HTMLAnchorElement>('#report-fix').href)).toContain('hp: "puntos de salud" should be "ps"');
     await settle();
     expect(pieces()).toEqual([]);
-    tick($<HTMLInputElement>('#o-langok'), true);
+    tick($<HTMLInputElement>('[data-wans="hp"][value="ok"]'), true);
     await settle();
     expect(pieces().length).toBeGreaterThan(0);
     expect(pieces().join('')).not.toContain('puntos de salud');

@@ -19,7 +19,8 @@ import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { adjustForNewcomer, langLine, type Adjusted } from './app/linkSafety';
 import { daysProblem, numberProblem, ruleProblems } from './app/fields';
-import { CHECK_GUARDS, LANGUAGES, VERIFIED, WORD_LIST, keepTokens, langName, langSig, translateWith, usableLang, wordsFor } from './app/i18n';
+import { LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, translateWith, usableLang, wordsFor } from './app/i18n';
+import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -423,7 +424,7 @@ function renderOpts() {
   ${langHtml()}
   <h3>Setups</h3>
   <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
-  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. If that device already uses another game language, it keeps its own and offers the link's. Strings in another language appear only after that device runs the language check.</p>
+  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. If that device already uses another game language, it keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p>
   <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
@@ -437,90 +438,94 @@ function renderOpts() {
 /* ---------- game language (advanced) ---------- */
 
 const REPO = 'https://github.com/deeblemin/ivsieve';
-const OK_KEY = 'ivsieve-langok';
-/** Languages and words this device's player confirmed in their game. Kept on the device only, never in a shared link. */
-const confirmedSigs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(OK_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
-let sessionSigs: string[] = []; // in case storage is unavailable (private browsing, sandboxed frames)
-const langConfirmed = (sig: string) => sessionSigs.includes(sig) || confirmedSigs().includes(sig);
-function setConfirmed(sig: string, on: boolean) {
-  const keep = (list: string[]) => [...list.filter((x) => x !== sig && x.split(':')[0] !== sig.split(':')[0]), ...(on ? [sig] : [])];
-  sessionSigs = keep(sessionSigs);
-  try { localStorage.setItem(OK_KEY, JSON.stringify(keep(confirmedSigs()))); } catch { /* ignore */ }
+const OK_KEY = 'ivsieve-langok'; // the old one-confirmation-per-language check, read once to carry answers over
+let sessionWords: WordStore | null = null; // in case storage is unavailable (private browsing, sandboxed frames)
+/** This device's answers in the word-by-word check. Kept on the device only, never in a shared link. */
+function readWords(): WordStore {
+  if (sessionWords) return sessionWords;
+  try {
+    const st = parseWordStore(localStorage.getItem(WORDS_KEY));
+    const old = localStorage.getItem(OK_KEY);
+    if (old !== null) {
+      let sigs: unknown = [];
+      try { sigs = JSON.parse(old); } catch { /* unreadable */ }
+      const carried = fromOldConfirmations(Array.isArray(sigs) ? sigs.filter((x): x is string => typeof x === 'string') : [], VERIFIED);
+      for (const [lang, ws] of Object.entries(carried)) st[lang] = { ...ws, ...st[lang] };
+      localStorage.setItem(WORDS_KEY, JSON.stringify(st));
+      localStorage.removeItem(OK_KEY);
+    }
+    return st;
+  } catch { return {}; }
 }
+function writeWords(st: WordStore) {
+  try { localStorage.setItem(WORDS_KEY, JSON.stringify(st)); sessionWords = null; } catch { sessionWords = st; }
+}
+try { sessionStorage.removeItem('ivsieve-checkcounts'); } catch { /* counts from the old check */ }
 const langNow = () => usableLang(state.lang);
-/** The word fixes this device last confirmed for a language (one confirmation is kept per language), so choosing it again needs no new check. */
-function confirmedWords(lang: string): Record<string, string> {
-  const sig = [...sessionSigs, ...confirmedSigs()].reverse().find((x) => x.split(':')[0] === lang);
-  if (!sig || !LANGUAGES[lang]) return {};
-  const vals = sig.slice(lang.length + 1).split('|'), base = LANGUAGES[lang].terms, words: Record<string, string> = {};
-  WORD_LIST.forEach(([w], i) => { const v = vals[i]; if (v && v !== base[w] && isGameWord(v)) words[w] = v; });
-  return langSig(lang, words) === sig ? words : {};
-}
-/** Built-in words that changed since this device confirmed the language (a game update, or a fix after reports),
- * when they alone explain why the confirmation no longer holds. Words the player fixed themselves never change. */
-function changedSinceCheck(lang: string): { w: string; meaning: string; was: string; now: string }[] {
-  const sig = [...sessionSigs, ...confirmedSigs()].reverse().find((x) => x.split(':')[0] === lang);
-  if (!sig || !LANGUAGES[lang] || sig === langSig(lang, state.words)) return [];
-  const vals = sig.slice(lang.length + 1).split('|'), base = LANGUAGES[lang].terms;
-  const out = WORD_LIST.flatMap(([w, meaning], i) => (!state.words[w] && vals[i] && vals[i] !== base[w] && isGameWord(vals[i]) ? [{ w, meaning, was: vals[i], now: base[w] }] : []));
-  const kept = { ...state.words, ...Object.fromEntries(out.map((c) => [c.w, c.was])) };
-  return out.length && langSig(lang, kept) === sig ? out : [];
-}
-const usesWord = (text: string, w: string) => new RegExp(`(?<![a-z])${w}(?![a-z])`).test(text);
-/** What changed, and the choice: keep the checked word or re-run the rows that use the new one. */
-function changedHtml(lang: string, changes: ReturnType<typeof changedSinceCheck>, where: 'result' | 'options'): string {
+const askNow = () => wordsToAsk(state);
+const langStanding = () => standing(readWords(), langNow(), state.words, askNow());
+/** The player's own word fixes for a language, so choosing it again needs no new check. */
+const confirmedWords = (lang: string) => playerFixes(readWords(), lang);
+const meaningOf = (w: string) => WORD_LIST.find(([k]) => k === w)?.[1] ?? w;
+const wordIn = (lang: string, w: string) => wordsFor(lang, state.words)[w] ?? w;
+/** "shiny (variocolor)" */
+const wordNames = (lang: string, ws: string[]) => ws.map((w) => `${meaningOf(w)} (${wordIn(lang, w)})`).join(', ');
+/** Built-in words that changed since the player answered for them, with the choice to keep the word they checked. */
+function changedHtml(lang: string): string {
+  const changes = changedSince(readWords(), lang, state.words, askNow());
   if (!changes.length) return '';
-  const rows = CHECK_ROWS.flatMap(([label, text]) => (changes.some((c) => usesWord(text, c.w)) ? [label] : []));
-  return `<div class="word-change"><p class="warn">Since you checked ${esc(langName(lang))} on this device, the site's ${changes.length === 1 ? 'word' : 'words'} changed: ${changes.map((c) => `${esc(c.meaning)} was "${esc(c.was)}", now "${esc(c.now)}"`).join('; ')}. This happens after a game update, or when a word is corrected from players' reports.</p>
-    <p class="hint">Keep the word you checked if it still works in your game, or re-run ${rows.length ? `only ${rows.length === 1 ? 'the check' : 'the checks'} that use${rows.length === 1 ? 's' : ''} it (${esc(rows.join(', '))})` : 'the checks'} with the new word and confirm again${where === 'result' ? ' under Options' : ''}.</p>
-    <button type="button" class="ghost" id="keep-checked">Keep the ${changes.length === 1 ? 'word' : 'words'} I checked</button></div>`;
+  return `<div class="word-change"><p class="warn">Since you checked ${esc(langName(lang))} on this device, the site's ${changes.length === 1 ? 'word' : 'words'} changed: ${changes.map((c) => `${esc(meaningOf(c.w))} was "${esc(c.was)}", now "${esc(c.now)}"`).join('; ')}. This happens after a game update, or when a word is corrected from players' reports.</p>
+    <p class="hint">Keep the word you checked if it still works in your game, or check the new word under Options.</p>
+    <button type="button" class="ghost" data-keep-checked>Keep the ${changes.length === 1 ? 'word' : 'words'} I checked</button></div>`;
 }
 /** The open setup's game language and word fixes, for a new or reset setup. */
 const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 
-/** Short searches to run in both languages: the counts must match. */
-const CHECK_ROWS: [label: string, text: string][] = [
-  ['Every protection, excluded', CHECK_GUARDS.join('&')],
-  ['Every protection, included', CHECK_GUARDS.map((g) => g.slice(1)).filter((w) => w !== '#').join(',')],
-  ['Appraisal bars', '0-1attack,4defense,2-3hp'],
-  ['CP and HP', 'cp1500-&hp100-'],
-  ['Caught in the last 7 days', 'age0-6'],
-  ['Regions', WORD_LIST.slice(-10).map(([w]) => w).join(',')],
-];
-const COUNTS_KEY = 'ivsieve-checkcounts';
-/** "en|i" or "xx|i" -> count typed by the player. Kept for this tab's session: switching the game's language means
- * leaving the browser, and a phone may reload the page meanwhile, which shouldn't lose the counts typed so far. */
-const checkCounts: Record<string, string> = (() => {
-  try { const v = JSON.parse(sessionStorage.getItem(COUNTS_KEY) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^[a-z]+\|\d+$/.test(k) && typeof x === 'string' && /^\d{0,7}$/.test(x))) as Record<string, string> : {}; } catch { return {}; }
-})();
-
-/** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
-function pairMark(a: string | undefined, b: string | undefined): string {
-  if (!a || !b) return '';
-  if (a !== b) return '<span class="bad-mark">✗ different</span>';
-  return +a === 0 ? '<span class="meta">– none to compare</span>' : '<span class="ok-mark">✓ same</span>';
+const ANSWERS: [Answer, string][] = [['ok', 'Finds what it says'], ['wrong', 'Finds nothing or the wrong ones'], ['none', "I don't own any"]];
+const sampleIn = (lang: string, text: string) => { try { return translateWith(text, wordsFor(lang, state.words)); } catch (e) { return `(${(e as Error).message})`; } };
+function wordRowInner(lang: string, w: string): string {
+  const info = WORD_INFO[w];
+  const a = answerOf(readWords(), lang, w, wordIn(lang, w));
+  const base = LANGUAGES[lang].terms[w] ?? '';
+  const samples = (info?.samples ?? [w]).map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(meaningOf(w))}">Copy</button></span>`).join(' ');
+  return `<legend>${esc(meaningOf(w))}</legend>
+    <p class="w-samples">${samples}</p>
+    <p class="meta">Should find: ${esc(info?.finds ?? meaningOf(w))}</p>
+    <div class="w-answers">${ANSWERS.map(([v, label]) => `<label><input type="radio" name="wa-${w}" value="${v}" data-wans="${w}"${a === v ? ' checked' : ''}> ${label}</label>`).join('')}</div>
+    <div class="word-fix"${a === 'wrong' || state.words[w] ? '' : ' hidden'}>
+      <label>The word that works in my game<input data-word="${w}" value="${esc(state.words[w] ?? '')}" placeholder="${esc(base)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="meta">Changing the word asks about it again. Not sure which word is right? The <a href="check.html?lang=${lang}" target="_blank" rel="noopener">full language check</a> compares each word with English. Or leave it for later: strings that use it wait until it's fixed.</p>
+    </div>`;
 }
-
-function checkRowsHtml(lang: string): string {
-  const words = wordsFor(lang, state.words);
-  return CHECK_ROWS.map(([label, text], i) => {
-    let tr: string;
-    try { tr = translateWith(text, words); } catch (e) { tr = `(${(e as Error).message})`; }
-    const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
-    const mark = pairMark(a, b);
-    const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-lcount="${who}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(label)}: how many in ${esc(name)}">`;
-    return `<li><b>${esc(label)}</b> <span data-lmark="${i}">${mark}</span>
-      <div class="lc-pair"><div><span class="meta">English</span><code translate="no" class="mini">${esc(text)}</code><button type="button" class="ghost" data-lcopy="en|${i}">Copy</button>${box('en', a, 'English')}</div>
-      <div><span class="meta">${esc(langName(lang))}</span><code translate="no" class="mini">${esc(tr)}</code><button type="button" class="ghost" data-lcopy="${lang}|${i}">Copy</button>${box(lang, b, langName(lang))}</div></div></li>`;
+function wordRowsHtml(lang: string): string {
+  const ask = askNow(), store = readWords();
+  const groups = [...new Set(ask.map((w) => WORD_INFO[w]?.group ?? 'Other'))];
+  return groups.map((g) => {
+    const ws = ask.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g);
+    const open = ws.filter((w) => !answerOf(store, lang, w, wordIn(lang, w)));
+    const order = [...open, ...ws.filter((w) => !open.includes(w))];
+    return `<h4>${esc(g)}</h4>${order.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}`;
   }).join('');
 }
+const leftText = () => { const st = langStanding(); const n = st.open.length + st.wrong.length; return n ? `${n} of ${askNow().length} words left to check` : `All ${askNow().length} words checked`; };
 
 function reportUrl(lang: string): string {
   const base = LANGUAGES[lang].terms;
   const fixes = Object.entries(state.words).filter(([w, v]) => base[w] !== undefined && base[w] !== v);
   const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, '', fixes.length ? 'Words that work in my game:' : 'Which word is wrong, and what works instead:',
-    ...fixes.map(([w, v]) => `- ${w}: "${base[w]}" should be "${v}"`), '', 'Checked with the counts on the page: yes / no', 'Device: Android / iPhone / iPad'].join('\n');
+    ...fixes.map(([w, v]) => `- ${w}: "${base[w]}" should be "${v}"`), '', 'Checked in my game, word by word: yes / no', 'Device: Android / iPhone / iPad'].join('\n');
   return `${REPO}/issues/new?title=${encodeURIComponent(`Word fix for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
+}
+/** An issue saying which words worked in the player's game, and which they couldn't test (they own none). */
+function reportWorksUrl(lang: string): string {
+  const store = readWords(), words = wordsFor(lang, state.words);
+  const ask = askNow();
+  const by = (s: Answer) => ask.filter((w) => answerOf(store, lang, w, words[w]) === s);
+  const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, `Site words from: ${TERMS_BUILT}`, '',
+    'Found what they should in my game:', ...by('ok').map((w) => `- ${w}: "${words[w]}"`), '',
+    "Couldn't test (I own none):", ...(by('none').length ? by('none').map((w) => `- ${w}: "${words[w]}"`) : ['- (none)']), '',
+    'Game version (Settings, at the bottom): ', 'Device: Android / iPhone / iPad'].join('\n');
+  return `${REPO}/issues/new?title=${encodeURIComponent(`Words checked for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
 }
 
 function langHtml(): string {
@@ -535,36 +540,38 @@ function langHtml(): string {
 }
 
 function langDetailHtml(lang: string): string {
-  const base = LANGUAGES[lang].terms;
-  const ok = langConfirmed(langSig(lang, state.words));
   const verified = VERIFIED[lang];
-  return `${verified ? `<p class="hint">These words were checked on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
-      : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Run every check below before you transfer anything.</p>`}
-    ${ok ? '' : changedHtml(lang, changedSinceCheck(lang), 'options').replace('id="keep-checked"', 'id="keep-checked-o"')}
-    <h3>1. Run each search in English, then in ${esc(langName(lang))}</h3>
-    <p class="hint">Switch your game to English, paste each English search and type how many Pokémon it finds. Then switch back and do the same with the other column. Each pair must find the same number.</p>
-    <p class="hint">A word is only checked if you have at least one Pokémon it should find: with none (no Gigantamax, say), both searches find nothing either way. Those words come from the game's own text files. Run the checks again after you catch one, or use the full language check below to see word by word.</p>
-    <ol class="tight lang-check" id="lang-check">${checkRowsHtml(lang)}</ol>
-    <p class="meta">If a pair differs, the <a href="check.html?lang=${lang}" target="_blank" rel="noopener">full language check</a> tests one word at a time to find the wrong one.</p>
-    <details class="words-box"${Object.keys(state.words).length ? ' open' : ''}><summary>2. Fix a word that's wrong in your game</summary>
-      <div class="grid words">${WORD_LIST.map(([w, meaning]) => `<label>${esc(meaning)}<input data-word="${w}" value="${esc(state.words[w] ?? '')}" placeholder="${esc(base[w] ?? '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}</div>
-      <p class="meta">Leave a box empty to use the game's word, shown in grey. <button type="button" class="ghost" id="words-reset">Use the game's words again</button></p>
-      <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).</p>
-    </details>
-    <h3>3. Confirm</h3>
-    ${check('id="o-langok"', ok, `I ran these searches in my game, set to ${esc(langName(lang))}, and every pair found the same number of Pokémon.`)}
-    <p class="hint">Strings in ${esc(langName(lang))} appear only after you confirm. Changing the language or any word asks again, and each device asks once.</p>`;
+  const st = langStanding();
+  return `${verified ? `<p class="hint">These words were checked word by word on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
+      : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Check every word below before you transfer anything.</p>`}
+    ${changedHtml(lang)}
+    <h3>Check each word in your game</h3>
+    <p class="hint">With your game set to ${esc(langName(lang))}, paste each search and compare what it finds with what it should find: check that some you know are there, and that nothing else is. Own some but the search shows nothing? The word is wrong. Words you already use in the game can be marked straight away. Each answer is saved on this device, so this is needed once.</p>
+    <p class="meta" id="words-left">${esc(leftText())}</p>
+    <div class="word-rows" id="word-rows">${wordRowsHtml(lang)}</div>
+    <p class="meta"><button type="button" class="ghost" id="words-reset">Use the game's words again</button></p>
+    <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).<span id="report-works-wrap">${reportWorksHtml(lang, st.ready)}</span></p>`;
 }
 
-/** After a word changes: new check rows, a new report link, and the confirmation cleared unless these exact words were confirmed. */
-function refreshLangDetail() {
+/** After a word changes: that row asks again with the new word; the counter and report links follow. */
+function refreshWordRow(w: string) {
   const lang = langNow();
-  const rows = document.getElementById('lang-check');
-  if (rows) rows.innerHTML = checkRowsHtml(lang);
+  const row = document.querySelector(`[data-wrow="${w}"]`);
+  if (row) {
+    WORD_INFO[w]?.samples.forEach((t, i) => { const c = row.querySelector(`[data-wsample="${w}|${i}"]`); if (c) c.textContent = sampleIn(lang, t); });
+    const a = answerOf(readWords(), lang, w, wordIn(lang, w));
+    row.querySelectorAll<HTMLInputElement>('[data-wans]').forEach((r) => { r.checked = r.value === a; });
+  }
+  refreshWordsMeta();
+}
+const reportWorksHtml = (lang: string, ready: boolean) => (ready ? ` Every word checked? <a id="report-works" href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a>, so others can rely on them too.` : '');
+function refreshWordsMeta() {
+  const left = document.getElementById('words-left');
+  if (left) left.textContent = leftText();
+  const works = document.getElementById('report-works-wrap');
+  if (works) works.innerHTML = reportWorksHtml(langNow(), langStanding().ready);
   const link = document.getElementById('report-fix') as HTMLAnchorElement | null;
-  if (link) link.href = reportUrl(lang);
-  const ok = document.getElementById('o-langok') as HTMLInputElement | null;
-  if (ok) ok.checked = langConfirmed(langSig(lang, state.words));
+  if (link) link.href = reportUrl(langNow());
 }
 
 /* ---------- computing (in a worker when available) ---------- */
@@ -637,14 +644,18 @@ function compute() {
     return;
   }
   const lang = langNow();
-  if (lang !== 'english' && !langConfirmed(langSig(lang, state.words))) {
+  const lst = lang === 'english' ? null : langStanding();
+  if (lst && !lst.ready) {
     lastInput = null;
     shownPieces = []; modelPieces = [];
     out.classList.remove('busy');
     out.innerHTML = `<h2 id="result-h">Your search strings</h2>
-      ${changedHtml(lang, changedSinceCheck(lang), 'result') || `<p class="warn">Strings in ${esc(langName(lang))} are ready once you confirm the words work in your game.</p>
-      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch to English.</p>`}
-      <button type="button" class="ghost" id="go-lang">Go to the language check</button>`;
+      ${changedHtml(lang)}
+      ${lst.open.length ? `<p class="warn">To show strings in ${esc(langName(lang))}, check ${lst.open.length === 1 ? 'a word' : `${lst.open.length} words`} in your game (a few minutes, once).</p>` : ''}
+      ${lst.wrong.length ? `<p class="warn">Marked as not working: ${esc(wordNames(lang, lst.wrong))}. Strings wait until ${lst.wrong.length === 1 ? 'it is' : 'they are'} fixed.</p>` : ''}
+      <p class="hint">Under Options, in <b>Game language (advanced)</b>. Or switch to English.</p>
+      <button type="button" class="ghost" id="go-lang">Go to the word check</button>`;
+    extraCopies = []; piecesCurrent = false;
     bar(null);
     return;
   }
@@ -774,6 +785,16 @@ function show(res: JobResult) {
   const words = input.words;
   const keep = keepTokens(input.userTerms);
   const tr = (t: string) => (words ? translateWith(t, words, keep) : t);
+  if (words) {
+    // Belt and braces: every word these strings use must have been answered in the word check.
+    const st = standing(readWords(), langNow(), state.words, [...usedWords(pieces.map((p) => p.text), keep)]);
+    if (!st.ready) {
+      shownPieces = []; modelPieces = []; extraCopies = []; piecesCurrent = false;
+      out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}. Please report this with a link to this page.</p>`;
+      bar(null);
+      return;
+    }
+  }
   let texts: string[];
   try { texts = pieces.map((p) => tr(p.text)); } catch (e) {
     shownPieces = []; modelPieces = [];
@@ -797,9 +818,10 @@ function show(res: JobResult) {
   const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
   const cmpLeft = cmp ? cmp.check.leftoverShare * 100 : 0;
   const all = [...o.result.warnings, ...warnings];
-  const langNote = !words ? '' : VERIFIED[lang]
-    ? `<p class="hint lang-note">Written in ${esc(langName(lang))}. You confirmed these words in your game.</p>`
-    : `<p class="warn lang-note">Written in ${esc(langName(lang))}, which nobody has checked on a device yet. You confirmed the words in your game, so look at what each paste selects before you transfer.</p>`;
+  const none = words ? langStanding().none : [];
+  const langNote = !words ? '' : `<p class="hint lang-note">Written in ${esc(langName(lang))}, with words you checked in your game.</p>${none.length ? VERIFIED[lang]
+    ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>`
+    : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}`;
   out.innerHTML = `<h2 id="result-h">Your search strings</h2>
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
@@ -953,23 +975,22 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
   if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
-  if (el.id === 'o-langok') { setConfirmed(langSig(langNow(), state.words), el.checked); return refresh(); }
+  if (el.dataset.wans) {
+    const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
+    writeWords(answer(readWords(), lang, w, v, state.words));
+    const fix = el.closest('.word-row')?.querySelector('.word-fix') as HTMLElement | null;
+    if (fix) fix.hidden = v !== 'wrong' && !state.words[w];
+    refreshWordsMeta();
+    announce(`Saved. ${leftText()}.`);
+    return refresh();
+  }
   if (el.dataset.word) {
     const w = el.dataset.word, v = el.value.trim().toLowerCase();
     if (markField(el, v && !isGameWord(v) ? 'Letters only: search symbols such as , & ! * and digits can\'t be part of a word.' : null)) { badWords.add(w); return later(); }
     badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
-    refreshLangDetail();
+    refreshWordRow(w);
     return later();
-  }
-  if (el.dataset.lcount) {
-    checkCounts[el.dataset.lcount] = el.value.replace(/\D/g, '').slice(0, 7);
-    try { sessionStorage.setItem(COUNTS_KEY, JSON.stringify(checkCounts)); } catch { /* ignore */ }
-    const i = el.dataset.lcount.split('|')[1], lang = langNow();
-    const a = checkCounts[`en|${i}`], b = checkCounts[`${lang}|${i}`];
-    const m = document.querySelector(`[data-lmark="${i}"]`);
-    if (m) m.innerHTML = pairMark(a, b);
-    return;
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
@@ -1103,21 +1124,30 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryWords), b, 'Test copied ✓');
-  if (b.dataset.lcopy) {
-    const [who, i] = b.dataset.lcopy.split('|');
-    const text = CHECK_ROWS[+i][1];
-    return copyText(who === 'en' ? text : translateWith(text, wordsFor(who, state.words)), b, 'Copied ✓');
+  if (b.dataset.wcopy) {
+    const [w, i] = b.dataset.wcopy.split('|');
+    return copyText(sampleIn(langNow(), WORD_INFO[w]?.samples[+i] ?? w), b, 'Copied ✓');
   }
   if (b.id === 'words-reset') { state.words = {}; return refresh(true); }
-  if (b.id === 'keep-checked' || b.id === 'keep-checked-o') {
-    const changes = changedSinceCheck(langNow());
-    for (const c of changes) state.words[c.w] = c.was;
+  if (b.hasAttribute('data-keep-checked')) {
+    const lang = langNow();
+    const changes = changedSince(readWords(), lang, state.words, askNow());
+    let store = readWords();
+    for (const c of changes) { state.words[c.w] = c.was; store = answer(store, lang, c.w, c.s, state.words); }
+    writeWords(store);
     announce(`Kept the ${changes.length === 1 ? 'word' : 'words'} you checked.`);
     return refresh(true);
   }
   if (b.id === 'go-lang') {
     const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
-    if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
+    if (box) {
+      box.open = true;
+      const lst = langStanding();
+      const first = [...lst.open, ...lst.wrong][0];
+      const target = (first && document.querySelector(`[data-wrow="${first}"]`)) || box;
+      target.scrollIntoView({ block: 'start' });
+      ((first && document.querySelector(`[data-wans="${first}"]`)) as HTMLElement | null ?? document.getElementById('o-lang'))?.focus({ preventScroll: true });
+    }
     return;
   }
 });
