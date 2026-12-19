@@ -3,6 +3,9 @@ import { defineConfig } from 'vite';
 export const TARGETS = ['chrome111', 'edge111', 'firefox115', 'safari16.4'];
 export default defineConfig({
   base: './',
-  // check.html is a hidden page for checking translated search words on a device.
-  build: { target: TARGETS, modulePreload: { polyfill: false }, rollupOptions: { input: { index: 'index.html', check: 'check.html' } } },
+  build: { target: TARGETS, modulePreload: { polyfill: false }, rollupOptions: {
+    input: { index: 'index.html' },
+    // The game-language word tables load as their own file, in parallel with the main script, as they did when a second page shared them.
+    output: { manualChunks: (id) => (/src\/app\/i18n\.ts|src\/data\/terms\.json/.test(id) ? 'i18n' : undefined) },
+  } },
 });

@@ -176,3 +176,8 @@ input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--ba
 .wp-head h2{margin:0;font-size:1.15rem}
 .checked-words{margin-top:12px}.checked-words>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
+.w-compare{margin-top:8px}.w-compare>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.w-compare .lc-pair{display:grid;grid-template-columns:1fr;gap:6px 12px;margin:6px 0 10px}
+@media (min-width:720px){.w-compare .lc-pair{grid-template-columns:1fr 1fr}.w-compare .lc-pair>p{grid-column:1/-1}}
+.w-compare .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.w-compare code.mini{flex:1 1 100%;margin:0}
+.w-compare input.count{width:7em}
