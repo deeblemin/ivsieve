@@ -407,6 +407,16 @@ describe('IV tools', () => {
     expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
     expect($('[data-klist="0"]').textContent).toMatch(/Great top 100/);
   });
+  it('shows the level each IV reaches its CP at, marking those that need a best buddy', () => {
+    expect($$('[data-klist="0"] thead th').map((t) => t.textContent)).toContain('Level');
+    const levels = $$('[data-klist="0"] tbody tr').map((tr) => tr.lastElementChild!.textContent!);
+    for (const l of levels) {
+      const v = parseFloat(l);
+      expect(v).toBeGreaterThanOrEqual(1);
+      if (l.includes('best buddy')) expect(v).toBe(51); else expect(v).toBeLessThanOrEqual(50);
+    }
+    expect($('[data-klist="0"]').textContent).toMatch(/up to level 50, or 51 as a best buddy/);
+  });
   it('checks a single IV', async () => {
     const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);
     type(box(0), '15'); await flush();

@@ -940,7 +940,9 @@ function keeperTable(i: number): string {
     const b = r0 ? bestStats(tp.species.base, iv, CAPS[r0.league], r0.maxLevel + (r0.bestBuddy ? 1 : 0)) : null;
     return { iv, b, tags: tp.why.get(iv.join('/'))! };
   }).sort((a, z) => (z.b?.product ?? 0) - (a.b?.product ?? 0)).slice(0, 500);
-  return `<table><thead><tr><th>IVs</th><th>Kept for</th><th>${r0 ? SHORT[r0.league] + ' CP' : 'CP'}</th></tr></thead><tbody>${rows.map(({ iv, b, tags }) => `<tr><td>${iv.join(' / ')}</td><td>${esc(tags.join(', '))}</td><td>${b ? b.cp : ''}</td></tr>`).join('')}</tbody></table>${tp.keepers.length > 500 ? '<p class="hint">Showing the top 500.</p>' : ''}`;
+  // The level that CP is reached at; past the level limit only a best buddy gets there.
+  const lvl = (b: { level: number } | null) => !b || !r0 ? '' : b.level > r0.maxLevel ? `${b.level} <span class="meta">best buddy</span>` : `${b.level}`;
+  return `<table><thead><tr><th>IVs</th><th>Kept for</th><th>${r0 ? SHORT[r0.league] + ' CP' : 'CP'}</th><th>Level</th></tr></thead><tbody>${rows.map(({ iv, b, tags }) => `<tr><td class="nowrap">${iv.join(' / ')}</td><td>${esc(tags.join(', '))}</td><td>${b ? b.cp : ''}</td><td>${lvl(b)}</td></tr>`).join('')}</tbody></table>${r0 ? `<p class="hint">CP and level are the highest ${r0.bestBuddy ? `it reaches under the cap up to level ${r0.maxLevel}, or ${r0.maxLevel + 1} as a best buddy` : `it reaches under the cap up to level ${r0.maxLevel}`}${state.targets[i].rules.length > 1 ? ', for the first spread' : ''}.</p>` : ''}${tp.keepers.length > 500 ? '<p class="hint">Showing the top 500.</p>' : ''}`;
 }
 
 function ivCheck(i: number) {
