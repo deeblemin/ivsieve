@@ -456,6 +456,25 @@ function confirmedWords(lang: string): Record<string, string> {
   WORD_LIST.forEach(([w], i) => { const v = vals[i]; if (v && v !== base[w] && isGameWord(v)) words[w] = v; });
   return langSig(lang, words) === sig ? words : {};
 }
+/** Built-in words that changed since this device confirmed the language (a game update, or a fix after reports),
+ * when they alone explain why the confirmation no longer holds. Words the player fixed themselves never change. */
+function changedSinceCheck(lang: string): { w: string; meaning: string; was: string; now: string }[] {
+  const sig = [...sessionSigs, ...confirmedSigs()].reverse().find((x) => x.split(':')[0] === lang);
+  if (!sig || !LANGUAGES[lang] || sig === langSig(lang, state.words)) return [];
+  const vals = sig.slice(lang.length + 1).split('|'), base = LANGUAGES[lang].terms;
+  const out = WORD_LIST.flatMap(([w, meaning], i) => (!state.words[w] && vals[i] && vals[i] !== base[w] && isGameWord(vals[i]) ? [{ w, meaning, was: vals[i], now: base[w] }] : []));
+  const kept = { ...state.words, ...Object.fromEntries(out.map((c) => [c.w, c.was])) };
+  return out.length && langSig(lang, kept) === sig ? out : [];
+}
+const usesWord = (text: string, w: string) => new RegExp(`(?<![a-z])${w}(?![a-z])`).test(text);
+/** What changed, and the choice: keep the checked word or re-run the rows that use the new one. */
+function changedHtml(lang: string, changes: ReturnType<typeof changedSinceCheck>, where: 'result' | 'options'): string {
+  if (!changes.length) return '';
+  const rows = CHECK_ROWS.flatMap(([label, text]) => (changes.some((c) => usesWord(text, c.w)) ? [label] : []));
+  return `<div class="word-change"><p class="warn">Since you checked ${esc(langName(lang))} on this device, the site's ${changes.length === 1 ? 'word' : 'words'} changed: ${changes.map((c) => `${esc(c.meaning)} was "${esc(c.was)}", now "${esc(c.now)}"`).join('; ')}. This happens after a game update, or when a word is corrected from players' reports.</p>
+    <p class="hint">Keep the word you checked if it still works in your game, or re-run ${rows.length ? `only ${rows.length === 1 ? 'the check' : 'the checks'} that use${rows.length === 1 ? 's' : ''} it (${esc(rows.join(', '))})` : 'the checks'} with the new word and confirm again${where === 'result' ? ' under Options' : ''}.</p>
+    <button type="button" class="ghost" id="keep-checked">Keep the ${changes.length === 1 ? 'word' : 'words'} I checked</button></div>`;
+}
 /** The open setup's game language and word fixes, for a new or reset setup. */
 const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 
@@ -521,6 +540,7 @@ function langDetailHtml(lang: string): string {
   const verified = VERIFIED[lang];
   return `${verified ? `<p class="hint">These words were checked on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
       : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Run every check below before you transfer anything.</p>`}
+    ${ok ? '' : changedHtml(lang, changedSinceCheck(lang), 'options').replace('id="keep-checked"', 'id="keep-checked-o"')}
     <h3>1. Run each search in English, then in ${esc(langName(lang))}</h3>
     <p class="hint">Switch your game to English, paste each English search and type how many Pokémon it finds. Then switch back and do the same with the other column. Each pair must find the same number.</p>
     <p class="hint">A word is only checked if you have at least one Pokémon it should find: with none (no Gigantamax, say), both searches find nothing either way. Those words come from the game's own text files. Run the checks again after you catch one, or use the full language check below to see word by word.</p>
@@ -622,8 +642,8 @@ function compute() {
     shownPieces = []; modelPieces = [];
     out.classList.remove('busy');
     out.innerHTML = `<h2 id="result-h">Your search strings</h2>
-      <p class="warn">Strings in ${esc(langName(lang))} are ready once you confirm the words work in your game.</p>
-      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch to English.</p>
+      ${changedHtml(lang, changedSinceCheck(lang), 'result') || `<p class="warn">Strings in ${esc(langName(lang))} are ready once you confirm the words work in your game.</p>
+      <p class="hint">Under Options, open <b>Game language (advanced)</b>, run the short checks and tick the confirmation. Or switch to English.</p>`}
       <button type="button" class="ghost" id="go-lang">Go to the language check</button>`;
     bar(null);
     return;
@@ -1089,6 +1109,12 @@ document.addEventListener('click', (e) => {
     return copyText(who === 'en' ? text : translateWith(text, wordsFor(who, state.words)), b, 'Copied ✓');
   }
   if (b.id === 'words-reset') { state.words = {}; return refresh(true); }
+  if (b.id === 'keep-checked' || b.id === 'keep-checked-o') {
+    const changes = changedSinceCheck(langNow());
+    for (const c of changes) state.words[c.w] = c.was;
+    announce(`Kept the ${changes.length === 1 ? 'word' : 'words'} you checked.`);
+    return refresh(true);
+  }
   if (b.id === 'go-lang') {
     const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
     if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
