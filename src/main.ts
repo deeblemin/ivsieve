@@ -385,7 +385,7 @@ function renderSession() {
   <div class="grid">
     <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${state.catchDays || ''}"></label>
   </div>
-  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
+  <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code translate="no">${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
   ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
   <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
 }
@@ -510,8 +510,8 @@ function checkRowsHtml(lang: string): string {
     const mark = pairMark(a, b);
     const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-lcount="${who}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(label)}: how many in ${esc(name)}">`;
     return `<li><b>${esc(label)}</b> <span data-lmark="${i}">${mark}</span>
-      <div class="lc-pair"><div><span class="meta">English</span><code class="mini">${esc(text)}</code><button type="button" class="ghost" data-lcopy="en|${i}">Copy</button>${box('en', a, 'English')}</div>
-      <div><span class="meta">${esc(langName(lang))}</span><code class="mini">${esc(tr)}</code><button type="button" class="ghost" data-lcopy="${lang}|${i}">Copy</button>${box(lang, b, langName(lang))}</div></div></li>`;
+      <div class="lc-pair"><div><span class="meta">English</span><code translate="no" class="mini">${esc(text)}</code><button type="button" class="ghost" data-lcopy="en|${i}">Copy</button>${box('en', a, 'English')}</div>
+      <div><span class="meta">${esc(langName(lang))}</span><code translate="no" class="mini">${esc(tr)}</code><button type="button" class="ghost" data-lcopy="${lang}|${i}">Copy</button>${box(lang, b, langName(lang))}</div></div></li>`;
   }).join('');
 }
 
@@ -816,29 +816,29 @@ function show(res: JobResult) {
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
       <p class="meta">${esc(p.note)}</p>
-      <code id="p-${i}" tabindex="0">${esc(texts[i])}</code>
+      <code translate="no" id="p-${i}" tabindex="0">${esc(texts[i])}</code>
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
-      <p class="endcheck">After pasting, the search box must end with <code>${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
+      <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
         <li>Paste this to see everything that will stay${state.catchDays ? ` from Pokémon caught in the last ${state.catchDays === 1 ? '24 hours' : `${state.catchDays} days`}` : ''}: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
-          <code class="mini">${esc(reviewText)}</code>
+          <code translate="no" class="mini">${esc(reviewText)}</code>
           <button type="button" class="ghost" data-xcopy="0">Copy review search</button></li>
         <li>Paste this, tap Select All, then transfer.
-          <code class="mini">#${REVIEW_TAG}</code>
+          <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
       </ol>
       <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code>${esc(canaryWords[1])}10-</code>, at the very end.</p>
+      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}10-</code>, at the very end.</p>
       <ul class="tight">
         <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
         <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
       </ul>
-      <p class="meta">You can also scroll to the end of the search box: it should end with <code>,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}10-</code>.</p>
+      <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}10-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>`;
   bar({ pieces: pieces.length, left });
@@ -979,7 +979,7 @@ document.addEventListener('input', (e) => {
     state.catchDays = clampDays(+el.value);
     if (!state.catchDays) state.fresh = false;
     const hint = $('#o-days-hint');
-    hint.innerHTML = state.catchDays ? `Adds <code>${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
+    hint.innerHTML = state.catchDays ? `Adds <code translate="no">${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
     const fresh = $<HTMLInputElement>('#o-fresh');
     fresh.disabled = !state.catchDays; fresh.checked = state.fresh;
     fresh.closest('label')!.classList.toggle('off', !state.catchDays);
