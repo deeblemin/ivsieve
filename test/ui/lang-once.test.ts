@@ -27,8 +27,10 @@ describe('a player who confirmed their language once', () => {
     await settle();
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
+    expect($('#words-status').textContent).toMatch(/^✓ All \d+ words checked$/);
+    ($('#words-open') as HTMLButtonElement).click();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillante');
-    expect($('#words-left').textContent).toMatch(/^All \d+ words checked$/);
+    ($('#words-done') as HTMLButtonElement).click();
     expect(ready()).toBe(true);
   });
   it('starts a new setup in the same language and words', async () => {

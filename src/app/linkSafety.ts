@@ -25,10 +25,10 @@ export interface Adjusted { state: State; changed: string[]; carried: string[]; 
 
 /** The link's game language in a sentence, with each word fix it carries. */
 export function langLine({ lang, words }: Lang): string {
-  if (lang === 'english') return 'Strings are in English.';
   const base = LANGUAGES[lang]?.terms ?? {};
   const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
-  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the game's own text: ${list(fixes)}` : ''}. They appear once you check its words under Options on this device.`;
+  if (lang === 'english') return fixes.length ? `Strings are in English, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}. They are used once you check them under Options on this device.` : 'Strings are in English.';
+  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. They appear once you check its words under Options on this device.`;
 }
 
 /** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.
@@ -57,7 +57,6 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
       changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
     } else carried.push(`This link turns off protection for ${list(off)}. Turn it back on under Options unless you mean to transfer them.`);
   }
-  if (st.lang === 'english') st.words = {}; // English strings never use word fixes; drop them so nothing inert is kept.
   // Word fixes come with the language: strings in it stay hidden until this device runs the language check on
   // these exact words, and that check catches a wrong word for any kind the player owns (a wrong word for a kind
   // they own none of can't select anything). So they are kept, and each one is listed.
@@ -67,6 +66,6 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     st.lang = own.lang; st.words = { ...own.words };
     return { state: st, changed, carried, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
-  if (st.lang !== 'english') carried.push(langLine(link));
+  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(langLine(link));
   return { state: st, changed, carried };
 }

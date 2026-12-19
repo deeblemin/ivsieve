@@ -24,7 +24,7 @@ describe('a built-in word that changed since the player checked', () => {
     expect(text).toMatch(/check the new word under Options/);
   });
   it('asks about that word alone (answers from the old check carried over)', () => {
-    expect($('#words-left').textContent).toMatch(/^1 of \d+ words left/);
+    expect($('#words-status').textContent).toMatch(/^1 of \d+ words left/);
     expect(localStorage.getItem('ivsieve-langok')).toBeNull();
   });
   it('shows the same in Options', () => {
@@ -33,6 +33,7 @@ describe('a built-in word that changed since the player checked', () => {
   it('can keep the word that was checked, with no new check', async () => {
     ($('#result [data-keep-checked]') as HTMLButtonElement).click();
     await settle();
+    ($('#words-open') as HTMLButtonElement).click();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillo');
     expect(pieces().join(' ')).toContain('brillo');
     expect($('.word-change')).toBeNull();

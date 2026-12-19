@@ -25,12 +25,13 @@ describe('corrected game words', () => {
   it("come with someone else's link, listed, and the language must be confirmed on this device", () => {
     const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: 'brillante', shadow: 'tenebroso' } });
     expect(r.state.words).toEqual({ shiny: 'brillante', shadow: 'tenebroso' });
-    expect(r.carried.join(' ')).toMatch(/Español.*, with 2 words changed from the game's own text: shiny as "brillante" and shadow as "tenebroso"\..*check its words/);
+    expect(r.carried.join(' ')).toMatch(/Español.*, with 2 words changed from the default words: shiny as "brillante" and shadow as "tenebroso"\..*check its words/);
   });
-  it('are dropped from an English link, where they are never used', () => {
-    const r = adjustForNewcomer({ ...example(), words: { shiny: 'x' } });
-    expect(r.state.words).toEqual({});
-    expect([...r.changed, ...r.carried]).toEqual([]);
+  it('come with an English link too, listed, to be checked on this device', () => {
+    const r = adjustForNewcomer({ ...example(), words: { shiny: 'glossy' } });
+    expect(r.state.words).toEqual({ shiny: 'glossy' });
+    expect(r.carried.join(' ')).toMatch(/English, with a word changed from the default words: shiny as "glossy"\. They are used once you check them/);
+    expect(adjustForNewcomer({ ...example(), words: { shiny: 'shiny' } }).carried).toEqual([]);
   });
   it('a fix equal to the game word is not listed as a change', () => {
     const r = adjustForNewcomer({ ...example(), lang: 'spanish', words: { shiny: LANGUAGES.spanish.terms.shiny } });
