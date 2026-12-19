@@ -181,4 +181,4 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 @media (min-width:720px){.w-compare .lc-pair{grid-template-columns:1fr 1fr}.w-compare .lc-pair>p{grid-column:1/-1}}
 .w-compare .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.w-compare code.mini{flex:1 1 100%;margin:0}
 .w-compare input.count{width:7em}
-.w-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.w-group h4{margin:0}.trust{margin:8px 0}
+.w-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.w-group h4{margin:0}.wall-ask{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}.wall-ask p{margin-top:0}.trust{margin:8px 0}

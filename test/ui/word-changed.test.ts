@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-/** A built-in word changed after the player checked their language: say what changed, and let them keep their word. */
+/** A built-in word changed after the player checked their language: say what changed, and let them go back to their word after checking it again. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle } from './setup';
+import { $, boot, pieces, settle, tick } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { LANGUAGES, langSig } from '../../src/app/i18n';
@@ -21,7 +21,7 @@ describe('a built-in word that changed since the player checked', () => {
     expect(pieces()).toEqual([]);
     const text = $('#result').textContent ?? '';
     expect(text).toContain(`shiny was "brillo", now "${now}"`);
-    expect(text).toMatch(/check the new word under Options/);
+    expect(text).toMatch(/Check the new word under Options/);
   });
   it('asks about that word alone (answers from the old check carried over)', () => {
     expect($('#words-status').textContent).toMatch(/^1 of \d+ words left/);
@@ -30,12 +30,16 @@ describe('a built-in word that changed since the player checked', () => {
   it('shows the same in Options', () => {
     expect($('.lang-box .word-change')?.textContent).toContain('was "brillo"');
   });
-  it('can keep the word that was checked, with no new check', async () => {
+  it('can go back to the old word, which needs checking again (an update can stop it working)', async () => {
+    expect($('#result [data-keep-checked]').textContent).toBe('Use my old word (check again)');
     ($('#result [data-keep-checked]') as HTMLButtonElement).click();
     await settle();
     ($('#words-open') as HTMLButtonElement).click();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillo');
-    expect(pieces().join(' ')).toContain('brillo');
     expect($('.word-change')).toBeNull();
+    expect(pieces()).toEqual([]);
+    tick($<HTMLInputElement>('[data-wans="shiny"][value="ok"]'), true);
+    await settle();
+    expect(pieces().join(' ')).toContain('brillo');
   });
 });

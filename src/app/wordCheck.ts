@@ -9,8 +9,10 @@ import { GUARD_LABELS, isGameWord, type State } from './state';
 import { keywordOf } from './translate';
 
 export type Answer = 'ok' | 'none' | 'wrong';
-/** One word's answer: the word that was checked, the answer, and whether that word was the player's own fix. */
-export interface WordAnswer { as: string; s: Answer; fix?: boolean }
+/** One word's answer: the word that was checked, the answer, whether that word was the player's own fix, and every
+ * word for it marked as not working on this device (so going back to one of those, by reset or a link, can't slip
+ * through unchecked). */
+export interface WordAnswer { as: string; s: Answer; fix?: boolean; bad?: string[] }
 export type WordStore = Record<string, Record<string, WordAnswer>>; // language -> word -> answer
 export const WORDS_KEY = 'ivsieve-words';
 
@@ -33,7 +35,9 @@ export function wordsToAsk(st: Pick<State, 'guardsOff' | 'extraGuards'>): string
 /** A word's answer while the word in use is still the one checked (else it needs asking again). */
 export function answerOf(store: WordStore, lang: string, w: string, inUse: string): Answer | undefined {
   const a = store[lang]?.[w];
-  return a && a.as === inUse ? a.s : undefined;
+  if (!a) return undefined;
+  if (a.as === inUse) return a.s;
+  return a.bad?.includes(inUse) ? 'wrong' : undefined; // marked as not working here before: still wrong until checked again
 }
 
 /** Where a language stands for these words: which still need an answer, which were marked wrong, which the player owns none of. */
@@ -50,7 +54,9 @@ export function standing(store: WordStore, lang: string, fixes: Record<string, s
 /** Records an answer for the word now in use. */
 export function answer(store: WordStore, lang: string, w: string, s: Answer, fixes: Record<string, string>): WordStore {
   const inUse = wordsFor(lang, fixes)[w];
-  return { ...store, [lang]: { ...store[lang], [w]: { as: inUse, s, ...(fixes[w] && fixes[w] !== LANGUAGES[lang]?.terms[w] ? { fix: true } : {}) } } };
+  const prev = (store[lang]?.[w]?.bad ?? []).filter((x) => x !== inUse);
+  const bad = s === 'wrong' ? [...prev, inUse].slice(-8) : prev;
+  return { ...store, [lang]: { ...store[lang], [w]: { as: inUse, s, ...(fixes[w] && fixes[w] !== LANGUAGES[lang]?.terms[w] ? { fix: true } : {}), ...(bad.length ? { bad } : {}) } } };
 }
 
 /** The player's own fixes for a language, from their answers, so choosing it again needs no new check. */
@@ -81,7 +87,8 @@ export function parseWordStore(raw: string | null): WordStore {
       for (const [w, a] of Object.entries(ws as Record<string, unknown>)) {
         const x = a as Partial<WordAnswer>;
         if (!(w in LANGUAGES[lang].terms) || typeof x?.as !== 'string' || !isGameWord(x.as) || !['ok', 'none', 'wrong'].includes(x.s as string)) continue;
-        (out[lang] ??= {})[w] = { as: x.as, s: x.s as Answer, ...(x.fix === true ? { fix: true } : {}) };
+        const bad = Array.isArray(x.bad) ? x.bad.filter((b): b is string => typeof b === 'string' && isGameWord(b)).slice(-8) : [];
+        (out[lang] ??= {})[w] = { as: x.as, s: x.s as Answer, ...(x.fix === true ? { fix: true } : {}), ...(bad.length ? { bad } : {}) };
       }
     }
   } catch { /* unreadable: start over */ }

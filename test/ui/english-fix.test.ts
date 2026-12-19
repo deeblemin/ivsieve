@@ -36,8 +36,12 @@ describe('checking and fixing English words', () => {
     expect($('#result').textContent).toMatch(/Written with your word fixes \(shiny \(glossy\)\)/);
     expect(decodeState(new URLSearchParams(location.search).get('s')!).words).toEqual({ shiny: 'glossy' });
   });
-  it('goes back to the built-in words', async () => {
+  it('goes back to the built-in words, but a word marked as not working here stays held back until checked again', async () => {
     ($('#words-reset') as HTMLButtonElement).click();
+    await settle();
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toMatch(/Marked as not working: shiny \(shiny\)/);
+    tick($<HTMLInputElement>('[data-wans="shiny"][value="ok"]'), true);
     await settle();
     expect(pieces()).toEqual(english);
   });

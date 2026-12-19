@@ -78,3 +78,21 @@ describe('answers from the old combined check', () => {
     expect(fromOldConfirmations(['klingon:a|b'], {})).toEqual({});
   });
 });
+
+describe('words marked as not working', () => {
+  const base = LANGUAGES.spanish.terms.lucky;
+  it('stay wrong after a fix, so going back to them is held until checked again', () => {
+    let st: WordStore = answer({}, 'spanish', 'lucky', 'wrong', {});
+    st = answer(st, 'spanish', 'lucky', 'ok', { lucky: 'afortunado' });
+    expect(answerOf(st, 'spanish', 'lucky', 'afortunado')).toBe('ok');
+    expect(answerOf(st, 'spanish', 'lucky', base)).toBe('wrong');
+    expect(standing(st, 'spanish', {}, ['lucky']).wrong).toEqual(['lucky']);
+    st = answer(st, 'spanish', 'lucky', 'ok', {}); // checked again: it works after all
+    expect(answerOf(st, 'spanish', 'lucky', base)).toBe('ok');
+    expect(st.spanish.lucky.bad).toBeUndefined();
+  });
+  it('survive a reload, keeping only typeable words', () => {
+    const raw = JSON.stringify({ spanish: { lucky: { as: 'afortunado', s: 'ok', fix: true, bad: [base, 'a"b', 7] } } });
+    expect(parseWordStore(raw).spanish.lucky.bad).toEqual([base]);
+  });
+});
