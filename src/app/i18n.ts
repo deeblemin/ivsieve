@@ -22,7 +22,7 @@ export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 
 export const WORD_LIST: [word: string, meaning: string][] = [
   ['shiny', 'shiny'], ['lucky', 'lucky'], ['favorite', 'favorite'], ['shadow', 'shadow'], ['purified', 'purified'], ['costume', 'costume'],
   ['xxs', 'XXS'], ['xxl', 'XXL'], ['background', 'background'], ['specialbackground', 'special background'], ['locationbackground', 'location background'],
-  ['hypertraining', 'hyper trained'], ['gigantamax', 'Gigantamax'], ['dynamax', 'Dynamax'], ['special', 'special move (after @)'],
+  ['hypertraining', 'being hyper trained'], ['gigantamax', 'Gigantamax'], ['dynamax', 'Dynamax'], ['special', 'special move (after @)'],
   ['age', 'age (days since caught)'], ['cp', 'CP'], ['hp', 'HP (value and bar)'], ['attack', 'attack bar'], ['defense', 'defense bar'],
   ['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn'], ['sinnoh', 'Sinnoh'], ['unova', 'Unova'], ['kalos', 'Kalos'],
   ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'],
