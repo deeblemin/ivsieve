@@ -23,6 +23,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   language's fixes (`fixes`), and whether the player has chosen one (`chosen`). Settings and links still carry `lang`
   and `words` (a link shares the sharer's), but a setup's stored copy is ignored: the device's is used, and
   `canonical` leaves both out, so they never make two setups differ. On first run the setup last open sets it.
+- **Used without checking.** localStorage `ivsieve-trust` lists languages (only those in `VERIFIED`, never English)
+  whose default words this device uses without a word-by-word check. Changed words are still asked about.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
 
