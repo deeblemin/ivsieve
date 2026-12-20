@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyOverrides, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
+import { applyOverrides, resolveParents, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -15,8 +15,19 @@ describe('pvpoke import', () => {
   });
   it('keeps what each species evolves from', () => {
     const p = (speciesId: string, family: object) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family });
-    const out = fromPvpokeJson({ pokemon: [p('bagon', { id: 'F', evolutions: ['shelgon'] }), p('shelgon', { id: 'F', parent: 'bagon' })] });
-    expect(out.map((r: Row & { parent?: string }) => r.parent)).toEqual([undefined, 'bagon']);
+    const out = fromPvpokeJson({ pokemon: [p('bagon', { id: 'F', evolutions: ['shelgon'] }), p('shelgon', { id: 'F', parent: 'bagon' }), p('manaphy', { id: 'G', parent: 'phione' })] });
+    expect(out.map((r: Row & { parent?: string }) => r.parent)).toEqual([undefined, 'bagon', undefined]); // from evolution lists, not the error-prone parent field
+  });
+  it('drops a parent from another family', () => {
+    const { species, missing } = resolveParents([{ ...row('a', 1), family: 'F' }, { ...row('b', 2), family: 'G', parent: 'a' }]);
+    expect(species[1]).not.toHaveProperty('from');
+    expect(missing).toEqual(['b <- a']);
+  });
+  it('turns parent ids into the Pokedex number each species evolves from', () => {
+    const r = (id: string, dex: number, parent?: string) => ({ ...row(id, dex), ...(parent ? { parent } : {}) });
+    const { species, missing } = resolveParents([r('bagon', 371), r('shelgon', 372, 'bagon'), r('vivillon', 666, 'spewpa'), r('cursola', 864), r('corsola_galarian', 222)]);
+    expect(species).toEqual([row('bagon', 371), { ...row('shelgon', 372), from: 371 }, row('vivillon', 666), { ...row('cursola', 864), from: 222 }, row('corsola_galarian', 222)]);
+    expect(missing).toEqual(['vivillon <- spewpa']);
   });
 });
 
