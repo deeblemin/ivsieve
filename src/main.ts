@@ -124,6 +124,16 @@ if (openId) setTabSetup(openId);
 
 const speciesName = (id: string) => byId.get(id)?.name;
 const setupNames = () => store?.setups.map((x) => x.name) ?? [];
+// Setups saved as "My setup" (before names followed the species) take their species' name, once.
+if (store && store.setups.some((x) => x.name === 'My setup')) {
+  let named = store;
+  for (const x of store.setups) {
+    if (x.name !== 'My setup') continue;
+    const nm = followName(x.name, x.state, x.state, speciesName, named.setups.filter((y) => y.id !== x.id).map((y) => y.name));
+    if (nm !== x.name) named = renameSetup(named, x.id, nm);
+  }
+  if (named !== store) { store = named; writeStore(store, state); }
+}
 /** The setup just copied from, named in Manage setups until another setup is opened. */
 let copiedFrom = '', pendingCopy = '';
 
@@ -135,7 +145,7 @@ function persist(): boolean {
   const key = canonical(state);
   if (key !== writtenKey) { priorKey = writtenKey; writtenKey = key; }
   const latest = readStore() ?? store;
-  if (!latest) { store = fresh(state, followName('My setup', state, state, speciesName, [])); openId = store.current; } // named after its species, if it has one
+  if (!latest) { store = fresh(state, followName('My setup', state, state, speciesName, [])); openId = store.current; queueMicrotask(renderSetupsSec); } // named after its species, if it has one
   else if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; store = updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
   else if (!setupById(latest, openId)) {
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
@@ -147,7 +157,7 @@ function persist(): boolean {
     const cur = setupById(latest, openId)!;
     const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name));
     store = updateSetup(latest, openId, state);
-    if (name !== cur.name) { store = renameSetup(store, openId, name); queueMicrotask(renderSetupBar); }
+    if (name !== cur.name) { store = renameSetup(store, openId, name); queueMicrotask(() => { renderSetupBar(); renderSetupsSec(); }); }
   }
   setTabSetup(openId);
   return writeStore(store, state);
@@ -233,7 +243,8 @@ function flushRename() {
   clearTimeout(renameTimer);
   const box = document.getElementById('setup-name') as HTMLInputElement | null;
   if (!box || !store || box.dataset.id !== openId) return;
-  const latest = readStore() ?? store;
+  const latest = readStore();
+  if (!latest || !setupById(latest, openId)) return;
   const next = renameSetup(latest, openId, box.value);
   if (next === latest) return;
   store = next;
@@ -243,6 +254,8 @@ function flushRename() {
   if (opt) opt.textContent = name;
   const del = document.getElementById('setup-delete');
   if (del) del.textContent = `Delete "${name}"`;
+  const stays = document.getElementById('stays-name');
+  if (stays) stays.textContent = name;
 }
 
 function deleteOpenSetup() {
@@ -313,16 +326,32 @@ const setupsOnTop = () => (store?.setups.length ?? 0) > 1 && !sharedPending && !
 /** Save, share and reset: under Options with one setup, in "Manage setups" at the top with several. */
 function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, top = setupsOnTop();
+  const cur = store && setupById(store, openId);
+  // With one setup, its name sits here (with several, in Manage setups above these buttons).
+  const nameField = !top && cur ? `<div><label>Name of this setup<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
+      <p class="hint">Saved on this device as you go. Named after its species until you type a name.</p></div>` : '';
   return `<div class="setup-actions">
-    <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Save a copy as a new setup</button>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : top ? 'Saves this setup again under a new name, to change without touching this one.' : 'Keep several, for example one per league or event, and switch between them at the top of the page.'}</p></div>
-    ${top ? `<div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>` : ''}
+    ${nameField}
+    <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per league or event, and switch between them at the top of the page.'}`}</p></div>
+    <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
       <p class="hint">To share it, or as a backup. It includes everything on this page.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
         <p class="hint">It opens as a new, unsaved setup with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   </div>`;
+}
+
+/** The Setups part of Options: a pointer to Manage setups with several, the actions themselves with one. */
+function setupsSecHtml(): string {
+  return setupsOnTop() ? `<p class="hint">You have ${store!.setups.length} setups. Switch between them, and save, share, rename or reset them, under Manage setups at the top of the page.</p>
+  <button type="button" id="go-manage" class="ghost">Manage setups</button>` : setupActionsHtml();
+}
+/** Redraws only that part (the first save gives it a name to show), unless the player is typing in it. */
+function renderSetupsSec() {
+  const sec = document.getElementById('setups-sec');
+  if (sec && !sec.contains(document.activeElement)) sec.innerHTML = setupsSecHtml();
 }
 
 /** The setup picker (only with 2 or more setups) and the note about a shared link. */
@@ -537,8 +566,7 @@ function renderOpts() {
   <p class="hint">Several species usually share a paste. "Fewest left to check" can split them over more pastes so each has room for sharper CP and HP filters.</p>
   ${langHtml()}
   <h3>Setups</h3>
-  ${setupsOnTop() ? `<p class="hint">You have ${store!.setups.length} setups. Switch between them, and save, share, rename or reset them, under Manage setups at the top of the page.</p>
-  <button type="button" id="go-manage" class="ghost">Manage setups</button>` : setupActionsHtml()}
+  <div id="setups-sec">${setupsSecHtml()}</div>
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
     <div class="row"><input id="link-in" type="url" placeholder="https://…?s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
@@ -1364,7 +1392,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
-    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save a copy as a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
+    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
     return;
   }
   if (b.id === 'undo' && undoState) return applyUndo();

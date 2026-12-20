@@ -27,7 +27,7 @@ describe('shared link, then back', () => {
     await settle();
     expect($('.card h3').textContent).toBe('Lanturn');
     expect($('.shared-note')).toBeNull();
-    expect(saved().setups.map((x) => x.name)).toEqual(['My setup', 'Lanturn']);
+    expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'Lanturn']); // the old "My setup" takes its species' name
     expect(saved().setups.map((x) => x.state.targets[0].species)).toEqual(['medicham', 'lanturn']);
     expect(decodeURIComponent(location.search)).not.toContain(encodeState(withSpecies('registeel')));
   });

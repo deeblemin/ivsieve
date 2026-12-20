@@ -22,7 +22,10 @@ describe('named setups', () => {
     expect($('#setup-bar').hidden).toBe(true);
     expect($('#setup-pick')).toBeNull();
     expect($('.example-note')).toBeNull();
-    expect($('#setup-save').textContent).toBe('Save a copy as a new setup');
+    expect($<HTMLInputElement>('#opts #setup-name').value).toBe('Medicham'); // its name, editable here; the old "My setup" took its species' name
+    expect(saved().setups[0].name).toBe('Medicham');
+    expect($('#opts').textContent).toContain('You switch to the copy; “Medicham” stays as it is.');
+    expect($('#setup-save').textContent).toBe('Copy to a new setup');
     expect($('#share').textContent).toBe('Copy a link to this setup');
     expect($('#reset').textContent).toBe('Reset this setup to defaults');
   });
