@@ -1,4 +1,4 @@
-import { ALL_LEVELS, cpmAt } from './cpm';
+import { ALL_LEVELS, CPMS, cpmAt } from './cpm';
 import type { BaseStats, BestStats, IV } from './types';
 
 export function cpOf(b: BaseStats, iv: IV, level: number): number {
@@ -37,3 +37,29 @@ export const ALL_IVS: readonly IV[] = (() => {
   for (let a = 0; a < 16; a++) for (let d = 0; d < 16; d++) for (let s = 0; s < 16; s++) out.push([a, d, s]);
   return out;
 })();
+
+/** Position of an IV in a stat table: attack, defense and stamina as base-16 digits. */
+export const ivIndex = (iv: IV) => iv[0] * 256 + iv[1] * 16 + iv[2];
+
+const tables = new Map<string, { cp: Uint16Array; hp: Uint16Array }>();
+
+/**
+ * CP and HP of every IV at every level (1 to 55 in half steps), worked out once per set of base stats.
+ * Entry ivIndex(iv) * CPMS.length + (level - 1) * 2 holds exactly cpOf / hpOf at that level.
+ */
+export function statTable(b: BaseStats): { cp: Uint16Array; hp: Uint16Array } {
+  const key = `${b.atk},${b.def},${b.hp}`;
+  let t = tables.get(key);
+  if (!t) {
+    const n = CPMS.length;
+    t = { cp: new Uint16Array(4096 * n), hp: new Uint16Array(4096 * n) };
+    for (const iv of ALL_IVS) for (let li = 0; li < n; li++) {
+      const L = 1 + li / 2;
+      t.cp[ivIndex(iv) * n + li] = cpOf(b, iv, L);
+      t.hp[ivIndex(iv) * n + li] = hpOf(b, iv, L);
+    }
+    if (tables.size >= 64) tables.clear(); // bounded: about 1 MB per entry
+    tables.set(key, t);
+  }
+  return t;
+}

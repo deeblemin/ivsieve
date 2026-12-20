@@ -9,7 +9,7 @@ import {
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
-import { canary, type OptimizeInput } from './app/optimize';
+import { canary, type OptimizeInput, type Outcome } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
@@ -893,6 +893,26 @@ worker?.addEventListener('message', (ev: MessageEvent<JobResult>) => {
   if (pending) { const p = pending; pending = null; dispatch(p); }
   show(ev.data);
 });
+// The comparison at 20,000 characters runs in a second worker, so the strings don't wait for it.
+let side: Worker | null = null;
+try { side = worker && new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' }); } catch { side = null; }
+let sideBusy = false, sidePending: Job | null = null, shownFor: { id: number; left: number; pieces: number } | null = null;
+const compares = new Map<number, Outcome | null>();
+function dispatchCompare(job: Job) {
+  if (sideBusy) { sidePending = job; return; }
+  sideBusy = true;
+  side!.postMessage(job);
+}
+side?.addEventListener('message', (ev: MessageEvent<JobResult>) => {
+  sideBusy = false;
+  if (sidePending) { const p = sidePending; sidePending = null; dispatchCompare(p); }
+  if (ev.data.id !== jobId) return;
+  compares.set(ev.data.id, ev.data.compare ?? null);
+  const box = document.getElementById('upsell');
+  if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(ev.data.compare ?? null, shownFor.left, shownFor.pieces);
+});
+side?.addEventListener('error', (e) => { e.preventDefault(); side?.terminate(); side = null; }); // no comparison then: it's only a hint
+
 // If the browser can't run the background worker (or it crashes), compute on the page instead.
 worker?.addEventListener('error', (e) => {
   e.preventDefault();
@@ -966,7 +986,12 @@ function compute() {
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
-  dispatch({ id: ++jobId, input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
+  const compareLen = input.maxLen <= ANDROID_SAFE ? 20000 : undefined;
+  compares.clear();
+  if (side && compareLen) {
+    dispatch({ id: ++jobId, input });
+    dispatchCompare({ id: jobId, input, compareLen, compareOnly: true });
+  } else dispatch({ id: ++jobId, input, compareLen });
 }
 
 /** Where the keeper count comes from, so a total bigger than "top 100" doesn't look like a mistake. */
@@ -1118,8 +1143,7 @@ function show(res: JobResult) {
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
   const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
-  const cmp = res.compare && res.compare.result.pieces.length <= pieces.length ? res.compare : null;
-  const cmpLeft = cmp ? cmp.check.leftoverShare * 100 : 0;
+  shownFor = { id: res.id, left, pieces: pieces.length };
   const all = [...o.result.warnings, ...warnings];
   const lstNow = words ? langStanding() : null;
   const none = lstNow ? lstNow.none : [];
@@ -1177,12 +1201,18 @@ function show(res: JobResult) {
       <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>
-    ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}`;
+    <div id="upsell">${upsellHtml(res.compare ?? compares.get(res.id) ?? null, left, pieces.length)}</div>`;
   bar({ pieces: pieces.length, left });
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
   if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
 }
 let lastSummary = '';
+
+/** The hint that a 20,000-character limit would leave noticeably fewer to check, when it would. */
+function upsellHtml(compare: Outcome | null, left: number, pieces: number): string {
+  const cmpLeft = compare && compare.result.pieces.length <= pieces ? compare.check.leftoverShare * 100 : null;
+  return cmpLeft !== null && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : '';
+}
 const ivChecks: (() => void)[] = [];
 
 /** Scrolls the strings into view and marks them, falling back to an instant jump where smooth scrolling is ignored (some embedded web views). */

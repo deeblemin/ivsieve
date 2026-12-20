@@ -1,4 +1,4 @@
-import { buildTransfer, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
+import { buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo, formBases } from '../data';
 import { keepTokens, translateWith } from './translate';
 
@@ -47,6 +47,13 @@ export function configsFor(entries: Entry[], prefer: Prefer = 'pastes'): Config[
 
 /** One build with a given strategy, checked by brute force. */
 export function attempt(inp: OptimizeInput, config: Config): Outcome {
+  const result = buildWith(inp, config);
+  const check = verify(inp.entries, result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
+  return { result, check, config, tried: 1 };
+}
+
+/** One build with a given strategy, not yet checked. */
+function buildWith(inp: OptimizeInput, config: Config): BuildResult {
   const build = (maxLen: number) => buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
     maxLen, formBases, keeperLevels: inp.keeperLevels, pack: config.pack,
@@ -67,24 +74,35 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
     const l = longest(result);
     if (l > inp.maxLen) result.warnings.push(`In this language a paste is ${l} characters, over the ${inp.maxLen}-character limit. Raise the limit or turn off some protections.`);
   }
-  const check = verify(inp.entries, result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
-  return { result, check, config, tried: 1 };
+  return result;
 }
 
 /**
  * Try every strategy and keep the best one that passes the safety check:
  * the fewest pastes within the length limit, then the fewest non-keepers left to check by hand.
+ * The full keeper check is the slow part, so it runs on the best candidate first, and on the next
+ * best only if that one fails: the same answer as checking every strategy, in a fraction of the time.
  */
 export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.entries, inp.prefer)): Outcome | null {
-  let best: Outcome | null = null;
-  let failed: Outcome | null = null;
-  for (const c of configs) {
-    const o = attempt(inp, c);
-    if (!o.check.ok) { failed ??= o; continue; }
-    if (!best || better(o, best, inp.prefer)) best = o;
+  const levels = inp.keeperLevels ?? ALL_LEVELS;
+  const all = configs.map((config) => {
+    const result = buildWith(inp, config);
+    return { result, config, left: leftoverShare(inp.entries, result.pieces, dexInfo, inp.userTerms), checked: null as Verification | null };
+  });
+  const outcome = (x: (typeof all)[number]): Outcome => ({ result: x.result, check: x.checked!, config: x.config, tried: 1 });
+  const open = all.slice();
+  while (open.length) {
+    // The best remaining, picked as checking every strategy in order would pick it.
+    let best = open[0];
+    const as = (x: (typeof all)[number]) => ({ result: x.result, check: { ok: true, failures: [], leftoverShare: x.left }, config: x.config, tried: 1 });
+    for (const x of open.slice(1)) if (better(as(x), as(best), inp.prefer)) best = x;
+    const { failures, stopped } = keeperCheck(inp.entries, best.result.pieces, dexInfo, levels, inp.userTerms);
+    best.checked = { ok: !failures.length, failures, leftoverShare: stopped ? NaN : best.left };
+    if (!failures.length) return { ...outcome(best), tried: configs.length };
+    open.splice(open.indexOf(best), 1);
   }
-  if (best) best.tried = configs.length;
-  return best ?? failed;
+  // Nothing passed: report the first strategy's failure, as before.
+  return all.length ? outcome(all[0]) : null;
 }
 
 /**
