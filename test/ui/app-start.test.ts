@@ -56,6 +56,8 @@ describe('first load', () => {
     expect($('[data-fam="0"]').textContent).toBe('Also covers Marill and Azurill: they keep their IVs when they evolve.');
     expect($('.steps').textContent).toMatch(/Select All, transfer/);
     expect($('.left-explain').textContent).toMatch(/appraise by hand/);
+    expect($<HTMLDetailsElement>('.how-steps').open).toBe(true); // the step-by-step sits with the strings, open on a first visit
+    expect($$('#result .piece')[0].compareDocumentPosition($('.how-steps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after the pastes
     expect($('#session #o-days')).not.toBeNull(); // the catch-age setting sits with the species, not in Options
     expect($('#opts #o-days')).toBeNull();
   });

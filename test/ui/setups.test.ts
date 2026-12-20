@@ -22,7 +22,7 @@ describe('named setups', () => {
     expect($('#setup-bar').hidden).toBe(true);
     expect($('#setup-pick')).toBeNull();
     expect($('.example-note')).toBeNull();
-    expect($('#setup-save').textContent).toBe('Save as a new setup');
+    expect($('#setup-save').textContent).toBe('Save a copy as a new setup');
     expect($('#share').textContent).toBe('Copy a link to this setup');
     expect($('#reset').textContent).toBe('Reset this setup to defaults');
   });
@@ -37,6 +37,9 @@ describe('named setups', () => {
     expect($<HTMLSelectElement>('#setup-pick').value).toBe(s.setups[1].id);
     expect($<HTMLDetailsElement>('#setup-manage').open).toBe(true);
     expect(document.activeElement?.id).toBe('setup-name');
+    // with several setups, everything about them sits together at the top, once
+    for (const id of ['setup-save', 'setup-new', 'share', 'reset', 'setup-delete']) { expect($$(`#${id}`)).toHaveLength(1); expect($(`#setup-bar #${id}`)).not.toBeNull(); }
+    expect($('#opts #go-manage')).not.toBeNull();
     expect($('#announce').textContent + '').toBeDefined();
   });
 
