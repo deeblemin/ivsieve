@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPECIES, dexInfo, earlierForms, familyDex, lineDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
+import { SPECIES, dexInfo, earlierDex, familyDex, lineDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
 import { get } from '../helpers';
 
 describe('species data', () => {
@@ -19,16 +19,18 @@ describe('species data', () => {
     expect(lineDex(get('bagon'))).toEqual([371]);
     expect(lineDex(get('shelgon'))).toEqual([371, 372]);
     expect(lineDex(get('salamence'))).toEqual([371, 372, 373]);
-    expect(earlierForms(get('azumarill')).map((s) => s.id)).toEqual(['marill', 'azurill']); // nearest first
+    expect(earlierDex(get('azumarill'))).toEqual([183, 298]); // nearest first
+    expect(lineDex(get('coalossal'))).toEqual([837, 838, 839]); // the source data's parent field has Carkol evolving from Boltund
+    expect(lineDex(get('gastrodon'))).toEqual([422, 423]);
+    expect(lineDex(get('cursola'))).toEqual([222, 864]);
     expect(lineDex(get('marill'))).toEqual([183, 298]);
     expect(lineDex(get('gardevoir'))).toEqual([280, 281, 282]);
     expect(lineDex(get('gallade'))).toEqual([280, 281, 475]); // a branch skips its sibling
     expect(lineDex(get('solgaleo'))).toEqual([791]); // a missing earlier form stops the walk
   });
-  it('knows an earlier form for every evolved species whose family has one', () => {
-    const ids = new Set(SPECIES.map((s) => s.id));
-    const dangling = SPECIES.filter((s) => s.parent && !ids.has(s.parent)).map((s) => s.id).sort();
-    expect(dangling).toEqual(['lunala', 'solgaleo', 'vivillon']);
+  it('records what evolved species evolve from', () => {
+    expect(SPECIES.filter((s) => s.from).length).toBeGreaterThan(400);
+    for (const s of SPECIES) if (s.from) expect(s.from, s.id).not.toBe(s.dex);
   });
 });
 

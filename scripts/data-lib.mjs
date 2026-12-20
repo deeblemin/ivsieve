@@ -8,13 +8,15 @@ const MEGA_ID = /_(mega|mega_x|mega_y|primal)$/;
  * targets to rank against, since the game stores them as that form.
  */
 export function fromPvpokeJson(gm) {
+  // "Evolves from" comes from each species' list of evolutions: its "parent" field has errors (Carkol from Boltund, Manaphy from Phione).
+  const parentOf = new Map(gm.pokemon.flatMap((p) => (p.family?.evolutions ?? []).map((c) => [c, p.speciesId])));
   return gm.pokemon
     .filter((p) => p.released !== false && p.baseStats && !p.speciesId.endsWith('_shadow'))
     .map((p) => ({
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
-      ...(p.family?.parent ? { parent: p.family.parent } : {}),
+      ...(parentOf.has(p.speciesId) ? { parent: parentOf.get(p.speciesId) } : {}),
       ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
     }));
 }
@@ -69,6 +71,27 @@ export function sanityProblems(species, old) {
     }
   }
   return problems;
+}
+
+/** Gaps in the source data's evolutions (pvpoke lists none for Galarian Corsola). */
+const PARENT_FIXES = { cursola: 'corsola_galarian' };
+
+/**
+ * Swap each row's parent id for the Pokedex number it evolves from ("from"), which is all the app
+ * needs and much smaller. Parents missing from the list are dropped and returned, so the build can say so.
+ */
+export function resolveParents(species) {
+  const byId = new Map(species.map((s) => [s.id, s]));
+  const missing = [];
+  const out = species.map(({ parent: p, ...s }) => {
+    const parent = PARENT_FIXES[s.id] ?? p;
+    if (!parent) return s;
+    const from = byId.get(parent);
+    // A parent outside the family is a data error: drop it, so the species only covers itself.
+    if (!from || (from.family && s.family && from.family !== s.family)) { missing.push(`${s.id} <- ${parent}`); return s; }
+    return from.dex === s.dex ? s : { ...s, from: from.dex };
+  });
+  return { species: out, missing };
 }
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';

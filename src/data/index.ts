@@ -6,7 +6,7 @@ export interface SpeciesRow {
   /** Set on Mega and Primal forms: the id of the form the game stores them as. */
   mega?: string;
   /** The species this one evolves from, if any. */
-  parent?: string;
+  from?: number; // Pokedex number it evolves from
 }
 const ROWS = raw as SpeciesRow[];
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
@@ -27,18 +27,18 @@ export function familyDex(s: SpeciesRow): number[] {
   return [...new Set(SPECIES.filter((x) => x.family === s.family).map((x) => x.dex))].sort((a, b) => a - b);
 }
 
-const rowById = new Map(ROWS.map((r) => [r.id, r]));
+const fromDex = new Map(ROWS.filter((r) => r.from).map((r) => [r.dex, r.from!]));
 
-/** The species this one evolves from, nearest first (Shelgon: Bagon). Later evolutions are left out: a Pokemon can't evolve back. */
-export function earlierForms(s: SpeciesRow): SpeciesRow[] {
-  const out: SpeciesRow[] = [];
-  for (let p = s.parent && rowById.get(s.parent); p && !out.includes(p) && out.length < 5; p = p.parent && rowById.get(p.parent)) out.push(p);
+/** Pokedex numbers this species evolves from, nearest first (Shelgon: Bagon). Later evolutions are left out: a Pokemon can't evolve back. */
+export function earlierDex(s: SpeciesRow): number[] {
+  const out: number[] = [];
+  for (let d = s.from ?? fromDex.get(s.dex); d && d !== s.dex && !out.includes(d) && out.length < 5; d = fromDex.get(d)) out.push(d);
   return out;
 }
 
 /** Pokedex numbers a string for this species covers with "earlier evolutions" on: its own and those it evolves from. */
 export function lineDex(s: SpeciesRow): number[] {
-  return [...new Set([s.dex, ...earlierForms(s).map((x) => x.dex)])].sort((a, b) => a - b);
+  return [s.dex, ...earlierDex(s)].sort((a, b) => a - b);
 }
 
 /** Other forms sharing this dex number but with different base stats (a search by number can't tell them apart). */

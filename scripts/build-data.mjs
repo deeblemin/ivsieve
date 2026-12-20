@@ -2,7 +2,7 @@
 // Usage: node scripts/build-data.mjs [--source=pvpoke|pokeminers] [--accept] [--out=path]
 // Refuses to overwrite when the new data looks wrong, unless --accept is given.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { applyOverrides, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from './data-lib.mjs';
+import { applyOverrides, resolveParents, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from './data-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const OUT = args.out ? new URL(args.out, 'file://' + process.cwd() + '/') : new URL('../src/data/species.json', import.meta.url);
@@ -15,7 +15,8 @@ const SOURCES = {
 const source = args.source ?? 'pvpoke';
 const gm = await (await fetch(SOURCES[source])).json();
 const raw = source === 'pokeminers' ? fromPokeminersJson(gm) : fromPvpokeJson(gm);
-const species = applyOverrides(raw, existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : []);
+const { species, missing } = resolveParents(applyOverrides(raw, existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : []));
+if (missing.length) console.warn(`evolves from a species not in the list, so only covers itself: ${missing.join(', ')}`);
 const problems = sanityProblems(species, existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null);
 if (problems.length && !args.accept) {
   console.error('Data looks wrong, not writing:\n' + problems.join('\n'));
