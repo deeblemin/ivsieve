@@ -156,6 +156,16 @@ describe('verify', () => {
     expect(v.failures.join()).toMatch(/excluded galar form/);
     void s;
   });
+  it('lets one entry judge a form another entry leaves out, and builds for both', () => {
+    const reg: Entry = { label: 'Stunfisk', scope: [618], formTerms: ['!galar'], keepers: [[0, 15, 15]] };
+    const gal: Entry = { label: 'Stunfisk (Galarian)', scope: [618], formTerms: ['galar'], keepers: [[1, 15, 15]] };
+    // a form neither covers is still protected
+    expect(verify([reg, gal], [{ text: '618', note: '' }], dexInfo).failures.join()).not.toMatch(/excluded/);
+    const r = buildTransfer([reg, gal], base);
+    expect(r.pieces.length).toBeGreaterThan(0);
+    expect(verify([reg, gal], r.pieces, dexInfo).failures).toEqual([]);
+    expect(verify([reg], r.pieces, dexInfo).ok).toBe(false); // on its own, the regular entry would be selecting Galarian ones
+  });
   it('catches CP terms that would select a keeper at some level', () => {
     const e: Entry = { label: 'a', scope: [184], keepers: [[15, 15, 15]] };
     expect(verify([e], [{ text: '184&cp-1000', note: '' }], dexInfo).ok).toBe(false);
