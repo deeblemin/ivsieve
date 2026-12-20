@@ -23,7 +23,7 @@ beforeAll(async () => {
   localStorage.setItem('ivsieve-lang', JSON.stringify({ lang: 'spanish', words: { shiny: P, [P]: 'x' }, chosen: true, fixes: { german: { hp: P }, [P]: { shiny: 'x' } } }));
   localStorage.setItem('ivsieve-words', JSON.stringify({ spanish: { shiny: { as: P, s: 'ok', bad: [P, 'x'] }, hp: { as: 'ps', s: P } }, [P]: {} }));
   localStorage.setItem('ivsieve-trust', JSON.stringify([P, 'german', { x: P }]));
-  await boot(`?s=${encodeState(evil as never)}`);
+  await boot(`#s=${encodeState(evil as never)}`);
   await settle();
 }, 60_000);
 

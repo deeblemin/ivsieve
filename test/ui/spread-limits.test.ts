@@ -4,7 +4,7 @@ import { $, $$, boot, pieces, settle, type } from './setup';
 import { decodeState } from '../../src/app/state';
 
 const flush = () => new Promise((r) => setTimeout(r, 30));
-const linked = () => decodeState(new URLSearchParams(location.search).get('s')!);
+const linked = () => decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
 const pick = (sel: string, value: string) => { $<HTMLSelectElement>(sel).value = value; $(sel).dispatchEvent(new Event('input', { bubbles: true })); };
 
 beforeAll(async () => { await boot(); }, 60_000);

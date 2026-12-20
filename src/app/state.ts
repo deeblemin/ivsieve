@@ -216,8 +216,6 @@ export const expandV3 = expandWith(FROZEN_V3);
 /** How each link version is read. Keep every entry forever: links outlive releases. */
 const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3 };
 
-/** Links longer than this aren't kept in the address bar (servers refuse very long addresses). */
-export const MAX_LINK = 8000;
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -240,7 +238,7 @@ export function decodeState(s: string): State {
 /** The settings part of a pasted link (a whole address, or just its "1.…" value), if it opens as settings. */
 export function linkValue(text: string): string | null {
   const t = text.trim();
-  const m = /[?&]s=([^&#\s]+)/.exec(t) ?? /^(\d{1,4}\.[A-Za-z0-9_-]+)$/.exec(t);
+  const m = /[#&]s=([^&#\s]+)/.exec(t) ?? /^(\d{1,4}\.[A-Za-z0-9_-]+)$/.exec(t);
   if (!m) return null;
   try { decodeState(m[1]); return m[1]; } catch { return null; }
 }

@@ -106,10 +106,10 @@ describe('color theme', () => {
     expect(localStorage.getItem('ivsieve-theme')).toBeNull();
   });
   it('does not touch the saved tool settings', () => {
-    const before = location.search;
+    const before = location.hash;
     const sel = $<HTMLSelectElement>('#theme');
     sel.value = 'dark';
     sel.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(location.search).toBe(before);
+    expect(location.hash).toBe(before);
   });
 });

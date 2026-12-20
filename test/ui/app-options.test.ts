@@ -14,7 +14,7 @@ beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
 function recheck(levels: readonly number[] = ALL_LEVELS) {
-  const st = decodeState(new URLSearchParams(location.search).get('s')!);
+  const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
   const { entries } = plan(st);
   const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const v = verify(entries, pieces().map((text) => ({ text, note: '' })), dexInfo, levels, user);
@@ -57,10 +57,10 @@ describe('megas and paste preference', () => {
   it('remembers the paste preference', async () => {
     type($('#o-prefer'), 'left');
     await settle();
-    expect(decodeState(new URLSearchParams(location.search).get('s')!).prefer).toBe('left');
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).prefer).toBe('left');
     type($('#o-prefer'), 'pastes');
     await settle();
-    expect(decodeState(new URLSearchParams(location.search).get('s')!).prefer).toBe('pastes');
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).prefer).toBe('pastes');
   });
 });
 
@@ -110,7 +110,7 @@ describe('options', () => {
   it('offers longer limits and runs the paste test at that length', async () => {
     type($('#o-len'), '20000');
     await settle();
-    expect(decodeState(new URLSearchParams(location.search).get('s')!).maxLen).toBe(20000);
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).maxLen).toBe(20000);
     expect($('.canary summary').textContent).toMatch(/20,000 characters/);
     for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(20000);
     recheck();

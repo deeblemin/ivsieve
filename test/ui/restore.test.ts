@@ -8,7 +8,7 @@ describe('opening a shared link', () => {
     const st = example();
     st.targets = [{ species: 'medicham', family: false, rules: [{ ...st.targets[0].rules[0], league: 'great' }] }];
     st.maxLen = 10000;
-    await boot(`?s=${encodeState(st)}`);
+    await boot(`#s=${encodeState(st)}`);
     expect($('.card h3').textContent).toBe('Medicham');
     // A longer paste limit is the sharer's device, not this one: it opens at the safe limit, and the note says so.
     expect($<HTMLSelectElement>('#o-len').value).toBe('5000');

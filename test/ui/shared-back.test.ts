@@ -11,7 +11,7 @@ let two: Store;
 beforeAll(async () => {
   two = addSetup(fresh(withSpecies('medicham')), withSpecies('lanturn'), 'Lanturn').store;
   localStorage.setItem('ivsieve-setups', serialize(two));
-  await boot(`?s=${encodeState(withSpecies('registeel'))}`);
+  await boot(`#s=${encodeState(withSpecies('registeel'))}`);
 }, 60_000);
 
 describe('shared link, then back', () => {
@@ -29,6 +29,6 @@ describe('shared link, then back', () => {
     expect($('.shared-note')).toBeNull();
     expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'Lanturn']); // the old "My setup" takes its species' name
     expect(saved().setups.map((x) => x.state.targets[0].species)).toEqual(['medicham', 'lanturn']);
-    expect(decodeURIComponent(location.search)).not.toContain(encodeState(withSpecies('registeel')));
+    expect(decodeURIComponent(location.hash)).not.toContain(encodeState(withSpecies('registeel')));
   });
 });

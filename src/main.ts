@@ -8,7 +8,7 @@ import type { IV } from './engine/types';
 import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
@@ -96,7 +96,7 @@ const withDevice = (st: State): State => { const d = deviceLang(); return { ...s
 
 function boot(): State {
   let linked: State | null = null;
-  try { const h = new URLSearchParams(location.search).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
+  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
   const tab = tabSetup();
   const dev = deviceLang();
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
@@ -169,9 +169,9 @@ function persist(): boolean {
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
-  // A setup too large for a link keeps a plain address, so a reload can't hit the server's address limit.
+  // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
   const link = encodeState(state);
-  try { history.replaceState(null, '', link.length <= MAX_LINK ? `?s=${link}` : location.pathname); } catch { /* sandboxed preview */ }
+  try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
   // The game language is the device's: any change to it, or following someone's link as a newcomer, sets it.
   const d = readDeviceLang();
   if (d ? d.lang !== state.lang || !sameWords(d.words, state.words) || !d.chosen : state.lang !== 'english' || Object.keys(state.words).length || linkNote)
@@ -302,7 +302,9 @@ function openPastedLink() {
   if (!value) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
   if (err) err.hidden = true;
   flushRename();
-  location.assign(`${location.pathname}?s=${value}`);
+  // Only the part after "#" changes, which on its own doesn't reload the page: reload it.
+  history.replaceState(null, '', `${location.pathname}#s=${value}`);
+  location.reload();
 }
 
 function replaceAsk(): string {
@@ -581,7 +583,7 @@ function renderOpts() {
   <div id="setups-sec">${setupsSecHtml()}</div>
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
-    <div class="row"><input id="link-in" type="url" placeholder="https://…?s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
+    <div class="row"><input id="link-in" type="url" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
     <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
   </details>` : ''}
   ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
@@ -749,6 +751,13 @@ const leftText = () => {
   const st = progress(); const n = st.open.length + st.wrong.length; return n ? `${n} of ${askNow().length} words left to check` : `All ${askNow().length} words checked`;
 };
 
+/** A pre-filled issue for a problem the page caught itself: the settings link and details to reproduce it. */
+function failureReportUrl(title: string, detail: string[]): string {
+  const build = new URL(import.meta.url).pathname.split('/').pop();
+  const body = [`What happened: ${title}.`, '', `Settings: ${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, `Build: ${build}`, `Browser: ${navigator.userAgent}`, '', 'Details:', ...detail.map((d) => `- ${d}`), '', 'Anything else you did just before:'].join('\n');
+  return `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body.slice(0, 6000))}`;
+}
+
 function reportUrl(lang: string): string {
   const base = LANGUAGES[lang].terms;
   const fixes = Object.entries(state.words).filter(([w, v]) => base[w] !== undefined && base[w] !== v);
@@ -896,6 +905,11 @@ function dispatch(job: Job) {
     if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(r.compare ?? null, shownFor.left, shownFor.pieces);
   });
 }
+// A link opened in this same tab changes only the part after "#", which doesn't reload the page by itself.
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { flushRename(); location.reload(); } });
+// The skip link would replace the settings in the address with "#result": move to the strings without it.
+document.querySelector('a.skip')?.addEventListener('click', (e) => { e.preventDefault(); jumpToStrings(); });
+
 // If the browser can't run the background workers (or one crashes), compute on the page instead.
 if (pool) pool.onBroken = () => { pool = null; if (current?.id === jobId) dispatch(current); };
 
@@ -1073,7 +1087,9 @@ function show(res: JobResult) {
   const o = res.outcome;
   if (!o || !o.check.ok) {
     shownPieces = []; modelPieces = [];
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Please report this with a link to this page.</p>`;
+    const detail = o ? o.check.failures.slice(0, 5) : [res.error ?? 'no result'];
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Nothing was transferred, and these settings can't produce a safe string until this is fixed.</p>
+      <p><a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so it can be reproduced and fixed)</span></p>`;
     if (o) console.error(o.check.failures); else console.error(res.error);
     bar(null);
     return;
@@ -1091,7 +1107,8 @@ function show(res: JobResult) {
     const st = { ...st0, open, ready: !open.length && !st0.wrong.length };
     if (!st.ready) {
       shownPieces = []; modelPieces = []; extraCopies = []; piecesCurrent = false;
-      out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}. Please report this with a link to this page.</p>`;
+      out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}, so they aren't shown.</p>
+        <p><a href="${esc(failureReportUrl('Strings used unchecked words', [...st.open, ...st.wrong]))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings)</span></p>`;
       bar(null);
       return;
     }
@@ -1392,13 +1409,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {
-    const link = encodeState(state);
-    if (link.length > MAX_LINK) {
-      b.textContent = 'Too large to share as a link';
-      announce('This setup is too large to share as a link. Remove some species or spreads to share it.');
-      return;
-    }
-    return copyText(`${location.href.split(/[?#]/)[0]}?s=${link}`, b, 'Link copied');
+    return copyText(`${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, b, 'Link copied');
   }
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);

@@ -85,7 +85,7 @@ describe('named setups', () => {
     expect(pieces().length).toBeGreaterThan(0);
     expect(saved().current).toBe(saved().setups[0].id);
     expect(sessionStorage.getItem('ivsieve-tab-setup')).toBe(saved().setups[0].id);
-    expect(decodeURIComponent(location.search)).toMatch(/^\?s=/);
+    expect(decodeURIComponent(location.hash)).toMatch(/^#s=/);
   });
 
   it('starts a blank setup', async () => {

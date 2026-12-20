@@ -18,7 +18,7 @@ describe('correcting a game word', () => {
     expect(shiny.getAttribute('aria-invalid')).toBe('true');
     expect(shiny.closest('label')!.querySelector('.field-err')!.textContent).toMatch(/Letters only/);
     expect($('#result').textContent).toMatch(/the word for shiny: letters only/);
-    expect(decodeState(new URLSearchParams(location.search).get('s')!).words.shiny).toBeUndefined(); // never reaches the settings
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).words.shiny).toBeUndefined(); // never reaches the settings
   });
   it('accepts a real word', async () => {
     const shiny = $<HTMLInputElement>('[data-word="shiny"]');

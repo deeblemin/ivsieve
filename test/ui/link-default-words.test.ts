@@ -18,7 +18,7 @@ beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   localStorage.setItem('ivsieve-words', JSON.stringify(st));
   localStorage.setItem('ivsieve-lang', JSON.stringify({ lang: 'spanish', words: fix, chosen: true }));
-  await boot(`?s=${encodeState(friends)}`);
+  await boot(`#s=${encodeState(friends)}`);
 }, 60_000);
 
 describe('a link with the default words, for a player with their own fix', () => {

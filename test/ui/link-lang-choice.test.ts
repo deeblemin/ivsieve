@@ -10,7 +10,7 @@ const friends: State = { ...example(), catchDays: 9, lang: 'spanish', words: { s
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
-  await boot(`?s=${encodeState(friends)}`);
+  await boot(`#s=${encodeState(friends)}`);
 }, 60_000);
 
 const langSelect = () => $<HTMLSelectElement>('#o-lang').value;
