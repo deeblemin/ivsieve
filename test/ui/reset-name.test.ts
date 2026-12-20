@@ -47,3 +47,20 @@ it('a species-based name that follows the reset needs no rename offer', async ()
   expect($('#toast span').textContent).not.toContain('kept its name');
   expect($('#undo-rename').hidden).toBe(true);
 });
+
+it('clearing a typed name names the setup after its species again, and it follows from then on', async () => {
+  const box = $<HTMLInputElement>('#setup-name');
+  box.value = 'Great League';
+  box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  box.value = '';
+  box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  expect(saved().setups[0].name).toBe('Azumarill');
+  expect(box.value).toBe('Azumarill');
+  const species = $<HTMLInputElement>('[data-k="speciesName"]');
+  species.value = 'Medicham';
+  species.dispatchEvent(new Event('input', { bubbles: true }));
+  species.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(saved().setups[0].name).toBe('Medicham');
+});

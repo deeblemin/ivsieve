@@ -11,7 +11,8 @@ const budgets = [
   ['index.html', ['index.html'], 8 * KB],
   // 64 KB since Dec 2026: the language check page (its own 4.5 KB script) was folded into the main page's word check,
   // then the device-wide language and its safety checks (link-fix confirmation, words marked as not working) were added.
-  ['main script', pick(/^index-.*\.js$/), 64 * KB],
+  // 66 KB since 19 Dec 2026: setup names that follow the species, the name box under Options and its notes.
+  ['main script', pick(/^index-.*\.js$/), 66 * KB],
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
   ['worker script', pick(/^worker-.*\.js$/), 50 * KB],
   ['styles', pick(/\.css$/), 6 * KB],

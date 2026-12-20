@@ -245,11 +245,12 @@ function flushRename(leaving = false) {
   if (!box || !store || box.dataset.id !== openId) return;
   const latest = readStore();
   if (!latest || !setupById(latest, openId)) return;
-  const next = renameSetup(latest, openId, box.value);
+  // Clearing the box and leaving it names the setup after its species again (and it follows the species from then on).
+  const next = renameSetup(latest, openId, cleanName(box.value) || (leaving ? autoName(state, speciesName, []) : ''));
   if (next === latest) return;
   store = next;
   writeStore(store, state);
-  const name = setupById(store, openId)!.name, typed = cleanName(box.value);
+  const name = setupById(store, openId)!.name, typed = cleanName(box.value) || name;
   // Two setups can't share a name: say what this one is saved as, and show it once the player leaves the box.
   let note = document.getElementById('name-taken');
   if (!note) { note = document.createElement('p'); note.id = 'name-taken'; note.className = 'hint'; note.setAttribute('role', 'status'); box.closest('label')!.after(note); }
@@ -335,7 +336,7 @@ function setupActionsHtml(): string {
   const cur = store && setupById(store, openId);
   // With one setup, its name sits here (with several, in Manage setups above these buttons).
   const nameField = !top && cur ? `<div><label>Name of this setup<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <p class="hint">Saved on this device as you go. Named after its species until you type a name.</p></div>` : '';
+      <p class="hint">Saved on this device as you go. Named after its species until you type a name; clear it to go back.</p></div>` : '';
   return `<div class="setup-actions">
     ${nameField}
     <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
@@ -394,7 +395,7 @@ function renderSetupBar() {
   const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <details id="setup-manage"${wasOpen ? ' open' : ''}><summary>Manage setups</summary>
       <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name.</p>
+      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>
       ${setupActionsHtml()}
       <div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
       <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>

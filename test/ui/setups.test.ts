@@ -66,6 +66,12 @@ describe('named setups', () => {
     await new Promise((r) => setTimeout(r, 500));
     expect($('#name-taken').hidden).toBe(true);
     expect(saved().setups[1].name).toBe('GL sweep');
+    type(box, '');
+    box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(saved().setups[1].name).toBe('Medicham (2)'); // cleared: named after its species again
+    expect(box.value).toBe('Medicham (2)');
+    type(box, 'GL sweep');
+    await new Promise((r) => setTimeout(r, 500));
   });
 
   it('keeps edits to each setup separate', async () => {
