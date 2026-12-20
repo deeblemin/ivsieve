@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, dexInfo, earlierForms, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -504,7 +504,7 @@ function renderTargets() {
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
-      ${check(`data-t="${i}" data-k="family"`, t.family, 'Apply to the whole evolution family')}
+      ${check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
@@ -518,22 +518,25 @@ function renderTargets() {
   }).join('');
 }
 
-/** Names of the other species in the family (pre-evolutions and other branches), one per Pokedex number. */
-function familyOthers(s: SpeciesRow): string[] {
-  if (!s.family) return [];
-  const seen = new Set<number>([s.dex]);
-  const out: string[] = [];
-  for (const x of SPECIES) if (x.family === s.family && !seen.has(x.dex) && !/\(/.test(x.name)) { seen.add(x.dex); out.push(x.name); }
-  return out;
+/** Names of the earlier evolutions a string covers, and of later ones it leaves alone, one per Pokedex number. */
+function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
+  const earlier = earlierForms(s);
+  const seen = new Set<number>([s.dex, ...earlier.map((x) => x.dex)]);
+  const later: string[] = [];
+  if (s.family) for (const x of SPECIES) if (x.family === s.family && !seen.has(x.dex) && !/\(/.test(x.name) && earlierForms(x).some((y) => y.dex === s.dex)) { seen.add(x.dex); later.push(x.name); }
+  return { earlier: [...new Map(earlier.map((x) => [x.dex, x.name.replace(/ \(.*\)$/, '')])).values()].reverse(), later };
 }
 
 function famText(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
-  const others = s && t.family ? familyOthers(s) : [];
   const mega = s?.mega ? byId.get(s.mega) : undefined;
   const megaNote = s && mega ? `Ranked by ${esc(s.name)} stats. The strings sort regular ${esc(mega.name)} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
-  return megaNote + (others.length ? `Also covers ${esc(others.join(' and '))}: they keep their IVs when they evolve.` : '');
+  const stored = s && (mega ?? s);
+  if (!stored || !t.family) return megaNote;
+  const { earlier, later } = lineNames(stored);
+  const laterNote = later.length ? ` Not ${esc(later.join(' or '))}: an evolved Pokémon can't go back.` : '';
+  return megaNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(stored.name)} doesn't evolve from anything.${laterNote}`);
 }
 
 function renderSession() {

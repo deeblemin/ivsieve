@@ -13,6 +13,11 @@ describe('pvpoke import', () => {
     const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', ...extra });
     expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' })]);
   });
+  it('keeps what each species evolves from', () => {
+    const p = (speciesId: string, family: object) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family });
+    const out = fromPvpokeJson({ pokemon: [p('bagon', { id: 'F', evolutions: ['shelgon'] }), p('shelgon', { id: 'F', parent: 'bagon' })] });
+    expect(out.map((r: Row & { parent?: string }) => r.parent)).toEqual([undefined, 'bagon']);
+  });
 });
 
 describe('PokeMiners import', () => {
@@ -22,6 +27,10 @@ describe('PokeMiners import', () => {
     const out = fromPokeminersJson(gm);
     expect(out.map((r: Row) => r.id)).toEqual(['bulbasaur', 'stunfisk_galarian']);
     expect(out[1]).toMatchObject({ name: 'Stunfisk Galarian', dex: 618, base: { atk: 118, def: 111, hp: 128 } });
+  });
+  it('keeps what each species evolves from', () => {
+    const gm = [{ templateId: 'V0002_POKEMON_IVYSAUR', data: { pokemonSettings: { stats: { baseAttack: 151, baseDefense: 143, baseStamina: 155 }, familyId: 'FAMILY_BULBASAUR', parentPokemonId: 'BULBASAUR' } } }];
+    expect(fromPokeminersJson(gm)[0]).toMatchObject({ id: 'ivysaur', parent: 'bulbasaur' });
   });
 });
 

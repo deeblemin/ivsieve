@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../../src/engine';
-import { SPECIES, dexInfo, familyDex, formTerms, formBases } from '../../src/data';
+import { SPECIES, dexInfo, lineDex, formTerms, formBases } from '../../src/data';
 import { SLOW, randomTools } from './random';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
@@ -73,7 +73,7 @@ describe('zero false negatives (property test)', () => {
       const s = pick(released);
       const spec = randomSpec(s.base);
       const family = rand() < 0.5;
-      const scope = family ? familyDex(s) : [s.dex];
+      const scope = family ? lineDex(s) : [s.dex];
       const entry: Entry = { label: s.id, scope, formTerms: formTerms(s, scope), keepers: keepers(s.base, spec) };
       const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999, 20000]), formBases: rand() < 0.7 ? formBases : undefined };
       const res = buildTransfer([entry], opts);

@@ -14,6 +14,7 @@ export function fromPvpokeJson(gm) {
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
+      ...(p.family?.parent ? { parent: p.family.parent } : {}),
       ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
     }));
 }
@@ -27,7 +28,8 @@ export function fromPokeminersJson(gm) {
     const m = /^V(\d{4})_POKEMON_(.+)$/.exec(t.templateId ?? '');
     if (!s || !m || !s.stats?.baseAttack || /_(NORMAL|MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.test(m[2])) continue;
     const id = m[2].toLowerCase();
-    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null };
+    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null,
+      ...(s.parentPokemonId ? { parent: s.parentPokemonId.toLowerCase() } : {}) };
     out.push(row);
     for (const o of s.tempEvoOverrides ?? []) {
       const kind = /^TEMP_EVOLUTION_(MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.exec(o.tempEvoId ?? '')?.[1];
