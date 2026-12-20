@@ -2,15 +2,18 @@ import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
 import '@fontsource/hanken-grotesk/latin-700.css';
 import './style.css';
-import { bestStats, selectedLevels, type IV } from './engine';
+import { bestStats } from './engine/stats';
+import { selectedLevels } from './engine/levels';
+import type { IV } from './engine/types';
 import { SPECIES, dexInfo, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, MAX_LINK, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
-import { canary, type OptimizeInput, type Outcome } from './app/optimize';
-import { run, type Job, type JobResult } from './app/worker';
+import type { OptimizeInput } from './app/optimize';
+import { canary, type Outcome } from './app/strategy';
+import type { Job, JobResult } from './app/worker';
 import { Pool, solve } from './app/pool';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
@@ -884,7 +887,8 @@ let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakd
 
 function dispatch(job: Job) {
   current = job;
-  if (!pool) { setTimeout(() => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, 0); return; }
+  // Without background workers, the builder is downloaded only now, and runs on the page.
+  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }); return; }
   solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
     if (r.id !== jobId) return;
     compares.set(r.id, r.compare ?? null);

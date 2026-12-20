@@ -1,4 +1,9 @@
-import { bestStats, keepers, topKeepers, functionalHundos, cpOf, ALL_IVS, ALL_LEVELS, HUNDO, NUNDO, type Entry, type IV, type KeeperSpec, type Bound } from '../engine';
+// Direct imports, not the engine's index: the page loads this, and the string builder stays out of its script.
+import { bestStats, cpOf, ALL_IVS } from '../engine/stats';
+import { ALL_LEVELS } from '../engine/cpm';
+import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
+import type { Entry } from '../engine/build';
+import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, familyDex, formTerms, inseparableForms, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 

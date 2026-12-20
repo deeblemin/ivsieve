@@ -1,5 +1,5 @@
 import raw from './species.json';
-import type { DexInfo } from '../engine/verify';
+import type { DexInfo } from '../engine/levels';
 
 export interface SpeciesRow {
   id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;

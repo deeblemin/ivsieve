@@ -1,4 +1,4 @@
-import { configsFor, outcomeOf, pickNext, type Candidate } from './optimize';
+import { configsFor, outcomeOf, pickNext, type Candidate } from './strategy';
 import type { Job, JobResult, Task, TaskResult } from './worker';
 import type { Verification } from '../engine';
 
