@@ -96,3 +96,13 @@ test('fits a phone screen without sideways scrolling', async ({ page, isMobile }
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↑');
 });
+
+test('the jump button points the right way after a fling past the strings', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  await ready(page);
+  // One instant jump from below the strings to the top never shows them, so the visibility observer alone stays silent.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↑');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↓');
+});

@@ -1670,8 +1670,20 @@ if ('serviceWorker' in navigator && window.top === window && isSecureContext) {
 
 // Hide the bottom bar while the strings themselves are on screen, and point its button at them.
 if ('IntersectionObserver' in window) {
+  // The observer only fires when the strings come into or leave view, so a fast fling or jump past them
+  // would leave a stale arrow: the arrow also follows scrolling.
+  const go = $('#bar-go');
+  let queued = false;
+  const arrow = () => {
+    queued = false;
+    const label = $('#result').getBoundingClientRect().bottom <= 0 ? 'Jump to strings ↑' : 'Jump to strings ↓';
+    if (go.textContent !== label) go.textContent = label;
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(arrow); } };
   new IntersectionObserver(([e]) => {
     $('#bar').classList.toggle('away', e.isIntersecting);
-    if (!e.isIntersecting) $('#bar-go').textContent = e.boundingClientRect.top < 0 ? 'Jump to strings ↑' : 'Jump to strings ↓';
+    arrow();
   }).observe($('#result'));
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
 }
