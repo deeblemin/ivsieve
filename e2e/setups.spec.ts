@@ -24,7 +24,7 @@ test('a shared link never overwrites saved settings, and setups survive a reload
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto(mine);
   await strings(page);
-  await page.locator('[data-k="topN"]').fill('80'); // an edit saves Medicham as "My setup"
+  await page.locator('[data-k="topN"]').fill('80'); // an edit saves Medicham as a setup named after it
   await expect.poll(() => page.evaluate(() => localStorage.getItem('ivsieve-setups'))).toContain('"80"');
 
   await page.goto(link);
@@ -35,12 +35,12 @@ test('a shared link never overwrites saved settings, and setups survive a reload
 
   await page.goto(link);
   await page.getByRole('button', { name: 'Keep as a new setup' }).click();
-  await expect(page.locator('#setup-pick option')).toHaveText(['My setup', 'Shared: Registeel']);
+  await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'Shared: Registeel']);
   await page.reload();
   await strings(page);
   await expect(page.locator('.card h3')).toHaveText('Registeel');
   await expect(page.locator('.shared-note')).toHaveCount(0);
-  await page.locator('#setup-pick').selectOption({ label: 'My setup' });
+  await page.locator('#setup-pick').selectOption({ label: 'Medicham' });
   await expect(page.locator('.card h3')).toHaveText('Medicham');
   await strings(page);
 });

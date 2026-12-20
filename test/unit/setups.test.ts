@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prng } from '../helpers';
 import {
-  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId, canonical, cleanName, deleteSetup, fresh, isUntouchedExample, matchSetup,
+  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId, canonical, cleanName, deleteSetup, followName, fresh, isUntouchedExample, matchSetup,
   parseStore, renameSetup, restoreSetup, sameSettings, serialize, uniqueName, updateSetup, type Store,
 } from '../../src/app/setups';
 import { example, migrate, rule, type State } from '../../src/app/state';
@@ -124,6 +124,18 @@ describe('names', () => {
     expect(autoName(withSpecies('azumarill'), lookup, ['Azumarill'])).toBe('Azumarill (2)');
     expect(autoName(withSpecies(''), lookup, [])).toBe('New setup');
     expect(autoName(withSpecies('azumarill'), lookup, [], 'Shared: ')).toBe('Shared: Azumarill');
+  });
+  it('lets a name the page gave follow the species, never one the player typed', () => {
+    const azu = withSpecies('azumarill'), med = withSpecies('medicham'), none = withSpecies('');
+    expect(followName('My setup', azu, azu, lookup, [])).toBe('Azumarill'); // the old placeholder takes its species' name
+    expect(followName('My setup', none, none, lookup, [])).toBe('My setup'); // nothing to name it after yet
+    expect(followName('New setup', none, med, lookup, [])).toBe('Medicham');
+    expect(followName('Azumarill (2)', azu, med, lookup, ['Azumarill'])).toBe('Medicham'); // a copy, once changed
+    expect(followName('Azumarill (2)', azu, azu, lookup, ['Azumarill'])).toBe('Azumarill (2)'); // unchanged: kept
+    expect(followName('Azumarill', azu, med, lookup, ['Medicham'])).toBe('Medicham (2)');
+    expect(followName('Shared: Azumarill', azu, med, lookup, [])).toBe('Shared: Medicham');
+    expect(followName('GL sweep', azu, med, lookup, [])).toBe('GL sweep');
+    expect(followName('Azumarill', azu, none, lookup, [])).toBe('Azumarill'); // species cleared: keep the last name
   });
 });
 

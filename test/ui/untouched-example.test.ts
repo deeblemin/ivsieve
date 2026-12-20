@@ -18,7 +18,7 @@ describe('a device that has only the untouched example saved', () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '40');
     await settle();
     const s: Store = JSON.parse(localStorage.getItem('ivsieve-setups')!);
-    expect(s.setups.map((x) => x.name)).toEqual(['My setup']);
+    expect(s.setups.map((x) => x.name)).toEqual(['Azumarill']);
     expect(s.setups[0].state.targets[0].rules[0].topN).toBe('40');
     expect($('.shared-note')).toBeNull();
   });
