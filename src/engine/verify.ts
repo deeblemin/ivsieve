@@ -1,10 +1,12 @@
 import { ALL_LEVELS, CPMS } from './cpm';
-import { compile, stage, type Mon } from './simulate';
-import { ALL_IVS, cpOf, hpOf, ivIndex, statTable } from './stats';
+import { compile, stage } from './simulate';
+import { plain, type DexInfo } from './levels';
+
+export { selectedLevels, type DexInfo } from './levels';
+import { ALL_IVS, ivIndex, statTable } from './stats';
 import type { BaseStats, IV } from './types';
 import { capOf, type Entry, type Piece } from './build';
 
-export interface DexInfo { base: BaseStats; family: number[]; native: string; variants: string[]; forms: { region: string; base: BaseStats }[] }
 
 const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
 
@@ -14,10 +16,6 @@ export interface Verification {
   leftoverShare: number;   // share of non-keeper IVs no piece transfers, 0..1
 }
 
-const plain = (dex: number, info: DexInfo, iv: IV, level: number, region = info.native, base = info.base): Mon => ({
-  dex, family: info.family, iv, cp: cpOf(base, iv, level), hp: hpOf(base, iv, level),
-  flags: new Set(), tags: new Set(), ageDays: 0, region,
-});
 
 /** Distinct base stats of the forms of this dex in a region (at least one, so plain regions still get checked). */
 function basesIn(info: DexInfo, region: string): BaseStats[] {
@@ -34,11 +32,6 @@ function regionsFor(e: Entry, info: DexInfo): { covered: string[]; protectedRegi
   return { covered: all.filter(pass), protectedRegions: all.filter((r) => !pass(r)) };
 }
 
-/** The levels (of those given) at which any of these strings would select a plain Pokémon with these IVs. */
-export function selectedLevels(texts: readonly string[], dex: number, info: DexInfo, iv: IV, base: BaseStats, region: string, levels: readonly number[], assumeTrue: readonly string[] = []): number[] {
-  const preds = texts.map((t) => compile(t, assumeTrue));
-  return levels.filter((L) => preds.some((p) => p(plain(dex, info, iv, L, region, base))));
-}
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
 export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {

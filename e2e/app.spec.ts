@@ -106,3 +106,10 @@ test('the jump button points the right way after a fling past the strings', asyn
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↓');
 });
+
+test('without background workers, the page downloads the builder and computes on its own', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'Worker', { value: undefined }); });
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('data-engine', 'inline');
+  await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
+});
