@@ -20,7 +20,7 @@ Strings scope species by Pokédex number, but words such as shiny, lucky and att
 npm install
 npm run dev        # local site
 npm test           # unit and property tests (zero false negatives)
-npm run data       # rebuild src/data/species.json from pvpoke
+npm run data       # rebuild src/data/species.json from pvpoke (evolutions from PokeMiners)
 ```
 
 `node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead.
@@ -29,7 +29,7 @@ Shared links and saved setups carry a settings version so they keep working afte
 
 ## Credits
 
-Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke). Search words for other game languages come from the game's text files as published by [PokeMiners](https://github.com/PokeMiners).
+Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke). Evolutions, and search words for other game languages, come from the game's data files as published by [PokeMiners](https://github.com/PokeMiners).
 
 ## License
 
