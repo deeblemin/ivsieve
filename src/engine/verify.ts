@@ -42,6 +42,15 @@ export function selectedLevels(texts: readonly string[], dex: number, info: DexI
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
 export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
+  const { failures, stopped } = keeperCheck(entries, pieces, dexInfo, keeperLevels, assumeTrue);
+  return { ok: failures.length === 0, failures, leftoverShare: stopped ? NaN : leftoverShare(entries, pieces, dexInfo, assumeTrue) };
+}
+
+/**
+ * The safety half of verify: keepers some piece would transfer (none when safe).
+ * Stops early (stopped) after 21 of them, or at the first excluded form a piece would transfer.
+ */
+export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): { failures: string[]; stopped: boolean } {
   const preds = pieces.map((p) => compile(p.text, assumeTrue));
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(p.text));
   const levels = usesLevel ? keeperLevels : [20];
@@ -57,19 +66,25 @@ export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number)
         const hit = preds.findIndex((p) => p(m));
         if (hit >= 0) {
           failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${region}) ${iv.join('/')} at level ${L}`);
-          if (failures.length > 20) return { ok: false, failures, leftoverShare: NaN };
+          if (failures.length > 20) return { failures, stopped: true };
         }
       }
       // forms the entry excludes must never be selected, whatever their IVs
       for (const region of protectedRegions) for (const iv of ALL_IVS) {
         if (preds.some((p) => p(plain(dex, info, iv, 20, region)))) {
           failures.push(`${e.label}: a piece would transfer an excluded ${region} form of #${dex}`);
-          return { ok: false, failures, leftoverShare: NaN };
+          return { failures, stopped: true };
         }
       }
     }
   }
-  // leftover: for the first dex of each entry, non-keeper IVs at a typical wild level that no piece selects
+  return { failures, stopped: false };
+}
+
+/** Share of non-keeper IVs, at typical wild levels, that no piece selects (left for the player to check). */
+export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, assumeTrue: readonly string[] = []): number {
+  const preds = pieces.map((p) => compile(p.text, assumeTrue));
+  // for the first dex of each entry, non-keeper IVs at a typical wild level that no piece selects
   let left = 0, total = 0;
   const allKeep = new Map<number, Set<string>>();
   for (const e of entries) for (const d of e.scope) {
@@ -88,5 +103,5 @@ export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number)
       for (const L of WILD) { total++; if (!preds.some((p) => p(plain(dex, info, iv, L, region, base)))) left++; }
     }
   }
-  return { ok: failures.length === 0, failures, leftoverShare: total ? left / total : 0 };
+  return total ? left / total : 0;
 }

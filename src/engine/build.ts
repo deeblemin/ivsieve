@@ -1,7 +1,7 @@
 import { cellOf, type Cell } from './appraisal';
 import { coverCells, type Box, type Range } from './cover';
-import { ALL_LEVELS } from './cpm';
-import { ALL_IVS, cpOf, hpOf } from './stats';
+import { ALL_LEVELS, CPMS } from './cpm';
+import { ALL_IVS, ivIndex, statTable } from './stats';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
 import type { BaseStats, IV } from './types';
 
@@ -75,59 +75,97 @@ function inBox(c: Cell, b: Box) {
  * Candidates are the gaps between keeper values; a greedy pass picks the most newly selected
  * non-keepers per character, re-scoring as it goes so CP and HP terms don't double count.
  */
+/** Indexes 0..n-1 ordered by value (ties by index), by counting: values are CPs and HPs, small whole numbers. */
+function countingOrder(vals: readonly number[]): Int32Array {
+  let max = 0;
+  for (const v of vals) if (v > max) max = v;
+  const start = new Int32Array(max + 2);
+  for (const v of vals) start[v + 1]++;
+  for (let v = 1; v < start.length; v++) start[v] += start[v - 1];
+  const order = new Int32Array(vals.length);
+  vals.forEach((v, i) => { order[start[v]++] = i; });
+  return order;
+}
+
 function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
   if (!o.formBases || budget <= 4) return false;
   const levels = o.keeperLevels ?? ALL_LEVELS;
   interface Cand { g: number; text: string; items: Int32Array; cost: number; gain: number }
   const cands: Cand[] = [];
   const covered: Uint8Array[] = [];
+  const cells = ALL_IVS.map((iv) => cellOf(iv, o.useStars));
   groups.forEach((g, gi) => {
     const keepSet = new Set(g.keepers.map((k) => k.join(',')));
-    const inside = (iv: IV) => inBox(cellOf(iv, o.useStars), g.box);
-    const ks = g.keepers.filter(inside);
+    const ks = g.keepers.filter((iv) => inBox(cellOf(iv, o.useStars), g.box));
     const Kcp = new Set<number>(), Khp = new Set<number>();
-    const items: { cp: number; hp: number }[] = [];
+    const itemCp: number[] = [], itemHp: number[] = [];
+    const n = CPMS.length;
     for (const dex of g.dexes) {
       const bases = o.formBases!(dex, g.formTerms);
       for (const iv of ks) {
         const cap = capOf(g.levelCaps, iv);
-        for (const b of bases) for (const L of levels) if (L <= cap) { Kcp.add(cpOf(b, iv, L)); Khp.add(hpOf(b, iv, L)); }
+        for (const b of bases) {
+          const t = statTable(b), row = ivIndex(iv) * n;
+          for (const L of levels) if (L <= cap) { const li = Math.round((L - 1) * 2); Kcp.add(t.cp[row + li]); Khp.add(t.hp[row + li]); }
+        }
       }
       const b0 = bases[0];
       if (!b0) continue;
-      for (const iv of ALL_IVS) {
-        if (keepSet.has(iv.join(',')) || !inside(iv)) continue;
-        for (const L of WILD_LEVELS) items.push({ cp: cpOf(b0, iv, L), hp: hpOf(b0, iv, L) });
+      const t0 = statTable(b0);
+      for (let i = 0; i < ALL_IVS.length; i++) {
+        const iv = ALL_IVS[i];
+        if (keepSet.has(iv.join(',')) || !inBox(cells[i], g.box)) continue;
+        const row = ivIndex(iv) * n;
+        for (const L of WILD_LEVELS) { itemCp.push(t0.cp[row + (L - 1) * 2]); itemHp.push(t0.hp[row + (L - 1) * 2]); }
       }
     }
-    covered.push(new Uint8Array(items.length));
-    if (!items.length) return;
+    const count = itemCp.length;
+    covered.push(new Uint8Array(count));
+    if (!count) return;
     for (const [kind, K] of [['cp', Kcp], ['hp', Khp]] as const) {
+      // Items ordered by value, so each gap's items are one slice found by binary search.
+      const vals = kind === 'cp' ? itemCp : itemHp;
+      const order = countingOrder(vals);
+      const firstAtLeast = (v: number) => {
+        let lo = 0, hi = order.length;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (vals[order[m]] < v) lo = m + 1; else hi = m; }
+        return lo;
+      };
       const sorted = [...K].sort((a, b) => a - b);
       const gaps: [number, number][] = [];
       let prev = 9; // CP and HP are never below 10
       for (const k of sorted) { if (k > prev + 1) gaps.push([prev + 1, k - 1]); prev = k; }
       gaps.push([prev + 1, Infinity]);
       for (const [lo, hi] of gaps) {
-        const idx: number[] = [];
-        items.forEach((it, i) => { const v = it[kind]; if (v >= lo && v <= hi) idx.push(i); });
+        const idx = order.slice(firstAtLeast(lo), hi === Infinity ? order.length : firstAtLeast(hi + 1));
         if (!idx.length) continue;
         const text = hi === Infinity ? `${kind}${lo}-` : lo === hi ? `${kind}${lo}` : `${kind}${lo}-${hi}`;
-        cands.push({ g: gi, text, items: Int32Array.from(idx), cost: text.length + 1, gain: idx.length });
+        cands.push({ g: gi, text, items: idx, cost: text.length + 1, gain: idx.length });
       }
     }
   });
   let left = budget;
   let any = false;
   // lazy greedy: gains only shrink, so re-score the top candidate until it stays on top
-  const heap = cands.slice();
+  // The list stays sorted best first (a stable sort, as one full re-sort per step would leave it): only the top's
+  // gain changes, and it goes back in ahead of any candidates with the same ratio, where that re-sort would put it.
+  const heap = cands.slice().sort((a, b) => b.gain / b.cost - a.gain / a.cost);
   while (heap.length) {
-    heap.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
     const c = heap[0];
     const cov = covered[c.g];
     let fresh = 0;
     for (const i of c.items) if (!cov[i]) fresh++;
-    if (fresh !== c.gain) { c.gain = fresh; if (!fresh) heap.shift(); continue; }
+    if (fresh !== c.gain) {
+      c.gain = fresh;
+      heap.shift();
+      if (fresh) {
+        const r = fresh / c.cost;
+        let lo = 0, hi = heap.length;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (heap[m].gain / heap[m].cost > r) lo = m + 1; else hi = m; }
+        heap.splice(lo, 0, c);
+      }
+      continue;
+    }
     heap.shift();
     if (c.cost > left) continue;
     for (const i of c.items) cov[i] = 1;
