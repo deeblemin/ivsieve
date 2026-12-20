@@ -873,10 +873,11 @@ function refreshWordsMeta() {
 
 /* ---------- computing (in a worker when available) ---------- */
 
-// A few background workers build the strategies side by side (one fewer than the device's cores, up to 4).
+// A few background workers build the strategies side by side: up to 4, leaving two cores for the page itself
+// (with only one spare, a 4-core test machine held a frame back for seconds while the workers ran).
 const makeWorker = () => new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' });
 let pool: Pool | null = null;
-try { pool = new Pool(makeWorker, Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))); } catch { pool = null; }
+try { pool = new Pool(makeWorker, Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 2))); } catch { pool = null; }
 // Which engine computed the strings: 'worker' (background threads) or 'inline' (fallback). Read by browser tests.
 const markEngine = () => { document.documentElement.dataset.engine = pool ? 'worker' : 'inline'; };
 let jobId = 0;
