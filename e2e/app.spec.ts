@@ -18,7 +18,7 @@ test('builds and checks strings in this browser, in the background worker', asyn
   await ready(page);
   await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
   for (const text of await page.locator('.piece > code').allTextContents()) {
-    expect(text.length).toBeLessThanOrEqual(4999);
+    expect(text.length).toBeLessThanOrEqual(5000);
     expect(text).toMatch(/^183,184,298&/);
   }
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');

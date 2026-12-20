@@ -6,8 +6,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 ## How settings are stored
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
-  means, and the defaults that links leave out. It is 2 today.
-- **Links.** `?s=2.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  means, and the defaults that links leave out. It is 3 today.
+- **Links.** `?s=3.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.

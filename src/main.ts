@@ -489,11 +489,11 @@ function renderOpts() {
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
-      ${opt(String(ANDROID_SAFE), '4,999 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
+      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${state.maxLen}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
-  <p class="hint">Pokémon GO on Android cuts a pasted search at 5,000 characters without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
+  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
   <div class="grid">
     <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
   </div>

@@ -9,7 +9,7 @@ beforeAll(async () => { await boot(`?s=${encodeState(risky)}`); }, 60_000);
 
 describe('a first visit through a link with settings that describe the sharer', () => {
   it('opens them made safe', () => {
-    expect($<HTMLSelectElement>('#o-len').value).toBe('4999');
+    expect($<HTMLSelectElement>('#o-len').value).toBe('5000');
     expect($<HTMLInputElement>('#o-fresh')?.checked ?? false).toBe(false);
     // Protections the sharer switched off carry over (a deliberate share), and the note names them.
     expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(false);

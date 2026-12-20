@@ -66,11 +66,11 @@ describe('game language (advanced)', () => {
     const es = pieces();
     expect(es.length).toBeGreaterThan(0);
     for (const p of es) {
-      expect(p.length).toBeLessThanOrEqual(4999);
+      expect(p.length).toBeLessThanOrEqual(5000);
       expect(p).toContain('!variocolor');
       expect(p).not.toMatch(/shiny|lucky|attack|defense/);
     }
-    for (const [i, p] of es.entries()) expect($$('.phead .meta')[i].textContent).toBe(`${p.length.toLocaleString('en-US')} of 4,999 characters`);
+    for (const [i, p] of es.entries()) expect($$('.phead .meta')[i].textContent).toBe(`${p.length.toLocaleString('en-US')} of 5,000 characters`);
     expect(es[0].endsWith($('.endcheck code').textContent!.replace(/^…/, ''))).toBe(true);
     expect($('#result').textContent).toMatch(/Written in Español \(España\)/);
     ($('[data-copy="0"]') as HTMLButtonElement).click();
@@ -81,7 +81,7 @@ describe('game language (advanced)', () => {
     expect(clip.at(-1)).toMatch(/&!#sieve$/);
     ($('[data-canary]') as HTMLButtonElement).click();
     await flush();
-    expect(clip.at(-1)).toHaveLength(4999);
+    expect(clip.at(-1)).toHaveLength(5000);
     expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud10-')).toBe(true);
   });
 
