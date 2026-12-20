@@ -8,7 +8,7 @@ const withSpecies = (species: string): State => ({ ...example(), targets: [{ spe
 let before: string;
 
 beforeAll(async () => {
-  let s = addSetup(fresh(withSpecies('medicham')), withSpecies('lanturn'), 'Lanturn').store;
+  let s = addSetup(fresh(withSpecies('medicham'), 'Medicham'), withSpecies('lanturn'), 'Lanturn').store;
   s = { ...s, current: s.setups[0].id };
   localStorage.setItem('ivsieve-setups', serialize(s));
   before = serialize(s);
