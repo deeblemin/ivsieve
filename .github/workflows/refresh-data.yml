@@ -43,6 +43,22 @@ jobs:
           gh workflow run ci.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
+      # Every species alone and every related pair, built and safety-checked (about 8 minutes). A setup it lists
+      # shows "this is a bug" instead of strings, never unsafe ones, so it opens an issue but doesn't hold back the update.
+      - name: Sweep every setup for missing strings
+        id: sweep
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: npm run sweep
+      - name: Open an issue for missing strings
+        if: steps.sweep.outcome == 'failure'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const list = fs.existsSync('sweep-report') ? fs.readdirSync('sweep-report').map((f) => fs.readFileSync(`sweep-report/${f}`, 'utf8')).join('') : '';
+            const body = `After the species data refresh, these setups show no strings (the safety check refused them, so nothing unsafe was shown). The update was deployed anyway.\n\n${(list || 'The sweep failed without a list; see the run.').slice(0, 60000)}\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.create({ ...context.repo, title: 'Some setups show no strings after a data refresh', body });
       - name: Open an issue on failure
         if: failure()
         uses: actions/github-script@v9
