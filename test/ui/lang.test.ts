@@ -82,7 +82,7 @@ describe('game language (advanced)', () => {
     ($('[data-canary]') as HTMLButtonElement).click();
     await flush();
     expect(clip.at(-1)).toHaveLength(5000);
-    expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud10-')).toBe(true);
+    expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud1-')).toBe(true);
   });
 
   it('closes with Done, back to a short status line', () => {

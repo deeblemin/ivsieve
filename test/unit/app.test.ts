@@ -278,9 +278,9 @@ describe('optimizer', () => {
 
 describe('paste test string', () => {
   it('is exactly the requested length', () => {
-    for (const n of [13, 14, 20, 100, 4999, 5000, 10000, 20000, 20001]) expect(canary(n)).toHaveLength(n);
-    for (const n of [30, 4999, 20001]) expect(canary(n).endsWith(',cp99999,hp10-')).toBe(true);
-    expect(() => canary(12)).toThrow();
+    for (const n of [12, 13, 14, 20, 100, 4999, 5000, 10000, 20000, 20001]) expect(canary(n)).toHaveLength(n);
+    for (const n of [30, 4999, 20001]) expect(canary(n).endsWith(',cp99999,hp1-')).toBe(true);
+    expect(() => canary(11)).toThrow();
     expect(() => canary(100.5)).toThrow();
   });
   it('matches every Pokemon when whole, and none when cut anywhere', () => {
@@ -293,6 +293,8 @@ describe('paste test string', () => {
       try { p = compile(part); } catch { continue; } // the game ignores or rejects a half term; either way nothing broad matches
       expect(p(everyone[1]), `cut at ${cut}`).toBe(false);
     }
+    // One character short (the likeliest miss when testing right at the limit) leaves "hp1": no Pokemon, not even one with 10 HP.
+    for (const m of everyone) expect(compile(c.slice(0, -1))(m)).toBe(false);
   });
 });
 

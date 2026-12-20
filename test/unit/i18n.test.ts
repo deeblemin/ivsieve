@@ -80,7 +80,7 @@ describe('strings in another game language', () => {
     for (const n of [40, 4999, 20000]) {
       const c = canary(n, w.cp, w.hp);
       expect(c).toHaveLength(n);
-      expect(c.endsWith(',pc99999,puntos de salud10-')).toBe(true);
+      expect(c.endsWith(',pc99999,puntos de salud1-')).toBe(true);
     }
   });
   it('saves only sensible language settings', () => {

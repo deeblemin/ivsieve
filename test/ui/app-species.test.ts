@@ -134,7 +134,7 @@ describe('species and rules', () => {
   });
   it('explains how to read the paste test', () => {
     expect($('.canary').textContent).toMatch(/All your Pokémon show up/);
-    expect($('.canary').textContent).toMatch(/,cp99999,hp10-/);
+    expect($('.canary').textContent).toMatch(/,cp99999,hp1-/);
   });
   it('family toggle limits the scope to one Pokedex number', async () => {
     tick($('[data-k="family"]'), false);
