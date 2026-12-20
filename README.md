@@ -23,7 +23,7 @@ npm test           # unit and property tests (zero false negatives)
 npm run data       # rebuild src/data/species.json from pvpoke (evolutions from PokeMiners)
 ```
 
-`node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead.
+`node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. A setup that ends with no strings opens an issue, without holding back the update.
 
 Shared links and saved setups carry a settings version so they keep working after updates. Before changing any setting, its default or what it means, read [docs/compatibility.md](docs/compatibility.md): `test/unit/compat.test.ts` fails until the change is versioned.
 
