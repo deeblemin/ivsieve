@@ -21,3 +21,29 @@ it('a name taken from the species follows a reset to defaults', async () => {
   expect($<HTMLInputElement>('#setup-name').value).toBe('Azumarill');
   expect($('#stays-name').textContent).toBe('Azumarill');
 });
+
+it('a reset keeps a typed name, says so and offers to rename it', async () => {
+  const box = $<HTMLInputElement>('#setup-name');
+  box.value = 'Great League';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  expect(saved().setups[0].name).toBe('Great League');
+  ($('#reset') as HTMLButtonElement).click();
+  await settle();
+  expect(saved().setups[0].name).toBe('Great League');
+  expect($('#toast span').textContent).toBe('This setup was reset to defaults. It kept its name, “Great League”.');
+  expect($('#undo-rename').hidden).toBe(false);
+  ($('#undo-rename') as HTMLButtonElement).click();
+  expect($('#toast').hidden).toBe(true);
+  expect(document.activeElement?.id).toBe('setup-name');
+});
+
+it('a species-based name that follows the reset needs no rename offer', async () => {
+  const box = $<HTMLInputElement>('#setup-name');
+  box.value = 'Azumarill';
+  box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  ($('#reset') as HTMLButtonElement).click();
+  await settle();
+  expect($('#toast span').textContent).not.toContain('kept its name');
+  expect($('#undo-rename').hidden).toBe(true);
+});

@@ -129,11 +129,13 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .toast button{background:var(--acc);color:#111;border-color:#d9c400;font-weight:700}
 .toast button.x{background:transparent;color:var(--bg);border-color:transparent;font-weight:400;min-width:44px;padding:0 8px}
 /* Phones: message with ✕ in the top corner, Undo underneath. Wider screens: one row. */
-.toast{display:grid;grid-template-columns:1fr auto;grid-template-areas:"msg x" "undo undo";gap:4px 8px;align-items:start;padding:8px 4px 12px 16px;width:min(420px,calc(100vw - 24px))}
+.toast{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"msg msg x" "undo ren ren";gap:4px 8px;align-items:start;padding:8px 4px 12px 16px;width:min(420px,calc(100vw - 24px))}
 .toast>span{grid-area:msg;padding-top:8px}
 .toast #undo{grid-area:undo;justify-self:start}
+.toast #undo-rename{grid-area:ren;justify-self:start;background:transparent;color:var(--bg);border-color:var(--bg);font-weight:400}
+.toast #undo-rename[hidden]{display:none}
 .toast .x{grid-area:x}
-@media (min-width:600px){.toast{grid-template-columns:1fr auto auto;grid-template-areas:"msg undo x";align-items:center;padding:8px 4px 8px 16px;width:auto}.toast>span{padding-top:0}}
+@media (min-width:600px){.toast{grid-template-columns:1fr auto auto auto;grid-template-areas:"msg undo ren x";align-items:center;padding:8px 4px 8px 16px;width:auto}.toast>span{padding-top:0}}
 .row.end{justify-content:flex-end;margin-top:12px}
 .combo{position:relative;display:flex;flex-direction:column;gap:4px}
 .combo>label{display:block}

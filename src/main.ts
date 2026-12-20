@@ -13,7 +13,7 @@ import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
-  followName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
+  cleanName, followName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
@@ -239,7 +239,7 @@ function newSetup(copy: boolean) {
 }
 
 let renameTimer = 0;
-function flushRename() {
+function flushRename(leaving = false) {
   clearTimeout(renameTimer);
   const box = document.getElementById('setup-name') as HTMLInputElement | null;
   if (!box || !store || box.dataset.id !== openId) return;
@@ -249,7 +249,13 @@ function flushRename() {
   if (next === latest) return;
   store = next;
   writeStore(store, state);
-  const name = setupById(store, openId)!.name;
+  const name = setupById(store, openId)!.name, typed = cleanName(box.value);
+  // Two setups can't share a name: say what this one is saved as, and show it once the player leaves the box.
+  let note = document.getElementById('name-taken');
+  if (!note) { note = document.createElement('p'); note.id = 'name-taken'; note.className = 'hint'; note.setAttribute('role', 'status'); box.closest('label')!.after(note); }
+  note.textContent = name.toLowerCase() === typed.toLowerCase() ? '' : `Another setup has that name, so this one is “${name}”.`;
+  note.hidden = !note.textContent;
+  if (leaving) box.value = name;
   const opt = document.querySelector(`#setup-pick option[value="${CSS.escape(openId)}"]`);
   if (opt) opt.textContent = name;
   const del = document.getElementById('setup-delete');
@@ -414,6 +420,7 @@ function showUndo(message: string, undo: Undo) {
   undoState = undo;
   const toast = document.getElementById('toast')!;
   toast.querySelector('span')!.textContent = message;
+  $('#undo-rename').hidden = true;
   toast.hidden = false;
   (document.getElementById('undo') as HTMLButtonElement).focus();
   announce(`${message} Undo is available for 10 seconds.`);
@@ -1392,7 +1399,22 @@ document.addEventListener('click', (e) => {
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
-    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
+    const cur = store && setupById(store, openId);
+    const tipText = tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : '';
+    withUndo(`This setup was reset to defaults.${tipText}`, () => { state = { ...example(), ...myLang() }; });
+    // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
+    if (cur && followName(cur.name, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
+      $('#toast span').textContent = `This setup was reset to defaults. It kept its name, “${cur.name}”.${tipText}`;
+      $('#undo-rename').hidden = false;
+    }
+    return;
+  }
+  if (b.id === 'undo-rename') {
+    clearUndo();
+    const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
+    if (m) m.open = true;
+    const box = document.getElementById('setup-name') as HTMLInputElement | null;
+    box?.scrollIntoView({ block: 'center' }); box?.focus({ preventScroll: true }); box?.select();
     return;
   }
   if (b.id === 'undo' && undoState) return applyUndo();
@@ -1650,8 +1672,8 @@ function syncFromStorage() {
 }
 window.addEventListener('storage', (e) => { if (e.key === KEYS.setups || e.key === null) syncFromStorage(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage(); });
-window.addEventListener('pagehide', flushRename);
-document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(); });
+window.addEventListener('pagehide', () => flushRename());
+document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(true); });
 
 if (document.readyState === 'complete') startAnalytics(); else addEventListener('load', () => startAnalytics(), { once: true });
 

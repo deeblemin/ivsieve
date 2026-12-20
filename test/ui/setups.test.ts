@@ -56,6 +56,15 @@ describe('named setups', () => {
     expect($('#setup-delete').textContent).toBe('Delete "GL sweep"');
     type(box, '   ');
     await new Promise((r) => setTimeout(r, 500));
+    expect(saved().setups[1].name).toBe('GL sweep');    type(box, 'medicham');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(saved().setups[1].name).toBe('medicham (2)');
+    expect($('#name-taken').textContent).toBe('Another setup has that name, so this one is “medicham (2)”.');
+    box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(box.value).toBe('medicham (2)');
+    type(box, 'GL sweep');
+    await new Promise((r) => setTimeout(r, 500));
+    expect($('#name-taken').hidden).toBe(true);
     expect(saved().setups[1].name).toBe('GL sweep');
   });
 
