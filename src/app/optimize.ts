@@ -89,11 +89,12 @@ export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.
 
 /**
  * A device test string of exactly n characters. Pasted in full it matches every Pokemon
- * (the last term, "hp10-", is true for all of them). If the device cuts it short anywhere,
- * only impossible terms remain and the search shows nothing.
+ * (the last term, "hp1-", is true for all of them: HP is never below 10). If the device cuts it short anywhere,
+ * only impossible terms remain and the search shows nothing. A cut of one character leaves "hp1", which no Pokemon has
+ * (where "hp10-" would leave "hp10", which some low-level Pokemon have).
  */
 export function canary(n: number, cp = 'cp', hp = 'hp'): string {
-  const tail = `,${hp}10-`;
+  const tail = `,${hp}1-`;
   const filler = `${cp}99999`; // no Pokemon has this CP, and neither do its cut-off prefixes
   if (!Number.isInteger(n) || n < filler.length + tail.length) throw new Error(`canary length too short: ${n}`);
   const count = Math.floor((n - tail.length + 1) / (filler.length + 1));

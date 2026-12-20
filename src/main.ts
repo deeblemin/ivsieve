@@ -1169,12 +1169,12 @@ function show(res: JobResult) {
     </details>
     ${breakdownHtml(total, breakdown)}
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}10-</code>, at the very end.</p>
+      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}1-</code>, at the very end.</p>
       <ul class="tight">
         <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
         <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
       </ul>
-      <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}10-</code>.</p>
+      <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>
     ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}`;
