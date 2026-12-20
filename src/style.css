@@ -45,7 +45,7 @@ button.ghost{background:transparent}
 button.wide{width:100%}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,code:focus-visible{outline:3px solid #2e6fff;outline-offset:1px}
 .opts{margin:0;padding:14px;background:var(--plane);border-radius:8px}
-.opts h3{font-size:16px;margin:16px 0 2px}
+.opts h3{font-size:16px;margin:16px 0 2px}.opts h4.sub{font-size:15px;margin:8px 0 2px}
 .opts .grid{align-items:end}
 .guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
 .guards-box{margin-top:16px}
@@ -84,9 +84,7 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .rule{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .content{padding-bottom:32px}
-.how,.faq{border-top:1px solid var(--line);padding-top:20px;margin-top:8px;max-width:75ch}
-.how ol{padding-left:22px}
-.how li{margin-bottom:6px}
+.faq{border-top:1px solid var(--line);padding-top:20px;margin-top:8px;max-width:75ch}
 .faq details{border-bottom:1px solid var(--line);margin:0;padding:4px 0}
 .faq summary{font-weight:500}
 .faq p{margin:4px 0 10px 22px;color:var(--mute)}
@@ -182,3 +180,4 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .w-compare .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.w-compare code.mini{flex:1 1 100%;margin:0}
 .w-compare input.count{width:7em}
 .w-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.w-group h4{margin:0}.wall-ask{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}.wall-ask p{margin-top:0}.trust{margin:8px 0}
+.setup-actions{display:grid;gap:14px;margin:12px 0 8px}.setup-actions .hint{margin:6px 0 0}.setup-actions details{margin-top:4px}

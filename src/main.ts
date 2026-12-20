@@ -294,6 +294,23 @@ function fixesLost(): [string, string, string][] {
   return Object.entries(mine).filter(([w, v]) => v !== base[w] && (c.link.words[w] ?? base[w]) !== v).map(([w, v]) => [w, v, c.link.words[w] ?? base[w] ?? '']);
 }
 
+/** With 2 or more setups, everything about them lives in one place at the top (with one, under Options). */
+const setupsOnTop = () => (store?.setups.length ?? 0) > 1 && !sharedPending && !!(store && setupById(store, openId));
+/** Save, share and reset: under Options with one setup, in "Manage setups" at the top with several. */
+function setupActionsHtml(): string {
+  const full = (store?.setups.length ?? 0) >= MAX_SETUPS, top = setupsOnTop();
+  return `<div class="setup-actions">
+    <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Save a copy as a new setup</button>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : top ? 'Saves this setup again under a new name, to change without touching this one.' : 'Keep several, for example one per league or event, and switch between them at the top of the page.'}</p></div>
+    ${top ? `<div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>` : ''}
+    <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
+      <p class="hint">To share it, or as a backup. It includes everything on this page.</p>
+      <details class="link-about"><summary>What someone sees when they open it</summary>
+        <p class="hint">It opens as a new, unsaved setup with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
+    <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
+  </div>`;
+}
+
 /** The setup picker (only with 2 or more setups) and the note about a shared link. */
 function renderSetupBar() {
   const bar = $('#setup-bar');
@@ -328,9 +345,9 @@ function renderSetupBar() {
   const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <details id="setup-manage"${wasOpen ? ' open' : ''}><summary>Manage setups</summary>
       <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>New setup</button><button type="button" id="setup-dup" class="ghost"${full ? ' disabled' : ''}>Duplicate</button><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
-      ${full ? `<p class="hint">You have ${MAX_SETUPS} setups. Delete one to add another.</p>` : ''}
-      <p class="meta">Setups are saved in this browser on this device only. Copying a link to a setup (under Options) keeps a backup.</p>
+      ${setupActionsHtml()}
+      <div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
+      <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>
     </details>` : '';
   bar.innerHTML = note + picker;
   bar.hidden = !note && !picker;
@@ -479,13 +496,18 @@ function renderOpts() {
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const choice = lenChoice();
   $('#opts').innerHTML = `<h2>Options</h2>
-  <h3>Always keep</h3>
+  <h3>Protections</h3>
+  <h4 class="sub">Always keep</h4>
   <div class="grid">
     ${check('id="o-hundo"', state.keepHundo, 'Hundos (15/15/15)')}
     ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
     ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
   </div>
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
+  <details class="guards-box"${guardsOn < GUARD_LABELS.length || state.extraGuards ? ' open' : ''}><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
+    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
+    <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  </details>
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
@@ -498,15 +520,10 @@ function renderOpts() {
     <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
   </div>
   <p class="hint">Several species usually share a paste. "Fewest left to check" can split them over more pastes so each has room for sharper CP and HP filters.</p>
-  <details class="guards-box" open><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
-    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
-    <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-  </details>
   ${langHtml()}
   <h3>Setups</h3>
-  <div class="row"><button type="button" id="share" class="ghost">Copy a link to this setup</button><button type="button" id="setup-save" class="ghost"${(store?.setups.length ?? 0) >= MAX_SETUPS ? ' disabled' : ''}>Save as a new setup</button><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
-  <p class="hint">A link includes everything on this page, game language and word fixes too. Opened anywhere it isn't saved as a setup, such as by a friend or on another device, it starts with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve starts with the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p>
-  <p class="hint">${(store?.setups.length ?? 0) >= MAX_SETUPS ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : 'Keep several setups, for example one per league or event, and switch between them at the top of the page.'}</p>
+  ${setupsOnTop() ? `<p class="hint">You have ${store!.setups.length} setups. Switch between them, and save, share, rename or reset them, under Manage setups at the top of the page.</p>
+  <button type="button" id="go-manage" class="ghost">Manage setups</button>` : setupActionsHtml()}
   ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
     <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
     <div class="row"><input id="link-in" type="url" placeholder="https://…?s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
@@ -700,8 +717,8 @@ function langHtml(): string {
   const lang = langNow();
   const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(c === 'english' ? l.name : `${l.name} (${VERIFIED[c] ? 'checked on a device' : 'not checked yet'})`), lang)).join('');
   const other = lang !== 'english';
-  return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language (advanced) <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
-    <p class="hint">Pokémon GO only understands search words in the language your game is set to. The default words come from the game's text files, but the game can change and a wrong word can make a search match Pokémon it shouldn't, and a wrong protection word could let a Pokémon you meant to protect be transferred. So check them in your game before you rely on them.</p>
+  return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
+    <p class="hint">The game only reads search words in its own language. A wrong word could let a protected Pokémon be selected, so each word is checked once in your game.</p>
     <label>Language of my game (all setups on this device)<select id="o-lang">${options}</select></label>
     ${other ? langDetailHtml(lang) : englishDetailHtml()}
   </details>`;
@@ -878,7 +895,7 @@ function compute() {
       ${changedHtml(lang)}
       ${lst.open.length ? `<p class="warn">To show strings in ${esc(langName(lang))}, check ${lst.open.length === 1 ? 'a word' : `${lst.open.length} words`} in your game (a few minutes, once).</p>` : ''}
       ${lst.wrong.length ? `<p class="warn">Marked as not working: ${esc(wordNames(lang, lst.wrong))}. Strings wait until ${lst.wrong.length === 1 ? 'it is' : 'they are'} fixed.</p>` : ''}
-      <p class="hint">Under Options, in <b>Game language (advanced)</b>.${lang === 'english' ? '' : ' Or switch to English.'}</p>
+      <p class="hint">Under Options, in <b>Game language</b>.${lang === 'english' ? '' : ' Or switch to English.'}</p>
       ${canTrust(lang) && !isTrusted(lang) && lst.open.some((w) => !isFix(lang, w)) ? `<p class="hint">${esc(langName(lang))}'s default words were checked word by word on a device by others (${esc(VERIFIED[lang])}).</p><button type="button" class="ghost" data-trust="on">Use without checking</button>` : ''}
       <button type="button" class="ghost" id="go-lang">Go to the word check</button>`;
     extraCopies = []; piecesCurrent = false;
@@ -1056,7 +1073,7 @@ function show(res: JobResult) {
   const lstNow = words ? langStanding() : null;
   const none = lstNow ? lstNow.none : [];
   const notHere = lstNow?.unchecked.length ? `<p class="hint lang-note">Not checked on this device: ${lstNow.unchecked.length} default ${lstNow.unchecked.length === 1 ? 'word' : 'words'}, used as checked on a device by others (${esc(VERIFIED[lang] ?? '')}). Check them under Options any time.</p>` : '';
-  const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<p class="hint lang-note">Is your game in another language? Set it under Options, in <b>Game language (advanced)</b>, before you copy.</p>' : '';
+  const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<div class="lang-note"><p class="warn">Is your game in another language? These strings are in English, and the game only reads search words in its own language, so a protection could fail. Set your game\'s language first.</p><button type="button" class="ghost" id="go-lang-box">Set my game\'s language</button></div>' : '';
   const langNote = !words ? otherGame : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? '' : ', with words you checked in your game'}.</p>${none.length ? VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>`
     : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}${notHere}`;
@@ -1067,11 +1084,8 @@ function show(res: JobResult) {
       <div><b>${left.toFixed(1)}%</b><span class="meta">of non-keepers left to check</span></div>
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
-    ${breakdownHtml(total, breakdown)}
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-    ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
-    <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
@@ -1092,6 +1106,17 @@ function show(res: JobResult) {
       </ol>
       <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
+    <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
+      <ol class="tight">
+        <li>Copy a string and paste it into the search bar of your Pokémon storage.</li>
+        <li>Check that the search box ends with the text shown under the string. If it doesn't, the paste was cut off: don't transfer.</li>
+        <li>Long-press any result, tap Select All, then transfer.</li>
+        <li>Repeat for each paste if there is more than one.</li>
+        <li>What remains could still be a keeper. Appraise those, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
+      </ol>
+      <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
+    </details>
+    ${breakdownHtml(total, breakdown)}
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
       <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}10-</code>, at the very end.</p>
       <ul class="tight">
@@ -1100,7 +1125,8 @@ function show(res: JobResult) {
       </ul>
       <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}10-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
-    </details>`;
+    </details>
+    ${cmp && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : ''}`;
   bar({ pieces: pieces.length, left });
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
   if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
@@ -1323,7 +1349,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
-    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save as a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
+    withUndo(`This setup was reset to defaults.${tip ? ' Tip: "Save a copy as a new setup" under Options keeps more than one.' : ''}`, () => { state = { ...example(), ...myLang() }; });
     return;
   }
   if (b.id === 'undo' && undoState) return applyUndo();
@@ -1398,6 +1424,16 @@ document.addEventListener('click', (e) => {
     return refresh(true);
   }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();
+  if (b.id === 'go-manage') {
+    const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
+    if (m) { m.open = true; m.scrollIntoView({ block: 'start' }); (document.getElementById('setup-name') as HTMLElement | null)?.focus({ preventScroll: true }); }
+    return;
+  }
+  if (b.id === 'go-lang-box') {
+    const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
+    if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
+    return;
+  }
   if (b.dataset.trust) {
     setTrusted(langNow(), b.dataset.trust === 'on');
     announce(b.dataset.trust === 'on' ? 'Using the default words without checking.' : 'Checking the words on this device.');
