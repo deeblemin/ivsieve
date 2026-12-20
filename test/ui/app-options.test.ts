@@ -124,7 +124,7 @@ describe('options', () => {
     await settle();
     for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(300);
     recheck();
-    type($('#o-len'), '4999');
+    type($('#o-len'), '5000');
     await settle();
     expect($('#o-max')).toBeNull();
   });

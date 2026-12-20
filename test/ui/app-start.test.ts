@@ -34,8 +34,8 @@ describe('first load', () => {
   });
   it('keeps every paste within the limit and says how long it is', () => {
     for (const [i, p] of pieces().entries()) {
-      expect(p.length).toBeLessThanOrEqual(4999);
-      expect($$('.phead .meta')[i].textContent).toBe(`${p.length.toLocaleString('en-US')} of 4,999 characters`);
+      expect(p.length).toBeLessThanOrEqual(5000);
+      expect($$('.phead .meta')[i].textContent).toBe(`${p.length.toLocaleString('en-US')} of 5,000 characters`);
     }
   });
   it('shows how each paste must end, taken from its real ending', () => {
@@ -108,10 +108,10 @@ describe('copying', () => {
     }
   });
   it('copies a paste test of the chosen length', async () => {
-    expect($('.canary summary').textContent).toMatch(/4,999 characters/);
+    expect($('.canary summary').textContent).toMatch(/5,000 characters/);
     $<HTMLButtonElement>('.canary [data-canary]').click();
     await Promise.resolve();
-    expect(clip.at(-1)).toHaveLength(4999);
+    expect(clip.at(-1)).toHaveLength(5000);
   });
   it('says to run the paste test at 20,000 before switching to that limit', () => {
     expect($('#result').textContent).toMatch(/With a 20,000-character limit.*Only switch if the paste test passes on your device at 20,000 characters/s);

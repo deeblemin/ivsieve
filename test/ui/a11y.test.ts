@@ -65,7 +65,7 @@ describe('keyboard focus', () => {
     type(sel, '10000');
     await settle();
     expect(document.activeElement?.id).toBe('o-len');
-    type($('#o-len'), '4999');
+    type($('#o-len'), '5000');
     await settle();
   });
 });

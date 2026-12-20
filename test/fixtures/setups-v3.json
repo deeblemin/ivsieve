@@ -1,0 +1,167 @@
+{
+  "stamped": "{\"v\":1,\"current\":\"b3928ca2-8a8e-4cd5-a6e1-a1762da35e52\",\"setups\":[{\"id\":\"38e36fb8-94a0-45d9-a567-d718ba1e679e\",\"name\":\"Medicham and friends\",\"state\":{\"targets\":[{\"species\":\"medicham\",\"family\":false,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"bulk\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\",\"bulkMin\":\"\",\"topAtkMin\":\"103.5\"},{\"league\":\"little\",\"maxLevel\":40,\"bestBuddy\":false,\"mode\":\"top\",\"rankBy\":\"bulk\",\"topN\":\"250\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\",\"bulkMin\":\"\",\"topAtkMin\":\"\"}]},{\"species\":\"registeel\",\"family\":true,\"rules\":[{\"league\":\"ultra\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"stats\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"2400\",\"atkMin\":\"0\",\"atkMax\":\"3\",\"defMin\":\"12\",\"defMax\":\"15\",\"hpMin\":\"10\",\"hpMax\":\"15\",\"productMin\":\"2100\",\"bulkMin\":\"28000\",\"topAtkMin\":\"\"}]},{\"species\":\"flabébé\",\"family\":true,\"rules\":[{\"league\":\"master\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\",\"bulkMin\":\"\",\"topAtkMin\":\"\"}]}],\"catchDays\":7,\"fresh\":true,\"maxLen\":10000,\"keepHundo\":false,\"keepFunctional\":false,\"keepNundo\":false,\"guardsOff\":[\"!shiny\",\"!#\"],\"extraGuards\":\"!#pvp&!traded\",\"prefer\":\"left\",\"lang\":\"english\",\"words\":{}}},{\"id\":\"b3928ca2-8a8e-4cd5-a6e1-a1762da35e52\",\"name\":\"Español\",\"state\":{\"targets\":[{\"species\":\"azumarill\",\"family\":true,\"rules\":[{\"league\":\"great\",\"maxLevel\":50,\"bestBuddy\":true,\"mode\":\"top\",\"rankBy\":\"product\",\"topN\":\"100\",\"cpMin\":\"\",\"atkMin\":\"\",\"atkMax\":\"\",\"defMin\":\"\",\"defMax\":\"\",\"hpMin\":\"\",\"hpMax\":\"\",\"productMin\":\"\",\"bulkMin\":\"\",\"topAtkMin\":\"\"}]}],\"catchDays\":0,\"fresh\":false,\"maxLen\":5000,\"keepHundo\":true,\"keepFunctional\":true,\"keepNundo\":true,\"guardsOff\":[],\"extraGuards\":\"\",\"prefer\":\"pastes\",\"lang\":\"spanish\",\"words\":{\"shiny\":\"variocolor\",\"lucky\":\"con suerte\"}}}],\"schema\":3}",
+  "expected": {
+    "v": 1,
+    "current": "b3928ca2-8a8e-4cd5-a6e1-a1762da35e52",
+    "setups": [
+      {
+        "id": "38e36fb8-94a0-45d9-a567-d718ba1e679e",
+        "name": "Medicham and friends",
+        "state": {
+          "targets": [
+            {
+              "species": "medicham",
+              "family": false,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": "103.5"
+                },
+                {
+                  "league": "little",
+                  "maxLevel": 40,
+                  "bestBuddy": false,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "250",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "registeel",
+              "family": true,
+              "rules": [
+                {
+                  "league": "ultra",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "stats",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "2400",
+                  "atkMin": "0",
+                  "atkMax": "3",
+                  "defMin": "12",
+                  "defMax": "15",
+                  "hpMin": "10",
+                  "hpMax": "15",
+                  "productMin": "2100",
+                  "bulkMin": "28000",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "flabébé",
+              "family": true,
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 7,
+          "fresh": true,
+          "maxLen": 10000,
+          "keepHundo": false,
+          "keepFunctional": false,
+          "keepNundo": false,
+          "guardsOff": [
+            "!shiny",
+            "!#"
+          ],
+          "extraGuards": "!#pvp&!traded",
+          "prefer": "left",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "id": "b3928ca2-8a8e-4cd5-a6e1-a1762da35e52",
+        "name": "Español",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "spanish",
+          "words": {
+            "shiny": "variocolor",
+            "lucky": "con suerte"
+          }
+        }
+      }
+    ]
+  }
+}

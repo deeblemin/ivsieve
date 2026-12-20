@@ -36,7 +36,7 @@ export const LEAGUE_NAMES: Record<League, string> = { little: 'Little (500)', gr
 export const SHORT: Record<League, string> = { little: 'Little', great: 'Great', ultra: 'Ultra', master: 'Master' };
 
 /** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
-export const ANDROID_SAFE = 4999;
+export const ANDROID_SAFE = 5000; // the Android app keeps exactly 5,000 characters (checked with Latin, Cyrillic and Japanese text)
 export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000] as const;
 export const MIN_LEN = 60;
 export const MAX_LEN = 100000;
@@ -127,7 +127,7 @@ export function migrate(input: unknown): State {
  * SCHEMA, freeze the old defaults below, and add an upgrade step: see docs/compatibility.md. The contract test
  * (test/unit/compat.test.ts) fails until you do.
  */
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 /** Version 1 defaults, frozen as literals: links leave these out, so they must never change. */
 const RULE_V1 = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
@@ -141,8 +141,14 @@ const RULE_V2: Readonly<Rule> = Object.freeze({ league: 'great', maxLevel: 50, b
 const TARGET_V2 = Object.freeze({ species: '', family: true });
 const TOP_V2: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 export const FROZEN_V2 = { rule: RULE_V2, target: TARGET_V2, top: TOP_V2 };
+
+/** Version 3 (Dec 2026): 5,000 characters per paste by default, the Android app's exact limit (it was one under). */
+const RULE_V3: Readonly<Rule> = RULE_V2;
+const TARGET_V3 = TARGET_V2;
+const TOP_V3: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+export const FROZEN_V3 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V3 };
 /** The defaults links of the current version leave out. */
-const CUR = FROZEN_V2;
+const CUR = FROZEN_V3;
 
 type Raw = Record<string, unknown>;
 /** Steps that turn version n settings (expanded, every field present) into version n + 1. Never edit or remove one. */
@@ -154,6 +160,9 @@ export const UPGRADES: Record<number, (st: Raw) => Raw> = {
       ? { ...(t as Raw), rules: ((t as Raw).rules as unknown[]).map((r) => (r && typeof r === 'object' ? { ...(r as Raw), bulkMin: '', topAtkMin: '' } : r)) }
       : t)) : st.targets,
   }),
+  // 2 -> 3: 4,999 was the default, one under the Android limit; 5,000 has since been shown to fit, so it moves up
+  // to the new default. Any other length (a player's own choice) stays as it was.
+  2: (st) => (st.maxLen === 4999 ? { ...st, maxLen: 5000 } : st),
 };
 
 /** Runs the upgrade steps from version `from` up to SCHEMA. `steps` is replaceable for tests. */
@@ -202,9 +211,10 @@ function expandWith(d: { rule: object; target: object; top: object }) {
 }
 export const expandV1 = expandWith(FROZEN_V1);
 export const expandV2 = expandWith(FROZEN_V2);
+export const expandV3 = expandWith(FROZEN_V3);
 
 /** How each link version is read. Keep every entry forever: links outlive releases. */
-const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2 };
+const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3 };
 
 /** Links longer than this aren't kept in the address bar (servers refuse very long addresses). */
 export const MAX_LINK = 8000;
