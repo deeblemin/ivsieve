@@ -13,13 +13,13 @@ class FakeWorker extends EventTarget {
 }
 
 describe('background workers', () => {
-  it('computes strings on a pool of workers, one fewer than the cores', async () => {
+  it('computes strings on a pool of workers, leaving two cores free', async () => {
     (globalThis as unknown as { Worker: unknown }).Worker = FakeWorker;
     Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4, configurable: true });
     await boot();
     expect(pieces().length).toBeGreaterThan(0);
     expect(document.documentElement.dataset.engine).toBe('worker');
-    expect(made).toBe(3);
+    expect(made).toBe(2);
     expect(posted.filter((t) => t.kind === 'cand').length).toBeGreaterThan(1); // the strategies, side by side
     expect(posted.some((t) => t.kind === 'check')).toBe(true);
   }, 60_000);
