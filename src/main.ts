@@ -1088,8 +1088,8 @@ function show(res: JobResult) {
   if (!o || !o.check.ok) {
     shownPieces = []; modelPieces = [];
     const detail = o ? o.check.failures.slice(0, 5) : [res.error ?? 'no result'];
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">Safety check failed, so no string is shown. Nothing was transferred, and these settings can't produce a safe string until this is fixed.</p>
-      <p><a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so it can be reproduced and fixed)</span></p>`;
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">IV Sieve couldn't build strings for these settings that pass its safety check, so none are shown. This is a bug in IV Sieve, not something you did.</p>
+      <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`;
     if (o) console.error(o.check.failures); else console.error(res.error);
     bar(null);
     return;

@@ -16,7 +16,7 @@ beforeAll(async () => { vi.spyOn(console, 'error').mockImplementation(() => {});
 
 describe('when the safety check fails', () => {
   it('shows no string', () => {
-    expect($('#result').textContent).toMatch(/Safety check failed, so no string is shown/);
+    expect($('#result').textContent).toMatch(/couldn't build strings for these settings that pass its safety check, so none are shown\. This is a bug in IV Sieve/);
     expect($('#result .piece')).toBeNull();
   });
   it('offers a pre-filled GitHub issue with what it takes to reproduce it', () => {
