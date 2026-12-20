@@ -11,6 +11,7 @@ import {
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import { canary, type OptimizeInput, type Outcome } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
+import { Pool, solve } from './app/pool';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
   cleanName, followName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
@@ -869,58 +870,30 @@ function refreshWordsMeta() {
 
 /* ---------- computing (in a worker when available) ---------- */
 
-let worker: Worker | null = null;
-try { worker = new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' }); } catch { worker = null; }
-// Which engine computed the strings: 'worker' (background thread) or 'inline' (fallback). Read by browser tests.
-const markEngine = () => { document.documentElement.dataset.engine = worker ? 'worker' : 'inline'; };
+// A few background workers build the strategies side by side (one fewer than the device's cores, up to 4).
+const makeWorker = () => new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' });
+let pool: Pool | null = null;
+try { pool = new Pool(makeWorker, Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))); } catch { pool = null; }
+// Which engine computed the strings: 'worker' (background threads) or 'inline' (fallback). Read by browser tests.
+const markEngine = () => { document.documentElement.dataset.engine = pool ? 'worker' : 'inline'; };
 let jobId = 0;
-let pending: Job | null = null;
-let busy = false;
+let current: Job | null = null;
+let shownFor: { id: number; left: number; pieces: number } | null = null;
+const compares = new Map<number, Outcome | null>();
 let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakdown: { reason: string; count: number }[] } | null = null;
 
 function dispatch(job: Job) {
-  if (!worker) { setTimeout(() => { markEngine(); show(run(job)); }, 0); return; }
-  if (busy) { pending = job; return; }
-  busy = true;
-  inFlight = job;
-  worker.postMessage(job);
+  current = job;
+  if (!pool) { setTimeout(() => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, 0); return; }
+  solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
+    if (r.id !== jobId) return;
+    compares.set(r.id, r.compare ?? null);
+    const box = document.getElementById('upsell');
+    if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(r.compare ?? null, shownFor.left, shownFor.pieces);
+  });
 }
-let inFlight: Job | null = null;
-worker?.addEventListener('message', (ev: MessageEvent<JobResult>) => {
-  busy = false;
-  inFlight = null;
-  markEngine();
-  if (pending) { const p = pending; pending = null; dispatch(p); }
-  show(ev.data);
-});
-// The comparison at 20,000 characters runs in a second worker, so the strings don't wait for it.
-let side: Worker | null = null;
-try { side = worker && new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' }); } catch { side = null; }
-let sideBusy = false, sidePending: Job | null = null, shownFor: { id: number; left: number; pieces: number } | null = null;
-const compares = new Map<number, Outcome | null>();
-function dispatchCompare(job: Job) {
-  if (sideBusy) { sidePending = job; return; }
-  sideBusy = true;
-  side!.postMessage(job);
-}
-side?.addEventListener('message', (ev: MessageEvent<JobResult>) => {
-  sideBusy = false;
-  if (sidePending) { const p = sidePending; sidePending = null; dispatchCompare(p); }
-  if (ev.data.id !== jobId) return;
-  compares.set(ev.data.id, ev.data.compare ?? null);
-  const box = document.getElementById('upsell');
-  if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(ev.data.compare ?? null, shownFor.left, shownFor.pieces);
-});
-side?.addEventListener('error', (e) => { e.preventDefault(); side?.terminate(); side = null; }); // no comparison then: it's only a hint
-
-// If the browser can't run the background worker (or it crashes), compute on the page instead.
-worker?.addEventListener('error', (e) => {
-  e.preventDefault();
-  worker?.terminate(); worker = null; busy = false;
-  const next = pending ?? inFlight;
-  pending = null; inFlight = null;
-  if (next) dispatch(next);
-});
+// If the browser can't run the background workers (or one crashes), compute on the page instead.
+if (pool) pool.onBroken = () => { pool = null; if (current?.id === jobId) dispatch(current); };
 
 function compute() {
   piecesCurrent = false; // the strings on screen are for the previous settings until the new ones arrive
@@ -986,12 +959,8 @@ function compute() {
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
-  const compareLen = input.maxLen <= ANDROID_SAFE ? 20000 : undefined;
   compares.clear();
-  if (side && compareLen) {
-    dispatch({ id: ++jobId, input });
-    dispatchCompare({ id: jobId, input, compareLen, compareOnly: true });
-  } else dispatch({ id: ++jobId, input, compareLen });
+  dispatch({ id: ++jobId, input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
 }
 
 /** Where the keeper count comes from, so a total bigger than "top 100" doesn't look like a mistake. */
@@ -1201,7 +1170,7 @@ function show(res: JobResult) {
       <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>
-    <div id="upsell">${upsellHtml(res.compare ?? compares.get(res.id) ?? null, left, pieces.length)}</div>`;
+    <div id="upsell">${upsellHtml(compares.get(res.id) ?? null, left, pieces.length)}</div>`;
   bar({ pieces: pieces.length, left });
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
   if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
