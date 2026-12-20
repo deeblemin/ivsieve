@@ -39,6 +39,16 @@ describe('species data', () => {
 });
 
 describe('regions and forms', () => {
+  // These run on every daily data refresh: a new region or regional form fails here instead of getting wrong strings.
+  it('knows the region of every regional form', () => {
+    const regional = SPECIES.filter((s) => /\((\w+)(an|ian|ean)\)$/.test(s.name) && !/\((Fan|Therian)\)$/.test(s.name));
+    expect(regional.length).toBeGreaterThan(50);
+    for (const s of regional) expect(variantRegion(s), `${s.name}: add its region to variantRegion`).not.toBeNull();
+  });
+  it('knows the native region of every Pokedex number', () => {
+    // Paldea ends at 1025. A higher number means a new region: add it to REGIONS and NATIVE, and check the game's search word for it.
+    for (const s of SPECIES) expect(s.dex, `${s.name}: new region?`).toBeLessThanOrEqual(1025);
+  });
   it('knows native regions at the generation boundaries', () => {
     expect([1, 151, 152, 251, 252, 386, 387, 493, 494, 649, 650, 721, 722, 809, 810, 898, 899, 905, 906].map(nativeRegion)).toEqual(
       ['kanto', 'kanto', 'johto', 'johto', 'hoenn', 'hoenn', 'sinnoh', 'sinnoh', 'unova', 'unova', 'kalos', 'kalos', 'alola', 'alola', 'galar', 'galar', 'hisui', 'hisui', 'paldea']);
