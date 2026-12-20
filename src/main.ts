@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, dexInfo, earlierDex, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, dexInfo, earlierDex, formBases, formTerms, lineDex, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -520,9 +520,20 @@ function renderTargets() {
 
 /** Names of the earlier evolutions a string covers, and of later ones it leaves alone, one per Pokedex number. */
 function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
-  const nameOf = (dex: number) => (SPECIES.find((x) => x.dex === dex && !/\(/.test(x.name)) ?? SPECIES.find((x) => x.dex === dex))!.name.replace(/ \(.*\)$/, '');
+  const terms = formTerms(s, lineDex(s));
+  const region = terms.find((t) => !t.startsWith('!')); // a regional line, such as Galarian Zigzagoon to Obstagoon
+  const plain = (x: SpeciesRow) => x.name.replace(/ \(.*\)$/, '');
+  const nameOf = (dex: number) => {
+    const rows = SPECIES.filter((x) => x.dex === dex);
+    const variant = region && rows.find((x) => variantRegion(x) === region);
+    if (variant) return variant.name;
+    const base = rows.find((x) => !/\(/.test(x.name));
+    return base ? base.name : rows.length > 1 ? plain(rows[0]) : rows[0].name; // "Burmy" for its cloaks, but "Mime (Jr)" as it is
+  };
   const later = s.family ? [...new Set(SPECIES.filter((x) => x.family === s.family && earlierDex(x).includes(s.dex)).map((x) => x.dex))].map(nameOf) : [];
-  return { earlier: earlierDex(s).reverse().map(nameOf), later };
+  // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
+  const earlier = earlierDex(s).reverse().filter((d) => formBases(d, terms).length);
+  return { earlier: earlier.map(nameOf), later };
 }
 
 function famText(i: number): string {

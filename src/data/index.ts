@@ -88,13 +88,18 @@ export const regionOf = (s: SpeciesRow): Region => variantRegion(s) ?? nativeReg
 /**
  * Search terms (AND-ed) that pin a string to this form within its Pokedex numbers.
  * A regional form gets its region ("galar"); an original form excludes every regional
- * variant that exists in its scope ("!galar", "!alola"), so those are never touched.
+ * variant that exists in its scope ("!galar", "!alola"), so those are never touched, unless it
+ * evolves from one of them (Obstagoon: "galar").
  */
 export function formTerms(s: SpeciesRow, scope: number[]): string[] {
   const own = variantRegion(s);
   if (own) return [own];
   const others = new Set<Region>();
   for (const x of SPECIES) if (scope.includes(x.dex)) { const r = variantRegion(x); if (r) others.add(r); }
+  // A species only found in a region that its earlier forms have a variant for evolves from that variant:
+  // Obstagoon from Galarian Linoone and Zigzagoon, never the original ones. Its region term picks out exactly that line.
+  const native = nativeRegion(s.dex);
+  if (others.has(native)) return [native];
   return [...others].sort().map((r) => `!${r}`);
 }
 

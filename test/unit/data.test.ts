@@ -54,6 +54,20 @@ describe('regions and forms', () => {
     expect(formTerms(get('stunfisk_galarian'), [618])).toEqual(['galar']);
     expect(formTerms(get('stunfisk'), [618])).toEqual(['!galar']);
     expect(formTerms(get('azumarill'), [183, 184, 298])).toEqual([]);
+    // A species that evolves only from a regional variant covers that variant line, not the original forms.
+    const line = (id: string) => formTerms(get(id), lineDex(get(id)));
+    expect(line('obstagoon')).toEqual(['galar']); // Galarian Zigzagoon and Linoone
+    expect(line('perrserker')).toEqual(['galar']);
+    expect(line('sirfetchd')).toEqual(['galar']);
+    expect(line('mr_rime')).toEqual(['galar']); // Galarian Mr. Mime, not Mime Jr.
+    expect(line('cursola')).toEqual(['galar']);
+    expect(line('runerigus')).toEqual(['galar']);
+    expect(line('sneasler')).toEqual(['hisui']);
+    expect(line('overqwil')).toEqual(['hisui']);
+    expect(line('clodsire')).toEqual(['paldea']);
+    expect(line('linoone')).toEqual(['!galar']); // the original line still leaves the Galarian one alone
+    expect(line('persian')).toEqual(['!alola', '!galar']);
+    expect(line('weavile')).toEqual(['!hisui']);
   });
   it('lists the base stats a form term lets through', () => {
     expect(formBases(618, ['galar'])).toEqual([get('stunfisk_galarian').base]);

@@ -48,10 +48,14 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(p.text));
   const levels = usesLevel ? keeperLevels : [20];
   const failures: string[] = [];
+  // A form one entry leaves out may still be another entry's to judge (Stunfisk and Galarian Stunfisk together).
+  const coveredSomewhere = new Set<string>();
+  for (const e of entries) for (const dex of e.scope) for (const r of regionsFor(e, dexInfo(dex)).covered) coveredSomewhere.add(`${dex}:${r}`);
   for (const e of entries) {
     for (const dex of e.scope) {
       const info = dexInfo(dex);
-      const { covered, protectedRegions } = regionsFor(e, info);
+      const { covered } = regionsFor(e, info);
+      const protectedRegions = regionsFor(e, info).protectedRegions.filter((r) => !coveredSomewhere.has(`${dex}:${r}`));
       const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
       for (const region of covered) for (const base of basesIn(info, region)) for (const [ki, iv] of e.keepers.entries()) for (const L of levels) {
         if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
@@ -62,7 +66,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
           if (failures.length > 20) return { failures, stopped: true };
         }
       }
-      // forms the entry excludes must never be selected, whatever their IVs
+      // forms no entry covers must never be selected, whatever their IVs
       for (const region of protectedRegions) for (const iv of ALL_IVS) {
         if (preds.some((p) => p(plain(dex, info, iv, 20, region)))) {
           failures.push(`${e.label}: a piece would transfer an excluded ${region} form of #${dex}`);
