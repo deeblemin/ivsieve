@@ -8,7 +8,7 @@ import type { BaseStats, IV } from './types';
 export interface Entry {
   label: string;          // for messages, e.g. "Azumarill"
   scope: number[];        // Pokedex numbers the string applies to (target, or whole family)
-  formTerms?: string[];   // AND-ed terms that pin the form, e.g. ["galar"] or ["!galar", "!alola"]
+  formTerms?: string[];   // AND-ed terms that pin the form, e.g. ["galar"] or ["!galar", "!alola"], or for one dex only, "!105,!kanto"
   keepers: IV[];
   /**
    * Highest level each keeper ("a,d,s") needs protecting at. A Pokemon past its league's CP cap
@@ -27,6 +27,8 @@ export interface BuildOptions {
   maxLen: number;
   /** Base stats of every form a dex number can be under these form terms. Enables CP refinement. */
   formBases?: (dex: number, formTerms: string[]) => BaseStats[];
+  /** Regions each Pokedex number has forms in (its native one first). Lets entries whose form terms differ share one string. */
+  regions?: (dex: number) => string[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: readonly number[];
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
@@ -223,7 +225,7 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
  * only if it is a keeper for none of them. Merge overlapping entries (union of scopes and of
  * keepers). Keeping the union for every dex in the merged scope only ever keeps more.
  */
-export function mergeOverlapping(entries: Entry[]): Entry[] {
+export function mergeOverlapping(entries: Entry[], regions?: (dex: number) => string[]): Entry[] {
   const groups: Entry[] = [];
   for (const e of entries) {
     let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers], levelCaps: e.levelCaps };
@@ -239,7 +241,7 @@ export function mergeOverlapping(entries: Entry[]): Entry[] {
         cur = {
           label: `${g.label} + ${cur.label}`,
           scope: [...new Set([...g.scope, ...cur.scope])],
-          formTerms: (g.formTerms ?? []).filter((t) => (cur.formTerms ?? []).includes(t)),
+          formTerms: mergedFormTerms(g, cur, regions),
           keepers,
           levelCaps: Object.keys(levelCaps).length ? levelCaps : undefined,
         };
@@ -248,6 +250,35 @@ export function mergeOverlapping(entries: Entry[]): Entry[] {
     groups.push(cur);
   }
   return groups;
+}
+
+/** Whether a form of this dex and region passes the form terms ("!105,!kanto" applies to dex 105 only). */
+const passes = (dex: number, region: string, terms: readonly string[]) => terms.every((t) => {
+  const one = /^!(\d+),!(\w+)$/.exec(t);
+  if (one) return +one[1] !== dex || region !== one[2];
+  return t.startsWith('!') ? region !== t.slice(1) : region === t;
+});
+
+/**
+ * Form terms for two merged entries: exactly the forms either covers. Meowth (!alola, !galar) with
+ * Alolan Meowth (alola) gives !galar; Pikachu with Raichu (!alola) keeps !alola, as no Pikachu is Alolan.
+ * Cubone with Alolan Marowak gives "!105,!kanto": keep Cubone, but only Alolan Marowak.
+ */
+function mergedFormTerms(a: Entry, b: Entry, regions?: (dex: number) => string[]): string[] {
+  if (!regions) return (a.formTerms ?? []).filter((t) => (b.formTerms ?? []).includes(t)); // the terms both share
+  const scope = [...new Set([...a.scope, ...b.scope])];
+  const left = new Map<number, string[]>(); // per dex: regions neither entry covers
+  for (const dex of scope) {
+    const all = regions(dex);
+    const covered = (e: Entry) => (e.scope.includes(dex) ? all.filter((r) => passes(dex, r, e.formTerms ?? [])) : []);
+    const both = new Set([...covered(a), ...covered(b)]);
+    left.set(dex, all.filter((r) => !both.has(r)));
+  }
+  // "!r" for the whole string where no dex covers a form of r; otherwise "!dex,!r" (not this dex, or not that form) for one dex
+  const all = [...new Set([...left.values()].flat())].sort();
+  const global = all.filter((r) => scope.every((dex) => !regions(dex).includes(r) || left.get(dex)!.includes(r)));
+  const perDex = scope.flatMap((dex) => left.get(dex)!.filter((r) => !global.includes(r)).map((r) => `!${dex},!${r}`));
+  return [...global.map((r) => `!${r}`), ...perDex];
 }
 
 /** Groups and fixed terms for several entries sharing one paste, or null if one has nothing to transfer. */
@@ -270,7 +301,7 @@ function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
 
 export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
   const warnings: string[] = [];
-  const entries = mergeOverlapping(input);
+  const entries = mergeOverlapping(input, o.regions);
   const boxes = entries.map((e) => coverCells(e.keepers.map((iv) => cellOf(iv, o.useStars)), dimsOf(o)));
   entries.forEach((e, i) => {
     if (e.keepers.length === 0) warnings.push(`${e.label}: no IV combination meets these requirements, so every one of them would be transferred.`);

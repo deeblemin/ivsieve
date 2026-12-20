@@ -68,6 +68,9 @@ describe('regions and forms', () => {
     expect(line('linoone')).toEqual(['!galar']); // the original line still leaves the Galarian one alone
     expect(line('persian')).toEqual(['!alola', '!galar']);
     expect(line('weavile')).toEqual(['!hisui']);
+    // a term for one Pokedex number only leaves the others alone
+    expect(formBases(105, ['!105,!kanto'])).toEqual([get('marowak_alolan').base]);
+    expect(formBases(104, ['!105,!kanto'])).toEqual([get('cubone').base]);
   });
   it('lists the base stats a form term lets through', () => {
     expect(formBases(618, ['galar'])).toEqual([get('stunfisk_galarian').base]);
