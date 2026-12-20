@@ -20,7 +20,11 @@ describe('species data', () => {
     expect(lineDex(get('shelgon'))).toEqual([371, 372]);
     expect(lineDex(get('salamence'))).toEqual([371, 372, 373]);
     expect(earlierDex(get('azumarill'))).toEqual([183, 298]); // nearest first
-    expect(lineDex(get('coalossal'))).toEqual([837, 838, 839]); // the source data's parent field has Carkol evolving from Boltund
+    expect(lineDex(get('coalossal'))).toEqual([837, 838, 839]); // pvpoke had Carkol evolving from Boltund
+    expect(lineDex(get('poltchageist'))).toEqual([1012]); // pvpoke had it the wrong way round
+    expect(lineDex(get('sinistcha'))).toEqual([1012, 1013]);
+    expect(lineDex(get('kleavor'))).toEqual([900]); // Scyther can't evolve into Kleavor in the game
+    expect(lineDex(get('obstagoon'))).toEqual([263, 264, 862]);
     expect(lineDex(get('gastrodon'))).toEqual([422, 423]);
     expect(lineDex(get('cursola'))).toEqual([222, 864]);
     expect(lineDex(get('marill'))).toEqual([183, 298]);
