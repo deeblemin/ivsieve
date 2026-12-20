@@ -1,11 +1,11 @@
 // The faster code paths must give exactly what the straightforward versions they replaced gave.
 import { describe, expect, it } from 'vitest';
-import { ALL_IVS, ALL_LEVELS, CPMS, cellsOfBox, coverCells, cpOf, hpOf, ivIndex, statTable, type Box, type Cell } from '../../src/engine';
+import { ALL_IVS, ALL_LEVELS, CPMS, buildTransfer, cellsOfBox, compile, coverCells, cpOf, hpOf, ivIndex, leftoverShare, stage, statTable, type Box, type Cell, type Entry, type Piece } from '../../src/engine';
 import { attempt, better, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { plan } from '../../src/app/plan';
 import { example, guardsFor, rule, type League, type State } from '../../src/app/state';
-import { SPECIES } from '../../src/data';
-import { prng } from '../helpers';
+import { SPECIES, dexInfo, formBases } from '../../src/data';
+import { mon, prng } from '../helpers';
 
 /** The original cover: text keys, every box tried, maximal boxes by pairwise containment. */
 function referenceCover(keeperCells: Iterable<Cell>, dims: number): Box[] {
@@ -102,3 +102,67 @@ describe('fast paths match the originals', () => {
     }
   }, 120_000);
 });
+
+describe('staged search (the leftover estimate)', () => {
+  it('gives the same answers as the full simulator, for random searches and Pokemon', () => {
+    const { rand, pick } = prng(21);
+    const terms = ['184', '!184', '183-185', '!298', '+183', 'shiny', '!shiny', 'lucky', '!#', '#sieve', '!#sieve', 'galar', '!galar', 'johto',
+      'age0-7', 'age3', '0attack', '1-2defense', '4hp', '3-4attack', '0*', '3*', '4*', 'cp500', 'cp-1500', 'cp1501-', 'cp10-400', 'hp100', 'hp-90', 'hp120-'];
+    for (let t = 0; t < 300; t++) {
+      const q = Array.from({ length: 1 + Math.floor(rand() * 5) }, () => Array.from({ length: 1 + Math.floor(rand() * 4) }, () => pick(terms)).join(',')).join('&');
+      const base = mon([0, 0, 0], {
+        dex: pick([183, 184, 298, 25]), region: pick(['johto', 'galar', 'kanto']), ageDays: pick([0, 3, 10]),
+        flags: new Set(rand() < 0.3 ? ['shiny'] : []), tags: new Set(rand() < 0.3 ? ['sieve'] : []),
+      });
+      const full = compile(q), staged = stage(q, [], base);
+      for (let i = 0; i < 40; i++) {
+        const iv = pick(ALL_IVS), cp = pick([10, 400, 500, 1500, 1501, 3000]), hp = pick([10, 90, 100, 119, 120, 200]);
+        const s = staged(iv);
+        const got = typeof s === 'function' ? s(cp, hp) : s;
+        expect(got, `${q} / ${iv} ${cp} ${hp}`).toBe(full({ ...base, iv, cp, hp }));
+      }
+    }
+  });
+  it('leftover share matches the level-by-level count', () => {
+    const { rand, pick } = prng(8);
+    for (let t = 0; t < 6; t++) {
+      const st: State = { ...example(), targets: Array.from({ length: 1 + Math.floor(rand() * 3) }, () => ({ species: pick(SPECIES).id, family: rand() < 0.7, rules: [rule('great')] })) };
+      const p = plan(st);
+      if (!p.entries.length) continue;
+      for (const c of configsFor(p.entries)) {
+        const r = buildTransfer(p.entries, { useStars: c.useStars, perDex: c.perDex, guards: guardsFor(st), extraTerms: [], maxLen: 5000, formBases });
+        expect(leftoverShare(p.entries, r.pieces, dexInfo, [])).toBe(referenceLeftover(p.entries, r.pieces));
+      }
+    }
+  }, 120_000);
+});
+
+/** The original estimate: every non-keeper IV at 8 wild levels, through the full simulator. */
+function referenceLeftover(entries: Entry[], pieces: Piece[]): number {
+  const preds = pieces.map((p) => compile(p.text));
+  const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
+  let left = 0, total = 0;
+  const keep = new Map<number, Set<string>>();
+  for (const e of entries) for (const d of e.scope) { const s = keep.get(d) ?? new Set<string>(); e.keepers.forEach((k) => s.add(k.join(','))); keep.set(d, s); }
+  const regionOf = new Map<number, string>();
+  for (const e of entries) for (const d of e.scope) {
+    if (regionOf.has(d)) continue;
+    const info = dexInfo(d), terms = e.formTerms ?? [];
+    const pass = (r: string) => terms.every((t) => (t.startsWith('!') ? r !== t.slice(1) : r === t));
+    regionOf.set(d, [info.native, ...info.variants].filter(pass)[0] ?? info.native);
+  }
+  for (const [dex, k] of keep) {
+    const info = dexInfo(dex), region = regionOf.get(dex)!;
+    const fs = info.forms.filter((f) => f.region === region).map((f) => f.base);
+    const base = (fs.length ? fs : [info.base])[0];
+    for (const iv of ALL_IVS) {
+      if (k.has(iv.join(','))) continue;
+      for (const L of WILD) {
+        total++;
+        const m = { dex, family: info.family, iv, cp: cpOf(base, iv, L), hp: hpOf(base, iv, L), flags: new Set<string>(), tags: new Set<string>(), ageDays: 0, region };
+        if (!preds.some((p) => p(m))) left++;
+      }
+    }
+  }
+  return total ? left / total : 0;
+}

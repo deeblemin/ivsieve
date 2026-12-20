@@ -1,6 +1,6 @@
-import { ALL_LEVELS } from './cpm';
-import { compile, type Mon } from './simulate';
-import { ALL_IVS, cpOf, hpOf } from './stats';
+import { ALL_LEVELS, CPMS } from './cpm';
+import { compile, stage, type Mon } from './simulate';
+import { ALL_IVS, cpOf, hpOf, ivIndex, statTable } from './stats';
 import type { BaseStats, IV } from './types';
 import { capOf, type Entry, type Piece } from './build';
 
@@ -83,7 +83,6 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
 
 /** Share of non-keeper IVs, at typical wild levels, that no piece selects (left for the player to check). */
 export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, assumeTrue: readonly string[] = []): number {
-  const preds = pieces.map((p) => compile(p.text, assumeTrue));
   // for the first dex of each entry, non-keeper IVs at a typical wild level that no piece selects
   let left = 0, total = 0;
   const allKeep = new Map<number, Set<string>>();
@@ -94,13 +93,23 @@ export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: 
   }
   const regionFor = new Map<number, string>();
   for (const e of entries) for (const d of e.scope) if (!regionFor.has(d)) regionFor.set(d, regionsFor(e, dexInfo(d)).covered[0] ?? dexInfo(d).native);
+  const n = CPMS.length;
   for (const [dex, keep] of allKeep) {
     const info = dexInfo(dex);
+    const region = regionFor.get(dex)!;
+    const base = basesIn(info, region)[0];
+    // Each piece worked out ahead for this Pokemon (same answers as the full simulator, see stage()).
+    const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, region, base)));
+    const t = statTable(base);
     for (const iv of ALL_IVS) {
       if (keep.has(iv.join(','))) continue;
-      const region = regionFor.get(dex)!;
-      const base = basesIn(info, region)[0];
-      for (const L of WILD) { total++; if (!preds.some((p) => p(plain(dex, info, iv, L, region, base)))) left++; }
+      total += WILD.length;
+      const tests = staged.map((s) => s(iv));
+      if (tests.some((x) => x === true)) continue;
+      const atLevel = tests.filter((x): x is (cp: number, hp: number) => boolean => typeof x === 'function');
+      if (!atLevel.length) { left += WILD.length; continue; }
+      const row = ivIndex(iv) * n;
+      for (const L of WILD) { const li = (L - 1) * 2; if (!atLevel.some((f) => f(t.cp[row + li], t.hp[row + li]))) left++; }
     }
   }
   return total ? left / total : 0;

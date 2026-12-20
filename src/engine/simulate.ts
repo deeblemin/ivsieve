@@ -34,32 +34,40 @@ function numRange(spec: string): [number, number] {
   return [lo, hi];
 }
 
+/**
+ * What a term reads: 'iv' the IVs (appraisal, stars), 'stat' the CP or HP (which change with level),
+ * 'fixed' everything else (species, family, flags, tags, age, region).
+ */
+type Kind = 'fixed' | 'iv' | 'stat';
+const kinds = new WeakMap<Pred, Kind>();
+const kind = (p: Pred, k: Kind) => (kinds.set(p, k), p);
+
 function term(t: string): Pred {
   if (t.startsWith('!')) {
     // Device test (Dec 2026): "!" does not work on appraisal terms ("!0attack", "!0-2attack"), so treat them as unsupported.
     if (/^!\d(-\d)?(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
-    const p = term(t.slice(1)); return (m) => !p(m);
+    const p = term(t.slice(1)); return kind((m) => !p(m), kinds.get(p)!);
   }
   let x: RegExpExecArray | null;
   if ((x = /^(\d)(?:-(\d))?(attack|defense|hp)$/.exec(t))) {
     const lo = +x[1], hi = x[2] ? +x[2] : lo, i = ['attack', 'defense', 'hp'].indexOf(x[3]);
-    return (m) => { const d = digit(m.iv[i]); return d >= lo && d <= hi; };
+    return kind((m) => { const d = digit(m.iv[i]); return d >= lo && d <= hi; }, 'iv');
   }
   if (/^\d-\d\*$/.test(t)) throw new Error(`unsupported in game: ${t}`); // star ranges fail on device; use "3*,4*"
   if ((x = /^(\d)\*$/.exec(t))) {
     const lo = +x[1], hi = lo;
-    return (m) => { const s = stars(m.iv); return s >= lo && s <= hi; };
+    return kind((m) => { const s = stars(m.iv); return s >= lo && s <= hi; }, 'iv');
   }
-  if ((x = /^cp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.cp >= lo && m.cp <= hi; }
-  if ((x = /^hp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.hp >= lo && m.hp <= hi; }
+  if ((x = /^cp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.cp >= lo && m.cp <= hi, 'stat'); }
+  if ((x = /^hp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.hp >= lo && m.hp <= hi, 'stat'); }
   // age ranges such as "age0-6" confirmed on device (Dec 2026)
-  if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return (m) => m.ageDays >= lo && m.ageDays <= hi; }
-  if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return (m) => m.family.includes(d); }
-  if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return (m) => m.dex >= lo && m.dex <= hi; }
-  if (t === '#') return (m) => m.tags.size > 0;
-  if (t.startsWith('#')) { const tag = t.slice(1); return (m) => m.tags.has(tag); }
-  if (FLAGS.has(t)) return (m) => m.flags.has(t);
-  if (REGIONS.has(t)) return (m) => m.region === t;
+  if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.ageDays >= lo && m.ageDays <= hi, 'fixed'); }
+  if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return kind((m) => m.family.includes(d), 'fixed'); }
+  if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); }
+  if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
+  if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
+  if (FLAGS.has(t)) return kind((m) => m.flags.has(t), 'fixed');
+  if (REGIONS.has(t)) return kind((m) => m.region === t, 'fixed');
   throw new Error(`term not modelled: ${t}`);
 }
 
@@ -69,8 +77,38 @@ function term(t: string): Pred {
  * so assuming they match is the cautious choice when checking that no keeper is selected.
  */
 export function compile(query: string, assumeTrue: readonly string[] = []): Pred {
-  const skip = new Set(assumeTrue.map((g) => g.trim().toLowerCase()));
-  const groups = query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter((g) => g && !skip.has(g))
-    .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
+  const groups = parse(query, assumeTrue);
   return (m) => groups.every((g) => g.some((p) => p(m)));
+}
+
+function parse(query: string, assumeTrue: readonly string[]): Pred[][] {
+  const skip = new Set(assumeTrue.map((g) => g.trim().toLowerCase()));
+  return query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter((g) => g && !skip.has(g))
+    .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
+}
+
+/** A search, worked out ahead for one kind of Pokemon: per IV, true, false, or a test of CP and HP. */
+export type Staged = (iv: IV) => boolean | ((cp: number, hp: number) => boolean);
+
+/**
+ * The same answers as compile(query)(m), for Pokemon that differ from `base` only in IVs, CP and HP,
+ * with the work split by what each term reads: species and flag terms once, IV terms once per IV,
+ * and only CP and HP terms per level. Used for the leftover estimate, which asks about every IV at 8 levels.
+ */
+export function stage(query: string, assumeTrue: readonly string[], base: Mon): Staged {
+  const groups: { iv: Pred[]; stat: Pred[] }[] = [];
+  for (const g of parse(query, assumeTrue)) {
+    if (g.some((p) => !kinds.has(p))) throw new Error('term without a kind'); // cannot happen: every term() branch sets one
+    if (g.some((p) => kinds.get(p) === 'fixed' && p(base))) continue; // always true for this kind of Pokemon
+    const iv = g.filter((p) => kinds.get(p) === 'iv'), stat = g.filter((p) => kinds.get(p) === 'stat');
+    if (!iv.length && !stat.length) return () => false; // always false
+    groups.push({ iv, stat });
+  }
+  return (iv) => {
+    const m: Mon = { ...base, iv };
+    const open = groups.filter((g) => !g.iv.some((p) => p(m)));
+    if (!open.length) return true;
+    if (open.some((g) => !g.stat.length)) return false;
+    return (cp, hp) => { m.cp = cp; m.hp = hp; return open.every((g) => g.stat.some((p) => p(m))); };
+  };
 }
