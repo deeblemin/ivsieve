@@ -53,7 +53,7 @@ describe('first load', () => {
   });
   it('marks the example on a first visit and explains the essentials in place', () => {
     expect($('.example-note').textContent).toMatch(/This is an example/);
-    expect($('[data-fam="0"]').textContent).toBe('Also covers Marill and Azurill: they keep their IVs when they evolve.');
+    expect($('[data-fam="0"]').textContent).toBe('Also covers Azurill and Marill: they keep their IVs when they evolve.');
     expect($('.steps').textContent).toMatch(/Select All, transfer/);
     expect($('.left-explain').textContent).toMatch(/appraise by hand/);
     expect($<HTMLDetailsElement>('.how-steps').open).toBe(true); // the step-by-step sits with the strings, open on a first visit

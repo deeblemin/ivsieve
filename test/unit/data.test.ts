@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPECIES, dexInfo, familyDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
+import { SPECIES, dexInfo, earlierForms, familyDex, lineDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
 import { get } from '../helpers';
 
 describe('species data', () => {
@@ -14,6 +14,21 @@ describe('species data', () => {
   it('groups evolution families by Pokedex number', () => {
     expect(familyDex(get('azumarill'))).toEqual([183, 184, 298]);
     expect(familyDex({ ...get('azumarill'), family: null })).toEqual([184]);
+  });
+  it('scopes a target to itself and what it evolves from, never later evolutions', () => {
+    expect(lineDex(get('bagon'))).toEqual([371]);
+    expect(lineDex(get('shelgon'))).toEqual([371, 372]);
+    expect(lineDex(get('salamence'))).toEqual([371, 372, 373]);
+    expect(earlierForms(get('azumarill')).map((s) => s.id)).toEqual(['marill', 'azurill']); // nearest first
+    expect(lineDex(get('marill'))).toEqual([183, 298]);
+    expect(lineDex(get('gardevoir'))).toEqual([280, 281, 282]);
+    expect(lineDex(get('gallade'))).toEqual([280, 281, 475]); // a branch skips its sibling
+    expect(lineDex(get('solgaleo'))).toEqual([791]); // a missing earlier form stops the walk
+  });
+  it('knows an earlier form for every evolved species whose family has one', () => {
+    const ids = new Set(SPECIES.map((s) => s.id));
+    const dangling = SPECIES.filter((s) => s.parent && !ids.has(s.parent)).map((s) => s.id).sort();
+    expect(dangling).toEqual(['lunala', 'solgaleo', 'vivillon']);
   });
 });
 

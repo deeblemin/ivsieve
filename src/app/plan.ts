@@ -4,7 +4,7 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, familyDex, formTerms, inseparableForms, storageForm, type SpeciesRow } from '../data';
+import { PICKABLE, lineDex, formTerms, inseparableForms, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -195,7 +195,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     }
     if (state.keepNundo) add([NUNDO], 'Nundo');
     const ks = [...why.keys()].map((k) => k.split('/').map(Number) as unknown as IV);
-    const scope = t.family ? familyDex(stored) : [stored.dex];
+    const scope = t.family ? lineDex(stored) : [stored.dex]; // it and what it evolves from, never later evolutions
     const levelCaps: Record<string, number> = {};
     for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
     entries.push({ label: s.name, scope, formTerms: formTerms(stored, scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
