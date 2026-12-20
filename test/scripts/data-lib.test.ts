@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyOverrides, resolveParents, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
+import { applyEvolutions, applyOverrides, gameEvolutions, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -13,22 +13,6 @@ describe('pvpoke import', () => {
     const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', ...extra });
     expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' })]);
   });
-  it('keeps what each species evolves from', () => {
-    const p = (speciesId: string, family: object) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family });
-    const out = fromPvpokeJson({ pokemon: [p('bagon', { id: 'F', evolutions: ['shelgon'] }), p('shelgon', { id: 'F', parent: 'bagon' }), p('manaphy', { id: 'G', parent: 'phione' })] });
-    expect(out.map((r: Row & { parent?: string }) => r.parent)).toEqual([undefined, 'bagon', undefined]); // from evolution lists, not the error-prone parent field
-  });
-  it('drops a parent from another family', () => {
-    const { species, missing } = resolveParents([{ ...row('a', 1), family: 'F' }, { ...row('b', 2), family: 'G', parent: 'a' }]);
-    expect(species[1]).not.toHaveProperty('from');
-    expect(missing).toEqual(['b <- a']);
-  });
-  it('turns parent ids into the Pokedex number each species evolves from', () => {
-    const r = (id: string, dex: number, parent?: string) => ({ ...row(id, dex), ...(parent ? { parent } : {}) });
-    const { species, missing } = resolveParents([r('bagon', 371), r('shelgon', 372, 'bagon'), r('vivillon', 666, 'spewpa'), r('cursola', 864), r('corsola_galarian', 222)]);
-    expect(species).toEqual([row('bagon', 371), { ...row('shelgon', 372), from: 371 }, row('vivillon', 666), { ...row('cursola', 864), from: 222 }, row('corsola_galarian', 222)]);
-    expect(missing).toEqual(['vivillon <- spewpa']);
-  });
 });
 
 describe('PokeMiners import', () => {
@@ -39,9 +23,24 @@ describe('PokeMiners import', () => {
     expect(out.map((r: Row) => r.id)).toEqual(['bulbasaur', 'stunfisk_galarian']);
     expect(out[1]).toMatchObject({ name: 'Stunfisk Galarian', dex: 618, base: { atk: 118, def: 111, hp: 128 } });
   });
-  it('keeps what each species evolves from', () => {
-    const gm = [{ templateId: 'V0002_POKEMON_IVYSAUR', data: { pokemonSettings: { stats: { baseAttack: 151, baseDefense: 143, baseStamina: 155 }, familyId: 'FAMILY_BULBASAUR', parentPokemonId: 'BULBASAUR' } } }];
-    expect(fromPokeminersJson(gm)[0]).toMatchObject({ id: 'ivysaur', parent: 'bulbasaur' });
+});
+
+describe('evolutions', () => {
+  const t = (n: number, id: string, into: string[] = []) => ({ templateId: `V${String(n).padStart(4, '0')}_POKEMON_${id}`, data: { pokemonSettings: { pokemonId: id, evolutionBranch: into.map((evolution) => ({ evolution })) } } });
+  it("reads what can evolve into what from the game's evolution branches", () => {
+    const gm = [t(371, 'BAGON', ['SHELGON']), t(372, 'SHELGON', ['SALAMENCE']), t(373, 'SALAMENCE'), t(1012, 'POLTCHAGEIST', ['SINISTCHA']), t(1013, 'SINISTCHA'),
+      t(222, 'CORSOLA_GALARIAN', ['CURSOLA']), t(222, 'CORSOLA'), t(864, 'CURSOLA'), t(123, 'SCYTHER', ['SCIZOR']), t(900, 'KLEAVOR'), { templateId: 'ITEM_X' }];
+    expect(gameEvolutions(gm)).toEqual([[371, 372], [372, 373], [222, 864], [1012, 1013]]);
+  });
+  it('gives each species the one it evolves from, if that one is listed', () => {
+    const { species, problems } = applyEvolutions([row('bagon', 371), row('shelgon', 372), row('vivillon', 666), row('salamence', 373)], [[371, 372], [665, 666], [372, 373]]);
+    expect(species).toEqual([row('bagon', 371), { ...row('shelgon', 372), from: 371 }, row('vivillon', 666), { ...row('salamence', 373), from: 372 }]);
+    expect(problems).toEqual([]);
+  });
+  it('reports a species that seems to evolve from two, and gives it neither', () => {
+    const { species, problems } = applyEvolutions([row('a', 1), row('b', 2), row('c', 3)], [[1, 3], [2, 3]]);
+    expect(species[2]).not.toHaveProperty('from');
+    expect(problems).toEqual(['#3 evolves from several: 1, 2']);
   });
 });
 

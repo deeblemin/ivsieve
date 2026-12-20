@@ -8,15 +8,12 @@ const MEGA_ID = /_(mega|mega_x|mega_y|primal)$/;
  * targets to rank against, since the game stores them as that form.
  */
 export function fromPvpokeJson(gm) {
-  // "Evolves from" comes from each species' list of evolutions: its "parent" field has errors (Carkol from Boltund, Manaphy from Phione).
-  const parentOf = new Map(gm.pokemon.flatMap((p) => (p.family?.evolutions ?? []).map((c) => [c, p.speciesId])));
   return gm.pokemon
     .filter((p) => p.released !== false && p.baseStats && !p.speciesId.endsWith('_shadow'))
     .map((p) => ({
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
-      ...(parentOf.has(p.speciesId) ? { parent: parentOf.get(p.speciesId) } : {}),
       ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
     }));
 }
@@ -30,8 +27,7 @@ export function fromPokeminersJson(gm) {
     const m = /^V(\d{4})_POKEMON_(.+)$/.exec(t.templateId ?? '');
     if (!s || !m || !s.stats?.baseAttack || /_(NORMAL|MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.test(m[2])) continue;
     const id = m[2].toLowerCase();
-    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null,
-      ...(s.parentPokemonId ? { parent: s.parentPokemonId.toLowerCase() } : {}) };
+    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null };
     out.push(row);
     for (const o of s.tempEvoOverrides ?? []) {
       const kind = /^TEMP_EVOLUTION_(MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.exec(o.tempEvoId ?? '')?.[1];
@@ -73,25 +69,44 @@ export function sanityProblems(species, old) {
   return problems;
 }
 
-/** Gaps in the source data's evolutions (pvpoke lists none for Galarian Corsola). */
-const PARENT_FIXES = { cursola: 'corsola_galarian' };
+/**
+ * What can evolve into what, as [from, to] Pokedex numbers, from the game's own data (PokeMiners game master):
+ * each species' evolution branches are what the game's Evolve button offers. pvpoke's family data had errors
+ * (Poltchageist "from" Sinistcha, Carkol from Boltund) and lists evolutions the game doesn't allow (Scyther to Kleavor).
+ */
+export function gameEvolutions(gm) {
+  const dexOf = new Map();
+  const settings = [];
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings;
+    const m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.pokemonId && m) { dexOf.set(s.pokemonId, +m[1]); settings.push(s); }
+  }
+  const edges = new Map();
+  for (const s of settings) {
+    for (const b of s.evolutionBranch ?? []) {
+      const from = dexOf.get(s.pokemonId), to = dexOf.get(b.evolution);
+      if (from && to && from !== to) edges.set(`${from}>${to}`, [from, to]);
+    }
+  }
+  return [...edges.values()].sort((x, y) => x[1] - y[1] || x[0] - y[0]);
+}
 
 /**
- * Swap each row's parent id for the Pokedex number it evolves from ("from"), which is all the app
- * needs and much smaller. Parents missing from the list are dropped and returned, so the build can say so.
+ * Give each row the Pokedex number it evolves from ("from"), when that species is in the list too.
+ * A species that seems to evolve from two is left without one (it then only covers itself) and reported.
  */
-export function resolveParents(species) {
-  const byId = new Map(species.map((s) => [s.id, s]));
-  const missing = [];
-  const out = species.map(({ parent: p, ...s }) => {
-    const parent = PARENT_FIXES[s.id] ?? p;
-    if (!parent) return s;
-    const from = byId.get(parent);
-    // A parent outside the family is a data error: drop it, so the species only covers itself.
-    if (!from || (from.family && s.family && from.family !== s.family)) { missing.push(`${s.id} <- ${parent}`); return s; }
-    return from.dex === s.dex ? s : { ...s, from: from.dex };
+export function applyEvolutions(species, edges) {
+  const dexes = new Set(species.map((s) => s.dex));
+  const problems = [];
+  const fromOf = new Map();
+  for (const [from, to] of edges) if (dexes.has(from)) fromOf.set(to, [...(fromOf.get(to) ?? []), from]);
+  for (const [to, froms] of fromOf) if (froms.length > 1) problems.push(`#${to} evolves from several: ${froms.join(', ')}`);
+  const out = species.map(({ from: _old, ...s }) => {
+    const froms = fromOf.get(s.dex);
+    return froms?.length === 1 ? { ...s, from: froms[0] } : s;
   });
-  return { species: out, missing };
+  return { species: out, problems };
 }
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
