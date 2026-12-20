@@ -104,7 +104,7 @@ describe('game language (advanced)', () => {
 
   it('keeps the answers on this device but not in a shared link', () => {
     expect(localStorage.getItem('ivsieve-words')).toContain('"spanish"');
-    const st = decodeState(new URLSearchParams(location.search).get('s')!);
+    const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
     expect(st.lang).toBe('spanish');
     expect(JSON.stringify(st)).not.toContain('variocolor');
   });
@@ -130,7 +130,7 @@ describe('game language (advanced)', () => {
     type($<HTMLSelectElement>('#o-lang'), 'english');
     await settle();
     expect(pieces()).toEqual(english);
-    const st = decodeState(new URLSearchParams(location.search).get('s')!);
+    const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
     expect(st.words).toEqual({});
     const v = verify(plan(st).entries, pieces().map((text) => ({ text, note: '' })), dexInfo, ALL_LEVELS, []);
     expect(v.failures).toEqual([]);

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the installed app opens a pasted link like a tapped one', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
-  await page.goto('./?s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
+  await page.goto('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
   const link = page.url();
   await page.goto('./');
@@ -25,7 +25,8 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
   await page.locator('#link-in').fill(`Try my setup: ${link}`);
   await page.locator('#link-in').press('Enter');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
-  expect(new URL(page.url()).search).toMatch(/s=\d+\./);
+  expect(new URL(page.url()).hash).toMatch(/^#s=\d+\./);
+  expect(new URL(page.url()).search).toBe(''); // settings never go to the server
 });
 
 test('a browser tab has an address bar, so the box stays out of the way', async ({ browser }) => {
@@ -34,4 +35,12 @@ test('a browser tab has an address bar, so the box stays out of the way', async 
   await expect(page.locator('#opts h2')).toBeVisible();
   await expect(page.locator('.open-link')).toHaveCount(0);
   await page.close();
+});
+
+test('a link opened in the same tab loads its setup, though only the part after # changed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
+  await page.goto('./');
+  await expect(page.locator('.card h3')).toHaveText('Azumarill');
+  await page.goto('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
+  await expect(page.locator('.card h3')).toHaveText('Registeel');
 });

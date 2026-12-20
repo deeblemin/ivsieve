@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, boot, settle, type } from './setup';
-import { MAX_LINK, encodeState, example, rule, type State } from '../../src/app/state';
+import { decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 
-/** Allowed settings, but far too many of them for a link: long extra terms, many switched-off protections and word fixes. */
+/** Allowed settings, and a lot of them: long extra terms, many switched-off protections and spreads. */
 function huge(): State {
   const st = example();
   st.extraGuards = Array.from({ length: 50 }, (_, i) => `!#tag${i}`).join('&').slice(0, 500);
@@ -15,23 +15,22 @@ function huge(): State {
 }
 let clip: string[];
 
-beforeAll(async () => { ({ clip } = await boot(`?s=${encodeState(huge())}`)); }, 60_000);
+beforeAll(async () => { ({ clip } = await boot(`#s=${encodeState(huge())}`)); }, 60_000);
 
-describe('a setup too large for a link', () => {
-  it('is really over the limit', () => { expect(encodeState(huge()).length).toBeGreaterThan(MAX_LINK); });
-  it('keeps a plain address once saved, so a reload never sends a too-long address', async () => {
+// The settings sit after "#", which never goes to the server, so no address is too long for it.
+describe('a very large setup', () => {
+  it('is long for a link', () => { expect(encodeState(huge()).length).toBeGreaterThan(8000); });
+  it('stays in the address as it changes', async () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '40');
     await settle();
     expect(location.search).toBe('');
-    expect(JSON.parse(localStorage.getItem('ivsieve-setups')!).setups[0].state.extraGuards).toContain('!#tag49');
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).extraGuards).toContain('!#tag49');
   });
-  it('says it is too large instead of copying a link', async () => {
+  it('can still be shared as a link', async () => {
     ($('#o-toggle') as HTMLElement | null)?.click();
-    const share = $<HTMLButtonElement>('#share');
-    share.click();
+    $<HTMLButtonElement>('#share').click();
     await settle();
-    expect(share.textContent).toBe('Too large to share as a link');
-    expect($('#announce').textContent).toMatch(/too large to share/i);
-    expect(clip).toEqual([]);
+    expect(clip.at(-1)).toMatch(/#s=\d+\./);
+    expect(decodeState(clip.at(-1)!.split('#s=')[1]).extraGuards).toContain('!#tag49');
   });
 });

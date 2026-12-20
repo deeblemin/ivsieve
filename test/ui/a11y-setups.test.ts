@@ -8,7 +8,7 @@ import { addSetup, fresh, serialize } from '../../src/app/setups';
 beforeAll(async () => {
   const s = addSetup(fresh(), { ...example(), targets: [{ species: 'lanturn', family: true, rules: [rule('great')] }] }, 'Lanturn').store;
   localStorage.setItem('ivsieve-setups', serialize(s));
-  await boot(`?s=${encodeState({ ...example(), targets: [{ species: 'registeel', family: true, rules: [rule('ultra')] }] })}`);
+  await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'registeel', family: true, rules: [rule('ultra')] }] })}`);
 }, 60_000);
 
 async function audit() {

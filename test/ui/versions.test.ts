@@ -11,7 +11,7 @@ const oldLink = btoa(JSON.stringify({ ...example(), maxLen: 20000 })).replace(/=
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', raw);
-  await boot(`?s=${oldLink}`);
+  await boot(`#s=${oldLink}`);
 }, 60_000);
 
 describe('settings from another version', () => {

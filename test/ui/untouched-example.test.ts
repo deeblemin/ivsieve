@@ -10,7 +10,7 @@ import { fresh, serialize, type Store } from '../../src/app/setups';
  */
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(example(), 'My setup')));
-  await boot(`?s=${encodeState(example())}`);
+  await boot(`#s=${encodeState(example())}`);
 }, 60_000);
 
 describe('a device that has only the untouched example saved', () => {

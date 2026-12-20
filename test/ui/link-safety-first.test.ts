@@ -5,7 +5,7 @@ import { encodeState, example, type State } from '../../src/app/state';
 
 const risky: State = { ...example(), catchDays: 3, fresh: true, maxLen: 20000, guardsOff: ['!shiny'], keepNundo: false };
 
-beforeAll(async () => { await boot(`?s=${encodeState(risky)}`); }, 60_000);
+beforeAll(async () => { await boot(`#s=${encodeState(risky)}`); }, 60_000);
 
 describe('a first visit through a link with settings that describe the sharer', () => {
   it('opens them made safe', () => {

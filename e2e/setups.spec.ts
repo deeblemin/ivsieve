@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+// These addresses differ only after "#", where a plain goto doesn't load the page afresh: start from a blank page.
+const open = async (page: import('@playwright/test').Page, url: string) => { await page.goto('about:blank'); await page.goto(url); };
 const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
 
 test('a shared link never overwrites saved settings, and setups survive a reload', async ({ page, context }) => {
@@ -22,18 +24,18 @@ test('a shared link never overwrites saved settings, and setups survive a reload
   await friend.close();
   // that tab's edit saved Registeel into the same device's only setup; start over with a clean device
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.goto(mine);
+  await open(page, mine);
   await strings(page);
   await page.locator('[data-k="topN"]').fill('80'); // an edit saves Medicham as a setup named after it
   await expect.poll(() => page.evaluate(() => localStorage.getItem('ivsieve-setups'))).toContain('"80"');
 
-  await page.goto(link);
+  await open(page, link);
   await strings(page);
   await expect(page.locator('.shared-note')).toContainText('You opened settings from a link');
   await page.getByRole('button', { name: 'Back to my settings' }).click();
   await expect(page.locator('.card h3')).toHaveText('Medicham');
 
-  await page.goto(link);
+  await open(page, link);
   await page.getByRole('button', { name: 'Keep as a new setup' }).click();
   await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'Shared: Registeel']);
   await page.reload();

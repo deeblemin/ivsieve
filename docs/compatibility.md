@@ -7,7 +7,7 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
   means, and the defaults that links leave out. It is 3 today.
-- **Links.** `?s=3.<data>` holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+- **Links.** `#s=3.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
@@ -74,8 +74,7 @@ recorded ones for `SCHEMA`.
   remain in the backup. Service worker updates make this window short.
 - **Unknown link versions**, and links from before versioning, are ignored. The page then opens the player's own
   setup.
-- **Size.** A link longer than `MAX_LINK` (8,000 characters) is not put in the address bar, because Cloudflare
-  refuses addresses over about 16 KB and a reload would fail. "Copy a link" then says the setup is too large to share.
+- **Size.** No limit: the part after `#` never reaches the server, so no address is too long to reload.
   Realistic setups are a few hundred characters.
 
 ## Never

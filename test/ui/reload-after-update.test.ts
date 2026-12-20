@@ -7,7 +7,7 @@ import saved1 from '../fixtures/setups-v1.json';
 /** A device that last ran a version 1 page: its saved list, and that page's address for the open setup. */
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', saved1.stamped);
-  await boot(`?s=${links1[2].link}`);
+  await boot(`#s=${links1[2].link}`);
 }, 60_000);
 
 describe('reloading after an update changed the settings version', () => {

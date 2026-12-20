@@ -6,7 +6,7 @@ import type { Store } from '../../src/app/setups';
 
 const withSpecies = (species: string): State => ({ ...example(), targets: [{ species, family: true, rules: [rule('great')] }] });
 
-beforeAll(async () => { await boot(`?s=${encodeState(withSpecies('registeel'))}`); }, 60_000);
+beforeAll(async () => { await boot(`#s=${encodeState(withSpecies('registeel'))}`); }, 60_000);
 
 describe('first visit through a shared link', () => {
   it('just shows the settings: nothing to protect, so no note', () => {

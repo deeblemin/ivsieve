@@ -14,7 +14,7 @@ beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
 function recheck(levels: readonly number[] = ALL_LEVELS) {
-  const st = decodeState(new URLSearchParams(location.search).get('s')!);
+  const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
   const { entries } = plan(st);
   const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const v = verify(entries, pieces().map((text) => ({ text, note: '' })), dexInfo, levels, user);
@@ -62,7 +62,7 @@ describe('first load', () => {
     expect($('#opts #o-days')).toBeNull();
   });
   it('puts the settings in the URL, but saves nothing on the device until something changes', () => {
-    expect(location.search).toMatch(/^\?s=/);
+    expect(location.hash).toMatch(/^#s=/);
     expect(localStorage.getItem('ivsieve2')).toBeNull();
     expect(localStorage.getItem('ivsieve-setups')).toBeNull();
   });

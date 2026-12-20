@@ -14,7 +14,7 @@ beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   // English in use here, with the player's own Spanish fix kept from an earlier switch.
   localStorage.setItem('ivsieve-lang', JSON.stringify({ lang: 'english', words: {}, chosen: true, fixes: { spanish: { shiny: 'brillo' } } }));
-  await boot(`?s=${encodeState(friends)}`);
+  await boot(`#s=${encodeState(friends)}`);
 }, 60_000);
 
 describe("switching to a link's language whose fixes differ from the player's own", () => {

@@ -29,12 +29,12 @@ describe('upgrading to one game language per device', () => {
   it("keeps each language's fixes when switching away and back, and links carry only the one in use", async () => {
     type($<HTMLSelectElement>('#o-lang'), 'german');
     await settle();
-    const link = new URLSearchParams(location.search).get('s')!;
+    const link = new URLSearchParams(location.hash.slice(1)).get('s')!;
     const { decodeState } = await import('../../src/app/state');
     expect(decodeState(link).words).toEqual({});
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
-    expect(decodeState(new URLSearchParams(location.search).get('s')!).words).toEqual({ hp: 'ps' });
+    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).words).toEqual({ hp: 'ps' });
   });
   it("still recognises the player's own link to a setup, whatever language it was saved with", async () => {
     const { matchSetup, parseStore } = await import('../../src/app/setups');

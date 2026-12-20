@@ -9,7 +9,7 @@ const mine: State = { ...example(), maxLen: 20000, guardsOff: ['!lucky'] };
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
-  await boot(`?s=${encodeState(mine)}`);
+  await boot(`#s=${encodeState(mine)}`);
 }, 60_000);
 
 describe('opening your own link where that setup is saved', () => {

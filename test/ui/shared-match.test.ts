@@ -14,7 +14,7 @@ beforeAll(async () => {
   before = serialize(s);
   // a reload or bookmark of the Lanturn setup, with protections toggled in a different order
   const linked = { ...withSpecies('lanturn') };
-  await boot(`?s=${encodeState(linked)}`);
+  await boot(`#s=${encodeState(linked)}`);
 }, 60_000);
 
 describe('a link to settings already saved (reload, bookmark, home screen)', () => {

@@ -14,7 +14,7 @@ beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
 function recheck(levels: readonly number[] = ALL_LEVELS) {
-  const st = decodeState(new URLSearchParams(location.search).get('s')!);
+  const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
   const { entries } = plan(st);
   const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const v = verify(entries, pieces().map((text) => ({ text, note: '' })), dexInfo, levels, user);
@@ -73,7 +73,7 @@ describe('reset to defaults', () => {
     tick($('[data-guard="!shiny"]'), false);
     $<HTMLButtonElement>('#add').click();
     await settle();
-    const before = location.search;
+    const before = location.hash;
     $<HTMLButtonElement>('#reset').click();
     await settle();
     expect($$('.card')).toHaveLength(1);
@@ -84,7 +84,7 @@ describe('reset to defaults', () => {
     expect(document.activeElement?.id).toBe('undo');
     $<HTMLButtonElement>('#undo').click();
     await settle();
-    expect(location.search).toBe(before);
+    expect(location.hash).toBe(before);
     expect($$('.card')).toHaveLength(2);
     expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('33');
     expect($('#toast').hidden).toBe(true);

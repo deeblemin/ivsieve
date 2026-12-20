@@ -10,7 +10,7 @@ import saved2 from '../fixtures/setups-v2.json';
 import links3 from '../fixtures/links-v3.json';
 import saved3 from '../fixtures/setups-v3.json';
 import {
-  FROZEN_V1, FROZEN_V2, FROZEN_V3, MAX_LINK, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
+  FROZEN_V1, FROZEN_V2, FROZEN_V3, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
 import { loadState, parseStore, serialize, type Store } from '../../src/app/setups';
 
@@ -124,7 +124,7 @@ describe('links', () => {
     st.targets = Array.from({ length: 12 }, (_, i) => ({ species: `species${i}`, family: true, rules: [rule('great'), rule('ultra'), { ...rule('little'), mode: 'stats', atkMax: '2', defMin: '13', hpMin: '13' }] }));
     st.extraGuards = '!#pvp&!traded&!4*';
     const len = encodeState(st).length;
-    expect(len).toBeLessThan(MAX_LINK / 2);
+    expect(len).toBeLessThan(4000); // short enough to paste anywhere
     expect(decodeState(encodeState(st))).toEqual(st);
   });
   it('round-trip any settings that pass migrate', () => {
@@ -179,12 +179,12 @@ describe('upgrade steps (tested with made-up versions 1 to 3)', () => {
 describe('pasted links', () => {
   const v = encodeState(example());
   it.each([
-    [`https://ivsieve.com/?s=${v}`, v],
-    [`Try my setup: https://ivsieve.com/?s=${v} (great league)`, v],
-    [`https://ivsieve.com/?x=1&s=${v}#top`, v],
+    [`https://ivsieve.com/#s=${v}`, v],
+    [`Try my setup: https://ivsieve.com/#s=${v} (great league)`, v],
+    [`https://ivsieve.com/?x=1#x=1&s=${v}`, v],
     [`  ${v}  `, v],
   ])('finds the settings in %s', (text, want) => { expect(linkValue(text)).toBe(want); });
-  it.each(['', 'hello', 'https://ivsieve.com/', 'https://ivsieve.com/?s=eyJ0IjpbXX0', '1.@@@'])('rejects %j', (text) => {
+  it.each(['', 'hello', 'https://ivsieve.com/', 'https://ivsieve.com/#s=eyJ0IjpbXX0', `https://ivsieve.com/?s=${v}`, '1.@@@'])('rejects %j', (text) => {
     expect(linkValue(text)).toBeNull();
   });
 });
