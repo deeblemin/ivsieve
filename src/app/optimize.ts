@@ -25,11 +25,13 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
   return { result, check, config, tried: 1 };
 }
 
+const regions = (dex: number) => { const i = dexInfo(dex); return [i.native, ...i.variants]; };
+
 /** One build with a given strategy, not yet checked. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {
   const build = (maxLen: number) => buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen, formBases, keeperLevels: inp.keeperLevels, pack: config.pack,
+    maxLen, formBases, regions, keeperLevels: inp.keeperLevels, pack: config.pack,
   });
   let result = build(inp.maxLen);
   if (inp.words) {

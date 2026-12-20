@@ -176,3 +176,20 @@ describe('verify', () => {
     expect(compile('184&4attack&!traded', ['!traded'])).toBeTypeOf('function');
   });
 });
+
+describe('merging entries whose forms differ', () => {
+  const regions = (dex: number) => ({ 52: ['kanto', 'alola', 'galar'], 104: ['kanto'], 105: ['kanto', 'alola'], 25: ['kanto'], 26: ['kanto', 'alola'] } as Record<number, string[]>)[dex] ?? ['kanto'];
+  const e = (label: string, scope: number[], formTerms: string[]): Entry => ({ label, scope, formTerms, keepers: [[15, 15, 15]] });
+  it('covers exactly the forms either entry covers', () => {
+    expect(mergeOverlapping([e('Meowth', [52], ['!alola', '!galar']), e('Alolan Meowth', [52], ['alola'])], regions)[0].formTerms).toEqual(['!galar']);
+    expect(mergeOverlapping([e('Pikachu', [25], []), e('Raichu', [25, 26], ['!alola'])], regions)[0].formTerms).toEqual(['!alola']);
+    expect(mergeOverlapping([e('Meowth', [52], ['!alola', '!galar']), e('Alolan', [52], ['alola']), e('Galarian', [52], ['galar'])], regions)[0].formTerms).toEqual([]);
+  });
+  it('limits a form to one Pokedex number when another number needs it', () => {
+    // Cubone (kanto) stays; of Marowak, only the Alolan form
+    expect(mergeOverlapping([e('Cubone', [104], []), e('Alolan Marowak', [104, 105], ['alola'])], regions)[0].formTerms).toEqual(['!105,!kanto']);
+  });
+  it('keeps only shared terms without region data', () => {
+    expect(mergeOverlapping([e('Meowth', [52], ['!alola', '!galar']), e('Alolan Meowth', [52], ['alola'])])[0].formTerms).toEqual([]);
+  });
+});

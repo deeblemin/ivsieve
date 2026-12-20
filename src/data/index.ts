@@ -59,12 +59,17 @@ export function dexInfo(dex: number): DexInfo {
   return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.map((x) => ({ region: regionOf(x), base: x.base })) };
 }
 
-const passes = (region: string, terms: string[]) => terms.every((t) => (t.startsWith('!') ? region !== t.slice(1) : region === t));
+/** Whether a form of this region passes the form terms; "!105,!kanto" applies to dex 105 only. */
+const passes = (region: string, terms: string[], dex?: number) => terms.every((t) => {
+  const one = /^!(\d+),!(\w+)$/.exec(t);
+  if (one) return +one[1] !== dex || region !== one[2];
+  return t.startsWith('!') ? region !== t.slice(1) : region === t;
+});
 
 /** Base stats of every form of this dex number that the form terms let through. */
 export function formBases(dex: number, terms: string[]): { atk: number; def: number; hp: number }[] {
   const seen = new Set<string>();
-  return SPECIES.filter((x) => x.dex === dex && passes(regionOf(x), terms))
+  return SPECIES.filter((x) => x.dex === dex && passes(regionOf(x), terms, dex))
     .map((x) => x.base)
     .filter((b) => { const k = `${b.atk},${b.def},${b.hp}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
