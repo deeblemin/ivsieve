@@ -77,32 +77,50 @@ function buildWith(inp: OptimizeInput, config: Config): BuildResult {
   return result;
 }
 
+/** One strategy's strings and the share of non-keepers they leave, before the keeper check. */
+export interface Candidate { config: Config; result: BuildResult; left: number }
+
+export function candidate(inp: OptimizeInput, config: Config): Candidate {
+  const result = buildWith(inp, config);
+  return { config, result, left: leftoverShare(inp.entries, result.pieces, dexInfo, inp.userTerms) };
+}
+
+/** The full keeper check of one candidate. */
+export function checkCandidate(inp: OptimizeInput, c: Candidate): Verification {
+  const { failures, stopped } = keeperCheck(inp.entries, c.result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
+  return { ok: !failures.length, failures, leftoverShare: stopped ? NaN : c.left };
+}
+
+/**
+ * The candidate to check next: the best of those not yet failed, picked as checking every strategy
+ * in order and keeping the best that passes would pick it. -1 when all have failed.
+ */
+export function pickNext(cands: readonly Candidate[], failed: ReadonlySet<number>, prefer?: Prefer): number {
+  const as = (x: Candidate): Outcome => ({ result: x.result, check: { ok: true, failures: [], leftoverShare: x.left }, config: x.config, tried: 1 });
+  let best = -1;
+  cands.forEach((x, i) => { if (!failed.has(i) && (best < 0 || better(as(x), as(cands[best]), prefer))) best = i; });
+  return best;
+}
+
+export const outcomeOf = (c: Candidate, check: Verification, tried: number): Outcome => ({ result: c.result, check, config: c.config, tried });
+
 /**
  * Try every strategy and keep the best one that passes the safety check:
  * the fewest pastes within the length limit, then the fewest non-keepers left to check by hand.
  * The full keeper check is the slow part, so it runs on the best candidate first, and on the next
  * best only if that one fails: the same answer as checking every strategy, in a fraction of the time.
+ * The page's worker pool runs these same steps, spread over several threads.
  */
 export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.entries, inp.prefer)): Outcome | null {
-  const levels = inp.keeperLevels ?? ALL_LEVELS;
-  const all = configs.map((config) => {
-    const result = buildWith(inp, config);
-    return { result, config, left: leftoverShare(inp.entries, result.pieces, dexInfo, inp.userTerms), checked: null as Verification | null };
-  });
-  const outcome = (x: (typeof all)[number]): Outcome => ({ result: x.result, check: x.checked!, config: x.config, tried: 1 });
-  const open = all.slice();
-  while (open.length) {
-    // The best remaining, picked as checking every strategy in order would pick it.
-    let best = open[0];
-    const as = (x: (typeof all)[number]) => ({ result: x.result, check: { ok: true, failures: [], leftoverShare: x.left }, config: x.config, tried: 1 });
-    for (const x of open.slice(1)) if (better(as(x), as(best), inp.prefer)) best = x;
-    const { failures, stopped } = keeperCheck(inp.entries, best.result.pieces, dexInfo, levels, inp.userTerms);
-    best.checked = { ok: !failures.length, failures, leftoverShare: stopped ? NaN : best.left };
-    if (!failures.length) return { ...outcome(best), tried: configs.length };
-    open.splice(open.indexOf(best), 1);
+  const cands = configs.map((c) => candidate(inp, c));
+  const failed = new Map<number, Verification>();
+  for (let i = pickNext(cands, new Set(failed.keys()), inp.prefer); i >= 0; i = pickNext(cands, new Set(failed.keys()), inp.prefer)) {
+    const check = checkCandidate(inp, cands[i]);
+    if (check.ok) return outcomeOf(cands[i], check, configs.length);
+    failed.set(i, check);
   }
   // Nothing passed: report the first strategy's failure, as before.
-  return all.length ? outcome(all[0]) : null;
+  return cands.length ? outcomeOf(cands[0], failed.get(0)!, 1) : null;
 }
 
 /**
