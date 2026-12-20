@@ -103,10 +103,28 @@ export function uniqueName(name: string, taken: Iterable<string>): string {
 
 /** A name from the species in a setup: "Azumarill, Medicham", "Azumarill, Medicham, Registeel +2". */
 export function autoName(st: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, prefix = ''): string {
+  return uniqueName(cleanName(prefix + autoBase(st, speciesName)), taken);
+}
+/** A setup's name from its species, before it is made unique ("Medicham, Registeel"; "New setup" with none). */
+function autoBase(st: State, speciesName: (id: string) => string | undefined): string {
   const names = [...new Set(st.targets.map((t) => speciesName(t.species)).filter((x): x is string => !!x))];
-  let base = names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
-  if (!base) base = 'New setup';
-  return uniqueName(cleanName(prefix + base), taken);
+  return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') || 'New setup';
+}
+
+/**
+ * A name the page gave (the first setup's "My setup", "New setup", or one taken from its species) follows the
+ * species as they change, until the player types their own. Returns the name to keep.
+ */
+export function followName(name: string, prev: State, next: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>): string {
+  const bare = name.replace(/ \(\d+\)$/, '');
+  const was = autoBase(prev, speciesName), now = autoBase(next, speciesName);
+  for (const prefix of ['', 'Shared: ']) {
+    const placeholder = !prefix && (bare === 'My setup' || bare === 'New setup');
+    if (!placeholder && bare !== cleanName(prefix + was)) continue;
+    if (now === 'New setup' || (!placeholder && now === was)) return name; // nothing to name it after, or no change
+    return autoName(next, speciesName, taken, prefix);
+  }
+  return name;
 }
 
 export function addSetup(store: Store, st: State, name: string): { store: Store; id: string } {

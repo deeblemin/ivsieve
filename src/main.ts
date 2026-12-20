@@ -13,7 +13,7 @@ import { canary, type OptimizeInput } from './app/optimize';
 import { run, type Job, type JobResult } from './app/worker';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
-  renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
+  followName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
@@ -124,6 +124,8 @@ if (openId) setTabSetup(openId);
 
 const speciesName = (id: string) => byId.get(id)?.name;
 const setupNames = () => store?.setups.map((x) => x.name) ?? [];
+/** The setup just copied from, named in Manage setups until another setup is opened. */
+let copiedFrom = '', pendingCopy = '';
 
 /** The open setup as this tab last wrote it, and the version before (to spot a write another tab overwrote). */
 let writtenKey = savedKey;
@@ -133,14 +135,20 @@ function persist(): boolean {
   const key = canonical(state);
   if (key !== writtenKey) { priorKey = writtenKey; writtenKey = key; }
   const latest = readStore() ?? store;
-  if (!latest) { store = fresh(state); openId = store.current; }
+  if (!latest) { store = fresh(state, followName('My setup', state, state, speciesName, [])); openId = store.current; } // named after its species, if it has one
   else if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; store = updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
   else if (!setupById(latest, openId)) {
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
     const name = setupById(store ?? latest, openId)?.name ?? 'My setup';
     store = latest.setups.length >= MAX_SETUPS ? latest : addSetup(latest, state, name).store;
     openId = store.current;
-  } else store = updateSetup(latest, openId, state);
+  } else {
+    // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
+    const cur = setupById(latest, openId)!;
+    const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name));
+    store = updateSetup(latest, openId, state);
+    if (name !== cur.name) { store = renameSetup(store, openId, name); queueMicrotask(renderSetupBar); }
+  }
   setTabSetup(openId);
   return writeStore(store, state);
 }
@@ -184,6 +192,7 @@ function openSetup(id: string, quiet = false) {
   if (!st) return;
   clearUndo();
   sharedPending = false; keptName = ''; linkNote = null;
+  copiedFrom = pendingCopy; pendingCopy = '';
   openId = id;
   state = withDevice(migrate(st.state));
   savedKey = writtenKey = canonical(state); priorKey = '';
@@ -199,10 +208,15 @@ function openSetup(id: string, quiet = false) {
 }
 
 function newSetup(copy: boolean) {
-  if (!store) persist(); // the settings so far become "My setup"
+  if (!store) persist(); // the settings so far become the first setup
   if (!store || store.setups.length >= MAX_SETUPS) return;
+  // The first setup is still called "My setup" (from before names followed the species): name it first, so the two
+  // are told apart by what they hold, not "My setup" and a copy named after the same species.
+  const cur = setupById(store, openId);
+  if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name)); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
   const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang() }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
+  pendingCopy = copy ? setupById(store, openId)?.name ?? '' : '';
   const r = addSetup(readStore() ?? store, st, name);
   store = r.store;
   writeStore(store, st);
@@ -345,6 +359,7 @@ function renderSetupBar() {
   const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <details id="setup-manage"${wasOpen ? ' open' : ''}><summary>Manage setups</summary>
       <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
+      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name.</p>
       ${setupActionsHtml()}
       <div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
       <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>

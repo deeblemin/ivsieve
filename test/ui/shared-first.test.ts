@@ -19,7 +19,7 @@ describe('first visit through a shared link', () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '40');
     await settle();
     const s: Store = JSON.parse(localStorage.getItem('ivsieve-setups')!);
-    expect(s.setups.map((x) => x.name)).toEqual(['My setup']);
+    expect(s.setups.map((x) => x.name)).toEqual(['Registeel']);
     expect(s.setups[0].state.targets[0].species).toBe('registeel');
     expect(JSON.parse(localStorage.getItem('ivsieve2')!).targets[0].rules[0].topN).toBe('40');
   });

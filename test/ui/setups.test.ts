@@ -31,7 +31,7 @@ describe('named setups', () => {
     click('#setup-save');
     await settle();
     const s = saved();
-    expect(s.setups.map((x) => x.name)).toEqual(['My setup', 'Medicham']);
+    expect(s.setups.map((x) => x.name)).toEqual(['Medicham', 'Medicham (2)']);
     expect(s.current).toBe(s.setups[1].id);
     expect($('#setup-bar').hidden).toBe(false);
     expect($<HTMLSelectElement>('#setup-pick').value).toBe(s.setups[1].id);
@@ -40,6 +40,7 @@ describe('named setups', () => {
     // with several setups, everything about them sits together at the top, once
     for (const id of ['setup-save', 'setup-new', 'share', 'reset', 'setup-delete']) { expect($$(`#${id}`)).toHaveLength(1); expect($(`#setup-bar #${id}`)).not.toBeNull(); }
     expect($('#opts #go-manage')).not.toBeNull();
+    expect($('#setup-manage').textContent).toContain('A copy of “Medicham”: change anything here, and that one stays as it was.');
     expect($('#announce').textContent + '').toBeDefined();
   });
 
@@ -48,7 +49,7 @@ describe('named setups', () => {
     type(box, 'GL sweep');
     await new Promise((r) => setTimeout(r, 500));
     expect(saved().setups[1].name).toBe('GL sweep');
-    expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toEqual(['My setup', 'GL sweep']);
+    expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toEqual(['Medicham', 'GL sweep']);
     expect($('#setup-delete').textContent).toBe('Delete "GL sweep"');
     type(box, '   ');
     await new Promise((r) => setTimeout(r, 500));
@@ -72,19 +73,19 @@ describe('named setups', () => {
   it('starts a blank setup', async () => {
     click('#setup-new');
     await settle();
-    expect(saved().setups.map((x) => x.name)).toEqual(['My setup', 'GL sweep', 'New setup']);
+    expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'GL sweep', 'New setup']);
     expect($('.card h3').textContent).toBe('Choose a species');
   });
 
   it('deletes with Undo, which puts it back where it was', async () => {
     click('#setup-delete');
     await settle();
-    expect(saved().setups.map((x) => x.name)).toEqual(['My setup', 'GL sweep']);
+    expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'GL sweep']);
     expect($('#toast').textContent).toMatch(/Deleted New setup/);
     expect($<HTMLSelectElement>('#setup-pick').selectedOptions[0].textContent).toBe('GL sweep');
     click('#undo');
     await settle();
-    expect(saved().setups.map((x) => x.name)).toEqual(['My setup', 'GL sweep', 'New setup']);
+    expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'GL sweep', 'New setup']);
     expect($<HTMLSelectElement>('#setup-pick').selectedOptions[0].textContent).toBe('New setup');
   });
 
