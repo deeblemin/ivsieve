@@ -33,6 +33,16 @@ describe('protections', () => {
     await settle();
     expect(pieces()[0]).toContain('!shiny');
   });
+  it('explains how Shadow Pokémon are judged only when they are not protected', async () => {
+    expect($('#shadow-hint').hidden).toBe(true);
+    tick($('[data-guard="!shadow"]'), false);
+    await settle();
+    expect($('#shadow-hint').hidden).toBe(false);
+    expect($('#shadow-hint').textContent).toMatch(/\+2 to each they would get from purifying/);
+    tick($('[data-guard="!shadow"]'), true);
+    await settle();
+    expect($('#shadow-hint').hidden).toBe(true);
+  });
   it('adds typed exclusions to every paste and still verifies', async () => {
     type($('#o-extra'), '!#pvp&!traded');
     await settle();
