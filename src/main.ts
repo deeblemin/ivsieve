@@ -743,6 +743,7 @@ function langHtml(): string {
   return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
     <p class="hint">The game only reads search words in its own language. A wrong word could let a protected Pokémon be selected, so each word is checked once in your game.</p>
     <label>Language of my game (all setups on this device)<select id="o-lang">${options}</select></label>
+    ${langNote ? `<p class="hint" id="lang-note">${esc(langNote)}</p>` : ''}
     ${other ? `<p class="hint">Species names follow your game language${lang === 'chinesetraditional' ? ' (type them in Traditional Chinese, as the game writes them)' : ''}; the rest of the page is in English.</p>` : ''}
     ${other ? langDetailHtml(lang) : englishDetailHtml()}
   </details>`;
@@ -768,17 +769,44 @@ function langDetailHtml(lang: string): string {
 /** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
 const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.entries(state.words).some(([w, v]) => v && v !== base[w]); };
 /** One of this page's own files failed to load: most likely the page is a saved copy from before a release, whose files
- * the site no longer has. Reload once onto the current release (not again within a minute, so it can never loop).
- * Returns false when it didn't. */
-function reloadIfStale(): boolean {
+ * the site no longer has. Reload once onto the current release (not again within a minute, so it can never loop), and
+ * remember what the player was doing there (`where`), to take them back to it. Returns false when it didn't reload. */
+const STALE_KEY = 'ivsieve-stale-reload';
+type StaleWhere = 'lang' | 'words' | 'page';
+function reloadIfStale(where: StaleWhere): boolean {
   if (!navigator.onLine) return false;
   try {
-    if (Date.now() - +(sessionStorage.getItem('ivsieve-stale-reload') ?? 0) < 60_000) return false;
-    sessionStorage.setItem('ivsieve-stale-reload', String(Date.now()));
+    const last = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null') as { t?: number } | null;
+    if (Date.now() - +(last?.t ?? 0) < 60_000) return false;
+    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY) }));
   } catch { return false; }
   location.reload();
   return true;
 }
+/** After such a reload: back to where the player was, with a note saying why the page reloaded. */
+function returnAfterReload() {
+  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean } | null = null;
+  try { r = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null'); } catch { /* ignore */ }
+  if (!r || r.back || Date.now() - +(r.t ?? 0) > 60_000) return;
+  try { sessionStorage.setItem(STALE_KEY, JSON.stringify({ ...r, back: true })); } catch { /* ignore */ }
+  if (r.where === 'lang') {
+    langNote = 'Updated to the latest version.';
+    renderOpts();
+    const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
+    if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  } else {
+    window.scrollTo(0, +(r.y ?? 0));
+    if (r.where === 'words') openWordPanel();
+  }
+  announce('Updated to the latest version.');
+}
+/** A note under the game language picker: why the page just reloaded, or that names wait for a connection. */
+let langNote = '';
+/** Set once the player picks a language on this page (a reload then takes them back to the picker). */
+let pickedLang = false;
+/** The game language's names couldn't load (offline): tried again once the device is back online. */
+let namesWait = false;
+addEventListener('online', () => { if (namesWait) { namesWait = false; langNote = ''; namesLang = 'english'; refresh(true); } });
 /** The word check's own code, loaded the first time it opens. */
 type Panel = typeof import('./app/wordPanel');
 let panel: Panel | null = null;
@@ -792,7 +820,7 @@ function withPanel(f: (m: Panel) => void) {
     });
     panel = m;
     f(m);
-  }, () => { if (!reloadIfStale()) announce("Couldn't load the word check. Check your connection and try again."); });
+  }, () => { if (!reloadIfStale('words')) announce("Couldn't load the word check. Check your connection and try again."); });
 }
 const openWordPanel = (focusFirst = true) => withPanel((m) => m.openWordPanel(focusFirst));
 function closeWordPanel() {
@@ -838,7 +866,7 @@ let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakd
 function dispatch(job: Job) {
   current = job;
   // Without background workers, the builder is downloaded only now, and runs on the page.
-  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { reloadIfStale(); }); return; }
+  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { reloadIfStale('page'); }); return; }
   solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
     if (r.id !== jobId) return;
     compares.set(r.id, r.compare ?? null);
@@ -956,14 +984,14 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
 /** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
   const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
-  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale(); });
+  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale('page'); });
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ivt]');
   if (!b) return;
   const [i, fi, ri] = b.dataset.ivt!.split('-').map(Number);
   const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
-  if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b), () => { reloadIfStale(); });
+  if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b), () => { reloadIfStale('page'); });
 });
 
 function ivCheck(i: number) {
@@ -1206,7 +1234,13 @@ function namesLoaded() {
 }
 function refresh(full = false) {
   // Species names follow the game language: load its names (a small file), then draw again with them.
-  if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => { reloadIfStale(); /* otherwise (offline) English names */ }); }
+  if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => {
+    if (namesLang !== lang || reloadIfStale(pickedLang ? 'lang' : 'page')) return;
+    // Offline: English names for now, and another try once back online.
+    namesWait = true;
+    langNote = `Species names will switch to ${langName(lang)} next time you're online.`;
+    refresh(true);
+  }); }
   if (full) {
     const key = focusKey(document.activeElement);
     renderSession(); renderTargets(); renderOpts();
@@ -1266,7 +1300,7 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
-  if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
+  if (el.id === 'o-lang') { langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
@@ -1619,6 +1653,7 @@ try { reopen = sessionStorage.getItem('ivsieve-wordcheck-open') === langNow(); }
 if (reopen) openWordPanel();
 // Where the word check is likely needed, fetch its code once the page has settled, so it opens at once (and offline).
 else if (langNow() !== 'english' || !langStanding().ready) setTimeout(() => withPanel(() => {}), 3000);
+returnAfterReload();
 
 // Keep this tab in step with setups changed in another tab (or while this page sat in the back/forward cache).
 function syncFromStorage() {
