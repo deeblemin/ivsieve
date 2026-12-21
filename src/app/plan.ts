@@ -4,11 +4,14 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, lineDex, formTerms, inseparableForms, storageForm, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, lineDex, formTerms, inseparableForms, pickedForms, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
-export const byName = new Map(PICKABLE.map((s) => [s.name.toLowerCase(), s]));
+/** Forms picked together (Giratina Altered and Origin): each one's own name and id find the shared entry. */
+const ALIASES: [name: string, s: SpeciesRow][] = [];
+for (const s of PICKABLE) for (const f of pickedForms(s)) if (f.id !== s.id || f.name !== s.name) { if (!byId.has(f.id)) byId.set(f.id, s); ALIASES.push([f.name, s]); }
+export const byName = new Map([...PICKABLE.map((s) => [s.name.toLowerCase(), s] as const), ...ALIASES.map(([n, s]) => [n.toLowerCase(), s] as const)]);
 
 /**
  * A forgiving key for species names: case, accents, punctuation and word order don't matter, and
@@ -22,7 +25,7 @@ export function nameKey(name: string): string {
   return words.sort().join(' ');
 }
 const byKey = new Map<string, SpeciesRow>();
-for (const s of PICKABLE) if (!byKey.has(nameKey(s.name))) byKey.set(nameKey(s.name), s);
+for (const [n, s] of [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES]) if (!byKey.has(nameKey(n))) byKey.set(nameKey(n), s);
 
 /** Find a species by what someone typed, or undefined. */
 export function findSpecies(typed: string): SpeciesRow | undefined {
@@ -34,7 +37,7 @@ export function findSpecies(typed: string): SpeciesRow | undefined {
 /** Lower-case, accent-free words, for matching what people type against species names. */
 const plain = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/♀/g, ' female ').replace(/♂/g, ' male ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const SEARCH = PICKABLE.map((s) => { const n = plain(s.name); return { s, n, words: n.split(' '), key: nameKey(s.name) }; });
+const SEARCH = [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES].map(([name, s]) => { const n = plain(name); return { s, n, words: n.split(' '), key: nameKey(name) }; });
 
 /** Edit distance with swaps counted as one edit, stopping early once it passes max. */
 function typoDistance(a: string, b: string, max: number): number {
@@ -81,7 +84,7 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
     if (score < Infinity) scored.push({ s: e.s, score });
   }
   scored.sort((a, b) => a.score - b.score || a.s.name.length - b.s.name.length || a.s.dex - b.s.dex || a.s.name.localeCompare(b.s.name));
-  return scored.slice(0, limit).map((x) => x.s);
+  return [...new Set(scored.map((x) => x.s))].slice(0, limit); // an entry found by several of its forms' names once
 }
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
@@ -177,15 +180,17 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     // Reasons are added most important first; the first reason of each IV is the one the breakdown counts.
     const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
     const all = t.rules.map((r) => ruleKeepers(s, r));
+    // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
+    const own = others.length ? ` (${(SPECIES.find((x) => x.id === s.id) ?? s).name})` : '';
     t.rules.forEach((r, ri) => {
       const name = spreadName(t.rules, ri);
       const ks = all[ri];
-      add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}`, capsFor(s, r));
+      add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}${own}`, capsFor(s, r));
       if (!ks.length) warnings.push(`${s.name}, ${name} League: no IV combination meets these requirements.`);
       if (ks.length === 4096) warnings.push(`${s.name}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
     // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
-    t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
+    t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
     // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
     t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${o.name})`, capsFor(o, r)); });
     if (state.keepHundo) add([HUNDO], 'Hundo');

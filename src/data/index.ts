@@ -14,10 +14,10 @@ export interface SpeciesRow {
 const ROWS = raw as SpeciesRow[];
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
 export const SPECIES = ROWS.filter((s) => !s.mega);
+const byDex = new Map<number, SpeciesRow[]>();
+for (const s of SPECIES) byDex.set(s.dex, [...(byDex.get(s.dex) ?? []), s]);
 /** Mega and Primal forms. */
 export const MEGAS = ROWS.filter((s) => s.mega);
-/** Everything a user can pick as the species to sort for. */
-export const PICKABLE = ROWS;
 
 /** The form the game stores this species as: the regular form for a Mega, otherwise itself. */
 export function storageForm(s: SpeciesRow): SpeciesRow {
@@ -66,7 +66,7 @@ function sizeTerms(sizes: string[]): string[] {
  */
 export function genderOf(s: SpeciesRow): 'male' | 'female' | undefined {
   const female = (x: SpeciesRow) => /_female$/.test(x.id);
-  const twins = SPECIES.filter((x) => x.dex === s.dex && x.id !== s.id && variantRegion(x) === variantRegion(s));
+  const twins = (byDex.get(s.dex) ?? []).filter((x) => x.id !== s.id && variantRegion(x) === variantRegion(s));
   if (female(s)) return twins.some((x) => !female(x)) ? 'female' : undefined;
   return twins.some(female) ? 'male' : undefined;
 }
@@ -140,3 +140,44 @@ export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
   // gender and size terms separate the others
   return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s) && !sizesOf(x));
 }
+
+/** The forms a search can't tell apart from this one: same Pokedex number, region, gender and size classes (Giratina Altered and Origin). */
+export function formGroup(s: SpeciesRow): SpeciesRow[] {
+  if (s.mega) return [s];
+  return (groups ??= groupForms()).get(groupKey(s)) ?? [s];
+}
+const groupKey = (x: SpeciesRow) => `${x.dex}|${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}`;
+let groups: Map<string, SpeciesRow[]> | undefined;
+function groupForms() {
+  const m = new Map<string, SpeciesRow[]>();
+  for (const x of SPECIES) { const k = groupKey(x); m.set(k, [...(m.get(k) ?? []), x]); }
+  return m;
+}
+
+/** A form's own label within its group: "Origin" for Giratina (Origin), "Normal" for plain Rotom. */
+export const formLabel = (s: SpeciesRow) => /\(([^)]*)\)$/.exec(s.name)?.[1] ?? 'Normal';
+
+/** One name for forms picked together: "Giratina (Altered & Origin)", or past three, "Rotom (all 6 forms)". */
+function groupName(g: SpeciesRow[]): string {
+  const labels = [...new Set(g.map(formLabel))];
+  if (labels.length < 2) return g[0].name; // the same form listed twice in the source data (Swalot)
+  const region = variantRegion(g[0]);
+  // Paldean Tauros breeds are named only by breed ("Tauros (Aqua)"): say which Tauros they are
+  const lead = region ? `${REGION_ADJ[region]}: ` : '';
+  const base = g[0].name.replace(/ \(.*\)$/, '');
+  return `${base} (${lead}${labels.length > 3 ? `all ${labels.length} forms` : `${labels.slice(0, -1).join(', ')} & ${labels[labels.length - 1]}`})`;
+}
+const REGION_ADJ: Record<string, string> = { alola: 'Alolan', galar: 'Galarian', hisui: 'Hisuian', paldea: 'Paldean' };
+
+/**
+ * Everything a user can pick as the species to sort for. Forms a search can't tell apart are one entry, named for
+ * all of them, under the first form's id: strings for one would sort the others too, so they're chosen together.
+ */
+export const PICKABLE: SpeciesRow[] = ROWS.flatMap((s) => {
+  const g = formGroup(s);
+  if (g.length < 2) return [s];
+  return g[0] === s ? [{ ...s, name: groupName(g) }] : [];
+});
+
+/** For a picked entry that stands for several forms, those forms (else just itself). */
+export const pickedForms = (s: SpeciesRow): SpeciesRow[] => (s.mega ? [s] : formGroup(SPECIES.find((x) => x.id === s.id) ?? s));

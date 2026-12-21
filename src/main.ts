@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -536,16 +536,24 @@ function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
   return { earlier: earlier.map(nameOf), later };
 }
 
+/** "A, B and C". */
+const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+
 function famText(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   const mega = s?.mega ? byId.get(s.mega) : undefined;
   const megaNote = s && mega ? `Ranked by ${esc(s.name)} stats. The strings sort regular ${esc(mega.name)} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
   const stored = s && (mega ?? s);
-  if (!stored || !t.family) return megaNote;
+  const forms = stored ? pickedForms(stored) : [];
+  const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
+  const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map((f) => f.name)))} apart, so they're sorted together. ${sameStats
+    ? 'They have the same stats, so each spread below applies to all of them alike. '
+    : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
+  if (!stored || !t.family) return megaNote + groupNote;
   const { earlier, later } = lineNames(stored);
   const laterNote = later.length ? ` Not ${esc(later.join(' or '))}: an evolved Pokémon can't go back.` : '';
-  return megaNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(stored.name)} doesn't evolve from anything.${laterNote}`);
+  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(stored.name)} doesn't evolve from anything.${laterNote}`);
 }
 
 function renderSession() {
@@ -1055,7 +1063,11 @@ function ivCheck(i: number) {
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
   const among = (r: { amongAtk?: number; amongCp?: number }) => [r.amongAtk ? `Attack ${r.amongAtk}+` : '', r.amongCp ? `CP ${n(r.amongCp)}+` : ''].filter(Boolean).join(' and ');
-  const ranks = ivReport(tp.species, t.rules, iv).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum`
+  // forms picked together with different stats: a report for each ("Giratina (Origin) Great: rank 12 of 4,096, …")
+  const forms = pickedForms(storageForm(tp.species));
+  const distinct = [...new Map(forms.map((f) => [`${f.base.atk},${f.base.def},${f.base.hp}`, f])).values()];
+  const reportFor = (f: SpeciesRow) => ivReport(f.mega || distinct.length < 2 ? tp.species : f, t.rules, iv).map((r) => ({ ...r, league: distinct.length > 1 ? `${f.name} ${r.league}` : r.league }));
+  const ranks = (distinct.length > 1 ? distinct.flatMap(reportFor) : reportFor(tp.species)).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum`
     : r.shortCp ? `${r.league}: CP ${n(r.shortCp.cp)} at level ${r.level}, under the ${n(r.shortCp.min)} minimum`
     : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${among(r) ? ` with ${among(r)}` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
   const verdict = why ? `Keeper (${why.join(', ')}). The strings never select it.` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
@@ -1075,8 +1087,8 @@ function levelRuns(ls: number[]): string {
 /** Whether the strings shown now would transfer a non-keeper with these IVs, at the whole levels catches come in. */
 function transferText(s: SpeciesRow, iv: IV): string {
   if (!piecesCurrent || !modelPieces.length) return '';
-  const st = storageForm(s);
-  const hit = selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms, genderOf(st), sizesOf(st)?.[0]);
+  // forms picked together: selected at a level if the strings select it as any of them
+  const hit = [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms, genderOf(st), sizesOf(st)?.[0])))].sort((a, b) => a - b);
   if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
   if (!hit.length) return 'The strings don\'t select it, so it stays for you to check by hand.';
   const miss = CATCH_LEVELS.filter((L) => !hit.includes(L));
