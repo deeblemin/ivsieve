@@ -25,7 +25,7 @@ describe('a species that can still evolve', () => {
     $<HTMLButtonElement>('#result [data-evo-to="0|ceruledge"]').click();
     await settle();
     expect(sp().value).toBe('Ceruledge');
-    expect(document.activeElement).toBe(sp());
+    expect(document.activeElement).toBe($('#card-h-0')); // not the species box, which would select its text
     expect($('.card h3').textContent).toBe('Ceruledge');
     expect(pieces().length).toBeGreaterThan(0);
     expect($('[data-evo="0"]').textContent).toBe('');
@@ -65,7 +65,7 @@ describe('sorting for all its evolutions at once', () => {
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon']);
     expect($$<HTMLInputElement>('input[data-k="family"]').every((c) => c.checked)).toBe(true);
     expect($$('.card').every((c) => c.querySelectorAll('[data-league]').length > 0)).toBe(true);
-    expect(document.activeElement).toBe(sp());
+    expect(document.activeElement).toBe($('#card-h-0'));
     expect(pieces().length).toBeGreaterThan(0);
     for (let i = 7; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
   });
@@ -98,7 +98,7 @@ describe('another evolution of what it evolves from', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
     expect($('[data-fam="0"] [data-evo-add="0|glalie"]')).toBeNull(); // on the list now
-    expect(document.activeElement).toBe($('#sp-1'));
+    expect(document.activeElement).toBe($('[data-evo-add="0|snorunt"]')); // the next Add button, for adding more
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
   });

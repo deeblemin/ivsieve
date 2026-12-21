@@ -498,7 +498,7 @@ function renderTargets() {
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
     return `<div class="card" data-i="${i}">
-      <header><h3>${s ? esc(bothNames(s)) : 'Choose a species'}</h3></header>
+      <header><h3 id="card-h-${i}" tabindex="-1">${s ? esc(bothNames(s)) : 'Choose a species'}</h3></header>
       <div class="combo">
         <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
         <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i}">
@@ -555,6 +555,8 @@ const EVO_BUTTONS = 3;
 const PICK_BUTTONS = 6;
 /** A species' name in a sentence: "Pikachu" for all its forms the search sorts together, not "Pikachu (all 9 forms)". */
 const prose = (s: SpeciesRow) => (pickedForms(s).length > 1 ? displayName(s).replace(/ \(.*\)$/, '') : displayName(s));
+/** Move focus without scrolling the page or opening a keyboard. */
+const focusQuietly = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 /** Cards that still fit on the list. */
 const room = () => MAX_TARGETS - state.targets.length;
 /** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
@@ -1652,7 +1654,7 @@ document.addEventListener('click', (e) => {
     if (!to || !t) return;
     t.species = to.id;
     refresh(true);
-    (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
+    focusQuietly(document.getElementById(`card-h-${i}`)); // the species box would select its text and list suggestions
     return announce(`Now sorting for ${displayName(to)}.`);
   }
   if (b.dataset.evoAll) {
@@ -1664,7 +1666,7 @@ document.addEventListener('click', (e) => {
     sortedAsEvolutions.add(s.id);
     state.targets.splice(i, 1, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
     refresh(true);
-    (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
+    focusQuietly(document.getElementById(`card-h-${i}`));
     return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.`);
   }
   if (b.dataset.evoAdd) {
@@ -1674,7 +1676,8 @@ document.addEventListener('click', (e) => {
     add.forEach((x) => sortedAsEvolutions.delete(x.id));
     state.targets.splice(+i + 1, 0, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
     refresh(true);
-    (document.getElementById(`sp-${+i + 1}`) as HTMLInputElement | null)?.focus();
+    // Stay in the note, for adding the next one: the player picked this species, so its box needs no attention.
+    focusQuietly(document.querySelector<HTMLElement>(`[data-fam="${i}"] [data-evo-add^="${i}|"]:not([disabled])`) ?? document.getElementById(`card-h-${i}`));
     return announce(`Added ${listNames(add.map(displayName))}, with the same spreads.`);
   }
   if (b.dataset.evoPick) { const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
