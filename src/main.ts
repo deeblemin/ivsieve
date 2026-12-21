@@ -656,7 +656,11 @@ function famText(i: number): string {
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
   // protected unless it's on the list as well.
   const regular = mega && !state.targets.some((x) => x.species === mega.id) ? [mega] : [];
-  if (!stored || !s || !t.family) return megaNote + groupNote + (s ? addsHtml(i, s, regular, []) : '');
+  const listedIds = new Set(state.targets.map((x) => x.species));
+  // This one's own Megas are ranked with their own stats: their best IVs need their own card.
+  const ownMegas = !stored || s?.mega ? [] : withMegas([stored]).filter((x) => x.mega && !listedIds.has(x.id));
+  const megaText = stored && ownMegas.length ? ` ${esc(prose(stored))}'s best IVs as ${orList(ownMegas.map((x) => esc(displayName(x))))} aren't protected unless you add ${ownMegas.length === 1 ? 'it' : 'them'}.` : '';
+  if (!stored || !s || !t.family) return megaNote + groupNote + (s ? addsHtml(i, s, regular, ownMegas, megaText) : '');
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
   const nearest = [...earlier].reverse(); // as the Add buttons: Shelgon, then Bagon
   const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
@@ -668,25 +672,26 @@ function famText(i: number): string {
   // What else those earlier ones can become, and isn't on the list: an IV good only for that is not protected here.
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
-  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => esc(prose(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}.` : '';
+  const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
+  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => esc(prose(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
   const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
-  const adds = addsHtml(i, s, stages, others);
-  return megaNote + groupNote + (earlier.length ? covers + branch + adds : `${esc(prose(stored))} doesn't evolve from anything.${adds}`);
+  const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);
+  return megaNote + groupNote + (earlier.length ? covers + adds : `${esc(prose(stored))} doesn't evolve from anything.${adds}`);
 }
 /** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
  * of Add buttons for them and for the other evolutions named before. */
-function addsHtml(i: number, s: SpeciesRow, stages: SpeciesRow[], others: SpeciesRow[]): string {
+function addsHtml(i: number, s: SpeciesRow, stages: SpeciesRow[], others: SpeciesRow[], more = ''): string {
   const one = stages.length === 1;
   const text = stages.length ? ` ${esc(listNames(stages.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : '';
   const all = [...stages, ...others];
-  if (!all.length) return '';
+  if (!all.length) return text + more;
   const fits = room() >= 1;
   const off = fits ? '' : ' disabled';
-  const each = all.length > EVO_BUTTONS + 1 ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
+  const each = all.length > PICK_BUTTONS ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
   const many = all.length > 1 && all.length <= room() ? `<button type="button" class="ghost small" data-evo-add="${i}|${all.map((x) => x.id).join(',')}">Add all ${all.length}</button>` : '';
   const full = all.length > room() ? ` <span>${fits ? `Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.` : 'The list is full.'}</span>` : '';
-  return `${text}<span class="evo-adds">${each}${many}${full}</span>`;
+  return `${text}${more}<span class="evo-adds">${each}${many}${full}</span>`;
 }
 
 function renderSession() {

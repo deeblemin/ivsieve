@@ -92,8 +92,8 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, but male ones are ranked as Froslass too, since the search can't tell them apart. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it.");
-    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add all 2']);
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, but male ones are ranked as Froslass too, since the search can't tell them apart. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 3']);
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
@@ -108,7 +108,7 @@ describe('what it evolves from', () => {
   it('is ranked as it, so the note offers to add it, to keep its own best', async () => {
     type(sp(), 'Salamence');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Also covers Shelgon and Bagon: they keep their IVs when they evolve. Shelgon and Bagon are ranked as Salamence, not as themselves. To keep their own best IVs, for using them as they are, add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Also covers Shelgon and Bagon: they keep their IVs when they evolve. Shelgon and Bagon are ranked as Salamence, not as themselves. To keep their own best IVs, for using them as they are, add them. Salamence's best IVs as Salamence (Mega) aren't protected unless you add it.");
     $<HTMLButtonElement>('[data-evo-add="0|shelgon"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
@@ -186,6 +186,13 @@ describe('suggestions after following one', () => {
     type(sp(), 'Ralts');
     await settle();
     expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Use Gardevoir', 'Use Gardevoir (Mega)', 'Use Gallade', 'Use Gallade (Mega)', 'Use Kirlia', 'Sort for all 5, with Megas']);
+  });
+  it('offers the Megas of another branch and of the species itself', async () => {
+    type(sp(), 'Gardevoir');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toContain("Kirlia can also become Gallade. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Gardevoir's best IVs as Gardevoir (Mega) aren't protected unless you add it.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Kirlia', 'Add Ralts', 'Add Gardevoir (Mega)', 'Add Gallade', 'Add Gallade (Mega)', 'Add all 5']);
   });
   it('names the whole pre-evolution for another branch, and offers each of its forms', async () => {
     type(sp(), 'Mothim');
