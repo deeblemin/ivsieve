@@ -193,3 +193,4 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .ivt .ivt-bb th{text-align:left;font-weight:600;padding-top:10px}
 .evo p{margin:4px 0}.evo:empty{display:none}.evo .row{margin:6px 0 8px}
 .evo-ask{margin:8px 0 14px}.evo-ask .row{margin-top:8px}
+.evo-adds{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}

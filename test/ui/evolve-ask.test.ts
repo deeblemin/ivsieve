@@ -80,12 +80,26 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only females evolve into Froslass, but both are judged by its IVs. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it:");
+    expect($('[data-fam="0"]').textContent).toContain("Only females evolve into Froslass, but both are judged by its IVs. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it.");
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
-    expect($('[data-fam="0"] [data-evo-add]')).toBeNull(); // on the list now
+    expect($('[data-fam="0"] [data-evo-add="0|glalie"]')).toBeNull(); // on the list now
     expect(document.activeElement).toBe($('#sp-1'));
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+  });
+});
+
+describe('what it evolves from', () => {
+  it('is judged by its IVs, so the note offers to add it, to keep its own best', async () => {
+    type(sp(), 'Salamence');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toContain("Shelgon and Bagon are judged by Salamence's IVs, not their own. To keep their best IVs for using them unevolved, add them.");
+    $<HTMLButtonElement>('[data-evo-add="0|shelgon"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
+    expect($('[data-fam="0"]').textContent).toContain("Bagon is judged by Salamence's IVs, not its own.");
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
   });

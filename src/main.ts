@@ -10,7 +10,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { askLeagues, laterForms, otherBranches, shortOfCap, topLevel } from './app/evolve';
+import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -624,10 +624,14 @@ function famText(i: number): string {
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
   const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-  const branch = others.length && pre ? ` ${esc(displayName(pre))} can also become ${orList(others.map((x) => esc(displayName(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}: ${others.length > EVO_BUTTONS
+  const branch = others.length && pre ? ` ${esc(displayName(pre))} can also become ${orList(others.map((x) => esc(displayName(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}.<span class="evo-adds">${others.length > EVO_BUTTONS
     ? `<button type="button" class="ghost small" data-evo-add="${i}|${others.map((x) => x.id).join(',')}">Add all ${others.length}</button>`
-    : others.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join(' ')}` : '';
-  return megaNote + groupNote + (earlier.length ? covers + branch : `${esc(displayName(stored))} doesn't evolve from anything.`);
+    : others.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>` : '';
+  // The earlier ones are judged by this one's IVs: their own best (to use them as they are) isn't protected.
+  const stages = earlierStages(stored).filter((x) => !onList.has(x.id));
+  const one = stages.length === 1;
+  const own = stages.length ? ` ${esc(listNames(stages.map((x) => displayName(x))))} ${one ? 'is' : 'are'} judged by ${esc(displayName(stored))}'s IVs, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} best IVs for using ${one ? 'it' : 'them'} unevolved, add ${one ? 'it' : 'them'}.<span class="evo-adds">${stages.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>` : '';
+  return megaNote + groupNote + (earlier.length ? covers + branch + own : `${esc(displayName(stored))} doesn't evolve from anything.`);
 }
 
 function renderSession() {

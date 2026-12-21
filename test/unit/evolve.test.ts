@@ -1,7 +1,7 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES } from '../../src/data';
-import { askLeagues, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
+import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
 import { rule, type Rule } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
@@ -56,5 +56,17 @@ describe('other branches', () => {
     expect(other('salamence')).toEqual([]);
     expect(other('linoone_galarian')).toEqual([]); // Obstagoon comes after it
     expect(other('obstagoon')).toEqual([]);
+  });
+});
+
+describe('earlier stages', () => {
+  it('lists what it evolves from, nearest first, following the region and cloak', () => {
+    const stages = (id: string) => earlierStages(sp(id)).map((x) => x.id);
+    expect(stages('salamence')).toEqual(['shelgon', 'bagon']);
+    expect(stages('obstagoon')).toEqual(['linoone_galarian', 'zigzagoon_galarian']);
+    expect(stages('linoone')).toEqual(['zigzagoon']);
+    expect(stages('wormadam_sandy')).toEqual(['burmy_sandy']);
+    expect(stages('wobbuffet')).toEqual(['wynaut']);
+    expect(stages('bagon')).toEqual([]);
   });
 });

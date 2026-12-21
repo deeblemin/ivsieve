@@ -54,3 +54,14 @@ export function otherBranches(s: SpeciesRow): SpeciesRow[] {
   }
   return [...out.values()];
 }
+
+/** The forms this one evolves from, nearest first (Salamence: Shelgon, Bagon), one per Pokedex number. */
+export function earlierStages(s: SpeciesRow): SpeciesRow[] {
+  const own = storageForm(s);
+  const out = new Map<number, SpeciesRow>();
+  for (const d of earlierDex(own)) {
+    const r = SPECIES.find((x) => x.dex === d && !x.mega && laterForms(x).some((y) => y.id === own.id));
+    if (r) out.set(d, r);
+  }
+  return [...out.values()];
+}

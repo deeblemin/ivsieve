@@ -22,12 +22,12 @@ beforeAll(async () => {
 
 describe('earlier evolutions', () => {
   it('says what a target covers and what it leaves alone', () => {
-    expect($('[data-fam="0"]').textContent).toBe("Also covers Bagon: it keeps its IVs when it evolves.");
+    expect($('[data-fam="0"]').textContent).toContain("Also covers Bagon: it keeps its IVs when it evolves.");
     expect($('[data-fam="1"]').textContent).toBe("Bagon doesn't evolve from anything.");
   });
   it('covers the regional line a species evolves from, not the original forms', () => {
-    expect($('[data-fam="2"]').textContent).toBe('Also covers Zigzagoon (Galarian) and Linoone (Galarian): they keep their IVs when they evolve.');
-    expect($('[data-fam="3"]').textContent).toBe('Also covers Mr. Mime (Galarian): it keeps its IVs when it evolves.');
+    expect($('[data-fam="2"]').textContent).toContain('Also covers Zigzagoon (Galarian) and Linoone (Galarian): they keep their IVs when they evolve.');
+    expect($('[data-fam="3"]').textContent).toContain('Also covers Mr. Mime (Galarian): it keeps its IVs when it evolves.');
     expect($('[data-fam="4"]').textContent).toBe("Raichu (Alolan) doesn't evolve from anything.");
     expect($('[data-fam="5"]').textContent).toMatch(/^Also covers Mime \(Jr\): /);
     const text = pieces().join('\n');
