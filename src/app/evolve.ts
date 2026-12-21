@@ -2,7 +2,7 @@
    at all. A player who types Charcadet for Great League most likely means its evolutions. */
 import { cpOf } from '../engine/stats';
 import { formPasses } from '../engine/forms';
-import { SPECIES, earlierDex, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
+import { MEGAS, SPECIES, earlierDex, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
 import { CAPS, type League, type Rule } from './state';
 
 /** The forms this species can evolve into (never a Mega), the final evolution first. A regional form only leads to its
@@ -64,4 +64,9 @@ export function earlierStages(s: SpeciesRow): SpeciesRow[] {
     if (r) out.set(d, r);
   }
   return [...out.values()];
+}
+
+/** These species, each followed by its Megas (Charizard: Charizard, Mega X, Mega Y). */
+export function withMegas(xs: SpeciesRow[]): SpeciesRow[] {
+  return xs.flatMap((x) => [x, ...MEGAS.filter((m) => m.mega === x.id)]);
 }

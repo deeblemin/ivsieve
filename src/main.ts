@@ -10,7 +10,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel } from './app/evolve';
+import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -551,6 +551,8 @@ const topRules = (rules: Rule[]) => [...new Map(rules.map((r) => [r.league, r] a
 const orList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0] ?? '');
 /** Up to three evolutions get a button each; Eevee's eight are named only. */
 const EVO_BUTTONS = 3;
+/** Up to this many evolutions and their Megas get their own buttons (Charmander: Charizard, its two Megas, Charmeleon). */
+const PICK_BUTTONS = 4;
 /** Under the species: what it evolves into (with a way to switch), or that it can't reach a league's cap. */
 function evoHtml(i: number): string {
   const t = state.targets[i];
@@ -561,15 +563,24 @@ function evoHtml(i: number): string {
   if (later.length) {
     const names = orList(later.map((x) => esc(displayName(x))));
     const missing = notListed(later);
+    const choices = evoChoices(s);
+    // With every evolution listed, this one was added to be sorted as it is: no Mega to switch to either.
     if (!missing.length) return `<p>${name} evolves into ${names}, also on your list. Spreads below use ${name}'s own stats.</p>`;
-    const many = missing.length > EVO_BUTTONS;
-    const all = missing.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${missing.length}</button>` : '';
+    const many = choices.length > PICK_BUTTONS;
+    const all = choices.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${choices.length}</button>` : '';
     const listed = later.length > missing.length ? ` (${orList(later.filter((x) => !missing.includes(x)).map((x) => esc(displayName(x))))} ${later.length - missing.length === 1 ? 'is' : 'are'} on your list)` : '';
-    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}${listed}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : missing.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
+    const megas = choices.some((x) => x.mega) ? ' or its Mega' : '';
+    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}${listed}. Spreads below use ${name}'s own stats. Sorting for an evolution${megas}?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : choices.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
   }
   const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
   if (!short.length) return '';
   return `<p>${short.map(([r, top]) => `${name}'s best is CP ${n0(top!)} (${levelText(r)}), under ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+}
+/** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.
+ * A Mega and its regular form each count as listed only by themselves, since their spreads come from their own stats. */
+function evoChoices(s: SpeciesRow): SpeciesRow[] {
+  const ids = new Set(state.targets.map((t) => t.species));
+  return withMegas(laterForms(s)).filter((x) => !ids.has(x.id));
 }
 /** Of these species, those not on the list yet (as stored: a Mega counts as its regular form). */
 function notListed(xs: SpeciesRow[]): SpeciesRow[] {
@@ -600,14 +611,14 @@ function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
 }
 function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
-    const name = esc(displayName(s)), later = notListed(laterForms(s));
+    const name = esc(displayName(s)), later = evoChoices(s);
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
       .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
-    const pick = later.length > EVO_BUTTONS
+    const pick = later.length > PICK_BUTTONS
       ? `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`
       : later.map((x) => `<button type="button" data-evo-to="${i}|${x.id}">Sort for ${esc(displayName(x))}</button>`).join('');
     const all = later.length > 1 ? `<button type="button" data-evo-all="${i}">Sort for all ${later.length}</button>` : '';
-    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution, pick it so spreads use its stats.</p>
+    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
       <div class="row">${pick}${all}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
   }).join('');
 }
@@ -1619,8 +1630,7 @@ document.addEventListener('click', (e) => {
     // One card per evolution, each with these spreads and covering this species (it keeps its IVs when it evolves).
     const i = +b.dataset.evoAll, t = state.targets[i], s = t && byId.get(t.species);
     if (!s) return;
-    const have = new Set(state.targets.map((x) => x.species));
-    const add = laterForms(s).filter((x) => !have.has(x.id)).slice(0, MAX_TARGETS - state.targets.length + 1);
+    const add = evoChoices(s).slice(0, MAX_TARGETS - state.targets.length + 1);
     if (!add.length) return;
     state.targets.splice(i, 1, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
     refresh(true);

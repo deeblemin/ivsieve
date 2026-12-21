@@ -72,7 +72,19 @@ describe('sorting for all its evolutions at once', () => {
   it('is offered where the strings wait too', async () => {
     type(sp(), 'Bagon');
     await settle();
-    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Salamence', 'Sort for Shelgon', 'Sort for all 2', 'Use Bagon anyway']);
+    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Salamence', 'Sort for Salamence (Mega)', 'Sort for Shelgon', 'Sort for all 3', 'Use Bagon anyway']);
+  });
+  it('offers the Megas of its evolutions next to them', async () => {
+    type(sp(), 'Charmander');
+    await settle();
+    expect($('[data-evo="0"]').textContent).toContain('Sorting for an evolution or its Mega?');
+    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Use Charizard', 'Use Charizard (Mega X)', 'Use Charizard (Mega Y)', 'Use Charmeleon', 'Add all 4']);
+    $<HTMLButtonElement>('[data-evo-all="0"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Charizard', 'Charizard (Mega X)', 'Charizard (Mega Y)', 'Charmeleon']);
+    for (let i = 3; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
+    type(sp(), 'Bagon');
+    await settle();
   });
 });
 
