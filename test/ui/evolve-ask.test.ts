@@ -13,12 +13,13 @@ describe('a species that can still evolve', () => {
     await settle();
     expect($('[data-evo="0"]').textContent).toContain("Charcadet evolves into Armarouge or Ceruledge. Spreads below use Charcadet's own stats.");
     expect($$('[data-evo="0"] [data-evo-to]').map((b) => b.textContent)).toEqual(['Use Armarouge', 'Use Ceruledge']);
+    expect($('[data-evo="0"] [data-evo-all]').textContent).toBe('Add all 2');
     expect(sp().getAttribute('aria-describedby')).toContain('evo-0');
   });
   it("holds the strings back when it can't reach the cap", () => {
     expect(pieces()).toEqual([]);
     expect($('#result').textContent).toContain("Charcadet can't reach Great League's 1,500 cap: its best is CP 838 (level 51, best buddy).");
-    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Armarouge', 'Sort for Ceruledge', 'Use Charcadet anyway']);
+    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Armarouge', 'Sort for Ceruledge', 'Sort for all 2', 'Use Charcadet anyway']);
   });
   it('switches to an evolution, keeping the spreads', async () => {
     $<HTMLButtonElement>('#result [data-evo-to="0|ceruledge"]').click();
@@ -49,9 +50,29 @@ describe('a species that can still evolve', () => {
     type(sp(), 'Eevee');
     await settle();
     expect($('[data-evo="0"]').textContent).toContain('Eevee evolves into 8 Pokémon (Vaporeon, Jolteon');
-    expect($('[data-evo="0"] button')).toBeNull();
+    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Add all 8']);
     $<HTMLButtonElement>('[data-evo-pick="0"]').click();
     expect(document.activeElement).toBe(sp());
+  });
+});
+
+describe('sorting for all its evolutions at once', () => {
+  it('puts a card for each evolution in its place, with the same spreads, each covering it', async () => {
+    type(sp(), 'Eevee');
+    await settle();
+    $<HTMLButtonElement>('[data-evo-all="0"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon']);
+    expect($$<HTMLInputElement>('input[data-k="family"]').every((c) => c.checked)).toBe(true);
+    expect($$('.card').every((c) => c.querySelectorAll('[data-league]').length > 0)).toBe(true);
+    expect(document.activeElement).toBe(sp());
+    expect(pieces().length).toBeGreaterThan(0);
+    for (let i = 7; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
+  });
+  it('is offered where the strings wait too', async () => {
+    type(sp(), 'Bagon');
+    await settle();
+    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Salamence', 'Sort for Shelgon', 'Sort for all 2', 'Use Bagon anyway']);
   });
 });
 

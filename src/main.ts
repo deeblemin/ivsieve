@@ -7,7 +7,7 @@ import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
 import { SPECIES, bothNames, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
-  ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
 import { askLeagues, laterForms, shortOfCap, topLevel } from './app/evolve';
@@ -521,8 +521,8 @@ function renderTargets() {
   }).join('');
 }
 
-/** Names of the earlier evolutions a string covers, and of later ones it leaves alone, one per Pokedex number. */
-function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
+/** Names of the earlier evolutions a string covers, one per Pokedex number. */
+function lineNames(s: SpeciesRow): { earlier: string[] } {
   const terms = formTerms(s, lineDex(s));
   const region = terms.find((t) => !t.startsWith('!')); // a regional line, such as Galarian Zigzagoon to Obstagoon
   const plain = (x: SpeciesRow) => displayName(x).replace(/ \(.*\)$/, '');
@@ -533,12 +533,9 @@ function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
     const base = rows.find((x) => !/\(/.test(x.name));
     return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
-  // Only the evolutions of this form: Galarian Zigzagoon's lead to Obstagoon, the original's don't.
-  const forms = laterForms(s);
-  const later = [...new Set(forms.map((x) => x.dex))].sort((a, b) => a - b).map((d) => { const xs = forms.filter((y) => y.dex === d); return xs.length === 1 ? displayName(xs[0]) : nameOf(d); });
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
   const earlier = earlierDex(s).reverse().filter((d) => formBases(d, terms).length);
-  return { earlier: earlier.map(nameOf), later };
+  return { earlier: earlier.map(nameOf) };
 }
 
 /** "A, B and C". */
@@ -564,7 +561,8 @@ function evoHtml(i: number): string {
   if (later.length) {
     const names = orList(later.map((x) => esc(displayName(x))));
     const many = later.length > EVO_BUTTONS;
-    return `<p>${name} evolves into ${many ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ' Type it in the box above.' : ''}</p>${many ? '' : `<div class="row">${later.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}</div>`}`;
+    const all = later.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${later.length}</button>` : '';
+    return `<p>${name} evolves into ${many ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : later.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
   }
   const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
   if (!short.length) return '';
@@ -599,8 +597,9 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
     const pick = later.length > EVO_BUTTONS
       ? `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`
       : later.map((x) => `<button type="button" data-evo-to="${i}|${x.id}">Sort for ${esc(displayName(x))}</button>`).join('');
+    const all = later.length > 1 ? `<button type="button" data-evo-all="${i}">Sort for all ${later.length}</button>` : '';
     return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution, pick it so spreads use its stats.</p>
-      <div class="row">${pick}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
+      <div class="row">${pick}${all}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
   }).join('');
 }
 
@@ -616,9 +615,8 @@ function famText(i: number): string {
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   if (!stored || !t.family) return megaNote + groupNote;
-  const { earlier, later } = lineNames(stored);
-  const laterNote = later.length ? ` Not ${esc(later.join(' or '))}: an evolved Pokémon can't go back.` : '';
-  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(displayName(stored))} doesn't evolve from anything.${laterNote}`);
+  const { earlier } = lineNames(stored); // what it evolves into is said under the species
+  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.` : `${esc(displayName(stored))} doesn't evolve from anything.`);
 }
 
 function renderSession() {
@@ -1570,6 +1568,18 @@ document.addEventListener('click', (e) => {
     refresh(true);
     (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
     return announce(`Now sorting for ${displayName(to)}.`);
+  }
+  if (b.dataset.evoAll) {
+    // One card per evolution, each with these spreads and covering this species (it keeps its IVs when it evolves).
+    const i = +b.dataset.evoAll, t = state.targets[i], s = t && byId.get(t.species);
+    if (!s) return;
+    const have = new Set(state.targets.map((x) => x.species));
+    const add = laterForms(s).filter((x) => !have.has(x.id)).slice(0, MAX_TARGETS - state.targets.length + 1);
+    if (!add.length) return;
+    state.targets.splice(i, 1, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
+    refresh(true);
+    (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
+    return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.`);
   }
   if (b.dataset.evoPick) { const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
   if (b.dataset.evoOk) {

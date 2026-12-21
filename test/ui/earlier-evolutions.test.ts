@@ -22,8 +22,8 @@ beforeAll(async () => {
 
 describe('earlier evolutions', () => {
   it('says what a target covers and what it leaves alone', () => {
-    expect($('[data-fam="0"]').textContent).toBe("Also covers Bagon: it keeps its IVs when it evolves. Not Salamence: an evolved Pokémon can't go back.");
-    expect($('[data-fam="1"]').textContent).toBe("Bagon doesn't evolve from anything. Not Shelgon or Salamence: an evolved Pokémon can't go back.");
+    expect($('[data-fam="0"]').textContent).toBe("Also covers Bagon: it keeps its IVs when it evolves.");
+    expect($('[data-fam="1"]').textContent).toBe("Bagon doesn't evolve from anything.");
   });
   it('covers the regional line a species evolves from, not the original forms', () => {
     expect($('[data-fam="2"]').textContent).toBe('Also covers Zigzagoon (Galarian) and Linoone (Galarian): they keep their IVs when they evolve.');
