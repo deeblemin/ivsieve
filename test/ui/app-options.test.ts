@@ -62,7 +62,7 @@ describe('megas and paste preference', () => {
     const sp = $<HTMLInputElement>('[data-t="0"][data-k="speciesName"]');
     type(sp, 'Medicham (Mega)');
     await settle();
-    expect($('[data-fam="0"]').textContent).toMatch(/Ranked by Medicham \(Mega\) stats\. The strings sort regular Medicham/);
+    expect($('[data-fam="0"]').textContent).toMatch(/Ranked with Medicham \(Mega\)'s stats\. The strings sort regular Medicham/);
     expect(pieces()[0].startsWith('307,308&')).toBe(true);
     type(sp, 'Azumarill');
     await settle();

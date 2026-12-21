@@ -551,26 +551,47 @@ const topRules = (rules: Rule[]) => [...new Map(rules.map((r) => [r.league, r] a
 const orList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0] ?? '');
 /** Up to three evolutions get a button each; Eevee's eight are named only. */
 const EVO_BUTTONS = 3;
-/** Up to this many evolutions and their Megas get their own buttons (Charmander: Charizard, its two Megas, Charmeleon). */
-const PICK_BUTTONS = 4;
+/** Up to this many evolutions and their Megas get their own buttons (Ralts: Gardevoir and Gallade, each with its Mega, and Kirlia). */
+const PICK_BUTTONS = 6;
+/** A species' name in a sentence: "Pikachu" for all its forms the search sorts together, not "Pikachu (all 9 forms)". */
+const prose = (s: SpeciesRow) => (pickedForms(s).length > 1 ? displayName(s).replace(/ \(.*\)$/, '') : displayName(s));
+/** Cards that still fit on the list. */
+const room = () => MAX_TARGETS - state.targets.length;
+/** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
+const sortedAsEvolutions = new Set<string>();
+/** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
+function pickButtons(i: number, choices: SpeciesRow[], label: string, cls: string): string {
+  const regular = choices.filter((x) => !x.mega);
+  const shown = choices.length <= PICK_BUTTONS ? choices : regular.length <= EVO_BUTTONS ? regular : [];
+  return shown.map((x) => `<button type="button" class="${cls}" data-evo-to="${i}|${x.id}">${label} ${esc(displayName(x))}</button>`).join('');
+}
+/** "Sort for all N", which replaces the card with one per choice: only when they all fit. */
+function sortAllButton(i: number, choices: SpeciesRow[], cls: string): string {
+  if (choices.length < 2) return '';
+  const label = `Sort for all ${choices.length}${choices.some((x) => x.mega) ? ', with Megas' : ''}`;
+  return choices.length - 1 <= room()
+    ? `<button type="button" class="${cls}" data-evo-all="${i}">${label}</button>`
+    : `<button type="button" class="${cls}" disabled>${label}</button> <span>Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.</span>`;
+}
 /** Under the species: what it evolves into (with a way to switch), or that it can't reach a league's cap. */
 function evoHtml(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   if (!s) return '';
-  const name = esc(displayName(s));
+  const name = esc(prose(s));
   const later = laterForms(s);
   if (later.length) {
-    const names = orList(later.map((x) => esc(displayName(x))));
-    const missing = notListed(later);
+    const names = orList(later.map((x) => esc(prose(x))));
+    const listed = later.filter((x) => !notListed([x]).length);
+    // With an evolution on the list too, this one was added to be sorted as it is (Kirlia beside Gardevoir).
+    if (listed.length) {
+      const also = listed.length === later.length ? 'also on your list' : `${esc(listNames(listed.map(prose)))} ${listed.length === 1 ? 'is' : 'are'} on your list`;
+      return `<p>${name} evolves into ${names} (${also}), so spreads below are for ${name} as it is, with its own stats.</p>`;
+    }
     const choices = evoChoices(s);
-    // With every evolution listed, this one was added to be sorted as it is: no Mega to switch to either.
-    if (!missing.length) return `<p>${name} evolves into ${names}, also on your list. Spreads below use ${name}'s own stats.</p>`;
-    const many = choices.length > PICK_BUTTONS;
-    const all = choices.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${choices.length}</button>` : '';
-    const listed = later.length > missing.length ? ` (${orList(later.filter((x) => !missing.includes(x)).map((x) => esc(displayName(x))))} ${later.length - missing.length === 1 ? 'is' : 'are'} on your list)` : '';
-    const megas = choices.some((x) => x.mega) ? ' or its Mega' : '';
-    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}${listed}. Spreads below use ${name}'s own stats. Sorting for an evolution${megas}?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : choices.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
+    const many = choices.length > PICK_BUTTONS && choices.filter((x) => !x.mega).length > EVO_BUTTONS;
+    const mega = choices.some((x) => x.mega) ? ' or its Mega' : '';
+    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
   }
   const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
   if (!short.length) return '';
@@ -604,22 +625,20 @@ function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
   const ok = underCapOk();
   return state.targets.flatMap((t, i) => {
     const s = byId.get(t.species);
-    // With every evolution on the list too, this one is clearly meant as it is.
-    const leagues = s && notListed(laterForms(s)).length ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
+    // With one of its evolutions on the list too, this one is clearly meant as it is.
+    const later = s ? laterForms(s) : [];
+    const leagues = s && notListed(later).length === later.length ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
     return s && leagues.length ? [{ i, s, leagues }] : [];
   });
 }
 function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
-    const name = esc(displayName(s)), later = evoChoices(s);
+    const name = esc(prose(s)), later = evoChoices(s);
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
       .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
-    const pick = later.length > PICK_BUTTONS
-      ? `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`
-      : later.map((x) => `<button type="button" data-evo-to="${i}|${x.id}">Sort for ${esc(displayName(x))}</button>`).join('');
-    const all = later.length > 1 ? `<button type="button" data-evo-all="${i}">Sort for all ${later.length}</button>` : '';
+    const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
     return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
-      <div class="row">${pick}${all}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
+      <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
   }).join('');
 }
 
@@ -627,7 +646,7 @@ function famText(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   const mega = s?.mega ? byId.get(s.mega) : undefined;
-  const megaNote = s && mega ? `Ranked by ${esc(displayName(s))} stats. The strings sort regular ${esc(displayName(mega))} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
+  const megaNote = s && mega ? `Ranked with ${esc(displayName(s))}'s stats. The strings sort regular ${esc(displayName(mega))} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
   const stored = s && (mega ?? s);
   const forms = stored ? pickedForms(stored) : [];
   const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
@@ -637,32 +656,37 @@ function famText(i: number): string {
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
   // protected unless it's on the list as well.
   const regular = mega && !state.targets.some((x) => x.species === mega.id) ? [mega] : [];
-  if (!stored || !t.family) return megaNote + groupNote + (s ? stagesText(i, s, regular) : '');
+  if (!stored || !s || !t.family) return megaNote + groupNote + (s ? addsHtml(i, s, regular, []) : '');
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
+  const nearest = [...earlier].reverse(); // as the Add buttons: Shelgon, then Bagon
+  const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
+  const preName = pre ? esc(prose(pre).replace(/ \(.*\)$/, '')) : ''; // "Burmy" for all its cloaks
   // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
   // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
   const needs = !genderOf(stored) && stored.needs;
-  const covers = `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs ? ` Only ${needs}s evolve into ${esc(displayName(stored))}, but both are judged by its IVs.` : ''}`;
+  const covers = `Also covers ${esc(listNames(nearest))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs && preName ? ` Only ${needs} ${preName} evolve into ${esc(prose(stored))}, but ${needs === 'female' ? 'male' : 'female'} ones are ranked as ${esc(prose(stored))} too, since the search can't tell them apart.` : ''}`;
   // What else those earlier ones can become, and isn't on the list: an IV good only for that is not protected here.
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
-  const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-  const branch = others.length && pre ? ` ${esc(displayName(pre))} can also become ${orList(others.map((x) => esc(displayName(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}.<span class="evo-adds">${others.length > EVO_BUTTONS
-    ? `<button type="button" class="ghost small" data-evo-add="${i}|${others.map((x) => x.id).join(',')}">Add all ${others.length}</button>`
-    : others.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>` : '';
-  // The earlier ones are judged by this one's IVs: their own best (to use them as they are) isn't protected.
-  const own = stagesText(i, s, [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id))]);
-  return megaNote + groupNote + (earlier.length ? covers + branch + own : `${esc(displayName(stored))} doesn't evolve from anything.${own}`);
+  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => esc(prose(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}.` : '';
+  // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
+  const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
+  const adds = addsHtml(i, s, stages, others);
+  return megaNote + groupNote + (earlier.length ? covers + branch + adds : `${esc(prose(stored))} doesn't evolve from anything.${adds}`);
 }
-/** The Pokémon sorted by this species' spreads but not their own (Salamence and Shelgon for Mega Salamence), with Add buttons. */
-function stagesText(i: number, s: SpeciesRow, stages: SpeciesRow[]): string {
-  if (!stages.length) return '';
+/** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
+ * of Add buttons for them and for the other evolutions named before. */
+function addsHtml(i: number, s: SpeciesRow, stages: SpeciesRow[], others: SpeciesRow[]): string {
   const one = stages.length === 1;
-  const names = esc(listNames(stages.map((x) => displayName(x))));
-  const text = s.mega
-    ? `${names} ${one ? 'is' : 'are'} ranked by ${esc(displayName(s))}'s stats, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} own best IVs, add ${one ? 'it' : 'them'}.`
-    : `${names} ${one ? 'is' : 'are'} judged by ${esc(displayName(s))}'s IVs, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} best IVs for using ${one ? 'it' : 'them'} unevolved, add ${one ? 'it' : 'them'}.`;
-  return ` ${text}<span class="evo-adds">${stages.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>`;
+  const text = stages.length ? ` ${esc(listNames(stages.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : '';
+  const all = [...stages, ...others];
+  if (!all.length) return '';
+  const fits = room() >= 1;
+  const off = fits ? '' : ' disabled';
+  const each = all.length > EVO_BUTTONS + 1 ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
+  const many = all.length > 1 && all.length <= room() ? `<button type="button" class="ghost small" data-evo-add="${i}|${all.map((x) => x.id).join(',')}">Add all ${all.length}</button>` : '';
+  const full = all.length > room() ? ` <span>${fits ? `Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.` : 'The list is full.'}</span>` : '';
+  return `${text}<span class="evo-adds">${each}${many}${full}</span>`;
 }
 
 function renderSession() {
@@ -1630,8 +1654,9 @@ document.addEventListener('click', (e) => {
     // One card per evolution, each with these spreads and covering this species (it keeps its IVs when it evolves).
     const i = +b.dataset.evoAll, t = state.targets[i], s = t && byId.get(t.species);
     if (!s) return;
-    const add = evoChoices(s).slice(0, MAX_TARGETS - state.targets.length + 1);
-    if (!add.length) return;
+    const add = evoChoices(s);
+    if (!add.length || add.length - 1 > room()) return; // the button is off then: only all of them covers it
+    sortedAsEvolutions.add(s.id);
     state.targets.splice(i, 1, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
     refresh(true);
     (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
@@ -1639,8 +1664,9 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.evoAdd) {
     const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];
-    const add = ids.split(',').map((id) => byId.get(id)).filter((x): x is SpeciesRow => !!x).slice(0, MAX_TARGETS - state.targets.length);
-    if (!t || !add.length) return;
+    const add = ids.split(',').map((id) => byId.get(id)).filter((x): x is SpeciesRow => !!x);
+    if (!t || !add.length || add.length > room()) return;
+    add.forEach((x) => sortedAsEvolutions.delete(x.id));
     state.targets.splice(+i + 1, 0, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
     refresh(true);
     (document.getElementById(`sp-${+i + 1}`) as HTMLInputElement | null)?.focus();

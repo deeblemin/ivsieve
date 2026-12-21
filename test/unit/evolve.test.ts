@@ -65,7 +65,7 @@ describe('earlier stages', () => {
     expect(stages('salamence')).toEqual(['shelgon', 'bagon']);
     expect(stages('obstagoon')).toEqual(['linoone_galarian', 'zigzagoon_galarian']);
     expect(stages('linoone')).toEqual(['zigzagoon']);
-    expect(stages('wormadam_sandy')).toEqual(['burmy_sandy']);
+    expect(stages('wormadam_plant')).toEqual(['burmy_plant']); // the entry for all of Burmy's cloaks, which the search sorts together
     expect(stages('wobbuffet')).toEqual(['wynaut']);
     expect(stages('bagon')).toEqual([]);
   });

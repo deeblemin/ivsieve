@@ -13,7 +13,7 @@ describe('a species that can still evolve', () => {
     await settle();
     expect($('[data-evo="0"]').textContent).toContain("Charcadet evolves into Armarouge or Ceruledge. Spreads below use Charcadet's own stats.");
     expect($$('[data-evo="0"] [data-evo-to]').map((b) => b.textContent)).toEqual(['Use Armarouge', 'Use Ceruledge']);
-    expect($('[data-evo="0"] [data-evo-all]').textContent).toBe('Add all 2');
+    expect($('[data-evo="0"] [data-evo-all]').textContent).toBe('Sort for all 2');
     expect(sp().getAttribute('aria-describedby')).toContain('evo-0');
   });
   it("holds the strings back when it can't reach the cap", () => {
@@ -50,7 +50,7 @@ describe('a species that can still evolve', () => {
     type(sp(), 'Eevee');
     await settle();
     expect($('[data-evo="0"]').textContent).toContain('Eevee evolves into 8 Pokémon (Vaporeon, Jolteon');
-    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Add all 8']);
+    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Sort for all 8']);
     $<HTMLButtonElement>('[data-evo-pick="0"]').click();
     expect(document.activeElement).toBe(sp());
   });
@@ -72,13 +72,13 @@ describe('sorting for all its evolutions at once', () => {
   it('is offered where the strings wait too', async () => {
     type(sp(), 'Bagon');
     await settle();
-    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Salamence', 'Sort for Salamence (Mega)', 'Sort for Shelgon', 'Sort for all 3', 'Use Bagon anyway']);
+    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Salamence', 'Sort for Salamence (Mega)', 'Sort for Shelgon', 'Sort for all 3, with Megas', 'Use Bagon anyway']);
   });
   it('offers the Megas of its evolutions next to them', async () => {
     type(sp(), 'Charmander');
     await settle();
     expect($('[data-evo="0"]').textContent).toContain('Sorting for an evolution or its Mega?');
-    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Use Charizard', 'Use Charizard (Mega X)', 'Use Charizard (Mega Y)', 'Use Charmeleon', 'Add all 4']);
+    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Use Charizard', 'Use Charizard (Mega X)', 'Use Charizard (Mega Y)', 'Use Charmeleon', 'Sort for all 4, with Megas']);
     $<HTMLButtonElement>('[data-evo-all="0"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Charizard', 'Charizard (Mega X)', 'Charizard (Mega Y)', 'Charmeleon']);
@@ -92,7 +92,8 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only females evolve into Froslass, but both are judged by its IVs. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it.");
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, but male ones are ranked as Froslass too, since the search can't tell them apart. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add all 2']);
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
@@ -104,17 +105,17 @@ describe('another evolution of what it evolves from', () => {
 });
 
 describe('what it evolves from', () => {
-  it('is judged by its IVs, so the note offers to add it, to keep its own best', async () => {
+  it('is ranked as it, so the note offers to add it, to keep its own best', async () => {
     type(sp(), 'Salamence');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Shelgon and Bagon are judged by Salamence's IVs, not their own. To keep their best IVs for using them unevolved, add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Also covers Shelgon and Bagon: they keep their IVs when they evolve. Shelgon and Bagon are ranked as Salamence, not as themselves. To keep their own best IVs, for using them as they are, add them.");
     $<HTMLButtonElement>('[data-evo-add="0|shelgon"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
-    expect($('[data-fam="0"]').textContent).toContain("Bagon is judged by Salamence's IVs, not its own.");
-    expect($('[data-evo="1"]').textContent).toBe("Shelgon evolves into Salamence, also on your list. Spreads below use Shelgon's own stats.");
+    expect($('[data-fam="0"]').textContent).toContain("Bagon is ranked as Salamence, not as itself.");
+    expect($('[data-evo="1"]').textContent).toBe("Shelgon evolves into Salamence (also on your list), so spreads below are for Shelgon as it is, with its own stats.");
     expect($('[data-evo="1"] button')).toBeNull();
-    // Bagon can't reach the cap, but with both its evolutions listed too it's clearly meant as it is: no tap needed.
+    // Bagon can't reach the cap, but with its evolutions listed too it's clearly meant as it is: no tap needed.
     $<HTMLButtonElement>('[data-evo-add="0|bagon"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Bagon', 'Shelgon']);
@@ -128,11 +129,11 @@ describe('what it evolves from', () => {
   it('for a Mega, includes its regular form, ranked by the Mega stats too', async () => {
     type(sp(), 'Salamence (Mega)');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Salamence, Shelgon and Bagon are ranked by Salamence (Mega)'s stats, not their own. To keep their own best IVs, add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Salamence, Shelgon and Bagon are ranked as Salamence (Mega), not as themselves.");
     $<HTMLButtonElement>('[data-evo-add="0|salamence"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence (Mega)', 'Salamence']);
-    expect($('[data-fam="0"]').textContent).toContain("Shelgon and Bagon are ranked by Salamence (Mega)'s stats");
+    expect($('[data-fam="0"]').textContent).toContain("Shelgon and Bagon are ranked as Salamence (Mega)");
     expect($('[data-fam="0"] [data-evo-add="0|salamence"]')).toBeNull();
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
@@ -147,5 +148,50 @@ describe("a species that doesn't evolve and can't reach the cap", () => {
     await settle();
     expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under Great League's 1,500 cap");
     expect(pieces().length).toBeGreaterThan(0);
+  });
+});
+
+describe('suggestions after following one', () => {
+  it('an added earlier stage is sorted as it is: no prompt, no switch buttons', async () => {
+    type(sp(), 'Gardevoir');
+    await settle();
+    $<HTMLButtonElement>('[data-evo-add="0|kirlia"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Gardevoir', 'Kirlia']);
+    expect($('[data-evo="1"]').textContent).toBe('Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.');
+    expect($('[data-evo="1"] button')).toBeNull();
+    expect($('.evo-ask')).toBeNull();
+    expect(pieces().length).toBeGreaterThan(0);
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+  });
+  it('after sorting for all evolutions, does not ask to add back the species they replaced', async () => {
+    type(sp(), 'Bagon');
+    await settle();
+    $<HTMLButtonElement>('#result [data-evo-all="0"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Salamence (Mega)', 'Shelgon']);
+    expect($('[data-fam="0"] [data-evo-add="0|bagon"]')).toBeNull();
+    expect($('[data-fam="0"]').textContent).not.toContain('Bagon is ranked');
+    for (let i = 2; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
+  });
+  it('offers forms the search sorts together once', async () => {
+    type(sp(), 'Pichu');
+    await settle();
+    const uses = $$('[data-evo="0"] button').map((b) => b.textContent);
+    expect(uses.filter((u) => u?.startsWith('Use Pikachu'))).toHaveLength(1);
+    expect($('[data-evo="0"] p').textContent).toBe('Pichu evolves into Raichu or Pikachu. Spreads below use Pichu\'s own stats. Sorting for an evolution or its Mega?');
+  });
+  it('gives buttons for each evolution and its Mega when there are a few', async () => {
+    type(sp(), 'Ralts');
+    await settle();
+    expect($$('[data-evo="0"] button').map((b) => b.textContent)).toEqual(['Use Gardevoir', 'Use Gardevoir (Mega)', 'Use Gallade', 'Use Gallade (Mega)', 'Use Kirlia', 'Sort for all 5, with Megas']);
+  });
+  it('names the whole pre-evolution for another branch, and offers each of its forms', async () => {
+    type(sp(), 'Mothim');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toContain('Burmy can also become Wormadam');
+    type(sp(), 'Salamence');
+    await settle();
   });
 });

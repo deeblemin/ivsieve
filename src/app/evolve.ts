@@ -2,8 +2,11 @@
    at all. A player who types Charcadet for Great League most likely means its evolutions. */
 import { cpOf } from '../engine/stats';
 import { formPasses } from '../engine/forms';
-import { MEGAS, SPECIES, earlierDex, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
+import { MEGAS, PICKABLE, SPECIES, earlierDex, formGroup, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
 import { CAPS, type League, type Rule } from './state';
+
+/** The entry a player picks for this form: for forms the search sorts together, the one for all of them. */
+const picked = (x: SpeciesRow) => { const id = formGroup(x)[0].id; return PICKABLE.find((p) => p.id === id) ?? x; };
 
 /** The forms this species can evolve into (never a Mega), the final evolution first. A regional form only leads to its
  * own region's evolutions: Galarian Zigzagoon to Obstagoon, the original Zigzagoon to Linoone only. */
@@ -16,6 +19,8 @@ export function laterForms(s: SpeciesRow): SpeciesRow[] {
     .filter((x) => x.family === own.family && earlierDex(x).includes(own.dex))
     .filter((x) => { const terms = formTerms(x, lineDex(x)); return mine.some((f) => formPasses(own.dex, f, terms)); })
     .filter((x) => !(x.fromForms && x.from === own.dex) || x.fromForms.includes(own.id)) // Plant Cloak Burmy: Plant Cloak Wormadam
+    .map(picked) // forms the search sorts together are one choice (Pikachu's costumes)
+    .filter((x, k, xs) => xs.indexOf(x) === k)
     .sort((a, b) => earlierDex(b).length - earlierDex(a).length || a.dex - b.dex);
 }
 
@@ -55,15 +60,12 @@ export function otherBranches(s: SpeciesRow): SpeciesRow[] {
   return [...out.values()];
 }
 
-/** The forms this one evolves from, nearest first (Salamence: Shelgon, Bagon), one per Pokedex number. */
+/** The forms this one evolves from, nearest first (Salamence: Shelgon, Bagon). Each form that evolves into it, as one
+ * choice per group the search sorts together: Mothim comes from all three cloaks of Burmy. */
 export function earlierStages(s: SpeciesRow): SpeciesRow[] {
   const own = storageForm(s);
-  const out = new Map<number, SpeciesRow>();
-  for (const d of earlierDex(own)) {
-    const r = SPECIES.find((x) => x.dex === d && !x.mega && laterForms(x).some((y) => y.id === own.id));
-    if (r) out.set(d, r);
-  }
-  return [...out.values()];
+  return earlierDex(own).flatMap((d) => SPECIES.filter((x) => x.dex === d && laterForms(x).some((y) => y.id === own.id)))
+    .map(picked).filter((x, k, xs) => xs.indexOf(x) === k);
 }
 
 /** These species, each followed by its Megas (Charizard: Charizard, Mega X, Mega Y). */
