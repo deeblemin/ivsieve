@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, settle } from './setup';
+import { $, $$, boot, settle, openWords } from './setup';
 import { encodeState, example, rule } from '../../src/app/state';
 import { addSetup, fresh, serialize } from '../../src/app/setups';
 
@@ -48,7 +48,7 @@ describe('hostile links and saved data are shown as text, never as page content'
     expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toContain(P.slice(0, 40).trim());
   });
   it('the word check, with tampered answers and settings on this device', async () => {
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     $$<HTMLDetailsElement>('#word-panel details').forEach((d) => (d.open = true));
     expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
     expect($$('#word-panel img, #word-panel script, #word-panel iframe')).toEqual([]);

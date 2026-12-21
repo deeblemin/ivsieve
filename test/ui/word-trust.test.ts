@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Spanish (checked word by word on a device by others) used without checking here; a changed word is still checked. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, tick } from './setup';
+import { $, $$, boot, pieces, settle, tick, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { wordsFor } from '../../src/app/i18n';
@@ -27,7 +27,7 @@ describe('using a device-checked language without checking it here', () => {
     expect($('#result [data-trust="on"]')).toBeNull();
   });
   it('shows strings, with a standing note, once the changed word is checked', async () => {
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($('#word-panel [data-trust="off"]')).not.toBeNull();
     expect($('#words-left').textContent).toContain('A changed word needs checking');
     tick($<HTMLInputElement>('[data-wans="cp"][value="ok"]'), true);

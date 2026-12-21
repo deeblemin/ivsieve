@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** A built-in word changed after the player checked their language: say what changed, and let them go back to their word after checking it again. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, tick } from './setup';
+import { $, boot, pieces, settle, tick, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { LANGUAGES, langSig } from '../../src/app/i18n';
@@ -34,7 +34,7 @@ describe('a built-in word that changed since the player checked', () => {
     expect($('#result [data-keep-checked]').textContent).toBe('Use my old word (check again)');
     ($('#result [data-keep-checked]') as HTMLButtonElement).click();
     await settle();
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillo');
     expect($('.word-change')).toBeNull();
     expect(pieces()).toEqual([]);

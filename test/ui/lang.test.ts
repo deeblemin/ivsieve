@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { $, $$, boot, pieces, settle, tick, type, openWords } from './setup';
 import { verify, ALL_LEVELS } from '../../src/engine';
 import { dexInfo } from '../../src/data';
 import { decodeState } from '../../src/app/state';
@@ -31,7 +31,7 @@ describe('game language (advanced)', () => {
     expect($('#bar').hidden).toBe(true);
     expect($('#words-status').textContent).toMatch(/^\d+ of \d+ words left to check$/);
     expect($('[data-wrow]')).toBeNull(); // the rows live in their own panel, so Options stays short
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($<HTMLDialogElement>('#word-panel').open).toBe(true);
     expect(document.documentElement.classList.contains('panel-open')).toBe(true); // the page behind doesn't scroll
     // Switched-on protections, the regional forms, and numbers and bars, grouped; plain regions such as Kanto never.
@@ -85,14 +85,14 @@ describe('game language (advanced)', () => {
     expect(clip.at(-1)!.endsWith(',pc99999,puntos de salud1-')).toBe(true);
   });
 
-  it('closes with Done, back to a short status line', () => {
+  it('closes with Done, back to a short status line', async () => {
     ($('#words-done') as HTMLButtonElement).click();
     expect($<HTMLDialogElement>('#word-panel').open).toBe(false);
     expect(document.documentElement.classList.contains('panel-open')).toBe(false);
     expect($('#words-status').textContent).toMatch(/^✓ All \d+ words checked$/);
     expect($('#words-open').textContent).toBe('Review words');
     expect(document.activeElement?.id).toBe('words-open');
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($('.checked-words summary').textContent).toMatch(/^Show \d+ checked words$/);
   });
 

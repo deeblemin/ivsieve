@@ -32,6 +32,15 @@ export async function settle() {
   throw new Error('result never settled');
 }
 
+/** Open the word check (its code loads the first time) and wait for it. */
+export async function openWords() {
+  (document.querySelector('#words-open') as HTMLButtonElement).click();
+  for (let i = 0; i < 400; i++) {
+    if ((document.querySelector('#word-panel') as HTMLDialogElement | null)?.open) return;
+    await sleep(10);
+  }
+  throw new Error('the word check did not open');
+}
 export const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
 export const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll(s)] as T[];
 export function type(el: HTMLInputElement | HTMLSelectElement, value: string) {

@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 // As it was before the gender and size words were checked on a device in Spanish: they're asked even when trusted.
 vi.mock('../../src/app/i18n', async (orig) => ({ ...(await orig<typeof import('../../src/app/i18n')>()), ADDED_SINCE: { spanish: ['male', 'female', 'xs', 'xl'] } }));
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, tick } from './setup';
+import { $, boot, pieces, settle, tick, openWords } from './setup';
 import { example, rule, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { wordsFor } from '../../src/app/i18n';
@@ -21,7 +21,7 @@ describe('a word added since the device check by others', () => {
   it('holds the strings back until it is checked here, even with the defaults trusted', async () => {
     await settle();
     expect(pieces()).toEqual([]);
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($('#words-left').textContent).toMatch(/^2 new words need checking/);
   });
   it('gives strings using it once it is checked', async () => {

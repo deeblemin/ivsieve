@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, settle, type } from './setup';
+import { $, boot, settle, type, openWords } from './setup';
 import { decodeState } from '../../src/app/state';
 
 beforeAll(async () => {
   await boot();
   type($<HTMLSelectElement>('#o-lang'), 'spanish');
   await settle();
-  ($('#words-open') as HTMLButtonElement).click();
+  await openWords();
 }, 60_000);
 
 describe('correcting a game word', () => {

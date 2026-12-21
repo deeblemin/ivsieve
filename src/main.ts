@@ -693,75 +693,6 @@ function changedHtml(lang: string): string {
 /** The open setup's game language and word fixes, for a new or reset setup. */
 const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 
-const ANSWERS: [Answer, string][] = [['ok', 'Finds what it says'], ['wrong', 'Finds nothing or the wrong ones'], ['none', "I don't own any"]];
-const sampleIn = (lang: string, text: string) => { try { return translateWith(text, wordsFor(lang, state.words)); } catch (e) { return `(${(e as Error).message})`; } };
-function wordRowInner(lang: string, w: string): string {
-  const info = WORD_INFO[w];
-  const a = answerOf(readWords(), lang, w, wordIn(lang, w));
-  const base = LANGUAGES[lang].terms[w] ?? '';
-  const samples = (info?.samples ?? [w]).map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(meaningOf(w))}">Copy</button></span>`).join(' ');
-  return `<legend>${esc(meaningOf(w))}</legend>
-    <p class="w-samples">${samples}</p>
-    <p class="meta">Should find: ${esc(info?.finds ?? meaningOf(w))}</p>
-    <div class="w-answers">${ANSWERS.map(([v, label]) => `<label><input type="radio" name="wa-${w}" value="${v}" data-wans="${w}"${a === v ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>
-    <div class="word-fix"${a === 'wrong' || state.words[w] ? '' : ' hidden'}>
-      <label>The word that works in my game<input data-word="${w}" value="${esc(state.words[w] ?? '')}" placeholder="${esc(base)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <p class="meta">Changing the word asks about it again. Not sure which word is right? Compare it with English below. Or leave it for later: strings that use it wait until it's fixed.</p>
-    </div>
-    ${lang === 'english' ? '' : compareHtml(lang, w, a === 'wrong')}`;
-}
-
-/* Comparing one word with English: the same search in both game languages must find the same number. Counts are kept
-   for this tab's session (switching the game's language means leaving the browser, and a phone may reload the page). */
-const COMPARE_KEY = 'ivsieve-compare';
-const compareCounts: Record<string, string> = (() => {
-  try { const v = JSON.parse(sessionStorage.getItem(COMPARE_KEY) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k.length < 120 && typeof x === 'string' && /^\d{0,7}$/.test(x))) as Record<string, string> : {}; } catch { return {}; }
-})();
-/** The count's key: the other language's side is tied to the word in use, so a new word starts a new count. */
-const compareKey = (who: string, w: string, i: number) => (who === 'en' ? `en|${w}|${i}` : `${who}|${w}|${i}|${wordIn(who, w)}`);
-/** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
-function pairMark(a: string | undefined, b: string | undefined): string {
-  if (!a || !b) return '';
-  if (a !== b) return '<span class="bad-mark">✗ different: this word is wrong</span>';
-  return +a === 0 ? '<span class="meta">– none to compare</span>' : '<span class="ok-mark">✓ same</span>';
-}
-function compareHtml(lang: string, w: string, open: boolean): string {
-  const rows = (WORD_INFO[w]?.samples ?? [w]).map((t, i) => {
-    const a = compareCounts[compareKey('en', w, i)], b = compareCounts[compareKey(lang, w, i)];
-    const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-ccount="${who}|${w}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(meaningOf(w))}: how many in ${esc(name)}">`;
-    return `<div class="lc-pair">
-      <div><span class="meta">English</span><code translate="no" class="mini">${esc(t)}</code><button type="button" class="ghost" data-ccopy="${w}|${i}">Copy</button>${box('en', a, 'English')}</div>
-      <div><span class="meta">${esc(langName(lang))}</span><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}">Copy</button>${box(lang, b, langName(lang))}</div>
-      <p class="meta" data-cmark="${w}|${i}">${pairMark(a, b)}</p></div>`;
-  }).join('');
-  return `<details class="w-compare"${open ? ' open' : ''}><summary>Compare with English</summary>
-    <p class="meta">Switch your game to English, run the English search and type how many it finds. Switch back and do the same with the other one. Different counts mean the word is wrong: try another above until the counts match.</p>${rows}</details>`;
-}
-function refreshCompareMarks(w: string) {
-  const lang = langNow();
-  (WORD_INFO[w]?.samples ?? [w]).forEach((_, i) => {
-    const m = document.querySelector(`[data-cmark="${w}|${i}"]`);
-    if (m) m.innerHTML = pairMark(compareCounts[compareKey('en', w, i)], compareCounts[compareKey(lang, w, i)]);
-    const box = document.querySelector(`[data-ccount="${lang}|${w}|${i}"]`) as HTMLInputElement | null;
-    if (box && document.activeElement !== box) box.value = compareCounts[compareKey(lang, w, i)] ?? '';
-  });
-}
-function wordRowsHtml(lang: string): string {
-  const ask = askNow(), store = readWords();
-  const groups = [...new Set(ask.map((w) => WORD_INFO[w]?.group ?? 'Other'))];
-  const isOpen = (w: string) => { const a = answerOf(store, lang, w, wordIn(lang, w)); return !a || a === 'wrong'; };
-  const isDone = (w: string) => !isOpen(w);
-  const section = (pick: (w: string) => boolean) => groups.map((g) => {
-    const ws = ask.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g && pick(w));
-    const bulk = ws.filter((w) => !answerOf(store, lang, w, wordIn(lang, w)) && !isFix(lang, w));
-    const confirmAll = wallAsk === g && bulk.length > 1 && pick !== isDone
-      ? `<div class="wall-ask" role="group" aria-label="Mark these as working?"><p>Only if you've searched each of these in your game and it found what it should: ${esc(wordNames(lang, bulk))}.</p><div class="row"><button type="button" class="ghost" data-wall-yes="${esc(g)}">Yes, they all work</button><button type="button" class="ghost" data-wall-no>Cancel</button></div></div>` : '';
-    const head = bulk.length > 1 && pick !== isDone ? `<div class="w-group"><h4>${esc(g)}</h4><button type="button" class="ghost" data-wall="${esc(g)}" aria-label="Mark ${bulk.length} ${esc(g)} words as working">Mark ${bulk.length} as working</button></div>${confirmAll}` : `<h4>${esc(g)}</h4>`;
-    return ws.length ? `${head}${ws.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}` : '';
-  }).join('');
-  const done = ask.filter(isDone).length;
-  return `${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}`;
-}
 const leftText = () => {
   if (langNow() === 'english') {
     const g = langStanding(), n = g.open.length + g.wrong.length;
@@ -836,42 +767,22 @@ function langDetailHtml(lang: string): string {
 
 /** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
 const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.entries(state.words).some(([w, v]) => v && v !== base[w]); };
-/** For a language someone checked word by word on a device: use its default words without checking each here. */
-function trustHtml(lang: string): string {
-  if (!canTrust(lang)) return '';
-  return isTrusted(lang)
-    ? `<div class="trust"><p class="hint">You're using ${esc(langName(lang))}'s default words without checking them on this device (they were checked on a device by others, ${esc(VERIFIED[lang])}). Changed words are still checked here.</p><button type="button" class="ghost" data-trust="off">Check them on this device instead</button></div>`
-    : `<div class="trust"><p class="hint">These default words were checked word by word on a device by others (${esc(VERIFIED[lang])}). You can use them without checking each one here; any changed word is still checked.</p><button type="button" class="ghost" data-trust="on">Use without checking</button></div>`;
+/** The word check's own code, loaded the first time it opens. */
+type Panel = typeof import('./app/wordPanel');
+let panel: Panel | null = null;
+function withPanel(f: (m: Panel) => void) {
+  if (panel) return f(panel);
+  import('./app/wordPanel').then((m) => {
+    m.init({
+      words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, readWords, wordIn, meaningOf, wordNames, isFix,
+      ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
+      canTrust, isTrusted, refreshWordsMeta, closed: closedWordPanel,
+    });
+    panel = m;
+    f(m);
+  }, () => announce("Couldn't load the word check. Check your connection and try again."));
 }
-const PANEL_KEY = 'ivsieve-wordcheck-open';
-/** The word check, in a full-screen panel: only open while checking, so Options stays short. */
-function openWordPanel(focusFirst = true) {
-  const lang = langNow();
-  let dlg = document.getElementById('word-panel') as HTMLDialogElement | null;
-  if (!dlg) {
-    dlg = document.createElement('dialog');
-    dlg.id = 'word-panel';
-    dlg.className = 'word-panel';
-    dlg.setAttribute('aria-labelledby', 'word-panel-h');
-    dlg.addEventListener('close', closedWordPanel);
-    document.body.append(dlg);
-  }
-  const st = langStanding();
-  dlg.innerHTML = `<div class="wp-head"><h2 id="word-panel-h">Check words in ${esc(langName(lang))}</h2><button type="button" id="words-done">Done</button></div>
-    ${lang === 'english' ? '<p class="hint">Optional in English: these words were checked on a device. Check any you doubt, and fix one if the game has changed it. A changed word must be checked before strings use it.</p>' : ''}
-    <p class="hint">With your game set to ${esc(langName(lang))}, paste each search and compare what it finds with what it should find: check that some you know are there, and that nothing else is. Own some but the search shows nothing? The word is wrong. Words you already use in the game can be marked straight away. Each answer is saved on this device, so this is needed once.</p>
-    ${trustHtml(lang)}
-    <p class="meta" id="words-left" role="status">${esc(leftText())}</p>
-    <div class="word-rows" id="word-rows">${wordRowsHtml(lang)}</div>
-    <p class="meta" id="words-reset-wrap"${hasFixes() ? '' : ' hidden'}><button type="button" class="ghost" id="words-reset">Use the default words again</button></p>
-    <p class="meta">Found a word that's wrong? <a id="report-fix" href="${esc(reportUrl(lang))}" target="_blank" rel="noopener">Report a fix</a> so it can be corrected for everyone (opens GitHub).<span id="report-works-wrap">${reportWorksHtml(lang, progress().ready)}</span></p>
-    <p><button type="button" id="words-done-2">Done</button></p>`;
-  if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
-  document.documentElement.classList.add('panel-open'); // the page behind stays put while the panel scrolls
-  try { sessionStorage.setItem(PANEL_KEY, lang); } catch { /* ignore */ }
-  const first = dlg.querySelector('[data-wans]') as HTMLElement | null;
-  if (focusFirst && first && !st.ready) first.focus(); else (dlg.querySelector('#words-done') as HTMLElement | null)?.focus();
-}
+const openWordPanel = (focusFirst = true) => withPanel((m) => m.openWordPanel(focusFirst));
 function closeWordPanel() {
   const dlg = document.getElementById('word-panel') as HTMLDialogElement | null;
   if (!dlg?.open) return;
@@ -879,22 +790,11 @@ function closeWordPanel() {
 }
 function closedWordPanel() {
   document.documentElement.classList.remove('panel-open');
-  try { sessionStorage.removeItem(PANEL_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem('ivsieve-wordcheck-open'); } catch { /* ignore */ }
   renderOpts();
   (document.getElementById('words-open') as HTMLElement | null)?.focus();
 }
 
-/** After a word changes: that row asks again with the new word; the counter and report links follow. */
-function refreshWordRow(w: string) {
-  const lang = langNow();
-  const row = document.querySelector(`[data-wrow="${w}"]`);
-  if (row) {
-    WORD_INFO[w]?.samples.forEach((t, i) => row.querySelectorAll(`[data-wsample="${w}|${i}"]`).forEach((c) => { c.textContent = sampleIn(lang, t); }));
-    const a = answerOf(readWords(), lang, w, wordIn(lang, w));
-    row.querySelectorAll<HTMLInputElement>('[data-wans]').forEach((r) => { r.checked = r.value === a; });
-  }
-  refreshWordsMeta();
-}
 const reportWorksHtml = (lang: string, ready: boolean) => (ready ? ` Every word checked? <a id="report-works" href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a>, so others can rely on them too.` : '');
 function refreshWordsMeta() {
   const left = document.getElementById('words-left');
@@ -1355,13 +1255,7 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
   if (el.id === 'o-lang') { state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
-  if (el.dataset.ccount) {
-    const [who, w, i] = el.dataset.ccount.split('|');
-    compareCounts[compareKey(who, w, +i)] = el.value.replace(/\D/g, '').slice(0, 7);
-    try { sessionStorage.setItem(COMPARE_KEY, JSON.stringify(compareCounts)); } catch { /* ignore */ }
-    refreshCompareMarks(w);
-    return;
-  }
+  if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
     writeWords(answer(readWords(), lang, w, v, state.words));
@@ -1378,8 +1272,7 @@ document.addEventListener('input', (e) => {
     if (markField(el, v && !isGameWord(v) ? 'Letters only: search symbols such as , & ! * and digits can\'t be part of a word.' : null)) { badWords.add(w); return later(); }
     badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
-    refreshWordRow(w);
-    refreshCompareMarks(w);
+    panel?.refreshWordRow(w);
     return later();
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
@@ -1536,7 +1429,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.wcopy) {
     const [w, i] = b.dataset.wcopy.split('|');
-    return copyText(sampleIn(langNow(), WORD_INFO[w]?.samples[+i] ?? w), b, 'Copied ✓');
+    return copyText(panel?.sampleIn(langNow(), WORD_INFO[w]?.samples[+i] ?? w) ?? '', b, 'Copied ✓');
   }
   if (b.id === 'words-reset') { state.words = {}; refresh(true); if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false); return; }
   if (b.hasAttribute('data-keep-checked')) {
@@ -1709,7 +1602,11 @@ document.addEventListener('toggle', (e) => {
 renderSetupBar();
 refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
-try { if (sessionStorage.getItem(PANEL_KEY) === langNow()) openWordPanel(); } catch { /* ignore */ }
+let reopen = false;
+try { reopen = sessionStorage.getItem('ivsieve-wordcheck-open') === langNow(); } catch { /* ignore */ }
+if (reopen) openWordPanel();
+// Where the word check is likely needed, fetch its code once the page has settled, so it opens at once (and offline).
+else if (langNow() !== 'english' || !langStanding().ready) setTimeout(() => withPanel(() => {}), 3000);
 
 // Keep this tab in step with setups changed in another tab (or while this page sat in the back/forward cache).
 function syncFromStorage() {

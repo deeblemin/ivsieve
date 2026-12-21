@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 /** English words are built in, but the game can change: a player can check them, fix one, and report it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, tick, type } from './setup';
+import { $, boot, pieces, settle, tick, type, openWords } from './setup';
 import { decodeState } from '../../src/app/state';
 
 let english: string[];
 beforeAll(async () => { await boot(); english = pieces(); }, 60_000);
 
 describe('checking and fixing English words', () => {
-  it('is optional: strings show straight away, with a way in', () => {
+  it('is optional: strings show straight away, with a way in', async () => {
     expect(english.length).toBeGreaterThan(0);
     expect($('#words-status').textContent).toMatch(/Checking is optional/);
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($<HTMLDialogElement>('#word-panel').open).toBe(true);
     expect($('#word-panel').textContent).toMatch(/Optional in English/);
     expect($('#words-reset-wrap').hidden).toBe(true); // nothing to reset yet

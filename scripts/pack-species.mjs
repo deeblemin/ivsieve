@@ -1,0 +1,43 @@
+// Packs src/data/species.json for the page: one list per field instead of one object per species, ids left out
+// where they follow from the name, and families as numbers. About 8 KB smaller once compressed, in the main
+// script and the worker alike. src/data/pack.ts unpacks it; a test checks the round trip gives the file back exactly.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+/** The id a name gives: "Mr. Mime (Galarian)" gives "mr_mime_galarian". Must match idFromName in src/data/pack.ts. */
+export const idFromName = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+export function packSpecies(rows) {
+  const families = [...new Set(rows.map((r) => r.family).filter(Boolean))];
+  const sparse = (k) => Object.fromEntries(rows.flatMap((r, i) => (r[k] === undefined ? [] : [[i, r[k]]])));
+  return {
+    name: rows.map((r) => r.name),
+    // only ids that don't follow from the name
+    id: Object.fromEntries(rows.flatMap((r, i) => (r.id === idFromName(r.name) ? [] : [[i, r.id]]))),
+    dex: rows.map((r) => r.dex),
+    base: rows.map((r) => [r.base.atk, r.base.def, r.base.hp]),
+    families,
+    family: rows.map((r) => (r.family ? families.indexOf(r.family) : -1)),
+    mega: sparse('mega'),
+    from: sparse('from'),
+    sizes: sparse('sizes'),
+  };
+}
+
+/** Vite plugin: importing species.json gives the unpacked rows, shipped packed. */
+export function speciesPlugin() {
+  const VIRTUAL = '\0ivsieve-species';
+  const file = fileURLToPath(new URL('../src/data/species.json', import.meta.url));
+  const unpacker = fileURLToPath(new URL('../src/data/pack.ts', import.meta.url));
+  return {
+    name: 'ivsieve-pack-species',
+    enforce: 'pre',
+    resolveId(source) { return source.endsWith('/species.json') && !source.includes('?') ? VIRTUAL : null; },
+    load(id) {
+      if (id !== VIRTUAL) return null;
+      this.addWatchFile?.(file);
+      const packed = packSpecies(JSON.parse(readFileSync(file, 'utf8')));
+      return `import { unpack } from ${JSON.stringify(unpacker)};\nexport default unpack(${JSON.stringify(packed)});\n`;
+    },
+  };
+}

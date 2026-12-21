@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** "Mark N as working" answers a group's unanswered default words at once, never a changed word, and isn't offered to use without checking. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, settle } from './setup';
+import { $, $$, boot, settle, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { wordsToAsk, WORD_INFO } from '../../src/app/wordCheck';
@@ -16,9 +16,9 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('marking a group of words as working', () => {
-  it('offers no use-without-checking for a language not checked on a device', () => {
+  it('offers no use-without-checking for a language not checked on a device', async () => {
     expect($('#result [data-trust]')).toBeNull();
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($('#word-panel [data-trust]')).toBeNull();
   });
   it('counts only the default words in the button', () => {

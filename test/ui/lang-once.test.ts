@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The language check is long, so a player who did it once shouldn't be asked again by anything but a word change. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, type } from './setup';
+import { $, boot, pieces, settle, type, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { addSetup, fresh, parseStore, serialize } from '../../src/app/setups';
 import { langSig } from '../../src/app/i18n';
@@ -28,7 +28,7 @@ describe('a player who confirmed their language once', () => {
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
     expect($('#words-status').textContent).toMatch(/^✓ All \d+ words checked$/);
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     expect($<HTMLInputElement>('[data-word="shiny"]').value).toBe('brillante');
     ($('#words-done') as HTMLButtonElement).click();
     expect(ready()).toBe(true);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** A language nobody has checked on a device, and a player who owns no shinies: strings appear, with a standing warning. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, tick } from './setup';
+import { $, boot, pieces, settle, tick, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { answer, wordsToAsk, type WordStore } from '../../src/app/wordCheck';
@@ -23,7 +23,7 @@ describe('a word the player owns none of, in a language not checked on a device'
     expect($('#result').textContent).toContain(`Not checked, you own none: shiny (${wordsFor('german').shiny}). When you catch one, check its word under Options`);
   });
   it('drops the warning once the word is checked', async () => {
-    ($('#words-open') as HTMLButtonElement).click();
+    await openWords();
     tick($<HTMLInputElement>('[data-wans="shiny"][value="ok"]'), true);
     await settle();
     expect($('#result').textContent).not.toContain('you own none');
