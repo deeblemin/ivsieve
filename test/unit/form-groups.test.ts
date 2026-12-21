@@ -28,4 +28,10 @@ describe('forms picked together', () => {
     expect(reasons.some((r) => r.endsWith('(Giratina (Altered))'))).toBe(true);
     expect(reasons.some((r) => r.endsWith('(Giratina (Origin))'))).toBe(true);
   });
+  it('leaves the explanation to the note under the species box, not a warning with the results', () => {
+    for (const species of ['giratina_origin', 'wormadam_plant']) {
+      const { warnings } = plan({ ...example(), targets: [{ species, family: false, rules: [rule('great')] }] });
+      expect(warnings.filter((w) => /tell it apart/.test(w))).toEqual([]);
+    }
+  });
 });

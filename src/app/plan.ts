@@ -204,7 +204,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const levelCaps: Record<string, number> = {};
     for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
     entries.push({ label: s.name, scope, formTerms: formTerms(stored, scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
-    if (others.length) warnings.push(`${s.name}: the game can't tell it apart from ${others.map((o) => o.name).join(', ')} by search, so IVs that would be keepers for those forms under the same rules are kept too.`);
+    // Forms picked together are explained under the species box, so the results don't repeat it as a warning.
     return { species: s, keepers: ks, why };
   });
   return { entries, targets, warnings };

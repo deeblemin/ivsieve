@@ -178,7 +178,7 @@ describe('plan', () => {
     const st = example();
     st.targets = [{ species: forms[0].id, family: false, rules: [rule('great')] }];
     const p = plan(st);
-    expect(p.warnings.join()).toMatch(/can't tell it apart/);
+    expect(p.warnings.join()).not.toMatch(/can't tell it apart/); // explained under the species box instead
     const own = ruleKeepers(forms[0], rule('great')).length;
     expect(p.entries[0].keepers.length).toBeGreaterThan(own);
   });
