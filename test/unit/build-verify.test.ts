@@ -193,3 +193,25 @@ describe('merging entries whose forms differ', () => {
     expect(mergeOverlapping([e('Meowth', [52], ['!alola', '!galar']), e('Alolan Meowth', [52], ['alola'])])[0].formTerms).toEqual([]);
   });
 });
+
+describe('genders', () => {
+  const female: Entry = { label: 'Indeedee (Female)', scope: [876], formTerms: ['female'], keepers: [[15, 15, 15]] };
+  const male: Entry = { label: 'Indeedee (Male)', scope: [876], formTerms: ['male'], keepers: [[0, 15, 15]] };
+  const regions = () => ['galar'];
+  it('builds a female-only string that never touches males', () => {
+    const r = buildTransfer([female], { ...base, formBases, regions });
+    expect(r.pieces[0].text).toMatch(/(^|&)female(&|$)/);
+    expect(verify([female], r.pieces, dexInfo).failures).toEqual([]);
+    expect(verify([female], [{ text: '876', note: '' }], dexInfo).failures.join()).toMatch(/excluded galar male form/);
+  });
+  it('shares one string between both genders, judging each by its own keepers', () => {
+    expect(mergeOverlapping([female, male], regions)[0].formTerms).toEqual([]);
+    const r = buildTransfer([female, male], { ...base, formBases, regions });
+    expect(verify([female, male], r.pieces, dexInfo).failures).toEqual([]);
+  });
+  it('limits one gender to one Pokedex number when needed', () => {
+    const lechonkLine: Entry = { label: 'Oinkologne', scope: [915, 916], formTerms: ['male'], keepers: [[15, 15, 15]] };
+    const lechonk: Entry = { label: 'Lechonk', scope: [915], formTerms: [], keepers: [[15, 15, 15]] };
+    expect(mergeOverlapping([lechonkLine, lechonk], () => ['paldea'])[0].formTerms).toEqual(['!916,!female']);
+  });
+});

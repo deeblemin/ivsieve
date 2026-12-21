@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPECIES, dexInfo, earlierDex, familyDex, lineDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
+import { SPECIES, dexInfo, earlierDex, genderOf, familyDex, lineDex, formBases, formTerms, formsWithOtherStats, inseparableForms, nativeRegion, regionOf, variantRegion } from '../../src/data';
 import { get } from '../helpers';
 
 describe('species data', () => {
@@ -78,6 +78,14 @@ describe('regions and forms', () => {
     expect(line('linoone')).toEqual(['!galar']); // the original line still leaves the Galarian one alone
     expect(line('persian')).toEqual(['!alola', '!galar']);
     expect(line('weavile')).toEqual(['!hisui']);
+    // males and females with their own entries are told apart by gender, which evolution keeps
+    expect(line('indeedee_female')).toEqual(['female']);
+    expect(line('oinkologne')).toEqual(['male']); // Lechonk too
+    expect(line('meowstic_female')).toEqual(['female']);
+    expect(genderOf(get('nidoran_female'))).toBeUndefined(); // a species of its own
+    expect(inseparableForms(get('indeedee_female'))).toEqual([]);
+    expect(formBases(876, ['female'])).toEqual([get('indeedee_female').base]);
+    expect(formBases(915, ['female'])).toEqual([get('lechonk').base]);
     // a term for one Pokedex number only leaves the others alone
     expect(formBases(105, ['!105,!kanto'])).toEqual([get('marowak_alolan').base]);
     expect(formBases(104, ['!105,!kanto'])).toEqual([get('cubone').base]);

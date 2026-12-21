@@ -4,6 +4,7 @@ import { ALL_LEVELS, CPMS } from './cpm';
 import { ALL_IVS, ivIndex, statTable } from './stats';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
 import type { BaseStats, IV } from './types';
+import { GENDERS, formKey, formPasses, mentionsGender, type Form } from './forms';
 
 export interface Entry {
   label: string;          // for messages, e.g. "Azumarill"
@@ -252,33 +253,37 @@ export function mergeOverlapping(entries: Entry[], regions?: (dex: number) => st
   return groups;
 }
 
-/** Whether a form of this dex and region passes the form terms ("!105,!kanto" applies to dex 105 only). */
-const passes = (dex: number, region: string, terms: readonly string[]) => terms.every((t) => {
-  const one = /^!(\d+),!(\w+)$/.exec(t);
-  if (one) return +one[1] !== dex || region !== one[2];
-  return t.startsWith('!') ? region !== t.slice(1) : region === t;
-});
-
 /**
  * Form terms for two merged entries: exactly the forms either covers. Meowth (!alola, !galar) with
  * Alolan Meowth (alola) gives !galar; Pikachu with Raichu (!alola) keeps !alola, as no Pikachu is Alolan.
- * Cubone with Alolan Marowak gives "!105,!kanto": keep Cubone, but only Alolan Marowak.
+ * Cubone with Alolan Marowak gives "!105,!kanto": keep Cubone, but only Alolan Marowak. With genders
+ * (Indeedee): "!876,!male", or "!876,!galar,!male" when only some regions lose that gender.
  */
 function mergedFormTerms(a: Entry, b: Entry, regions?: (dex: number) => string[]): string[] {
   if (!regions) return (a.formTerms ?? []).filter((t) => (b.formTerms ?? []).includes(t)); // the terms both share
+  const genders = mentionsGender([...(a.formTerms ?? []), ...(b.formTerms ?? [])]);
   const scope = [...new Set([...a.scope, ...b.scope])];
-  const left = new Map<number, string[]>(); // per dex: regions neither entry covers
+  const formsAt = (dex: number): Form[] => regions(dex).flatMap((region) => (genders ? GENDERS.map((gender) => ({ region, gender })) : [{ region }]));
+  const left = new Map<number, Form[]>(); // per dex: forms neither entry covers
   for (const dex of scope) {
-    const all = regions(dex);
-    const covered = (e: Entry) => (e.scope.includes(dex) ? all.filter((r) => passes(dex, r, e.formTerms ?? [])) : []);
-    const both = new Set([...covered(a), ...covered(b)]);
-    left.set(dex, all.filter((r) => !both.has(r)));
+    const covers = (e: Entry, f: Form) => e.scope.includes(dex) && formPasses(dex, f, e.formTerms ?? []);
+    left.set(dex, formsAt(dex).filter((f) => !covers(a, f) && !covers(b, f)));
   }
-  // "!r" for the whole string where no dex covers a form of r; otherwise "!dex,!r" (not this dex, or not that form) for one dex
-  const all = [...new Set([...left.values()].flat())].sort();
-  const global = all.filter((r) => scope.every((dex) => !regions(dex).includes(r) || left.get(dex)!.includes(r)));
-  const perDex = scope.flatMap((dex) => left.get(dex)!.filter((r) => !global.includes(r)).map((r) => `!${dex},!${r}`));
-  return [...global.map((r) => `!${r}`), ...perDex];
+  const gone = (dex: number, keep: (f: Form) => boolean) => formsAt(dex).filter(keep).every((f) => left.get(dex)!.some((x) => formKey(x) === formKey(f)));
+  // "!r" for the whole string where no dex covers any form of region r
+  const allRegions = [...new Set(scope.flatMap(regions))].sort();
+  const global = allRegions.filter((r) => scope.some((dex) => regions(dex).includes(r)) && scope.every((dex) => !regions(dex).includes(r) || gone(dex, (f) => f.region === r)));
+  const out = global.map((r) => `!${r}`);
+  for (const dex of scope) {
+    const rest = left.get(dex)!.filter((f) => !global.includes(f.region));
+    const whole = [...new Set(rest.map((f) => f.region))].filter((r) => gone(dex, (f) => f.region === r));
+    out.push(...whole.map((r) => `!${dex},!${r}`));
+    const partial = rest.filter((f) => !whole.includes(f.region));
+    const sexes = [...new Set(partial.map((f) => f.gender!))].filter((g) => gone(dex, (f) => f.gender === g));
+    out.push(...sexes.map((g) => `!${dex},!${g}`));
+    out.push(...partial.filter((f) => !sexes.includes(f.gender!)).map((f) => `!${dex},!${f.region},!${f.gender}`));
+  }
+  return out;
 }
 
 /** Groups and fixed terms for several entries sharing one paste, or null if one has nothing to transfer. */
