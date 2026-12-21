@@ -767,6 +767,18 @@ function langDetailHtml(lang: string): string {
 
 /** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
 const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.entries(state.words).some(([w, v]) => v && v !== base[w]); };
+/** One of this page's own files failed to load: most likely the page is a saved copy from before a release, whose files
+ * the site no longer has. Reload once onto the current release (not again within a minute, so it can never loop).
+ * Returns false when it didn't. */
+function reloadIfStale(): boolean {
+  if (!navigator.onLine) return false;
+  try {
+    if (Date.now() - +(sessionStorage.getItem('ivsieve-stale-reload') ?? 0) < 60_000) return false;
+    sessionStorage.setItem('ivsieve-stale-reload', String(Date.now()));
+  } catch { return false; }
+  location.reload();
+  return true;
+}
 /** The word check's own code, loaded the first time it opens. */
 type Panel = typeof import('./app/wordPanel');
 let panel: Panel | null = null;
@@ -780,7 +792,7 @@ function withPanel(f: (m: Panel) => void) {
     });
     panel = m;
     f(m);
-  }, () => announce("Couldn't load the word check. Check your connection and try again."));
+  }, () => { if (!reloadIfStale()) announce("Couldn't load the word check. Check your connection and try again."); });
 }
 const openWordPanel = (focusFirst = true) => withPanel((m) => m.openWordPanel(focusFirst));
 function closeWordPanel() {
@@ -826,7 +838,7 @@ let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakd
 function dispatch(job: Job) {
   current = job;
   // Without background workers, the builder is downloaded only now, and runs on the page.
-  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }); return; }
+  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { reloadIfStale(); }); return; }
   solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
     if (r.id !== jobId) return;
     compares.set(r.id, r.compare ?? null);
@@ -944,14 +956,14 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
 /** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
   const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
-  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); });
+  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale(); });
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ivt]');
   if (!b) return;
   const [i, fi, ri] = b.dataset.ivt!.split('-').map(Number);
   const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
-  if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b));
+  if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b), () => { reloadIfStale(); });
 });
 
 function ivCheck(i: number) {
@@ -1194,7 +1206,7 @@ function namesLoaded() {
 }
 function refresh(full = false) {
   // Species names follow the game language: load its names (a small file), then draw again with them.
-  if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => { /* offline: English names */ }); }
+  if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => { reloadIfStale(); /* otherwise (offline) English names */ }); }
   if (full) {
     const key = focusKey(document.activeElement);
     renderSession(); renderTargets(); renderOpts();
