@@ -58,6 +58,9 @@ export const TERM_KEYS = {
   galar: ['filter_key_galar', 'badge_pokedex_entries_gen8_title'],
   hisui: ['filter_key_hisui', 'badge_pokedex_entries_gen8a_title'],
   paldea: ['filter_key_paldea', 'badge_pokedex_entries_gen9_title'],
+  // genders: only for species whose males and females have their own entries (Indeedee, Oinkologne, Meowstic)
+  male: ['filter_key_gender_male'],
+  female: ['filter_key_gender_female'],
 };
 
 /** The game's text file is a flat [key, value, key, value, ...] list. */

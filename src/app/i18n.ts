@@ -25,7 +25,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
   ['hypertraining', 'being hyper trained'], ['gigantamax', 'Gigantamax'], ['dynamax', 'Dynamax'], ['special', 'special move (after @)'],
   ['age', 'age (days since caught)'], ['cp', 'CP'], ['hp', 'HP (value and bar)'], ['attack', 'attack bar'], ['defense', 'defense bar'],
   ['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn'], ['sinnoh', 'Sinnoh'], ['unova', 'Unova'], ['kalos', 'Kalos'],
-  ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'],
+  ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'], ['male', 'male'], ['female', 'female'],
 ];
 
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
@@ -44,7 +44,7 @@ export const usableLang = (lang: string) => (LANGUAGES[lang] && !LANGUAGES[lang]
 export const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang]?.name ?? lang);
 
 /* The word-by-word check's texts live here, in the chunk shared with the language check page, to keep the main script small. */
-export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars';
+export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars' | 'Genders';
 /** Every word the check can ask about: its group, sample searches (English) and what they should find. */
 export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds: string }> = {
   shiny: { group: 'Protections', samples: ['shiny'], finds: 'Your shiny Pokémon (different colors, with a sparkle icon)' },
@@ -71,4 +71,6 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   attack: { group: 'Numbers and bars', samples: ['4attack'], finds: 'Pokémon whose appraisal shows a full attack bar' },
   defense: { group: 'Numbers and bars', samples: ['4defense'], finds: 'Pokémon whose appraisal shows a full defense bar' },
   age: { group: 'Numbers and bars', samples: ['age0-6'], finds: 'Pokémon caught in the last 7 days' },
+  male: { group: 'Genders', samples: ['male'], finds: 'Male Pokémon (♂ on their page)' },
+  female: { group: 'Genders', samples: ['female'], finds: 'Female Pokémon (♀ on their page)' },
 };

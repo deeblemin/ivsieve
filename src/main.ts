@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, dexInfo, earlierDex, formBases, formTerms, lineDex, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -630,7 +630,7 @@ function writeWords(st: WordStore) {
 }
 try { sessionStorage.removeItem('ivsieve-checkcounts'); localStorage.removeItem('ivsieve-langcheck'); } catch { /* counts from the old checks */ }
 const langNow = () => usableLang(state.lang);
-const askNow = () => wordsToAsk(state);
+const askNow = () => wordsToAsk(state, state.targets.some((t) => { const s = byId.get(t.species); return !!s && !!genderOf(s); }));
 /** English words are built in and checked on a device, so only a word the player changed must be checked there. */
 const englishFixes = () => Object.keys(state.words).filter((w) => state.words[w] && state.words[w] !== LANGUAGES.english.terms[w]);
 const gateWords = () => {
@@ -1072,7 +1072,7 @@ function levelRuns(ls: number[]): string {
 function transferText(s: SpeciesRow, iv: IV): string {
   if (!piecesCurrent || !modelPieces.length) return '';
   const st = storageForm(s);
-  const hit = selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms);
+  const hit = selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms, genderOf(st));
   if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
   if (!hit.length) return 'The strings don\'t select it, so it stays for you to check by hand.';
   const miss = CATCH_LEVELS.filter((L) => !hit.includes(L));

@@ -1,5 +1,6 @@
 import raw from './species.json';
 import type { DexInfo } from '../engine/levels';
+import { formPasses } from '../engine/forms';
 
 export interface SpeciesRow {
   id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;
@@ -48,6 +49,17 @@ export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
 }
 
 /**
+ * "male" or "female" for a form the game keeps apart by gender with its own entry (Indeedee, Oinkologne,
+ * Meowstic), else undefined. Nidoran Female and Male are separate species, so they have none.
+ */
+export function genderOf(s: SpeciesRow): 'male' | 'female' | undefined {
+  const female = (x: SpeciesRow) => /_female$/.test(x.id);
+  const twins = SPECIES.filter((x) => x.dex === s.dex && x.id !== s.id && variantRegion(x) === variantRegion(s));
+  if (female(s)) return twins.some((x) => !female(x)) ? 'female' : undefined;
+  return twins.some(female) ? 'male' : undefined;
+}
+
+/**
  * Base stats used to simulate a Pokedex number. When forms differ, any form's stats work for
  * appraisal-only strings (they never look at CP or HP); verification checks every form anyway.
  */
@@ -56,20 +68,15 @@ export function dexInfo(dex: number): DexInfo {
   if (!s) throw new Error(`unknown dex ${dex}`);
   const rows = SPECIES.filter((x) => x.dex === dex);
   const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
-  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.map((x) => ({ region: regionOf(x), base: x.base })) };
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.map((x) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), base: x.base })) };
 }
 
 /** Whether a form of this region passes the form terms; "!105,!kanto" applies to dex 105 only. */
-const passes = (region: string, terms: string[], dex?: number) => terms.every((t) => {
-  const one = /^!(\d+),!(\w+)$/.exec(t);
-  if (one) return +one[1] !== dex || region !== one[2];
-  return t.startsWith('!') ? region !== t.slice(1) : region === t;
-});
 
 /** Base stats of every form of this dex number that the form terms let through. */
 export function formBases(dex: number, terms: string[]): { atk: number; def: number; hp: number }[] {
   const seen = new Set<string>();
-  return SPECIES.filter((x) => x.dex === dex && passes(regionOf(x), terms, dex))
+  return SPECIES.filter((x) => x.dex === dex && formPasses(dex, { region: regionOf(x), gender: genderOf(x) }, terms))
     .map((x) => x.base)
     .filter((b) => { const k = `${b.atk},${b.def},${b.hp}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
@@ -97,6 +104,12 @@ export const regionOf = (s: SpeciesRow): Region => variantRegion(s) ?? nativeReg
  * evolves from one of them (Obstagoon: "galar").
  */
 export function formTerms(s: SpeciesRow, scope: number[]): string[] {
+  // Gender stays the same through evolution: a female Espurr becomes a female Meowstic.
+  const gender = genderOf(s);
+  return gender ? [...regionTerms(s, scope), gender] : regionTerms(s, scope);
+}
+
+function regionTerms(s: SpeciesRow, scope: number[]): string[] {
   const own = variantRegion(s);
   if (own) return [own];
   const others = new Set<Region>();
@@ -111,5 +124,5 @@ export function formTerms(s: SpeciesRow, scope: number[]): string[] {
 /** Forms in scope that differ in stats and that the form terms can't separate (e.g. Deoxys formes). */
 export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
   const own = variantRegion(s);
-  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own);
+  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s)); // gender terms separate the others
 }

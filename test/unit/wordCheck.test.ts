@@ -95,4 +95,8 @@ describe('words marked as not working', () => {
     const raw = JSON.stringify({ spanish: { lucky: { as: 'afortunado', s: 'ok', fix: true, bad: [base, 'a"b', 7] } } });
     expect(parseWordStore(raw).spanish.lucky.bad).toEqual([base]);
   });
+  it('asks about male and female only when a species is sorted by gender', () => {
+    expect(wordsToAsk(example())).not.toContain('female');
+    expect(wordsToAsk(example(), true)).toEqual(expect.arrayContaining(['male', 'female']));
+  });
 });

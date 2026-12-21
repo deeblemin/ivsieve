@@ -15,6 +15,7 @@ export interface Mon {
   tags: Set<string>;
   ageDays: number;
   region: string;         // regional variant or native region, e.g. "galar"
+  gender?: string;        // "male" or "female" where the checks tell them apart
 }
 
 const FLAGS = new Set([
@@ -68,6 +69,8 @@ function term(t: string): Pred {
   if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
   if (FLAGS.has(t)) return kind((m) => m.flags.has(t), 'fixed');
   if (REGIONS.has(t)) return kind((m) => m.region === t, 'fixed');
+  // gender words confirmed on device (Dec 2026); a Pokemon whose gender isn't modelled matches neither
+  if (t === 'male' || t === 'female') return kind((m) => m.gender === t, 'fixed');
   throw new Error(`term not modelled: ${t}`);
 }
 

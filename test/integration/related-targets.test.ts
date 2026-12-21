@@ -20,6 +20,9 @@ const CASES: [string, boolean, string[]][] = [
   ['Mime Jr. with Mr. Rime', true, ['mime_jr', 'mr_rime']],
   ['Rowlet with Hisuian Decidueye', true, ['rowlet', 'decidueye_hisuian']],
   ['Stunfisk, both forms', true, ['stunfisk', 'stunfisk_galarian']],
+  ['Indeedee, both genders', false, ['indeedee_female', 'indeedee_male']],
+  ['Lechonk with female Oinkologne', true, ['lechonk', 'oinkologne_female']],
+  ['Meowstic, both genders, with Espurr', true, ['meowstic', 'meowstic_female', 'espurr']],
 ];
 const leagues: League[] = ['great', 'ultra', 'little'];
 

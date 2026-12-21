@@ -1,6 +1,6 @@
 {
  "source": "Pokémon GO text assets via PokeMiners/pogo_assets",
- "built": "2026-12-17",
+ "built": "2026-12-21",
  "languages": {
   "english": {
    "name": "English",
@@ -34,7 +34,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "male",
+    "female": "female"
    },
    "notes": [],
    "fromRegionName": [
@@ -79,7 +81,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "macho",
+    "female": "hembra"
    },
    "notes": [
     "hp: \"puntos de salud\" contains a space or symbol the search may read differently"
@@ -126,7 +130,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "macho",
+    "female": "hembra"
    },
    "notes": [],
    "fromRegionName": [
@@ -171,7 +177,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "macho",
+    "female": "fêmea"
    },
    "notes": [],
    "fromRegionName": [
@@ -216,7 +224,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "männlich",
+    "female": "weiblich"
    },
    "notes": [
     "attack: \"angriffs-wert\" contains a space or symbol the search may read differently",
@@ -264,7 +274,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "mâle",
+    "female": "femelle"
    },
    "notes": [],
    "fromRegionName": [
@@ -309,7 +321,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "maschio",
+    "female": "femmina"
    },
    "notes": [
     "hp: \"punti salute\" contains a space or symbol the search may read differently"
@@ -356,7 +370,9 @@
     "alola": "あろーら",
     "galar": "ガラル",
     "hisui": "ひすい",
-    "paldea": "パルデア"
+    "paldea": "パルデア",
+    "male": "おす",
+    "female": "めす"
    },
    "notes": [],
    "fromRegionName": [
@@ -401,7 +417,9 @@
     "alola": "알로라",
     "galar": "가라르",
     "hisui": "히스이",
-    "paldea": "팔데아"
+    "paldea": "팔데아",
+    "male": "수컷",
+    "female": "암컷"
    },
    "notes": [
     "shiny: \"색이 다른\" contains a space or symbol the search may read differently",
@@ -450,7 +468,9 @@
     "alola": "阿羅拉",
     "galar": "伽勒爾",
     "hisui": "洗翠",
-    "paldea": "帕底亞"
+    "paldea": "帕底亞",
+    "male": "雄性",
+    "female": "雌性"
    },
    "notes": [],
    "fromRegionName": [
@@ -495,7 +515,9 @@
     "alola": "อโลลา",
     "galar": "กาลาร",
     "hisui": "ฮิซุย",
-    "paldea": "พัลเดีย"
+    "paldea": "พัลเดีย",
+    "male": "ตัวผู",
+    "female": "ตัวเมีย"
    },
    "notes": [
     "shiny: uses the game's private font codes, so it can't be typed as written",
@@ -506,7 +528,8 @@
     "gigantamax: uses the game's private font codes, so it can't be typed as written",
     "dynamax: uses the game's private font codes, so it can't be typed as written",
     "defense: uses the game's private font codes, so it can't be typed as written",
-    "galar: uses the game's private font codes, so it can't be typed as written"
+    "galar: uses the game's private font codes, so it can't be typed as written",
+    "male: uses the game's private font codes, so it can't be typed as written"
    ],
    "fromRegionName": [
     "kanto",
@@ -551,7 +574,9 @@
     "alola": "алола",
     "galar": "галар",
     "hisui": "гисуи",
-    "paldea": "пальдея"
+    "paldea": "пальдея",
+    "male": "мужские",
+    "female": "женские"
    },
    "notes": [],
    "fromRegionName": [
@@ -596,7 +621,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "jantan",
+    "female": "betina"
    },
    "notes": [],
    "fromRegionName": [
@@ -641,7 +668,9 @@
     "alola": "अलोला",
     "galar": "गलार",
     "hisui": "हसुइ",
-    "paldea": "पैलडीया"
+    "paldea": "पैलडीया",
+    "male": "मेल",
+    "female": "फ़ीमेल"
    },
    "notes": [
     "lucky: uses the game's private font codes, so it can't be typed as written",
@@ -703,7 +732,9 @@
     "alola": "alola",
     "galar": "galar",
     "hisui": "hisui",
-    "paldea": "paldea"
+    "paldea": "paldea",
+    "male": "erkek",
+    "female": "dişi"
    },
    "notes": [],
    "fromRegionName": [
