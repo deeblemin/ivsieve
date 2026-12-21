@@ -23,22 +23,33 @@ function recheck(levels: readonly number[] = ALL_LEVELS) {
 }
 
 describe('IV tools', () => {
-  it('lists matching IVs when opened', async () => {
+  it('lists matching IVs when opened, one table per spread', async () => {
     const d = $<HTMLDetailsElement>('[data-klist="0"]').closest('details')!;
     d.open = true;
     d.dispatchEvent(new Event('toggle'));
+    await flush();
+    expect($$('[data-klist="0"] table').length).toBe(1);
     expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
-    expect($('[data-klist="0"]').textContent).toMatch(/Great top 100/);
+    expect($('[data-klist="0"] .ivt-h').textContent).toMatch(/^Great League · [\d,]+ IVs$/);
+    expect($('[data-klist="0"]').textContent).toMatch(/top 100, up to level 50/);
   });
-  it('shows the level each IV reaches its CP at, marking those that need a best buddy', () => {
-    expect($$('[data-klist="0"] thead th').map((t) => t.textContent)).toContain('Level');
-    const levels = $$('[data-klist="0"] tbody tr').map((tr) => tr.lastElementChild!.textContent!);
-    for (const l of levels) {
-      const v = parseFloat(l);
-      expect(v).toBeGreaterThanOrEqual(1);
-      if (l.includes('best buddy')) expect(v).toBe(51); else expect(v).toBeLessThanOrEqual(50);
-    }
-    expect($('[data-klist="0"]').textContent).toMatch(/up to level 50, or 51 as a best buddy/);
+  it('shows each IV\'s rank and stats, best first', () => {
+    expect($$('[data-klist="0"] thead tr:last-child th').map((t) => t.textContent)).toEqual(['#', 'IVs', 'CP', 'Lvl', 'Atk', 'Def', 'HP']);
+    const rows = $$('[data-klist="0"] tbody tr');
+    const bb = rows.findIndex((tr) => /Also kept as a best buddy \(level 51\)/.test(tr.textContent!));
+    const end = bb < 0 ? rows.length : bb; // this species may have no best-buddy-only keeps; the unit tests cover those
+    rows.forEach((tr, k) => {
+      if (k === bb) return;
+      const c = [...tr.children].map((td) => td.textContent!);
+      expect(+c[2]).toBeLessThanOrEqual(1500);
+      expect(+c[3]).toBeLessThanOrEqual(k > end ? 51 : 50);
+      expect(c[1]).toMatch(/^\d+\/\d+\/\d+$/);
+    });
+    // Regular rows are the top 100 (ties share a rank), best first.
+    const ranks = rows.slice(0, end).map((tr) => +tr.firstElementChild!.textContent!);
+    expect(ranks[0]).toBe(1);
+    expect(ranks).toEqual([...ranks].sort((a, z) => a - z));
+    expect(Math.max(...ranks)).toBeLessThanOrEqual(100);
   });
   it('checks a single IV', async () => {
     const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);

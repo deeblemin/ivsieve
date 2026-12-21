@@ -13,6 +13,8 @@ const budgets = [
   // then the device-wide language and its safety checks (link-fix confirmation, words marked as not working) were added.
   // 66 KB since 19 Dec 2026: setup names that follow the species, the name box under Options and its notes.
   ['main script', pick(/^index-.*\.js$/), 66 * KB],
+  // The "Matching IVs" tables, loaded when that list is first opened.
+  ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
   ['worker script', pick(/^worker-.*\.js$/), 50 * KB],
   ['styles', pick(/\.css$/), 6 * KB],

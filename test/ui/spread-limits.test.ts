@@ -23,7 +23,8 @@ describe('top N with a minimum Attack (a breakpoint)', () => {
     expect(pieces().length).toBeGreaterThan(0);
     const d = $('[data-klist="0"]').closest('details') as HTMLDetailsElement;
     d.open = true; d.dispatchEvent(new Event('toggle'));
-    expect($('[data-klist="0"]').textContent).toMatch(/Great top 100 bulk with Atk 96\+/);
+    await new Promise((r) => setTimeout(r, 80));
+    expect($('[data-klist="0"]').textContent).toMatch(/top 100 by bulk, Attack 96\+, up to level 50/);
   });
   it('the IV check ranks among those IVs, or says the Attack falls short', async () => {
     const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);

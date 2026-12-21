@@ -508,7 +508,7 @@ function renderTargets() {
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
-      <details><summary data-ksum="${i}">Matching IVs</summary><div class="scroll" data-klist="${i}" tabindex="0" role="region" aria-label="Matching IVs for ${s ? esc(s.name) : 'this species'}"></div></details>
+      <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one Pokémon's IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
@@ -948,7 +948,7 @@ function compute() {
     const sum = document.querySelector(`[data-ksum="${i}"]`);
     if (sum) sum.textContent = `Matching IVs: ${n(tp.keepers.length)} of 4,096`;
     const list = document.querySelector(`[data-klist="${i}"]`);
-    if (list && (list.closest('details') as HTMLDetailsElement).open) list.innerHTML = keeperTable(i);
+    if (list && (list.closest('details') as HTMLDetailsElement).open) keeperTable(i, list);
     ivCheck(i);
   });
   const out = $('#result');
@@ -1036,18 +1036,10 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
     <p class="meta">${notes.map(esc).join(' ')}</p></details>`;
 }
 
-function keeperTable(i: number): string {
-  const { targets } = plan({ ...state, targets: [state.targets[i]] });
-  const tp = targets[0];
-  if (!tp || !tp.keepers.length) return '<p class="hint">None.</p>';
-  const r0 = state.targets[i].rules[0];
-  const rows = tp.keepers.map((iv) => {
-    const b = r0 ? bestStats(tp.species.base, iv, CAPS[r0.league], r0.maxLevel + (r0.bestBuddy ? 1 : 0)) : null;
-    return { iv, b, tags: tp.why.get(iv.join('/'))! };
-  }).sort((a, z) => (z.b?.product ?? 0) - (a.b?.product ?? 0)).slice(0, 500);
-  // The level that CP is reached at; past the level limit only a best buddy gets there.
-  const lvl = (b: { level: number } | null) => !b || !r0 ? '' : b.level > r0.maxLevel ? `${b.level} <span class="meta">best buddy</span>` : `${b.level}`;
-  return `<table><thead><tr><th>IVs</th><th>Kept for</th><th>${r0 ? SHORT[r0.league] + ' CP' : 'CP'}</th><th>Level</th></tr></thead><tbody>${rows.map(({ iv, b, tags }) => `<tr><td class="nowrap">${iv.join(' / ')}</td><td>${esc(tags.join(', '))}</td><td>${b ? b.cp : ''}</td><td>${lvl(b)}</td></tr>`).join('')}</tbody></table>${r0 ? `<p class="hint">CP and level are the highest ${r0.bestBuddy ? `it reaches under the cap up to level ${r0.maxLevel}, or ${r0.maxLevel + 1} as a best buddy` : `it reaches under the cap up to level ${r0.maxLevel}`}${state.targets[i].rules.length > 1 ? ', for the first spread' : ''}.</p>` : ''}${tp.keepers.length > 500 ? '<p class="hint">Showing the top 500.</p>' : ''}`;
+/** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
+function keeperTable(i: number, list: Element) {
+  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules); });
 }
 
 function ivCheck(i: number) {
@@ -1685,7 +1677,7 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('toggle', (e) => {
   const d = e.target as HTMLDetailsElement;
   const list = d.querySelector('[data-klist]') as HTMLElement | null;
-  if (d.open && list) list.innerHTML = keeperTable(+list.dataset.klist!);
+  if (d.open && list) keeperTable(+list.dataset.klist!, list);
 }, true);
 
 renderSetupBar();

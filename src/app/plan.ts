@@ -232,7 +232,7 @@ export interface RuleReport {
 }
 
 /** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them. */
-function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0, minCp = 0): Float64Array {
+export function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0, minCp = 0): Float64Array {
   return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}|${minCp}`, () => {
     const v: number[] = [];
     for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
