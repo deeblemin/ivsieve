@@ -191,3 +191,5 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .ivt{font-variant-numeric:tabular-nums}.ivt th,.ivt td{padding:4px}.ivt th:nth-child(2),.ivt td:nth-child(2){text-align:left}
 .ivt thead{position:sticky;top:0;background:var(--bg)}.ivt thead tr:first-child th{border:0;font-weight:400;color:var(--mute);font-size:12px;text-align:center}
 .ivt .ivt-bb th{text-align:left;font-weight:600;padding-top:10px}
+.evo p{margin:4px 0}.evo:empty{display:none}.evo .row{margin:6px 0 8px}
+.evo-ask{margin:8px 0 14px}.evo-ask .row{margin-top:8px}

@@ -15,6 +15,7 @@ function recheck() {
 import { encodeState, example, rule } from '../../src/app/state';
 
 beforeAll(async () => {
+  localStorage.setItem('ivsieve-under-cap-ok', JSON.stringify(['bagon|great'])); // Bagon can't reach the cap: confirmed
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'shelgon', family: true, rules: [rule('great')] }, { species: 'bagon', family: true, rules: [rule('great')] }, { species: 'obstagoon', family: true, rules: [rule('great')] }, { species: 'mr_rime', family: true, rules: [rule('great')] }, { species: 'raichu_alolan', family: true, rules: [rule('great')] }, { species: 'mr_mime', family: true, rules: [rule('great')] }, { species: 'stunfisk', family: true, rules: [rule('great')] }, { species: 'stunfisk_galarian', family: true, rules: [rule('great')] }] })}`);
   await settle();
 }, 60_000);

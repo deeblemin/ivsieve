@@ -10,6 +10,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
+import { askLeagues, laterForms, shortOfCap, topLevel } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -500,10 +501,11 @@ function renderTargets() {
       <header><h3>${s ? esc(bothNames(s)) : 'Choose a species'}</h3></header>
       <div class="combo">
         <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
-        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}">
+        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i}">
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
+      <div class="hint evo" data-evo="${i}" id="evo-${i}">${evoHtml(i)}</div>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
@@ -531,7 +533,9 @@ function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
     const base = rows.find((x) => !/\(/.test(x.name));
     return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
-  const later = s.family ? [...new Set(SPECIES.filter((x) => x.family === s.family && earlierDex(x).includes(s.dex)).map((x) => x.dex))].map(nameOf) : [];
+  // Only the evolutions of this form: Galarian Zigzagoon's lead to Obstagoon, the original's don't.
+  const forms = laterForms(s);
+  const later = [...new Set(forms.map((x) => x.dex))].sort((a, b) => a - b).map((d) => { const xs = forms.filter((y) => y.dex === d); return xs.length === 1 ? displayName(xs[0]) : nameOf(d); });
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
   const earlier = earlierDex(s).reverse().filter((d) => formBases(d, terms).length);
   return { earlier: earlier.map(nameOf), later };
@@ -539,6 +543,66 @@ function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
 
 /** "A, B and C". */
 const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+
+/* ---------- species that can still evolve ---------- */
+const n0 = (x: number) => x.toLocaleString('en-US');
+/** "level 51, best buddy" */
+const levelText = (r: Rule) => `level ${topLevel(r)}${r.bestBuddy ? ', best buddy' : ''}`;
+/** For each league in the spreads, the spread allowing the highest CP. */
+const topRules = (rules: Rule[]) => [...new Map(rules.map((r) => [r.league, r] as const).sort(([, a], [, b]) => topLevel(a) - topLevel(b))).values()];
+/** "A, B or C". */
+const orList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0] ?? '');
+/** Up to three evolutions get a button each; Eevee's eight are named only. */
+const EVO_BUTTONS = 3;
+/** Under the species: what it evolves into (with a way to switch), or that it can't reach a league's cap. */
+function evoHtml(i: number): string {
+  const t = state.targets[i];
+  const s = byId.get(t.species);
+  if (!s) return '';
+  const name = esc(displayName(s));
+  const later = laterForms(s);
+  if (later.length) {
+    const names = orList(later.map((x) => esc(displayName(x))));
+    const many = later.length > EVO_BUTTONS;
+    return `<p>${name} evolves into ${many ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ' Type it in the box above.' : ''}</p>${many ? '' : `<div class="row">${later.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}</div>`}`;
+  }
+  const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
+  if (!short.length) return '';
+  return `<p>${short.map(([r, top]) => `${name}'s best is CP ${n0(top!)} (${levelText(r)}), under ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+}
+/** Leagues the player already said to sort for the species as it is (on this device). */
+const UNDER_CAP_KEY = 'ivsieve-under-cap-ok';
+const underCapMemory = new Set<string>();
+function underCapOk(): Set<string> {
+  try { const v = JSON.parse(localStorage.getItem(UNDER_CAP_KEY) ?? '[]'); if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && underCapMemory.add(x)); } catch { /* storage unavailable: this visit only */ }
+  return underCapMemory;
+}
+function keepUnderCap(id: string, leagues: League[]) {
+  const ok = underCapOk();
+  leagues.forEach((l) => ok.add(`${id}|${l}`));
+  try { localStorage.setItem(UNDER_CAP_KEY, JSON.stringify([...ok].slice(-200))); } catch { /* kept for this visit */ }
+}
+/** Species whose strings wait for a tap: they can still evolve and can't reach a league's cap. */
+function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
+  const ok = underCapOk();
+  return state.targets.flatMap((t, i) => {
+    const s = byId.get(t.species);
+    const leagues = s ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
+    return s && leagues.length ? [{ i, s, leagues }] : [];
+  });
+}
+function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
+  return asks.map(({ i, s, leagues }) => {
+    const name = esc(displayName(s)), later = laterForms(s);
+    const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
+      .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
+    const pick = later.length > EVO_BUTTONS
+      ? `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`
+      : later.map((x) => `<button type="button" data-evo-to="${i}|${x.id}">Sort for ${esc(displayName(x))}</button>`).join('');
+    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution, pick it so spreads use its stats.</p>
+      <div class="row">${pick}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
+  }).join('');
+}
 
 function famText(i: number): string {
   const t = state.targets[i];
@@ -895,6 +959,9 @@ function compute() {
     const list = document.querySelector(`[data-klist="${i}"]`);
     if (list && (list.closest('details') as HTMLDetailsElement).open) keeperTable(i, list);
     ivCheck(i);
+    const evo = document.querySelector(`[data-evo="${i}"]`);
+    const html = evoHtml(i);
+    if (evo && evo.innerHTML !== html) evo.innerHTML = html;
   });
   const out = $('#result');
   if (!entries.length) {
@@ -914,6 +981,15 @@ function compute() {
     out.innerHTML = `<h2 id="result-h">Your search strings</h2>
       <p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
       <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
+    bar(null);
+    return;
+  }
+  const asks = underCapAsks();
+  if (asks.length) {
+    lastInput = null;
+    shownPieces = []; modelPieces = []; extraCopies = []; piecesCurrent = false;
+    out.classList.remove('busy');
+    out.innerHTML = `<h2 id="result-h">Your search strings</h2>${underCapHtml(asks)}`;
     bar(null);
     return;
   }
@@ -1486,6 +1562,23 @@ document.addEventListener('click', (e) => {
     writeWords(store);
     announce(`Using your old ${changes.length === 1 ? 'word' : 'words'}. Check ${changes.length === 1 ? 'it' : 'them'} again in your game under Options.`);
     return refresh(true);
+  }
+  if (b.dataset.evoTo) {
+    const [i, id] = b.dataset.evoTo.split('|'), to = byId.get(id), t = state.targets[+i];
+    if (!to || !t) return;
+    t.species = to.id;
+    refresh(true);
+    (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
+    return announce(`Now sorting for ${displayName(to)}.`);
+  }
+  if (b.dataset.evoPick) { const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
+  if (b.dataset.evoOk) {
+    const t = state.targets[+b.dataset.evoOk], s = t && byId.get(t.species);
+    if (!s) return;
+    keepUnderCap(s.id, askLeagues(s, t.rules));
+    compute();
+    $('#result').focus(); // the strings come into this section
+    return;
   }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();
   if (b.id === 'go-manage') {

@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+/** Sorting for a species that can still evolve: a note under its name, and strings wait for a tap when it can't reach
+ * the league's cap (most players then mean its evolution). */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { $, $$, boot, pieces, settle, type } from './setup';
+
+const sp = () => $<HTMLInputElement>('#sp-0');
+beforeAll(async () => { await boot(); }, 60_000);
+
+describe('a species that can still evolve', () => {
+  it('names its evolutions under the species, with a button for each', async () => {
+    type(sp(), 'Charcadet');
+    await settle();
+    expect($('[data-evo="0"]').textContent).toContain("Charcadet evolves into Armarouge or Ceruledge. Spreads below use Charcadet's own stats.");
+    expect($$('[data-evo="0"] [data-evo-to]').map((b) => b.textContent)).toEqual(['Use Armarouge', 'Use Ceruledge']);
+    expect(sp().getAttribute('aria-describedby')).toContain('evo-0');
+  });
+  it("holds the strings back when it can't reach the cap", () => {
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toContain("Charcadet can't reach Great League's 1,500 cap: its best is CP 838 (level 51, best buddy).");
+    expect($$('#result button').map((b) => b.textContent)).toEqual(['Sort for Armarouge', 'Sort for Ceruledge', 'Use Charcadet anyway']);
+  });
+  it('switches to an evolution, keeping the spreads', async () => {
+    $<HTMLButtonElement>('#result [data-evo-to="0|ceruledge"]').click();
+    await settle();
+    expect(sp().value).toBe('Ceruledge');
+    expect(document.activeElement).toBe(sp());
+    expect($('.card h3').textContent).toBe('Ceruledge');
+    expect(pieces().length).toBeGreaterThan(0);
+    expect($('[data-evo="0"]').textContent).toBe('');
+  });
+  it('shows the strings once asked to use it anyway, and remembers that on this device', async () => {
+    type(sp(), 'Charcadet');
+    await settle();
+    expect(pieces()).toEqual([]);
+    $<HTMLButtonElement>('[data-evo-ok="0"]').click();
+    await settle();
+    expect(pieces().length).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem('ivsieve-under-cap-ok')!)).toContain('charcadet|great');
+  });
+  it('asks again for a league not confirmed yet', async () => {
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+    await settle();
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toContain("can't reach Ultra League's 2,500 cap");
+    expect($('#result').textContent).not.toContain('Great League');
+  });
+  it('names many evolutions without buttons, and offers to choose one', async () => {
+    type(sp(), 'Eevee');
+    await settle();
+    expect($('[data-evo="0"]').textContent).toContain('Eevee evolves into 8 Pokémon (Vaporeon, Jolteon');
+    expect($('[data-evo="0"] button')).toBeNull();
+    $<HTMLButtonElement>('[data-evo-pick="0"]').click();
+    expect(document.activeElement).toBe(sp());
+  });
+});
+
+describe("a species that doesn't evolve and can't reach the cap", () => {
+  it('gets a note, and its strings show', async () => {
+    type(sp(), 'Wobbuffet');
+    await settle();
+    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under Great League's 1,500 cap");
+    expect(pieces().length).toBeGreaterThan(0);
+  });
+});

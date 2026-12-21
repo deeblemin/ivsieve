@@ -1,0 +1,47 @@
+/** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
+import { describe, expect, it } from 'vitest';
+import { MEGAS, SPECIES } from '../../src/data';
+import { askLeagues, laterForms, shortOfCap, topCp } from '../../src/app/evolve';
+import { rule, type Rule } from '../../src/app/state';
+
+const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
+const ids = (id: string) => laterForms(sp(id)).map((x) => x.id);
+const at = (league: Rule['league'], maxLevel: 40 | 50, bestBuddy: boolean): Rule => ({ ...rule(league), maxLevel, bestBuddy });
+
+describe('evolutions', () => {
+  it('lists every branch, the final evolution first', () => {
+    expect(ids('charcadet')).toEqual(['armarouge', 'ceruledge']);
+    expect(ids('bagon')).toEqual(['salamence', 'shelgon']);
+    expect(ids('salamence')).toEqual([]);
+    expect(ids('wobbuffet')).toEqual([]);
+  });
+  it("follows the regional form: each leads only to its own region's evolutions", () => {
+    expect(ids('zigzagoon')).toEqual(['linoone']);
+    expect(ids('zigzagoon_galarian')).toEqual(['obstagoon', 'linoone_galarian']);
+    expect(ids('meowth')).toEqual(['persian']);
+    expect(ids('meowth_galarian')).toEqual(['perrserker']);
+    expect(ids('sneasel')).toEqual(['weavile']);
+    expect(ids('sneasel_hisuian')).toEqual(['sneasler']);
+  });
+  it('never offers a Mega, and a Mega evolves no further', () => {
+    expect(ids('charmeleon')).toEqual(['charizard']);
+    expect(ids(MEGAS.find((x) => x.mega === 'charizard')!.id)).toEqual([]);
+  });
+});
+
+describe('reaching the cap', () => {
+  it("uses perfect IVs at the spread's top level, best buddy included", () => {
+    expect(topCp(sp('charcadet'), at('great', 50, true))).toBe(838);
+    expect(topCp(sp('charcadet'), at('great', 50, false))).toBe(828);
+    expect(shortOfCap(sp('shelgon'), at('great', 50, true))).toBeNull();
+    expect(shortOfCap(sp('charcadet'), at('master', 50, true))).toBeNull();
+  });
+  it('asks only for species that can still evolve, outside Little League', () => {
+    expect(askLeagues(sp('charcadet'), [rule('great'), rule('ultra'), rule('master')])).toEqual(['great', 'ultra']);
+    expect(askLeagues(sp('wobbuffet'), [rule('great')])).toEqual([]); // doesn't evolve: a note only
+    expect(askLeagues(sp('shelgon'), [rule('great')])).toEqual([]);
+    expect(askLeagues(sp('azurill'), [rule('little')])).toEqual([]);
+    expect(askLeagues(sp('pawniard'), [at('great', 40, false)])).toEqual(['great']);
+    expect(askLeagues(sp('pawniard'), [at('great', 50, false)])).toEqual([]);
+  });
+});

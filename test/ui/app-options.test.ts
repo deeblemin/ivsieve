@@ -10,7 +10,11 @@ import { plan } from '../../src/app/plan';
 
 let clip: string[];
 const flush = () => new Promise((r) => setTimeout(r, 80));
-beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
+beforeAll(async () => {
+  // These species can still evolve and can't reach Great League's cap: already confirmed, so their strings show.
+  localStorage.setItem('ivsieve-under-cap-ok', JSON.stringify(['corsola_galarian|great', 'bulbasaur|great']));
+  ({ clip } = await boot());
+}, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
 function recheck(levels: readonly number[] = ALL_LEVELS) {

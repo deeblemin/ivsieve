@@ -1,0 +1,43 @@
+/* Sorting for a species that can still evolve: which Pokémon it evolves into, and whether it can reach a league's cap
+   at all. A player who types Charcadet for Great League most likely means its evolutions. */
+import { cpOf } from '../engine/stats';
+import { formPasses } from '../engine/forms';
+import { SPECIES, earlierDex, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
+import { CAPS, type League, type Rule } from './state';
+
+/** The forms this species can evolve into (never a Mega), the final evolution first. A regional form only leads to its
+ * own region's evolutions: Galarian Zigzagoon to Obstagoon, the original Zigzagoon to Linoone only. */
+export function laterForms(s: SpeciesRow): SpeciesRow[] {
+  const own = storageForm(s);
+  if (s.mega || !own.family) return [];
+  // The terms a string for the evolution uses also say which of this species' forms it evolves from.
+  const mine = (sizesOf(own) ?? [undefined]).map((size) => ({ region: regionOf(own), gender: genderOf(own), size }));
+  return SPECIES
+    .filter((x) => x.family === own.family && earlierDex(x).includes(own.dex))
+    .filter((x) => { const terms = formTerms(x, lineDex(x)); return mine.some((f) => formPasses(own.dex, f, terms)); })
+    .sort((a, b) => earlierDex(b).length - earlierDex(a).length || a.dex - b.dex);
+}
+
+/** The highest level a spread allows, best buddy included. */
+export const topLevel = (r: Rule) => r.maxLevel + (r.bestBuddy ? 1 : 0);
+
+/** The highest CP this species (any form sorted with it) can reach under a spread's level limit, with perfect IVs. */
+export function topCp(s: SpeciesRow, r: Rule): number {
+  const forms = s.mega ? [s] : pickedForms(s);
+  return Math.max(...forms.map((f) => cpOf(f.base, [15, 15, 15], topLevel(r))));
+}
+
+/** A spread whose league cap this species can't reach: its best CP, or null if it can reach the cap (or there is none). */
+export function shortOfCap(s: SpeciesRow, r: Rule): number | null {
+  const cap = CAPS[r.league];
+  if (cap === null) return null;
+  const top = topCp(s, r);
+  return top < cap ? top : null;
+}
+
+/** Leagues where strings wait for a tap: the species can still evolve and can't reach the cap. Little League is left
+ * out: it's played with Pokémon that haven't evolved, so there the species is most likely meant as it is. */
+export function askLeagues(s: SpeciesRow, rules: Rule[]): League[] {
+  if (!laterForms(s).length) return [];
+  return [...new Set(rules.filter((r) => r.league !== 'little' && shortOfCap(s, r) !== null).map((r) => r.league))];
+}
