@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 /** The word-check status under Options follows the species: gender words asked for Indeedee aren't counted after switching away. */
+import { vi } from 'vitest';
+// As it was before the gender and size words were checked on a device in Spanish: they're asked even when trusted.
+vi.mock('../../src/app/i18n', async (orig) => ({ ...(await orig<typeof import('../../src/app/i18n')>()), ADDED_SINCE: { spanish: ['male', 'female', 'xs', 'xl'] } }));
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, boot, pieces, settle, type } from './setup';
 import { example, rule, type State } from '../../src/app/state';
