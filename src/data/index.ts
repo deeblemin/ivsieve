@@ -49,6 +49,22 @@ export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
 }
 
 /**
+ * Size classes a pumpkin-size form comes in (Pumpkaboo, Gourgeist), from the game's size settings for each:
+ * Small is always XXS or XS, Average never has a size label, Large is always XL and Super always XXL.
+ */
+const PUMPKIN: Record<string, string[]> = { small: ['xxs', 'xs'], average: ['m'], large: ['xl'], super: ['xxl'] };
+export function sizesOf(s: SpeciesRow): string[] | undefined {
+  const m = /_(small|average|large|super)$/.exec(s.id);
+  return m ? PUMPKIN[m[1]] : undefined;
+}
+
+/** Search terms that pick out a pumpkin size. */
+function sizeTerms(sizes: string[]): string[] {
+  if (sizes.includes('m')) return ['!xxs', '!xs', '!xl', '!xxl']; // Average: no size label
+  return [sizes.join(',')];
+}
+
+/**
  * "male" or "female" for a form the game keeps apart by gender with its own entry (Indeedee, Oinkologne,
  * Meowstic), else undefined. Nidoran Female and Male are separate species, so they have none.
  */
@@ -68,7 +84,7 @@ export function dexInfo(dex: number): DexInfo {
   if (!s) throw new Error(`unknown dex ${dex}`);
   const rows = SPECIES.filter((x) => x.dex === dex);
   const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
-  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.map((x) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), base: x.base })) };
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.flatMap((x) => (sizesOf(x) ?? [undefined]).map((size) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), ...(size ? { size } : {}), base: x.base }))) };
 }
 
 /** Whether a form of this region passes the form terms; "!105,!kanto" applies to dex 105 only. */
@@ -76,7 +92,7 @@ export function dexInfo(dex: number): DexInfo {
 /** Base stats of every form of this dex number that the form terms let through. */
 export function formBases(dex: number, terms: string[]): { atk: number; def: number; hp: number }[] {
   const seen = new Set<string>();
-  return SPECIES.filter((x) => x.dex === dex && formPasses(dex, { region: regionOf(x), gender: genderOf(x) }, terms))
+  return SPECIES.filter((x) => x.dex === dex && (sizesOf(x) ?? [undefined]).some((size) => formPasses(dex, { region: regionOf(x), gender: genderOf(x), size }, terms)))
     .map((x) => x.base)
     .filter((b) => { const k = `${b.atk},${b.def},${b.hp}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
@@ -105,8 +121,9 @@ export const regionOf = (s: SpeciesRow): Region => variantRegion(s) ?? nativeReg
  */
 export function formTerms(s: SpeciesRow, scope: number[]): string[] {
   // Gender stays the same through evolution: a female Espurr becomes a female Meowstic.
-  const gender = genderOf(s);
-  return gender ? [...regionTerms(s, scope), gender] : regionTerms(s, scope);
+  // So does pumpkin size: a Large Pumpkaboo becomes a Large Gourgeist.
+  const gender = genderOf(s), sizes = sizesOf(s);
+  return [...regionTerms(s, scope), ...(gender ? [gender] : []), ...(sizes ? sizeTerms(sizes) : [])];
 }
 
 function regionTerms(s: SpeciesRow, scope: number[]): string[] {
@@ -124,5 +141,6 @@ function regionTerms(s: SpeciesRow, scope: number[]): string[] {
 /** Forms in scope that differ in stats and that the form terms can't separate (e.g. Deoxys formes). */
 export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
   const own = variantRegion(s);
-  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s)); // gender terms separate the others
+  // gender and size terms separate the others
+  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s) && !sizesOf(x));
 }

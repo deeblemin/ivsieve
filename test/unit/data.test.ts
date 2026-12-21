@@ -86,6 +86,14 @@ describe('regions and forms', () => {
     expect(inseparableForms(get('indeedee_female'))).toEqual([]);
     expect(formBases(876, ['female'])).toEqual([get('indeedee_female').base]);
     expect(formBases(915, ['female'])).toEqual([get('lechonk').base]);
+    // pumpkin sizes each come in their own size classes, and stay the same through evolution
+    expect(line('gourgeist_large')).toEqual(['xl']);
+    expect(line('gourgeist_super')).toEqual(['xxl']);
+    expect(line('pumpkaboo_small')).toEqual(['xxs,xs']);
+    expect(line('gourgeist_average')).toEqual(['!xxs', '!xs', '!xl', '!xxl']);
+    expect(inseparableForms(get('gourgeist_large'))).toEqual([]);
+    expect(formBases(711, ['xl'])).toEqual([get('gourgeist_large').base]);
+    expect(formBases(710, ['!xxs', '!xs', '!xl', '!xxl'])).toEqual([get('pumpkaboo_average').base]);
     // a term for one Pokedex number only leaves the others alone
     expect(formBases(105, ['!105,!kanto'])).toEqual([get('marowak_alolan').base]);
     expect(formBases(104, ['!105,!kanto'])).toEqual([get('cubone').base]);

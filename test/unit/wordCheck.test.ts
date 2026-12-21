@@ -97,6 +97,6 @@ describe('words marked as not working', () => {
   });
   it('asks about male and female only when a species is sorted by gender', () => {
     expect(wordsToAsk(example())).not.toContain('female');
-    expect(wordsToAsk(example(), true)).toEqual(expect.arrayContaining(['male', 'female']));
+    expect(wordsToAsk(example(), ['male', 'female'])).toEqual(expect.arrayContaining(['male', 'female']));
   });
 });

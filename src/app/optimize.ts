@@ -1,5 +1,6 @@
 import { buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo, formBases } from '../data';
+import { formsOf } from '../engine/forms';
 import { keepTokens, translateWith } from './translate';
 import { configsFor, outcomeOf, pickNext, type Candidate, type Config, type Outcome, type Prefer } from './strategy';
 
@@ -25,13 +26,13 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
   return { result, check, config, tried: 1 };
 }
 
-const regions = (dex: number) => { const i = dexInfo(dex); return [i.native, ...i.variants]; };
+const forms = (dex: number) => formsOf(dexInfo(dex), false);
 
 /** One build with a given strategy, not yet checked. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {
   const build = (maxLen: number) => buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen, formBases, regions, keeperLevels: inp.keeperLevels, pack: config.pack,
+    maxLen, formBases, forms, keeperLevels: inp.keeperLevels, pack: config.pack,
   });
   let result = build(inp.maxLen);
   if (inp.words) {
