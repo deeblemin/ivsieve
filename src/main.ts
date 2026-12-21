@@ -944,6 +944,7 @@ if (pool) pool.onBroken = () => { pool = null; if (current?.id === jobId) dispat
 
 function compute() {
   piecesCurrent = false; // the strings on screen are for the previous settings until the new ones arrive
+  refreshWordsMeta(); // which words need checking depends on the species (genders and sizes)
   const { entries, targets, warnings } = plan(state);
   targets.forEach((tp, i) => {
     const t = state.targets[i];
