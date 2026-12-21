@@ -616,7 +616,11 @@ function famText(i: number): string {
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   if (!stored || !t.family) return megaNote + groupNote;
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
-  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.` : `${esc(displayName(stored))} doesn't evolve from anything.`);
+  // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
+  // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
+  const needs = !genderOf(stored) && stored.needs;
+  const covers = `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs ? ` Only ${needs}s evolve into ${esc(displayName(stored))}, but both are judged by its IVs.` : ''}`;
+  return megaNote + groupNote + (earlier.length ? covers : `${esc(displayName(stored))} doesn't evolve from anything.`);
 }
 
 function renderSession() {

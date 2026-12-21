@@ -15,6 +15,7 @@ export function laterForms(s: SpeciesRow): SpeciesRow[] {
   return SPECIES
     .filter((x) => x.family === own.family && earlierDex(x).includes(own.dex))
     .filter((x) => { const terms = formTerms(x, lineDex(x)); return mine.some((f) => formPasses(own.dex, f, terms)); })
+    .filter((x) => !(x.fromForms && x.from === own.dex) || x.fromForms.includes(own.id)) // Plant Cloak Burmy: Plant Cloak Wormadam
     .sort((a, b) => earlierDex(b).length - earlierDex(a).length || a.dex - b.dex);
 }
 

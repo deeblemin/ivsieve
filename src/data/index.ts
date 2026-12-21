@@ -10,6 +10,10 @@ export interface SpeciesRow {
   from?: number; // Pokedex number it evolves from
   /** Size classes this form comes in, where the forms of its number differ (Pumpkaboo's pumpkin sizes; from the game's size settings). */
   sizes?: string[];
+  /** The gender needed to evolve into this species, where only one can (only female Snorunt become Froslass). */
+  needs?: 'male' | 'female';
+  /** The forms that evolve into this one, where only some of those of the number it evolves from do (Plant Cloak Burmy to Plant Cloak Wormadam). */
+  fromForms?: string[];
 }
 const ROWS = raw as SpeciesRow[];
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */

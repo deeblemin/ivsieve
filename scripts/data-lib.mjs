@@ -110,6 +110,68 @@ export function applyEvolutions(species, edges) {
 }
 
 /**
+ * The gender an evolution needs, by the Pokedex number it evolves into, where every way into that number needs the
+ * same one (Snorunt to Froslass: female; Kirlia to Gallade: male). Evolutions that split by gender into their own
+ * forms (Espurr to Meowstic) need both, so they aren't listed: those forms are told apart by their own entries.
+ */
+export function gameGenderNeeds(gm) {
+  const dexOf = new Map(), settings = [];
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings;
+    const m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.pokemonId && m) { dexOf.set(s.pokemonId, +m[1]); settings.push(s); }
+  }
+  const into = new Map();
+  for (const s of settings) {
+    for (const b of s.evolutionBranch ?? []) {
+      const to = dexOf.get(b.evolution);
+      if (to && to !== dexOf.get(s.pokemonId)) into.set(to, [...(into.get(to) ?? []), b.genderRequirement ?? 'ANY']);
+    }
+  }
+  const out = new Map();
+  for (const [to, gs] of into) if (gs.every((g) => g === gs[0]) && (gs[0] === 'MALE' || gs[0] === 'FEMALE')) out.set(to, gs[0].toLowerCase());
+  return out;
+}
+
+/**
+ * The forms each form evolves from, by id, where the game says which and that's only some of the forms of the number it
+ * evolves from: a Plant Cloak Burmy becomes a Plant Cloak Wormadam. Shown only (the cloaks can't be told apart in a search).
+ */
+export function gameEvolutionForms(gm) {
+  const out = new Map();
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings;
+    if (!s?.form) continue;
+    for (const b of s.evolutionBranch ?? []) {
+      if (!b.form) continue;
+      const to = b.form.toLowerCase(), from = s.form.toLowerCase();
+      out.set(to, [...new Set([...(out.get(to) ?? []), from])]);
+    }
+  }
+  return out;
+}
+
+/** Writes the gender an evolution needs ("needs") and the forms it evolves from ("fromForms", see above) on the rows. */
+export function applyEvolutionDetails(species, needs, forms) {
+  const ids = new Set(species.map((s) => s.id));
+  return species.map(({ needs: _n, fromForms: _f, ...s }) => {
+    const out = { ...s };
+    if (!s.mega && needs.has(s.dex)) out.needs = needs.get(s.dex);
+    const from = (forms.get(s.id) ?? []).filter((id) => ids.has(id));
+    const siblings = species.filter((x) => x.dex === s.from && !x.mega);
+    if (!s.mega && s.from && from.length && from.every((id) => siblings.some((x) => x.id === id)) && from.length < siblings.length) out.fromForms = from.sort();
+    return out;
+  });
+}
+
+/** A change in which evolutions need a gender: worth a look before it reaches the strings. */
+export function genderNeedsProblems(species, old) {
+  if (!old?.some((s) => s.needs)) return [];
+  const key = (rows) => rows.filter((s) => s.needs).map((s) => `${s.id}:${s.needs}`).sort().join(', ');
+  return key(species) === key(old) ? [] : [`evolutions needing a gender changed: was ${key(old)}; now ${key(species)}`];
+}
+
+/**
  * The size classes each form can come in, from the game's size settings, for forms that have them (only
  * Pumpkaboo and Gourgeist today, whose pumpkin sizes each fill one band of heights). Keyed by the form's
  * id as written here ("pumpkaboo_large"). Heights below xsLowerBound are XXS, below mLowerBound XS, up to
