@@ -576,6 +576,7 @@ function renderOpts() {
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
   <details class="guards-box"${guardsOn < GUARD_LABELS.length || state.extraGuards ? ' open' : ''}><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
+    <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
     <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
   <h3>Paste length</h3>
@@ -1312,6 +1313,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.guard) {
     const g = el.dataset.guard;
     state.guardsOff = el.checked ? state.guardsOff.filter((x) => x !== g) : [...state.guardsOff, g];
+    $('#shadow-hint').hidden = !state.guardsOff.includes('!shadow');
     $('#g-count').textContent = `${GUARD_LABELS.length - state.guardsOff.filter((x) => GUARD_LABELS.some(([t]) => t === x)).length} of ${GUARD_LABELS.length} on`;
     return refresh();
   }
