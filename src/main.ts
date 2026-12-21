@@ -463,6 +463,15 @@ function clearUndo() {
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
 const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
+/** Spreads whose "More options" the player opened (or that opened for a field that can't be read). */
+const moreOpen = new WeakSet<Rule>();
+/** What "More options" holds, said while it's closed: "More options: level 50, best buddy, min CP 1,490". */
+function moreLabel(r: Rule): string {
+  const parts = [`level ${r.maxLevel}`, r.bestBuddy ? 'best buddy' : 'no best buddy'];
+  if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
+  if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
+  return `More options: ${parts.join(', ')}`;
+}
 function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const r = rules[ri];
   const name = spreadName(rules, ri);
@@ -477,13 +486,17 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
       <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
       ${r.mode === 'top' ? `
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
-      <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>
-      <label>Min Attack (optional)<input inputmode="decimal" ${k('topAtkMin')} value="${esc(r.topAtkMin)}" placeholder="e.g. a breakpoint" aria-describedby="atk-help-${ti}-${ri}"></label>` : ''}
+      <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
+    </div>
+    <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary data-more-sum="${ti}-${ri}">${esc(moreLabel(r))}</summary>
+    <div class="grid">
+      ${r.mode === 'top' ? `<label>Min Attack (optional)<input inputmode="decimal" ${k('topAtkMin')} value="${esc(r.topAtkMin)}" placeholder="e.g. a breakpoint" aria-describedby="atk-help-${ti}-${ri}"></label>` : ''}
       ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
     ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, N counts only IVs that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
     ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${r.maxLevel + 1})`)}
+    </details>
     ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
       <div class="stats">
         <span></span><span class="hint">At least</span><span class="hint">At most</span>
@@ -1047,7 +1060,17 @@ function compute() {
   }
   const problems = ruleProblems(state, speciesName);
   for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
-  for (const p of problems) { const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`); if (el) markField(el, p.message); }
+  for (const p of problems) {
+    const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`);
+    if (!el) continue;
+    markField(el, p.message);
+    const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
+    if (more && !more.open) more.open = true;
+  }
+  for (const sum of document.querySelectorAll<HTMLElement>('[data-more-sum]')) {
+    const [ti, ri] = sum.dataset.moreSum!.split('-').map(Number), r = state.targets[ti]?.rules[ri];
+    if (r) sum.textContent = moreLabel(r);
+  }
   const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Options, caught in the last … days: ${daysProblem('x')}`] : []), ...(maxBad ? ['Options, custom limit: use a whole number of characters.'] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
     lastInput = null;
@@ -1845,6 +1868,10 @@ document.addEventListener('toggle', (e) => {
   const d = e.target as HTMLDetailsElement;
   const list = d.querySelector('[data-klist]') as HTMLElement | null;
   if (d.open && list) keeperTable(+list.dataset.klist!, list);
+  if (d.dataset?.more) {
+    const [ti, ri] = d.dataset.more.split('-').map(Number), r = state.targets[ti]?.rules[ri];
+    if (r) { if (d.open) moreOpen.add(r); else moreOpen.delete(r); }
+  }
 }, true);
 
 renderSetupBar();
