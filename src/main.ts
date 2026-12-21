@@ -23,7 +23,7 @@ import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { adjustForNewcomer, langLine, type Adjusted } from './app/linkSafety';
 import { daysProblem, numberProblem, ruleProblems } from './app/fields';
-import { LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, translateWith, usableLang, wordsFor } from './app/i18n';
+import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, translateWith, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -668,7 +668,7 @@ const langStanding = () => {
   const lang = langNow(), st = standing(readWords(), lang, state.words, gateWords());
   if (!isTrusted(lang)) return { ...st, unchecked: [] as string[] };
   const changed = new Set(changedSince(readWords(), lang, state.words, gateWords()).map((c) => c.w));
-  const mustAsk = (w: string) => isFix(lang, w) || changed.has(w);
+  const mustAsk = (w: string) => isFix(lang, w) || changed.has(w) || !!ADDED_SINCE[lang]?.includes(w);
   const unchecked = st.open.filter((w) => !mustAsk(w));
   const open = st.open.filter(mustAsk);
   return { ...st, open, unchecked, ready: !open.length && !st.wrong.length };
@@ -770,7 +770,9 @@ const leftText = () => {
   }
   if (isTrusted(langNow())) {
     const g = langStanding(), n = g.open.length + g.wrong.length;
-    if (n) return `${n === 1 ? 'A changed word needs' : `${n} changed words need`} checking: ${wordNames(langNow(), [...g.open, ...g.wrong])}`;
+    const added = g.open.filter((w) => ADDED_SINCE[langNow()]?.includes(w) && !isFix(langNow(), w)).length;
+    const kind = !added ? 'changed' : added === n ? 'new' : 'new or changed';
+    if (n) return `${n === 1 ? `A ${kind} word needs` : `${n} ${kind} words need`} checking: ${wordNames(langNow(), [...g.open, ...g.wrong])}`;
     return `Using the default words without checking (${askNow().length - g.unchecked.length} of ${askNow().length} checked here)`;
   }
   const st = progress(); const n = st.open.length + st.wrong.length; return n ? `${n} of ${askNow().length} words left to check` : `All ${askNow().length} words checked`;
