@@ -1690,12 +1690,13 @@ document.addEventListener('focusout', (e) => {
 });
 
 let restoringFocus = false;
-// Tapping the species box selects its text, so typing replaces the current name.
 // A Japanese or Korean keyboard finishes a word: look it up now (input while composing is skipped).
 document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el.dataset?.k === 'speciesName') el.dispatchEvent(new Event('input', { bubbles: true })); });
+// Tapping the species box selects its text, so typing replaces the current name, and shows what its text matches
+// again (a half-typed "azu" left behind gets its suggestions back).
 document.addEventListener('focusin', (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => el.select(), 0);
+  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => { el.select(); if (document.activeElement === el && el.value.trim()) showSuggestions(el); }, 0);
 });
 
 document.addEventListener('toggle', (e) => {

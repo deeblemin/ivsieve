@@ -80,6 +80,23 @@ describe('species and rules', () => {
     expect($$('.card h3')[1].textContent).toBe('Medicham');
     expect(ul.hidden).toBe(true);
   });
+  it('shows suggestions again when the box is tapped with text left in it', async () => {
+    const el = $$<HTMLInputElement>('[data-k="speciesName"]')[1];
+    const ul = document.getElementById(el.getAttribute('aria-controls')!)!;
+    el.focus();
+    type(el, 'azu');
+    el.blur();
+    expect(ul.hidden).toBe(true);
+    el.focus();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ul.hidden).toBe(false);
+    expect([...ul.querySelectorAll('[role=option] span')].map((x) => x.textContent)).toContain('Azumarill');
+    expect($$('[data-shint]')[1].classList.contains('warn')).toBe(false); // the "isn't a species name" note gives way to the list
+    type(el, 'Medicham');
+    el.blur();
+    await settle();
+    expect($$('.card h3')[1].textContent).toBe('Medicham');
+  });
   it('removes a species', async () => {
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
