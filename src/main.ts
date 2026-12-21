@@ -18,7 +18,7 @@ import type { Job, JobResult } from './app/worker';
 import { Pool, solve } from './app/pool';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
-  cleanName, followName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
+  cleanName, followName, relabelName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
@@ -1325,11 +1325,21 @@ const saveAndCompute = () => { save(); compute(); };
 let namesLang = 'english';
 /** With the game language's names in: a setup name the page gave takes them too, and everything is drawn again. */
 function namesLoaded() {
-  const cur = store && setupById(store, openId);
-  const nm = cur && followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName);
-  if (cur && nm !== cur.name) { store = renameSetup(store!, openId, nm!); writeStore(store, state); renderSetupBar(); renderSetupsSec(); }
+  relabelSetups(englishName, speciesName);
   refresh(true);
 }
+/** Every setup still named after its species by the page (in the "from" names) is named again in the "to" names. */
+function relabelSetups(from: (id: string) => string | undefined, to: (id: string) => string | undefined) {
+  if (!store) return;
+  let changed = false;
+  for (const x of store.setups) {
+    const nm = relabelName(x.name, x.id === openId ? state : x.state, from, to, setupNames().filter((y) => y !== x.name));
+    if (nm !== x.name) { store = renameSetup(store, x.id, nm); changed = true; }
+  }
+  if (changed) { writeStore(store, state); renderSetupBar(); renderSetupsSec(); }
+}
+/** Before the game language changes: names the page gave in the old language go back to English, then follow the new one. */
+const leavingLang = () => relabelSetups(speciesName, englishName);
 function refresh(full = false) {
   // Species names follow the game language: load its names (a small file), then draw again with them.
   if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => {
@@ -1398,7 +1408,7 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
-  if (el.id === 'o-lang') { langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
+  if (el.id === 'o-lang') { leavingLang(); langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
@@ -1533,6 +1543,7 @@ document.addEventListener('click', (e) => {
       if (c.using === 'link') fixesBefore = { ...(readDeviceLang()?.fixes?.[c.link.lang] ?? {}) };
       else if (fixesBefore) { const d = readDeviceLang(); if (d) writeDeviceLang({ lang: pick.lang, words: { ...pick.words }, chosen: true, fixes: { ...d.fixes, [c.link.lang]: fixesBefore } }); fixesBefore = null; }
     }
+    if (pick.lang !== state.lang) leavingLang();
     state.lang = pick.lang; state.words = { ...pick.words };
     if (sharedPending) savedKey = canonical(state); // part of opening the link, not an edit: saved only on Keep or a real change
     renderSetupBar();

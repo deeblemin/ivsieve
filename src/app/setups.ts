@@ -132,6 +132,18 @@ export function followName(name: string, prev: State, next: State, speciesName: 
   return name;
 }
 
+/**
+ * A name the page gave from the species in one language ("from"), given again in another ("to"): switching the game
+ * language renames every setup still named after its species. Other names stay as they are.
+ */
+export function relabelName(name: string, st: State, from: (id: string) => string | undefined, to: (id: string) => string | undefined, taken: Iterable<string>): string {
+  const bare = name.replace(/ \(\d+\)$/, '');
+  const was = autoBase(st, from);
+  if (was === 'New setup') return name;
+  for (const prefix of ['', 'Shared: ']) if (bare === cleanName(prefix + was)) return autoName(st, to, taken, prefix);
+  return name;
+}
+
 export function addSetup(store: Store, st: State, name: string): { store: Store; id: string } {
   if (store.setups.length >= MAX_SETUPS) throw new Error('too many setups');
   const id = newId();

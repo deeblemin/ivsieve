@@ -45,3 +45,28 @@ describe('species names in the game language', () => {
     expect($('.card h3').textContent).toBe('Ossatueur (Forme d\u2019Alola) · Marowak (Alolan)');
   });
 });
+
+describe('switching the game language', () => {
+  it('renames setups the page named in the old language, and they go on following the species', async () => {
+    type(box(), 'Medicham');
+    await settle();
+    expect(saved().setups[0].name).toBe('Charmina');
+    type($<HTMLSelectElement>('#o-lang'), 'german');
+    await settle();
+    expect(saved().setups[0].name).toBe('Meditalis');
+    type(box(), 'Azumarill');
+    await settle();
+    expect(saved().setups[0].name).toBe('Azumarill');
+    type(box(), 'Medicham');
+    await settle();
+    expect(saved().setups[0].name).toBe('Meditalis');
+  });
+  it('leaves a name the player typed alone', async () => {
+    type($<HTMLInputElement>('#setup-name'), 'My medicham');
+    await new Promise((r) => setTimeout(r, 500)); // the name is saved once typing pauses
+    expect(saved().setups[0].name).toBe('My medicham');
+    type($<HTMLSelectElement>('#o-lang'), 'french');
+    await settle();
+    expect(saved().setups[0].name).toBe('My medicham');
+  });
+});

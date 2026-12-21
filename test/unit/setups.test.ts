@@ -3,6 +3,7 @@ import { prng } from '../helpers';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId, canonical, cleanName, deleteSetup, followName, fresh, isUntouchedExample, matchSetup,
   parseStore, renameSetup, restoreSetup, sameSettings, serialize, uniqueName, updateSetup, type Store,
+  relabelName,
 } from '../../src/app/setups';
 import { example, migrate, rule, type State } from '../../src/app/state';
 
@@ -186,5 +187,19 @@ describe('changing setups', () => {
     const s = three();
     const next = updateSetup(s, s.setups[2].id, withSpecies('bastiodon'));
     expect(next.setups.map((x) => x.state.targets[0].species)).toEqual(['azumarill', 'medicham', 'bastiodon']);
+  });
+});
+
+describe('names in another game language', () => {
+  const st: State = { ...example(), targets: [{ species: 'medicham', family: true, rules: [rule('great')] }] };
+  const fr = (id: string) => (id === 'medicham' ? 'Charmina' : undefined), en = (id: string) => (id === 'medicham' ? 'Medicham' : undefined);
+  it('renames a name the page gave, keeping its prefix and making it unique', () => {
+    expect(relabelName('Charmina', st, fr, en, [])).toBe('Medicham');
+    expect(relabelName('Charmina (2)', st, fr, en, ['Medicham'])).toBe('Medicham (2)');
+    expect(relabelName('Shared: Charmina', st, fr, en, [])).toBe('Shared: Medicham');
+  });
+  it('leaves typed names and placeholders alone', () => {
+    expect(relabelName('My medicham', st, fr, en, [])).toBe('My medicham');
+    expect(relabelName('New setup', { ...st, targets: [] }, fr, en, [])).toBe('New setup');
   });
 });
