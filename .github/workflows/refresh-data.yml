@@ -24,9 +24,12 @@ jobs:
           node-version: 22
       - name: Build species data (refuses suspicious changes)
         run: node scripts/build-data.mjs --source=${{ inputs.source || 'pvpoke' }}
+      # Species names in each game language, from the game's text (search words are left alone: see build-terms.mjs).
+      - name: Build species names
+        run: node scripts/build-terms.mjs --names-only
       - name: Check for changes
         id: diff
-        run: git diff --quiet src/data/species.json && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
+        run: git add -N src/data/names && git diff --quiet src/data/species.json src/data/names && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
       - if: steps.diff.outputs.changed == 'true'
         run: npm ci
       - if: steps.diff.outputs.changed == 'true'
@@ -36,7 +39,8 @@ jobs:
         run: |
           git config user.name "ivsieve-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Refresh species data"
+          git add src/data/species.json src/data/names
+          git commit -m "Refresh species data"
           git push
           # A push made with this workflow's token doesn't start other workflows, so start the full test run,
           # which deploys the new data only if everything passes.

@@ -4,7 +4,7 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -27,11 +27,17 @@ export function nameKey(name: string): string {
 const byKey = new Map<string, SpeciesRow>();
 for (const [n, s] of [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES]) if (!byKey.has(nameKey(n))) byKey.set(nameKey(n), s);
 
-/** Find a species by what someone typed, or undefined. */
+/** Search by game-language names, set while that language's names are loaded (see localNames.ts). */
+export interface LocalSearch { find(typed: string): SpeciesRow | undefined; search(typed: string): { s: SpeciesRow; score: number }[] }
+let local: LocalSearch | null = null;
+export const setLocalSearch = (l: LocalSearch | null) => { local = l; };
+
+/** Find a species by what someone typed (either name, or both as shown: "Cheniselle · Wormadam"), or undefined. */
 export function findSpecies(typed: string): SpeciesRow | undefined {
   const t = typed.trim();
   if (!t) return undefined;
-  return byName.get(t.toLowerCase()) ?? byKey.get(nameKey(t));
+  const both = t.split(' · ');
+  return byName.get(t.toLowerCase()) ?? byKey.get(nameKey(t)) ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
 }
 
 /** Lower-case, accent-free words, for matching what people type against species names. */
@@ -64,12 +70,12 @@ const isSubsequence = (q: string, n: string) => { let i = 0; for (const ch of n)
  */
 export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
   const q = plain(typed);
-  if (!q) return [];
+  const scored: { s: SpeciesRow; score: number }[] = local?.search(typed) ?? [];
+  if (!q) return finish(scored, limit);
   const qWords = q.split(' ');
   const qKey = nameKey(typed);
   const dex = /^\d+$/.test(q) ? +q : 0;
   const maxTypos = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
-  const scored: { s: SpeciesRow; score: number }[] = [];
   for (const e of SEARCH) {
     let score: number;
     if (dex) score = e.s.dex === dex ? 0 : Infinity;
@@ -83,6 +89,9 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
     }
     if (score < Infinity) scored.push({ s: e.s, score });
   }
+  return finish(scored, limit);
+}
+function finish(scored: { s: SpeciesRow; score: number }[], limit: number): SpeciesRow[] {
   scored.sort((a, b) => a.score - b.score || a.s.name.length - b.s.name.length || a.s.dex - b.s.dex || a.s.name.localeCompare(b.s.name));
   return [...new Set(scored.map((x) => x.s))].slice(0, limit); // an entry found by several of its forms' names once
 }
@@ -186,8 +195,8 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
       const name = spreadName(t.rules, ri);
       const ks = all[ri];
       add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}${own}`, capsFor(s, r));
-      if (!ks.length) warnings.push(`${s.name}, ${name} League: no IV combination meets these requirements.`);
-      if (ks.length === 4096) warnings.push(`${s.name}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
+      if (!ks.length) warnings.push(`${displayName(s)}, ${name} League: no IV combination meets these requirements.`);
+      if (ks.length === 4096) warnings.push(`${displayName(s)}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
     // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
     t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
@@ -203,7 +212,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const scope = t.family ? lineDex(stored) : [stored.dex]; // it and what it evolves from, never later evolutions
     const levelCaps: Record<string, number> = {};
     for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
-    entries.push({ label: s.name, scope, formTerms: formTerms(stored, scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
+    entries.push({ label: displayName(s), scope, formTerms: formTerms(stored, scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
     // Forms picked together are explained under the species box, so the results don't repeat it as a warning.
     return { species: s, keepers: ks, why };
   });

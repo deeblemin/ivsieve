@@ -135,7 +135,19 @@ describe('names', () => {
     expect(followName('Azumarill', azu, med, lookup, ['Medicham'])).toBe('Medicham (2)');
     expect(followName('Shared: Azumarill', azu, med, lookup, [])).toBe('Shared: Medicham');
     expect(followName('GL sweep', azu, med, lookup, [])).toBe('GL sweep');
-    expect(followName('Azumarill', azu, none, lookup, [])).toBe('Azumarill'); // species cleared: keep the last name
+    // Its only species removed: back to the placeholder, so the next species picked names it again.
+    expect(followName('Azumarill', azu, none, lookup, [])).toBe('New setup');
+    expect(followName('New setup', none, med, lookup, [])).toBe('Medicham');
+    expect(followName('GL sweep', azu, none, lookup, [])).toBe('GL sweep');
+  });
+  it('moves a name the page gave in English to the game language, never one the player typed', () => {
+    const med = withSpecies('medicham'), azu = withSpecies('azumarill');
+    const fr = (id: string) => ({ medicham: 'Charmina', azumarill: 'Azumarill' } as Record<string, string>)[id];
+    expect(followName('Medicham', med, med, fr, [], lookup)).toBe('Charmina');
+    expect(followName('Shared: Medicham', med, med, fr, [], lookup)).toBe('Shared: Charmina');
+    expect(followName('Charmina', med, azu, fr, [], lookup)).toBe('Azumarill');
+    expect(followName('Medicham', med, azu, fr, [], lookup)).toBe('Azumarill');
+    expect(followName('GL sweep', med, med, fr, [], lookup)).toBe('GL sweep');
   });
 });
 

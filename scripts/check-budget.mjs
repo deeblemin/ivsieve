@@ -12,9 +12,13 @@ const budgets = [
   // 64 KB since Dec 2026: the language check page (its own 4.5 KB script) was folded into the main page's word check,
   // then the device-wide language and its safety checks (link-fix confirmation, words marked as not working) were added.
   // 66 KB since 19 Dec 2026: setup names that follow the species, the name box under Options and its notes.
-  ['main script', pick(/^index-.*\.js$/), 66 * KB],
+  // 67 KB since 21 Dec 2026: species names in the game language (shown and searched on every card).
+  ['main script', pick(/^index-.*\.js$/), 67 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
+  // Species names, loaded only for the game language chosen (each file on its own), and their search.
+  ...pick(/^names-.*\.js$/).map((f) => [f.replace(/^assets\/names-(\w+)-.*$/, '$1 names'), [f], 12 * KB]),
+  ['name search', pick(/^localNames-.*\.js$/), 2 * KB],
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
   ['worker script', pick(/^worker-.*\.js$/), 50 * KB],
   ['styles', pick(/\.css$/), 6 * KB],

@@ -173,10 +173,14 @@ const REGION_ADJ: Record<string, string> = { alola: 'Alolan', galar: 'Galarian',
  * Everything a user can pick as the species to sort for. Forms a search can't tell apart are one entry, named for
  * all of them, under the first form's id: strings for one would sort the others too, so they're chosen together.
  */
+const GROUPED = new WeakSet<SpeciesRow>();
 export const PICKABLE: SpeciesRow[] = ROWS.flatMap((s) => {
   const g = formGroup(s);
   if (g.length < 2) return [s];
-  return g[0] === s ? [{ ...s, name: groupName(g) }] : [];
+  if (g[0] !== s) return [];
+  const e = { ...s, name: groupName(g) };
+  GROUPED.add(e);
+  return [e];
 });
 
 /** For a picked entry that stands for several forms, those forms (else just itself). */
@@ -185,7 +189,41 @@ export const pickedForms = (s: SpeciesRow): SpeciesRow[] => (s.mega ? [s] : form
 /** The name for one form and the forms picked with it that share its stats: "Wormadam (Plant & Sandy)". */
 export function sameStatsName(f: SpeciesRow, picked: SpeciesRow): string {
   const same = pickedForms(picked).filter((x) => x.base.atk === f.base.atk && x.base.def === f.base.def && x.base.hp === f.base.hp);
-  const labels = [...new Set(same.map(formLabel))];
-  if (labels.length < 2) return f.name;
-  return `${f.name.replace(/ \(.*\)$/, '')} (${labels.slice(0, -1).join(', ')} & ${labels[labels.length - 1]})`;
+  return same.length < 2 ? displayName(f) : namedTogether(same) ?? f.name;
 }
+
+/** "Base (A, B & C)" for forms named together: in the game language when every label is known there, else English. */
+function namedTogether(g: SpeciesRow[], short = false): string | undefined {
+  const local = names ? g.map((x) => names!.l[x.id]) : [];
+  const inLang = !!names && local.every(Boolean) && !!names.b[g[0].dex];
+  const labels = [...new Set(inLang ? local : g.map(formLabel))];
+  if (labels.length < 2) return undefined;
+  const base = inLang ? names!.b[g[0].dex] : g[0].name.replace(/ \(.*\)$/, '');
+  return `${base} (${short && labels.length > 3 ? `all ${labels.length} forms` : `${labels.slice(0, -1).join(', ')} & ${labels[labels.length - 1]}`})`;
+}
+
+/** Species names in the player's game language: b by Pokédex number, w whole names and l form labels by id. */
+export interface Names { b: Record<number, string>; w: Record<string, string>; l: Record<string, string> }
+let names: Names | null = null;
+/** Set (or with null, clear) the game-language names. */
+export const setNames = (n: Names | null) => { names = n; };
+/** A row's name in the game language, if every part of it is known there. */
+function localRow(s: SpeciesRow): string | undefined {
+  if (!names) return undefined;
+  if (names.w[s.id]) return names.w[s.id];
+  const base = names.b[s.dex];
+  const label = names.l[s.id];
+  // a row with a form label needs that label too ("Mime (Jr)" is pvpoke's way of writing Mime Jr.)
+  return base && (label ? `${base} (${label})` : /\)$/.test(s.name) && s.id !== 'mime_jr' ? undefined : base);
+}
+/** The name to show for a species or picked entry: in the game language where it's known, else English. */
+export function displayName(s: SpeciesRow): string {
+  if (!names) return s.name;
+  if (GROUPED.has(s)) {
+    const g = pickedForms(s);
+    return g.every((x) => names!.l[x.id]) && names.b[s.dex] ? namedTogether(g, true) ?? s.name : s.name;
+  }
+  return localRow(s) ?? s.name;
+}
+/** Both names where one species is read on its own: "Cheniselle (Cape Plante) · Wormadam (Plant)". */
+export const bothNames = (s: SpeciesRow) => { const d = displayName(s); return d === s.name ? d : `${d} · ${s.name}`; };

@@ -115,13 +115,18 @@ function autoBase(st: State, speciesName: (id: string) => string | undefined): s
  * A name the page gave (the first setup's "My setup", "New setup", or one taken from its species) follows the
  * species as they change, until the player types their own. Returns the name to keep.
  */
-export function followName(name: string, prev: State, next: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>): string {
+export function followName(name: string, prev: State, next: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, englishName?: (id: string) => string | undefined): string {
   const bare = name.replace(/ \(\d+\)$/, '');
-  const was = autoBase(prev, speciesName), now = autoBase(next, speciesName);
+  // A name the page gave in English (before the game language's names loaded) also counts as given, and follows.
+  const was = autoBase(prev, speciesName), now = autoBase(next, speciesName), wasEn = englishName ? autoBase(prev, englishName) : was;
   for (const prefix of ['', 'Shared: ']) {
     const placeholder = !prefix && (bare === 'My setup' || bare === 'New setup');
-    if (!placeholder && bare !== cleanName(prefix + was)) continue;
-    if (now === 'New setup' || (!placeholder && now === was)) return name; // nothing to name it after, or no change
+    const given = bare === cleanName(prefix + was) || bare === cleanName(prefix + wasEn);
+    if (!placeholder && !given) continue;
+    // Nothing left to name it after (its species removed): back to the placeholder, which follows the next one picked.
+    if (now === 'New setup') return placeholder ? name : uniqueName('New setup', taken);
+    if (!placeholder && bare !== cleanName(prefix + was)) return autoName(next, speciesName, taken, prefix);
+    if (!placeholder && now === was) return name; // no change
     return autoName(next, speciesName, taken, prefix);
   }
   return name;

@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, bothNames, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
@@ -126,7 +126,8 @@ let state = boot();
 let savedKey = canonical(state);
 if (openId) setTabSetup(openId);
 
-const speciesName = (id: string) => byId.get(id)?.name;
+const speciesName = (id: string) => { const s = byId.get(id); return s && displayName(s); };
+const englishName = (id: string) => byId.get(id)?.name;
 const setupNames = () => store?.setups.map((x) => x.name) ?? [];
 // Setups saved as "My setup" (before names followed the species) take their species' name, once.
 if (store && store.setups.some((x) => x.name === 'My setup')) {
@@ -159,7 +160,7 @@ function persist(): boolean {
   } else {
     // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
     const cur = setupById(latest, openId)!;
-    const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name));
+    const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name), englishName);
     store = updateSetup(latest, openId, state);
     if (name !== cur.name) { store = renameSetup(store, openId, name); queueMicrotask(() => { renderSetupBar(); renderSetupsSec(); }); }
   }
@@ -227,7 +228,7 @@ function newSetup(copy: boolean) {
   // The first setup is still called "My setup" (from before names followed the species): name it first, so the two
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = setupById(store, openId);
-  if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name)); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
+  if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
   const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang() }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   pendingCopy = copy ? setupById(store, openId)?.name ?? '' : '';
@@ -496,10 +497,10 @@ function renderTargets() {
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
     return `<div class="card" data-i="${i}">
-      <header><h3>${s ? esc(s.name) : 'Choose a species'}</h3></header>
+      <header><h3>${s ? esc(bothNames(s)) : 'Choose a species'}</h3></header>
       <div class="combo">
         <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
-        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(s.name) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}">
+        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i}">
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
@@ -513,7 +514,7 @@ function renderTargets() {
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
-      ${state.targets.length > 1 ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(s.name) : 'this species'}">Remove this species</button></div>` : ''}
+      ${state.targets.length > 1 ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
   }).join('');
 }
@@ -522,13 +523,13 @@ function renderTargets() {
 function lineNames(s: SpeciesRow): { earlier: string[]; later: string[] } {
   const terms = formTerms(s, lineDex(s));
   const region = terms.find((t) => !t.startsWith('!')); // a regional line, such as Galarian Zigzagoon to Obstagoon
-  const plain = (x: SpeciesRow) => x.name.replace(/ \(.*\)$/, '');
+  const plain = (x: SpeciesRow) => displayName(x).replace(/ \(.*\)$/, '');
   const nameOf = (dex: number) => {
     const rows = SPECIES.filter((x) => x.dex === dex);
     const variant = region && rows.find((x) => variantRegion(x) === region);
-    if (variant) return variant.name;
+    if (variant) return displayName(variant);
     const base = rows.find((x) => !/\(/.test(x.name));
-    return base ? base.name : rows.length > 1 ? plain(rows[0]) : rows[0].name; // "Burmy" for its cloaks, but "Mime (Jr)" as it is
+    return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
   const later = s.family ? [...new Set(SPECIES.filter((x) => x.family === s.family && earlierDex(x).includes(s.dex)).map((x) => x.dex))].map(nameOf) : [];
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
@@ -543,17 +544,17 @@ function famText(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   const mega = s?.mega ? byId.get(s.mega) : undefined;
-  const megaNote = s && mega ? `Ranked by ${esc(s.name)} stats. The strings sort regular ${esc(mega.name)} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
+  const megaNote = s && mega ? `Ranked by ${esc(displayName(s))} stats. The strings sort regular ${esc(displayName(mega))} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
   const stored = s && (mega ?? s);
   const forms = stored ? pickedForms(stored) : [];
   const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
-  const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map((f) => f.name)))} apart, so they're sorted together. ${sameStats
+  const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   if (!stored || !t.family) return megaNote + groupNote;
   const { earlier, later } = lineNames(stored);
   const laterNote = later.length ? ` Not ${esc(later.join(' or '))}: an evolved Pokémon can't go back.` : '';
-  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(stored.name)} doesn't evolve from anything.${laterNote}`);
+  return megaNote + groupNote + (earlier.length ? `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${laterNote}` : `${esc(displayName(stored))} doesn't evolve from anything.${laterNote}`);
 }
 
 function renderSession() {
@@ -811,6 +812,7 @@ function langHtml(): string {
   return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
     <p class="hint">The game only reads search words in its own language. A wrong word could let a protected Pokémon be selected, so each word is checked once in your game.</p>
     <label>Language of my game (all setups on this device)<select id="o-lang">${options}</select></label>
+    ${other ? `<p class="hint">Species names follow your game language${lang === 'chinesetraditional' ? ' (type them in Traditional Chinese, as the game writes them)' : ''}; the rest of the page is in English.</p>` : ''}
     ${other ? langDetailHtml(lang) : englishDetailHtml()}
   </details>`;
 }
@@ -999,7 +1001,7 @@ function compute() {
     words: lang === 'english' && !englishFixes().length ? undefined : wordsFor(lang, state.words),
   };
   const named = targets.filter(Boolean).length > 1;
-  const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${tp.species.name}: ${b.reason}` : b.reason })) : []));
+  const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${displayName(tp.species)}: ${b.reason}` : b.reason })) : []));
   lastInput = { input, total: entries.reduce((a, e) => a + e.keepers.length, 0), warnings, breakdown };
   out.classList.add('busy');
   const status = $('#status');
@@ -1067,7 +1069,7 @@ function ivCheck(i: number) {
   // forms picked together with different stats: a report for each ("Giratina (Origin) Great: rank 12 of 4,096, …")
   const forms = pickedForms(storageForm(tp.species));
   const distinct = [...new Map(forms.map((f) => [`${f.base.atk},${f.base.def},${f.base.hp}`, f])).values()];
-  const reportFor = (f: SpeciesRow) => ivReport(f.mega || distinct.length < 2 ? tp.species : f, t.rules, iv).map((r) => ({ ...r, league: distinct.length > 1 ? `${f.name} ${r.league}` : r.league }));
+  const reportFor = (f: SpeciesRow) => ivReport(f.mega || distinct.length < 2 ? tp.species : f, t.rules, iv).map((r) => ({ ...r, league: distinct.length > 1 ? `${displayName(f)} ${r.league}` : r.league }));
   const ranks = (distinct.length > 1 ? distinct.flatMap(reportFor) : reportFor(tp.species)).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum`
     : r.shortCp ? `${r.league}: CP ${n(r.shortCp.cp)} at level ${r.level}, under the ${n(r.shortCp.min)} minimum`
     : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${among(r) ? ` with ${among(r)}` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
@@ -1281,7 +1283,17 @@ export function afterPaint(fn: () => void) {
 }
 const saveAndCompute = () => { save(); compute(); };
 
+let namesLang = 'english';
+/** With the game language's names in: a setup name the page gave takes them too, and everything is drawn again. */
+function namesLoaded() {
+  const cur = store && setupById(store, openId);
+  const nm = cur && followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName);
+  if (cur && nm !== cur.name) { store = renameSetup(store!, openId, nm!); writeStore(store, state); renderSetupBar(); renderSetupsSec(); }
+  refresh(true);
+}
 function refresh(full = false) {
+  // Species names follow the game language: load its names (a small file), then draw again with them.
+  if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => { /* offline: English names */ }); }
   if (full) {
     const key = focusKey(document.activeElement);
     renderSession(); renderTargets(); renderOpts();
@@ -1310,6 +1322,7 @@ document.addEventListener('input', (e) => {
     const t = state.targets[+el.dataset.t];
     if (el.dataset.r === undefined) {
       if (k === 'speciesName') {
+        if ((e as InputEvent).isComposing) return; // mid-word in a Japanese or Korean keyboard: wait for the word
         showSuggestions(el);
         const s = findSpecies(el.value);
         if (!s) return;
@@ -1499,7 +1512,7 @@ document.addEventListener('click', (e) => {
   if (undoState && b.closest('#app') && !b.closest('#setup-bar')) clearUndo();
   if (b.id === 'bar-go') return jumpToStrings();
   if (b.dataset.del) {
-    const name = byId.get(state.targets[+b.dataset.del].species)?.name ?? 'species';
+    const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
   }
   if (b.dataset.addrule) { state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
@@ -1605,7 +1618,7 @@ function showSuggestions(el: HTMLInputElement) {
   const ul = listOf(el);
   const exact = findSpecies(typed);
   // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
-  ul.innerHTML = list.map((s, j) => `<li role="option" id="${ul.id}-${j}" data-pick="${j}" aria-selected="false"><span>${esc(s.name)}</span><small>#${s.dex}</small></li>`).join('');
+  ul.innerHTML = list.map((s, j) => `<li role="option" id="${ul.id}-${j}" data-pick="${j}" aria-selected="false"><span>${esc(bothNames(s))}</span><small>#${s.dex}</small></li>`).join('');
   ul.hidden = false;
   el.setAttribute('aria-expanded', 'true');
   suggestions.set(el, { list, active: -1 });
@@ -1615,11 +1628,11 @@ function showSuggestions(el: HTMLInputElement) {
 function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   const i = +el.dataset.t!;
   const t = state.targets[i];
-  if (fromList) { el.value = s.name; closeSuggestions(el); announce(`${s.name} chosen.`); }
+  if (fromList) { el.value = displayName(s); closeSuggestions(el); announce(`${displayName(s)} chosen.`); }
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
   t.species = s.id;
-  el.closest('.card')!.querySelector('h3')!.textContent = s.name;
+  el.closest('.card')!.querySelector('h3')!.textContent = bothNames(s);
   const fam = document.querySelector(`[data-fam="${i}"]`);
   if (fam) fam.innerHTML = famText(i);
 }
@@ -1671,13 +1684,15 @@ document.addEventListener('focusout', (e) => {
   const s = state.targets[+el.dataset.t!] && byId.get(state.targets[+el.dataset.t!].species);
   if (typed && !findSpecies(typed)) {
     const hint = shintOf(el);
-    hint.textContent = s ? `"${typed}" isn't a species name, so the tool is still using ${s.name}. Pick a name from the list.` : `"${typed}" isn't a species name. Pick a name from the list.`;
+    hint.textContent = s ? `"${typed}" isn't a species name, so the tool is still using ${displayName(s)}. Pick a name from the list.` : `"${typed}" isn't a species name. Pick a name from the list.`;
     hint.classList.add('warn');
   }
 });
 
 let restoringFocus = false;
 // Tapping the species box selects its text, so typing replaces the current name.
+// A Japanese or Korean keyboard finishes a word: look it up now (input while composing is skipped).
+document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el.dataset?.k === 'speciesName') el.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('focusin', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => el.select(), 0);
