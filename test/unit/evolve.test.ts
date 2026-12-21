@@ -1,7 +1,7 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES } from '../../src/data';
-import { askLeagues, laterForms, shortOfCap, topCp } from '../../src/app/evolve';
+import { askLeagues, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
 import { rule, type Rule } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
@@ -43,5 +43,18 @@ describe('reaching the cap', () => {
     expect(askLeagues(sp('azurill'), [rule('little')])).toEqual([]);
     expect(askLeagues(sp('pawniard'), [at('great', 40, false)])).toEqual(['great']);
     expect(askLeagues(sp('pawniard'), [at('great', 50, false)])).toEqual([]);
+  });
+});
+
+describe('other branches', () => {
+  it('names what the earlier ones can become instead', () => {
+    const other = (id: string) => otherBranches(sp(id)).map((x) => x.id);
+    expect(other('froslass')).toEqual(['glalie']);
+    expect(other('gallade')).toEqual(['gardevoir']);
+    expect(other('slowbro_galarian')).toEqual(['slowking_galarian']);
+    expect(other('vaporeon')).toHaveLength(7);
+    expect(other('salamence')).toEqual([]);
+    expect(other('linoone_galarian')).toEqual([]); // Obstagoon comes after it
+    expect(other('obstagoon')).toEqual([]);
   });
 });

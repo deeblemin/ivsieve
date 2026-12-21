@@ -42,3 +42,15 @@ export function askLeagues(s: SpeciesRow, rules: Rule[]): League[] {
   if (!laterForms(s).length) return [];
   return [...new Set(rules.filter((r) => r.league !== 'little' && shortOfCap(s, r) !== null).map((r) => r.league))];
 }
+
+/** Other species what this one evolves from can become instead (Snorunt: Glalie, for Froslass), never this one's own
+ * earlier or later evolutions. */
+export function otherBranches(s: SpeciesRow): SpeciesRow[] {
+  const own = storageForm(s);
+  const line = lineDex(own);
+  const out = new Map<string, SpeciesRow>();
+  for (const pre of SPECIES.filter((r) => r.dex !== own.dex && line.includes(r.dex) && laterForms(r).some((x) => x.id === own.id))) {
+    for (const x of laterForms(pre)) if (x.id !== own.id && !line.includes(x.dex) && !earlierDex(x).includes(own.dex)) out.set(x.id, x);
+  }
+  return [...out.values()];
+}

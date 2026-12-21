@@ -76,6 +76,21 @@ describe('sorting for all its evolutions at once', () => {
   });
 });
 
+describe('another evolution of what it evolves from', () => {
+  it('is named under the family option, with a way to add it', async () => {
+    type(sp(), 'Froslass');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toContain("Only females evolve into Froslass, but both are judged by its IVs. Snorunt can also become Glalie. Its best IVs for that aren't protected unless you add it:");
+    $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
+    expect($('[data-fam="0"] [data-evo-add]')).toBeNull(); // on the list now
+    expect(document.activeElement).toBe($('#sp-1'));
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+  });
+});
+
 describe("a species that doesn't evolve and can't reach the cap", () => {
   it('gets a note, and its strings show', async () => {
     type(sp(), 'Wobbuffet');

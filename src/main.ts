@@ -10,7 +10,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
 } from './app/state';
-import { askLeagues, laterForms, shortOfCap, topLevel } from './app/evolve';
+import { askLeagues, laterForms, otherBranches, shortOfCap, topLevel } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -620,7 +620,14 @@ function famText(i: number): string {
   // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
   const needs = !genderOf(stored) && stored.needs;
   const covers = `Also covers ${esc(earlier.join(' and '))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs ? ` Only ${needs}s evolve into ${esc(displayName(stored))}, but both are judged by its IVs.` : ''}`;
-  return megaNote + groupNote + (earlier.length ? covers : `${esc(displayName(stored))} doesn't evolve from anything.`);
+  // What else those earlier ones can become, and isn't on the list: an IV good only for that is not protected here.
+  const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
+  const others = otherBranches(stored).filter((x) => !onList.has(x.id));
+  const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
+  const branch = others.length && pre ? ` ${esc(displayName(pre))} can also become ${orList(others.map((x) => esc(displayName(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'} aren't protected unless you add ${others.length === 1 ? 'it' : 'them'}: ${others.length > EVO_BUTTONS
+    ? `<button type="button" class="ghost small" data-evo-add="${i}|${others.map((x) => x.id).join(',')}">Add all ${others.length}</button>`
+    : others.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join(' ')}` : '';
+  return megaNote + groupNote + (earlier.length ? covers + branch : `${esc(displayName(stored))} doesn't evolve from anything.`);
 }
 
 function renderSession() {
@@ -1584,6 +1591,15 @@ document.addEventListener('click', (e) => {
     refresh(true);
     (document.getElementById(`sp-${i}`) as HTMLInputElement | null)?.focus();
     return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.`);
+  }
+  if (b.dataset.evoAdd) {
+    const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];
+    const add = ids.split(',').map((id) => byId.get(id)).filter((x): x is SpeciesRow => !!x).slice(0, MAX_TARGETS - state.targets.length);
+    if (!t || !add.length) return;
+    state.targets.splice(+i + 1, 0, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
+    refresh(true);
+    (document.getElementById(`sp-${+i + 1}`) as HTMLInputElement | null)?.focus();
+    return announce(`Added ${listNames(add.map(displayName))}, with the same spreads.`);
   }
   if (b.dataset.evoPick) { const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
   if (b.dataset.evoOk) {
