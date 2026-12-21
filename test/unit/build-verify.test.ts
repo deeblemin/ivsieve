@@ -178,7 +178,7 @@ describe('verify', () => {
 });
 
 describe('merging entries whose forms differ', () => {
-  const regions = (dex: number) => ({ 52: ['kanto', 'alola', 'galar'], 104: ['kanto'], 105: ['kanto', 'alola'], 25: ['kanto'], 26: ['kanto', 'alola'] } as Record<number, string[]>)[dex] ?? ['kanto'];
+  const regions = (dex: number) => (({ 52: ['kanto', 'alola', 'galar'], 104: ['kanto'], 105: ['kanto', 'alola'], 25: ['kanto'], 26: ['kanto', 'alola'] } as Record<number, string[]>)[dex] ?? ['kanto']).map((region) => ({ region }));
   const e = (label: string, scope: number[], formTerms: string[]): Entry => ({ label, scope, formTerms, keepers: [[15, 15, 15]] });
   it('covers exactly the forms either entry covers', () => {
     expect(mergeOverlapping([e('Meowth', [52], ['!alola', '!galar']), e('Alolan Meowth', [52], ['alola'])], regions)[0].formTerms).toEqual(['!galar']);
@@ -197,21 +197,37 @@ describe('merging entries whose forms differ', () => {
 describe('genders', () => {
   const female: Entry = { label: 'Indeedee (Female)', scope: [876], formTerms: ['female'], keepers: [[15, 15, 15]] };
   const male: Entry = { label: 'Indeedee (Male)', scope: [876], formTerms: ['male'], keepers: [[0, 15, 15]] };
-  const regions = () => ['galar'];
+  const regions = () => [{ region: 'galar' }];
   it('builds a female-only string that never touches males', () => {
-    const r = buildTransfer([female], { ...base, formBases, regions });
+    const r = buildTransfer([female], { ...base, formBases, forms: regions });
     expect(r.pieces[0].text).toMatch(/(^|&)female(&|$)/);
     expect(verify([female], r.pieces, dexInfo).failures).toEqual([]);
     expect(verify([female], [{ text: '876', note: '' }], dexInfo).failures.join()).toMatch(/excluded galar male form/);
   });
   it('shares one string between both genders, judging each by its own keepers', () => {
     expect(mergeOverlapping([female, male], regions)[0].formTerms).toEqual([]);
-    const r = buildTransfer([female, male], { ...base, formBases, regions });
+    const r = buildTransfer([female, male], { ...base, formBases, forms: regions });
     expect(verify([female, male], r.pieces, dexInfo).failures).toEqual([]);
   });
   it('limits one gender to one Pokedex number when needed', () => {
     const lechonkLine: Entry = { label: 'Oinkologne', scope: [915, 916], formTerms: ['male'], keepers: [[15, 15, 15]] };
     const lechonk: Entry = { label: 'Lechonk', scope: [915], formTerms: [], keepers: [[15, 15, 15]] };
-    expect(mergeOverlapping([lechonkLine, lechonk], () => ['paldea'])[0].formTerms).toEqual(['!916,!female']);
+    expect(mergeOverlapping([lechonkLine, lechonk], () => [{ region: 'paldea' }])[0].formTerms).toEqual(['!916,!female']);
+  });
+});
+
+describe('pumpkin sizes', () => {
+  const forms = (dex: number) => (dex === 710 || dex === 711 ? ['xxs', 'xs', 'm', 'xl', 'xxl'].map((size) => ({ region: 'kalos', size })) : [{ region: 'kalos' }]);
+  const large: Entry = { label: 'Gourgeist (Large)', scope: [710, 711], formTerms: ['xl'], keepers: [[15, 15, 15]] };
+  const average: Entry = { label: 'Gourgeist (Average)', scope: [711], formTerms: ['!xxs', '!xs', '!xl', '!xxl'], keepers: [[0, 15, 15]] };
+  it('builds a Large-only string that never touches other sizes', () => {
+    const r = buildTransfer([large], { ...base, formBases, forms });
+    expect(verify([large], r.pieces, dexInfo).failures).toEqual([]);
+    expect(verify([large], [{ text: '710,711', note: '' }], dexInfo).failures.join()).toMatch(/excluded kalos (xxs|xs|m|xxl) form/);
+  });
+  it('shares strings between sizes, naming the Average ones by what they lack', () => {
+    expect(mergeOverlapping([large, average], forms)[0].formTerms).toEqual(['!710,!xxs', '!710,!xs', '!710,xxs,xs,xl,xxl', '!710,!xxl', '!711,!xxs', '!711,!xs', '!711,!xxl']);
+    const r = buildTransfer([large, average], { ...base, formBases, forms });
+    expect(verify([large, average], r.pieces, dexInfo).failures).toEqual([]);
   });
 });

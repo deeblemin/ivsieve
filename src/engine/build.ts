@@ -4,7 +4,7 @@ import { ALL_LEVELS, CPMS } from './cpm';
 import { ALL_IVS, ivIndex, statTable } from './stats';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
 import type { BaseStats, IV } from './types';
-import { GENDERS, formKey, formPasses, mentionsGender, type Form } from './forms';
+import { GENDERS, SIZES, formKey, formPasses, mentionsGender, type Form } from './forms';
 
 export interface Entry {
   label: string;          // for messages, e.g. "Azumarill"
@@ -28,8 +28,8 @@ export interface BuildOptions {
   maxLen: number;
   /** Base stats of every form a dex number can be under these form terms. Enables CP refinement. */
   formBases?: (dex: number, formTerms: string[]) => BaseStats[];
-  /** Regions each Pokedex number has forms in (its native one first). Lets entries whose form terms differ share one string. */
-  regions?: (dex: number) => string[];
+  /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
+  forms?: (dex: number) => Form[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: readonly number[];
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
@@ -226,7 +226,7 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
  * only if it is a keeper for none of them. Merge overlapping entries (union of scopes and of
  * keepers). Keeping the union for every dex in the merged scope only ever keeps more.
  */
-export function mergeOverlapping(entries: Entry[], regions?: (dex: number) => string[]): Entry[] {
+export function mergeOverlapping(entries: Entry[], forms?: (dex: number) => Form[]): Entry[] {
   const groups: Entry[] = [];
   for (const e of entries) {
     let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers], levelCaps: e.levelCaps };
@@ -242,7 +242,7 @@ export function mergeOverlapping(entries: Entry[], regions?: (dex: number) => st
         cur = {
           label: `${g.label} + ${cur.label}`,
           scope: [...new Set([...g.scope, ...cur.scope])],
-          formTerms: mergedFormTerms(g, cur, regions),
+          formTerms: mergedFormTerms(g, cur, forms),
           keepers,
           levelCaps: Object.keys(levelCaps).length ? levelCaps : undefined,
         };
@@ -253,35 +253,52 @@ export function mergeOverlapping(entries: Entry[], regions?: (dex: number) => st
   return groups;
 }
 
+/** The search words that pick out one form attribute ("galar", "female", "xl"); size "m" has no word of its own. */
+const SIZE_WORDS = SIZES.filter((x) => x !== 'm');
+const wordsFor = (attr: string) => (attr === 'm' ? null : attr);
+
 /**
  * Form terms for two merged entries: exactly the forms either covers. Meowth (!alola, !galar) with
  * Alolan Meowth (alola) gives !galar; Pikachu with Raichu (!alola) keeps !alola, as no Pikachu is Alolan.
  * Cubone with Alolan Marowak gives "!105,!kanto": keep Cubone, but only Alolan Marowak. With genders
- * (Indeedee): "!876,!male", or "!876,!galar,!male" when only some regions lose that gender.
+ * (Indeedee): "!876,!male", or "!876,!galar,!male" when only some regions lose that gender; with sizes
+ * (Pumpkaboo): "!710,!xl", or "!710,xxs,xs,xl,xxl" to leave out Average ones (no word of their own).
+ * If the forms left out can't be said this way, keeps the terms both share; the safety check then refuses.
  */
-function mergedFormTerms(a: Entry, b: Entry, regions?: (dex: number) => string[]): string[] {
-  if (!regions) return (a.formTerms ?? []).filter((t) => (b.formTerms ?? []).includes(t)); // the terms both share
+function mergedFormTerms(a: Entry, b: Entry, formsAt0?: (dex: number) => Form[]): string[] {
+  const shared = (a.formTerms ?? []).filter((t) => (b.formTerms ?? []).includes(t));
+  if (!formsAt0) return shared;
   const genders = mentionsGender([...(a.formTerms ?? []), ...(b.formTerms ?? [])]);
+  const formsAt = (dex: number): Form[] => formsAt0(dex).flatMap((f) => (genders ? GENDERS.map((gender) => ({ ...f, gender })) : [f]));
   const scope = [...new Set([...a.scope, ...b.scope])];
-  const formsAt = (dex: number): Form[] => regions(dex).flatMap((region) => (genders ? GENDERS.map((gender) => ({ region, gender })) : [{ region }]));
   const left = new Map<number, Form[]>(); // per dex: forms neither entry covers
   for (const dex of scope) {
     const covers = (e: Entry, f: Form) => e.scope.includes(dex) && formPasses(dex, f, e.formTerms ?? []);
     left.set(dex, formsAt(dex).filter((f) => !covers(a, f) && !covers(b, f)));
   }
-  const gone = (dex: number, keep: (f: Form) => boolean) => formsAt(dex).filter(keep).every((f) => left.get(dex)!.some((x) => formKey(x) === formKey(f)));
+  const isLeft = (dex: number, f: Form) => left.get(dex)!.some((x) => formKey(x) === formKey(f));
+  const gone = (dex: number, keep: (f: Form) => boolean) => formsAt(dex).filter(keep).every((f) => isLeft(dex, f));
+  const regionsAt = (dex: number) => [...new Set(formsAt(dex).map((f) => f.region))];
   // "!r" for the whole string where no dex covers any form of region r
-  const allRegions = [...new Set(scope.flatMap(regions))].sort();
-  const global = allRegions.filter((r) => scope.some((dex) => regions(dex).includes(r)) && scope.every((dex) => !regions(dex).includes(r) || gone(dex, (f) => f.region === r)));
+  const allRegions = [...new Set(scope.flatMap(regionsAt))].sort();
+  const global = allRegions.filter((r) => scope.every((dex) => !regionsAt(dex).includes(r) || gone(dex, (f) => f.region === r)));
   const out = global.map((r) => `!${r}`);
   for (const dex of scope) {
-    const rest = left.get(dex)!.filter((f) => !global.includes(f.region));
-    const whole = [...new Set(rest.map((f) => f.region))].filter((r) => gone(dex, (f) => f.region === r));
-    out.push(...whole.map((r) => `!${dex},!${r}`));
-    const partial = rest.filter((f) => !whole.includes(f.region));
-    const sexes = [...new Set(partial.map((f) => f.gender!))].filter((g) => gone(dex, (f) => f.gender === g));
-    out.push(...sexes.map((g) => `!${dex},!${g}`));
-    out.push(...partial.filter((f) => !sexes.includes(f.gender!)).map((f) => `!${dex},!${f.region},!${f.gender}`));
+    let rest = left.get(dex)!.filter((f) => !global.includes(f.region));
+    // one attribute (a region, a gender or a size) whose forms are all left out at this dex: one term for it
+    for (const key of ['region', 'gender', 'size'] as const) {
+      for (const v of [...new Set(rest.map((f) => f[key]).filter((x): x is string => !!x))]) {
+        if (!gone(dex, (f) => f[key] === v)) continue;
+        const w = wordsFor(v);
+        out.push(w ? `!${dex},!${w}` : `!${dex},${SIZE_WORDS.join(',')}`);
+        rest = rest.filter((f) => f[key] !== v);
+      }
+    }
+    // the rest one form at a time: "not this dex, or not all of its words" (only for forms whose words say them exactly)
+    for (const f of rest) {
+      if (f.size === 'm') return shared;
+      out.push(`!${dex},${[f.region, f.gender, f.size].filter(Boolean).map((w) => `!${w}`).join(',')}`);
+    }
   }
   return out;
 }
@@ -306,7 +323,7 @@ function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
 
 export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
   const warnings: string[] = [];
-  const entries = mergeOverlapping(input, o.regions);
+  const entries = mergeOverlapping(input, o.forms);
   const boxes = entries.map((e) => coverCells(e.keepers.map((iv) => cellOf(iv, o.useStars)), dimsOf(o)));
   entries.forEach((e, i) => {
     if (e.keepers.length === 0) warnings.push(`${e.label}: no IV combination meets these requirements, so every one of them would be transferred.`);

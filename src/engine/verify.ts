@@ -6,7 +6,7 @@ export { selectedLevels, type DexInfo } from './levels';
 import { ALL_IVS, ivIndex, statTable } from './stats';
 import type { BaseStats, IV } from './types';
 import { capOf, type Entry, type Piece } from './build';
-import { GENDERS, formKey, formPasses, mentionsGender, type Form } from './forms';
+import { formKey, formPasses, formsOf, mentionsGender, type Form } from './forms';
 
 
 const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
@@ -18,17 +18,12 @@ export interface Verification {
 }
 
 
-/** Distinct base stats of the forms of this dex with this region and gender (at least one, so plain regions still get checked). */
+/** Distinct base stats of the forms of this dex with this region, gender and size (at least one, so plain regions still get checked). */
 function basesIn(info: DexInfo, f: Form): BaseStats[] {
-  const bs = info.forms.filter((x) => x.region === f.region && (!f.gender || !x.gender || x.gender === f.gender)).map((x) => x.base);
+  const fits = (a?: string, b?: string) => !a || !b || a === b;
+  const bs = info.forms.filter((x) => x.region === f.region && fits(x.gender, f.gender) && fits(x.size, f.size)).map((x) => x.base);
   const all = bs.length ? bs : [info.base];
   return [...new Map(all.map((b) => [`${b.atk},${b.def},${b.hp}`, b])).values()];
-}
-
-/** Every form a Pokemon of this dex can have: its regions, and with genders when the strings or terms use them. */
-function formsOf(info: DexInfo, genders: boolean): Form[] {
-  const regions = [info.native, ...info.variants];
-  return genders ? regions.flatMap((region) => GENDERS.map((gender) => ({ region, gender }))) : regions.map((region) => ({ region }));
 }
 
 /** Forms of this dex that pass the entry's form terms, and those it leaves out. */
@@ -68,7 +63,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
       const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
       for (const f of covered) for (const base of basesIn(info, f)) for (const [ki, iv] of e.keepers.entries()) for (const L of levels) {
         if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
-        const m = plain(dex, info, iv, L, f.region, base, f.gender);
+        const m = plain(dex, info, iv, L, f.region, base, f.gender, f.size);
         const hit = preds.findIndex((p) => p(m));
         if (hit >= 0) {
           failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${formKey(f)}) ${iv.join('/')} at level ${L}`);
@@ -77,7 +72,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
       }
       // forms no entry covers must never be selected, whatever their IVs
       for (const f of protectedForms) for (const iv of ALL_IVS) {
-        if (preds.some((p) => p(plain(dex, info, iv, 20, f.region, undefined, f.gender)))) {
+        if (preds.some((p) => p(plain(dex, info, iv, 20, f.region, basesIn(info, f)[0], f.gender, f.size)))) {
           failures.push(`${e.label}: a piece would transfer an excluded ${formKey(f)} form of #${dex}`);
           return { failures, stopped: true };
         }
@@ -106,7 +101,7 @@ export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: 
     const f = formFor.get(dex)!;
     const base = basesIn(info, f)[0];
     // Each piece worked out ahead for this Pokemon (same answers as the full simulator, see stage()).
-    const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, f.region, base, f.gender)));
+    const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, f.region, base, f.gender, f.size)));
     const t = statTable(base);
     for (const iv of ALL_IVS) {
       if (keep.has(iv.join(','))) continue;

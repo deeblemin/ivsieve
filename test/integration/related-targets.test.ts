@@ -20,16 +20,19 @@ const CASES: [string, boolean, string[]][] = [
   ['Mime Jr. with Mr. Rime', true, ['mime_jr', 'mr_rime']],
   ['Rowlet with Hisuian Decidueye', true, ['rowlet', 'decidueye_hisuian']],
   ['Stunfisk, both forms', true, ['stunfisk', 'stunfisk_galarian']],
+  ['Gourgeist, all four sizes', true, ['gourgeist_small', 'gourgeist_average', 'gourgeist_large', 'gourgeist_super']],
+  ['Pumpkaboo Average with Gourgeist Large', true, ['pumpkaboo_average', 'gourgeist_large']],
+  ['Pumpkaboo Small with Gourgeist Average', true, ['pumpkaboo_small', 'gourgeist_average']],
   ['Indeedee, both genders', false, ['indeedee_female', 'indeedee_male']],
   ['Lechonk with female Oinkologne', true, ['lechonk', 'oinkologne_female']],
   ['Meowstic, both genders, with Espurr', true, ['meowstic', 'meowstic_female', 'espurr']],
 ];
-const leagues: League[] = ['great', 'ultra', 'little'];
+const leagues: League[] = ["great", "ultra", "little", "great"];
 
 describe('related species targeted together', () => {
   for (const [name, family, ids] of CASES) {
     it(`builds safe strings: ${name}`, () => {
-      const st: State = { ...example(), targets: ids.map((species, i) => ({ species, family, rules: [rule(leagues[i % 3])] })) };
+      const st: State = { ...example(), targets: ids.map((species, i) => ({ species, family, rules: [rule(leagues[i % 4])] })) };
       const { entries } = plan(st);
       const guards = guardsFor(st);
       const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));

@@ -36,7 +36,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "male",
-    "female": "female"
+    "female": "female",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -83,7 +85,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "macho",
-    "female": "hembra"
+    "female": "hembra",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "hp: \"puntos de salud\" contains a space or symbol the search may read differently"
@@ -132,7 +136,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "macho",
-    "female": "hembra"
+    "female": "hembra",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -179,7 +185,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "macho",
-    "female": "fêmea"
+    "female": "fêmea",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -226,7 +234,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "männlich",
-    "female": "weiblich"
+    "female": "weiblich",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "attack: \"angriffs-wert\" contains a space or symbol the search may read differently",
@@ -276,7 +286,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "mâle",
-    "female": "femelle"
+    "female": "femelle",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -323,7 +335,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "maschio",
-    "female": "femmina"
+    "female": "femmina",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "hp: \"punti salute\" contains a space or symbol the search may read differently"
@@ -372,7 +386,9 @@
     "hisui": "ひすい",
     "paldea": "パルデア",
     "male": "おす",
-    "female": "めす"
+    "female": "めす",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -419,7 +435,9 @@
     "hisui": "히스이",
     "paldea": "팔데아",
     "male": "수컷",
-    "female": "암컷"
+    "female": "암컷",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "shiny: \"색이 다른\" contains a space or symbol the search may read differently",
@@ -470,7 +488,9 @@
     "hisui": "洗翠",
     "paldea": "帕底亞",
     "male": "雄性",
-    "female": "雌性"
+    "female": "雌性",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -517,7 +537,9 @@
     "hisui": "ฮิซุย",
     "paldea": "พัลเดีย",
     "male": "ตัวผู",
-    "female": "ตัวเมีย"
+    "female": "ตัวเมีย",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "shiny: uses the game's private font codes, so it can't be typed as written",
@@ -576,7 +598,9 @@
     "hisui": "гисуи",
     "paldea": "пальдея",
     "male": "мужские",
-    "female": "женские"
+    "female": "женские",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -623,7 +647,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "jantan",
-    "female": "betina"
+    "female": "betina",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [
@@ -670,7 +696,9 @@
     "hisui": "हसुइ",
     "paldea": "पैलडीया",
     "male": "मेल",
-    "female": "फ़ीमेल"
+    "female": "फ़ीमेल",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [
     "lucky: uses the game's private font codes, so it can't be typed as written",
@@ -734,7 +762,9 @@
     "hisui": "hisui",
     "paldea": "paldea",
     "male": "erkek",
-    "female": "dişi"
+    "female": "dişi",
+    "xs": "xs",
+    "xl": "xl"
    },
    "notes": [],
    "fromRegionName": [

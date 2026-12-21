@@ -20,12 +20,10 @@ export { WORD_INFO, type Group } from './i18n';
 const ALWAYS = ['alola', 'galar', 'hisui', 'paldea', 'cp', 'hp', 'attack', 'defense', 'age'];
 
 /** The words a setup's strings can use, in the order asked: switched-on protections, regional forms, numbers and
- * bars, genders when a species has male and female entries, and any of the site's words in the player's own exclusions.
+ * bars, genders and sizes for species told apart by them (Indeedee, Pumpkaboo), and any of the site's words in the player's own exclusions.
  * Fixed per setup, so a finished check stays finished. */
-export function wordsToAsk(st: Pick<State, 'guardsOff' | 'extraGuards'>, genders = false): string[] {
-  const used = new Set<string>();
-  // a species with separate male and female entries is sorted by gender ("female", and "!male" when shared with another)
-  if (genders) { used.add('male'); used.add('female'); }
+export function wordsToAsk(st: Pick<State, 'guardsOff' | 'extraGuards'>, formWords: readonly string[] = []): string[] {
+  const used = new Set<string>(formWords); // genders and sizes, for species whose entries are told apart by them
   for (const [t] of GUARD_LABELS) if (!st.guardsOff.includes(t)) for (const p of t.split('&')) { const w = p.replace(/^!@?/, ''); if (w !== '#') used.add(w); }
   for (const w of ALWAYS) used.add(w);
   for (const tok of st.extraGuards.split(/[&|,:;]/)) {

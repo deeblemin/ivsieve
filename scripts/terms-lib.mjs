@@ -61,6 +61,9 @@ export const TERM_KEYS = {
   // genders: only for species whose males and females have their own entries (Indeedee, Oinkologne, Meowstic)
   male: ['filter_key_gender_male'],
   female: ['filter_key_gender_female'],
+  // sizes: only for Pumpkaboo and Gourgeist, whose pumpkin sizes each come in their own size classes
+  xs: ['general_xs'],
+  xl: ['general_xl'],
 };
 
 /** The game's text file is a flat [key, value, key, value, ...] list. */
