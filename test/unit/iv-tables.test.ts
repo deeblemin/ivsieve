@@ -88,4 +88,12 @@ describe('IV tables', () => {
     expect(html).toMatch(/data-ivt="3-0-1" disabled><b>Little League · 0 IVs<\/b>/);
     expect(tableHtml(spreadTables(sp('azumarill'), rules)[1])).toBe('<p class="hint">None.</p>');
   });
+  it('give forms with the same stats one set of tables, named for all of them', () => {
+    const heads = (id: string) => {
+      const st = { ...example(), targets: [{ species: id, family: false, rules: [rule('great')] }] };
+      return [...ivTablesHtml(plan(st).targets[0]!, st.targets[0].rules).matchAll(/ivt-form">([^<]*)/g)].map((m) => m[1]);
+    };
+    expect(heads('wormadam_plant')).toEqual(['Wormadam (Plant &amp; Sandy)', 'Wormadam (Trash)']);
+    expect(heads('rotom')).toEqual(['Rotom', 'Rotom (Fan, Frost, Heat, Mow &amp; Wash)']);
+  });
 });

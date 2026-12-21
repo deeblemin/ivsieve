@@ -2,7 +2,7 @@
 // Loaded on demand (only once someone opens the list), so it stays out of the main script.
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
-import { SPECIES, inseparableForms, storageForm, type SpeciesRow } from '../data';
+import { SPECIES, inseparableForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
@@ -96,8 +96,10 @@ function alsoKept(tp: TargetPlan): string {
 /** Each form's tables: the picked form first, then forms the search can't tell apart from it. */
 function formsOf(tp: TargetPlan, rules: Rule[]) {
   const others = inseparableForms(storageForm(tp.species));
-  const own = (SPECIES.find((x) => x.id === tp.species.id) ?? tp.species).name;
-  return [{ s: tp.species, name: own }, ...others.map((o) => ({ s: o, name: o.name }))].map((f) => ({ ...f, tables: spreadTables(f.s, rules), several: others.length > 0 }));
+  const own = SPECIES.find((x) => x.id === tp.species.id) ?? tp.species;
+  // Forms with the same stats share one set of tables, named for all of them: "Wormadam (Plant & Sandy)".
+  return [{ s: tp.species, name: sameStatsName(own, tp.species) }, ...others.map((o) => ({ s: o, name: sameStatsName(o, tp.species) }))]
+    .filter((f, k, all) => all.findIndex((g) => g.name === f.name) === k).map((f) => ({ ...f, tables: spreadTables(f.s, rules), several: others.length > 0 }));
 }
 
 /** The "Matching IVs" list for picked species i: one button per spread, each opening its full table. */

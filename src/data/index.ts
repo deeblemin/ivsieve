@@ -181,3 +181,11 @@ export const PICKABLE: SpeciesRow[] = ROWS.flatMap((s) => {
 
 /** For a picked entry that stands for several forms, those forms (else just itself). */
 export const pickedForms = (s: SpeciesRow): SpeciesRow[] => (s.mega ? [s] : formGroup(SPECIES.find((x) => x.id === s.id) ?? s));
+
+/** The name for one form and the forms picked with it that share its stats: "Wormadam (Plant & Sandy)". */
+export function sameStatsName(f: SpeciesRow, picked: SpeciesRow): string {
+  const same = pickedForms(picked).filter((x) => x.base.atk === f.base.atk && x.base.def === f.base.def && x.base.hp === f.base.hp);
+  const labels = [...new Set(same.map(formLabel))];
+  if (labels.length < 2) return f.name;
+  return `${f.name.replace(/ \(.*\)$/, '')} (${labels.slice(0, -1).join(', ')} & ${labels[labels.length - 1]})`;
+}

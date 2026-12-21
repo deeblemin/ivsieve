@@ -4,7 +4,7 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, lineDex, formTerms, inseparableForms, pickedForms, storageForm, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -181,7 +181,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
     const all = t.rules.map((r) => ruleKeepers(s, r));
     // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
-    const own = others.length ? ` (${(SPECIES.find((x) => x.id === s.id) ?? s).name})` : '';
+    const own = others.length ? ` (${sameStatsName(SPECIES.find((x) => x.id === s.id) ?? s, s)})` : '';
     t.rules.forEach((r, ri) => {
       const name = spreadName(t.rules, ri);
       const ks = all[ri];
@@ -192,7 +192,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
     t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
     // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
-    t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${o.name})`, capsFor(o, r)); });
+    t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${sameStatsName(o, s)})`, capsFor(o, r)); });
     if (state.keepHundo) add([HUNDO], 'Hundo');
     if (state.keepFunctional) {
       const fh = [s, stored, ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);
