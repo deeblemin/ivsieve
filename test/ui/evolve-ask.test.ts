@@ -112,6 +112,21 @@ describe('what it evolves from', () => {
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
   });
+
+  it('for a Mega, includes its regular form, ranked by the Mega stats too', async () => {
+    type(sp(), 'Salamence (Mega)');
+    await settle();
+    expect($('[data-fam="0"]').textContent).toContain("Salamence, Shelgon and Bagon are ranked by Salamence (Mega)'s stats, not their own. To keep their own best IVs, add them.");
+    $<HTMLButtonElement>('[data-evo-add="0|salamence"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence (Mega)', 'Salamence']);
+    expect($('[data-fam="0"]').textContent).toContain("Shelgon and Bagon are ranked by Salamence (Mega)'s stats");
+    expect($('[data-fam="0"] [data-evo-add="0|salamence"]')).toBeNull();
+    $<HTMLButtonElement>('[data-del="1"]').click();
+    await settle();
+    type(sp(), 'Salamence');
+    await settle();
+  });
 });
 
 describe("a species that doesn't evolve and can't reach the cap", () => {

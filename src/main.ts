@@ -623,7 +623,10 @@ function famText(i: number): string {
   const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
-  if (!stored || !t.family) return megaNote + groupNote;
+  // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
+  // protected unless it's on the list as well.
+  const regular = mega && !state.targets.some((x) => x.species === mega.id) ? [mega] : [];
+  if (!stored || !t.family) return megaNote + groupNote + (s ? stagesText(i, s, regular) : '');
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
   // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
   // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
@@ -637,10 +640,18 @@ function famText(i: number): string {
     ? `<button type="button" class="ghost small" data-evo-add="${i}|${others.map((x) => x.id).join(',')}">Add all ${others.length}</button>`
     : others.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>` : '';
   // The earlier ones are judged by this one's IVs: their own best (to use them as they are) isn't protected.
-  const stages = earlierStages(stored).filter((x) => !onList.has(x.id));
+  const own = stagesText(i, s, [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id))]);
+  return megaNote + groupNote + (earlier.length ? covers + branch + own : `${esc(displayName(stored))} doesn't evolve from anything.${own}`);
+}
+/** The Pokémon sorted by this species' spreads but not their own (Salamence and Shelgon for Mega Salamence), with Add buttons. */
+function stagesText(i: number, s: SpeciesRow, stages: SpeciesRow[]): string {
+  if (!stages.length) return '';
   const one = stages.length === 1;
-  const own = stages.length ? ` ${esc(listNames(stages.map((x) => displayName(x))))} ${one ? 'is' : 'are'} judged by ${esc(displayName(stored))}'s IVs, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} best IVs for using ${one ? 'it' : 'them'} unevolved, add ${one ? 'it' : 'them'}.<span class="evo-adds">${stages.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>` : '';
-  return megaNote + groupNote + (earlier.length ? covers + branch + own : `${esc(displayName(stored))} doesn't evolve from anything.`);
+  const names = esc(listNames(stages.map((x) => displayName(x))));
+  const text = s.mega
+    ? `${names} ${one ? 'is' : 'are'} ranked by ${esc(displayName(s))}'s stats, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} own best IVs, add ${one ? 'it' : 'them'}.`
+    : `${names} ${one ? 'is' : 'are'} judged by ${esc(displayName(s))}'s IVs, not ${one ? 'its' : 'their'} own. To keep ${one ? 'its' : 'their'} best IVs for using ${one ? 'it' : 'them'} unevolved, add ${one ? 'it' : 'them'}.`;
+  return ` ${text}<span class="evo-adds">${stages.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}">Add ${esc(displayName(x))}</button>`).join('')}</span>`;
 }
 
 function renderSession() {
