@@ -100,6 +100,15 @@ describe('what it evolves from', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
     expect($('[data-fam="0"]').textContent).toContain("Bagon is judged by Salamence's IVs, not its own.");
+    expect($('[data-evo="1"]').textContent).toBe("Shelgon evolves into Salamence, also on your list. Spreads below use Shelgon's own stats.");
+    expect($('[data-evo="1"] button')).toBeNull();
+    // Bagon can't reach the cap, but with both its evolutions listed too it's clearly meant as it is: no tap needed.
+    $<HTMLButtonElement>('[data-evo-add="0|bagon"]').click();
+    await settle();
+    expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Bagon', 'Shelgon']);
+    expect(pieces().length).toBeGreaterThan(0);
+    $<HTMLButtonElement>('[data-del="2"]').click();
+    await settle();
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
   });

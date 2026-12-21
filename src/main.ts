@@ -560,13 +560,21 @@ function evoHtml(i: number): string {
   const later = laterForms(s);
   if (later.length) {
     const names = orList(later.map((x) => esc(displayName(x))));
-    const many = later.length > EVO_BUTTONS;
-    const all = later.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${later.length}</button>` : '';
-    return `<p>${name} evolves into ${many ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : later.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
+    const missing = notListed(later);
+    if (!missing.length) return `<p>${name} evolves into ${names}, also on your list. Spreads below use ${name}'s own stats.</p>`;
+    const many = missing.length > EVO_BUTTONS;
+    const all = missing.length > 1 ? `<button type="button" class="ghost small" data-evo-all="${i}">Add all ${missing.length}</button>` : '';
+    const listed = later.length > missing.length ? ` (${orList(later.filter((x) => !missing.includes(x)).map((x) => esc(displayName(x))))} ${later.length - missing.length === 1 ? 'is' : 'are'} on your list)` : '';
+    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}${listed}. Spreads below use ${name}'s own stats. Sorting for an evolution?${many ? ` Type it in the box above${all ? ', or add all of them with these spreads' : ''}.` : ''}</p><div class="row">${many ? '' : missing.map((x) => `<button type="button" class="ghost small" data-evo-to="${i}|${x.id}">Use ${esc(displayName(x))}</button>`).join('')}${all}</div>`;
   }
   const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
   if (!short.length) return '';
   return `<p>${short.map(([r, top]) => `${name}'s best is CP ${n0(top!)} (${levelText(r)}), under ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+}
+/** Of these species, those not on the list yet (as stored: a Mega counts as its regular form). */
+function notListed(xs: SpeciesRow[]): SpeciesRow[] {
+  const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
+  return xs.filter((x) => !on.has(x.id));
 }
 /** Leagues the player already said to sort for the species as it is (on this device). */
 const UNDER_CAP_KEY = 'ivsieve-under-cap-ok';
@@ -585,13 +593,14 @@ function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
   const ok = underCapOk();
   return state.targets.flatMap((t, i) => {
     const s = byId.get(t.species);
-    const leagues = s ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
+    // With every evolution on the list too, this one is clearly meant as it is.
+    const leagues = s && notListed(laterForms(s)).length ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
     return s && leagues.length ? [{ i, s, leagues }] : [];
   });
 }
 function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
-    const name = esc(displayName(s)), later = laterForms(s);
+    const name = esc(displayName(s)), later = notListed(laterForms(s));
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
       .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
     const pick = later.length > EVO_BUTTONS
