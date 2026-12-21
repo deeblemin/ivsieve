@@ -23,19 +23,23 @@ function recheck(levels: readonly number[] = ALL_LEVELS) {
 }
 
 describe('IV tools', () => {
-  it('lists matching IVs when opened, one table per spread', async () => {
+  it('lists each spread when opened, and opens its whole table in a panel', async () => {
     const d = $<HTMLDetailsElement>('[data-klist="0"]').closest('details')!;
     d.open = true;
     d.dispatchEvent(new Event('toggle'));
     await flush();
-    expect($$('[data-klist="0"] table').length).toBe(1);
-    expect($$('[data-klist="0"] tbody tr').length).toBeGreaterThan(50);
-    expect($('[data-klist="0"] .ivt-h').textContent).toMatch(/^Great League · [\d,]+ IVs$/);
-    expect($('[data-klist="0"]').textContent).toMatch(/top 100, up to level 50/);
+    const open = $$<HTMLButtonElement>('[data-klist="0"] .ivt-open');
+    expect(open).toHaveLength(1);
+    expect(open[0].textContent).toMatch(/^Great League · [\d,]+ IVstop 100, up to level 50/);
+    open[0].click();
+    await flush();
+    const panel = $('dialog.iv-panel');
+    expect(panel.querySelector('h2')!.textContent).toMatch(/: Great League$/);
+    expect(panel.querySelectorAll('tbody tr').length).toBeGreaterThanOrEqual(100); // every row, not a sample
   });
   it('shows each IV\'s rank and stats, best first', () => {
-    expect($$('[data-klist="0"] thead tr:last-child th').map((t) => t.textContent)).toEqual(['#', 'IVs', 'CP', 'Lvl', 'Atk', 'Def', 'HP']);
-    const rows = $$('[data-klist="0"] tbody tr');
+    expect($$('dialog.iv-panel thead tr:last-child th').map((t) => t.textContent)).toEqual(['#', 'IVs', 'CP', 'Lvl', 'Atk', 'Def', 'HP']);
+    const rows = $$('dialog.iv-panel tbody tr');
     const bb = rows.findIndex((tr) => /Also kept as a best buddy \(level 51\)/.test(tr.textContent!));
     const end = bb < 0 ? rows.length : bb; // this species may have no best-buddy-only keeps; the unit tests cover those
     rows.forEach((tr, k) => {
@@ -45,11 +49,17 @@ describe('IV tools', () => {
       expect(+c[3]).toBeLessThanOrEqual(k > end ? 51 : 50);
       expect(c[1]).toMatch(/^\d+\/\d+\/\d+$/);
     });
-    // Regular rows are the top 100 (ties share a rank), best first.
     const ranks = rows.slice(0, end).map((tr) => +tr.firstElementChild!.textContent!);
     expect(ranks[0]).toBe(1);
     expect(ranks).toEqual([...ranks].sort((a, z) => a - z));
     expect(Math.max(...ranks)).toBeLessThanOrEqual(100);
+  });
+  it('closes the panel with Done and returns to the spread', async () => {
+    $<HTMLButtonElement>('dialog.iv-panel [data-ivclose]').click();
+    await flush();
+    expect(document.querySelector('dialog.iv-panel')).toBeNull();
+    expect(document.documentElement.classList.contains('panel-open')).toBe(false);
+    expect(document.activeElement).toBe($('[data-klist="0"] .ivt-open'));
   });
   it('checks a single IV', async () => {
     const box = (j: number) => $<HTMLInputElement>(`[data-iv="0-${j}"]`);

@@ -1,6 +1,6 @@
 /** The "Matching IVs" tables: one per spread, each listing exactly what that spread keeps, ranked. */
 import { describe, expect, it } from 'vitest';
-import { spreadTables, ivTablesHtml, MAX_ROWS } from '../../src/app/ivTables';
+import { spreadTables, ivTablesHtml, tableHtml, MAX_ROWS } from '../../src/app/ivTables';
 import { byId, ivReport, plan, ruleKeepers } from '../../src/app/plan';
 import { example, rule, type Rule } from '../../src/app/state';
 import { inseparableForms, storageForm, type SpeciesRow } from '../../src/data';
@@ -71,16 +71,21 @@ describe('IV tables', () => {
   it('cap long tables and say how many there are', () => {
     const rules = [r({ mode: 'stats' }, 'master')]; // no limits: every IV
     const st = { ...example(), keepHundo: false, keepFunctional: false, keepNundo: false, targets: [{ species: 'azumarill', family: false, rules }] };
-    const html = ivTablesHtml(plan(st).targets[0]!, rules);
+    const [t] = spreadTables(sp('azumarill'), rules);
+    const html = tableHtml(t);
     expect(html.match(/<tr><td>/g)).toHaveLength(MAX_ROWS);
-    expect(html).toMatch(/Showing the best 200 of 4,096\./);
-    expect(html).not.toMatch(/Also kept/);
+    expect(html).toMatch(/Showing the best 500 of 4,096\./);
+    const list = ivTablesHtml(plan(st).targets[0]!, rules);
+    expect(list).toMatch(/Master League · 4,096 IVs/);
+    expect(list).not.toMatch(/Also kept/);
   });
 
-  it('say None when a spread keeps nothing', () => {
+  it('list each spread as a button that opens its table, disabled when it keeps nothing', () => {
     const rules = [rule('great'), r({ topN: '0' }, 'little')];
     const st = { ...example(), targets: [{ species: 'azumarill', family: false, rules }] };
-    const html = ivTablesHtml(plan(st).targets[0]!, rules);
-    expect(html).toMatch(/Little League · 0 IVs<\/h4><p class="meta">[^<]*<\/p><p class="hint">None\.<\/p>/);
+    const html = ivTablesHtml(plan(st).targets[0]!, rules, 3);
+    expect(html).toMatch(/<button type="button" class="ivt-open" data-ivt="3-0-0"><b>Great League · 100 IVs<\/b><span class="meta">top 100, up to level 50<\/span><span class="ivt-go">Show IVs/);
+    expect(html).toMatch(/data-ivt="3-0-1" disabled><b>Little League · 0 IVs<\/b>/);
+    expect(tableHtml(spreadTables(sp('azumarill'), rules)[1])).toBe('<p class="hint">None.</p>');
   });
 });

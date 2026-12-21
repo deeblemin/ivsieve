@@ -1039,8 +1039,15 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
 /** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
   const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
-  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules); });
+  if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); });
 }
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ivt]');
+  if (!b) return;
+  const [i, fi, ri] = b.dataset.ivt!.split('-').map(Number);
+  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b));
+});
 
 function ivCheck(i: number) {
   const out = document.querySelector(`[data-ivout="${i}"]`);
