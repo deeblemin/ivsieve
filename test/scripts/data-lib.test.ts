@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyEvolutions, applyOverrides, gameEvolutions, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
+import { applyEvolutions, applyOverrides, applySizes, gameEvolutions, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -41,6 +41,23 @@ describe('evolutions', () => {
     const { species, problems } = applyEvolutions([row('a', 1), row('b', 2), row('c', 3)], [[1, 3], [2, 3]]);
     expect(species[2]).not.toHaveProperty('from');
     expect(problems).toEqual(['#3 evolves from several: 1, 2']);
+  });
+});
+
+describe('sizes', () => {
+  const t = (id: string, form: string | null, b: number[]) => ({ templateId: `V0710_POKEMON_${id}`, data: { pokemonSettings: { pokemonId: 'PUMPKABOO', ...(form ? { form } : {}),
+    sizeSettings: { xxsLowerBound: b[0], xsLowerBound: b[1], mLowerBound: b[2], mUpperBound: b[3], xlUpperBound: b[4], xxlUpperBound: b[5] } } } });
+  it("reads the size classes each form comes in from the game's size settings", () => {
+    const gm = [t('PUMPKABOO', null, [0.3, 0.3, 0.4, 0.4, 0.4, 0.4]), t('PUMPKABOO_SMALL', 'PUMPKABOO_SMALL', [0.3, 0.3, 0.4, 0.4, 0.4, 0.4]),
+      t('PUMPKABOO_AVERAGE', 'PUMPKABOO_AVERAGE', [0.4, 0.4, 0.4, 0.5, 0.5, 0.5]), t('PUMPKABOO_LARGE', 'PUMPKABOO_LARGE', [0.5, 0.5, 0.5, 0.5, 0.6, 0.6]),
+      t('PUMPKABOO_SUPER', 'PUMPKABOO_SUPER', [0.6, 0.6, 0.6, 0.6, 0.6, 0.8]), t('ODD', 'ODD', [1, 2, 3, 4, 5, 6])];
+    expect(Object.fromEntries(gameSizes(gm))).toEqual({ pumpkaboo_small: ['xs'], pumpkaboo_average: ['m'], pumpkaboo_large: ['xl'], pumpkaboo_super: ['xxl'], odd: ['xxs', 'xs', 'm', 'xl', 'xxl'] });
+  });
+  it('keeps sizes only where the forms of a number differ, and reports a form without settings', () => {
+    const z = new Map([['a_small', ['xs']], ['a_large', ['xl']], ['b', ['xxs', 'xs', 'm', 'xl', 'xxl']]]);
+    const { species, problems } = applySizes([row('a_small', 1), row('a_large', 1), row('a_odd', 1), row('b', 2)], z);
+    expect(species).toEqual([{ ...row('a_small', 1), sizes: ['xs'] }, { ...row('a_large', 1), sizes: ['xl'] }, row('a_odd', 1), row('b', 2)]);
+    expect(problems).toEqual(['a_odd: no size settings, though other forms of #1 have them']);
   });
 });
 

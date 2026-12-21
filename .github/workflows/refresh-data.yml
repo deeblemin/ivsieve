@@ -43,8 +43,9 @@ jobs:
           gh workflow run ci.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
-      # Every species alone and every related pair, built and safety-checked (about 8 minutes). A setup it lists
-      # shows "this is a bug" instead of strings, never unsafe ones, so it opens an issue but doesn't hold back the update.
+      # Every species alone and every related pair, built and safety-checked (about 8 minutes), plus a review of new forms
+      # (ones the search can't tell apart, sizes missing). Nothing it lists is unsafe: a listed setup shows "this is a bug"
+      # instead of strings, and a listed form keeps extras. So it opens an issue but doesn't hold back the update.
       - name: Sweep every setup for missing strings
         id: sweep
         if: steps.diff.outputs.changed == 'true'
@@ -57,8 +58,8 @@ jobs:
           script: |
             const fs = require('fs');
             const list = fs.existsSync('sweep-report') ? fs.readdirSync('sweep-report').map((f) => fs.readFileSync(`sweep-report/${f}`, 'utf8')).join('') : '';
-            const body = `After the species data refresh, these setups show no strings (the safety check refused them, so nothing unsafe was shown). The update was deployed anyway.\n\n${(list || 'The sweep failed without a list; see the run.').slice(0, 60000)}\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            await github.rest.issues.create({ ...context.repo, title: 'Some setups show no strings after a data refresh', body });
+            const body = `After the species data refresh, the sweep found these. Setups listed show no strings (the safety check refused them, so nothing unsafe was shown); forms listed are worth a look. The update was deployed anyway.\n\n${(list || 'The sweep failed without a list; see the run.').slice(0, 60000)}\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.create({ ...context.repo, title: 'The data refresh sweep found something to look at', body });
       - name: Open an issue on failure
         if: failure()
         uses: actions/github-script@v9

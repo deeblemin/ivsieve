@@ -89,7 +89,7 @@ describe('regions and forms', () => {
     // pumpkin sizes each come in their own size classes, and stay the same through evolution
     expect(line('gourgeist_large')).toEqual(['xl']);
     expect(line('gourgeist_super')).toEqual(['xxl']);
-    expect(line('pumpkaboo_small')).toEqual(['xxs,xs']);
+    expect(line('pumpkaboo_small')).toEqual(['xs']); // the game's size settings: Small is always XS
     expect(line('gourgeist_average')).toEqual(['!xxs', '!xs', '!xl', '!xxl']);
     expect(inseparableForms(get('gourgeist_large'))).toEqual([]);
     expect(formBases(711, ['xl'])).toEqual([get('gourgeist_large').base]);

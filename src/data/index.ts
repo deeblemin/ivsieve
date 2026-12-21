@@ -8,6 +8,8 @@ export interface SpeciesRow {
   mega?: string;
   /** The species this one evolves from, if any. */
   from?: number; // Pokedex number it evolves from
+  /** Size classes this form comes in, where the forms of its number differ (Pumpkaboo's pumpkin sizes; from the game's size settings). */
+  sizes?: string[];
 }
 const ROWS = raw as SpeciesRow[];
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
@@ -48,19 +50,13 @@ export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
     (x.base.atk !== s.base.atk || x.base.def !== s.base.def || x.base.hp !== s.base.hp));
 }
 
-/**
- * Size classes a pumpkin-size form comes in (Pumpkaboo, Gourgeist), from the game's size settings for each:
- * Small is always XXS or XS, Average never has a size label, Large is always XL and Super always XXL.
- */
-const PUMPKIN: Record<string, string[]> = { small: ['xxs', 'xs'], average: ['m'], large: ['xl'], super: ['xxl'] };
-export function sizesOf(s: SpeciesRow): string[] | undefined {
-  const m = /_(small|average|large|super)$/.exec(s.id);
-  return m ? PUMPKIN[m[1]] : undefined;
-}
+/** Size classes this form comes in, if its Pokedex number's forms are told apart by size ("m" means no size label). */
+export const sizesOf = (s: SpeciesRow): string[] | undefined => s.sizes;
 
-/** Search terms that pick out a pumpkin size. */
+/** Search terms that pick out these size classes: "xl", "xxs,xs", or for unlabelled ones what they aren't ("!xxs&!xs&!xl&!xxl"). */
 function sizeTerms(sizes: string[]): string[] {
-  if (sizes.includes('m')) return ['!xxs', '!xs', '!xl', '!xxl']; // Average: no size label
+  const labels = ['xxs', 'xs', 'xl', 'xxl'];
+  if (sizes.includes('m')) return labels.filter((x) => !sizes.includes(x)).map((x) => `!${x}`);
   return [sizes.join(',')];
 }
 

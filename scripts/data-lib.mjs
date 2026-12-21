@@ -109,4 +109,43 @@ export function applyEvolutions(species, edges) {
   return { species: out, problems };
 }
 
+/**
+ * The size classes each form can come in, from the game's size settings, for forms that have them (only
+ * Pumpkaboo and Gourgeist today, whose pumpkin sizes each fill one band of heights). Keyed by the form's
+ * id as written here ("pumpkaboo_large"). Heights below xsLowerBound are XXS, below mLowerBound XS, up to
+ * mUpperBound unlabelled ("m"), up to xlUpperBound XL, and above that XXL; a band of zero width can't happen.
+ */
+export function gameSizes(gm) {
+  const out = new Map();
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings;
+    const z = s?.sizeSettings;
+    const m = /^V\d{4}_POKEMON_(.+)$/.exec(t.templateId ?? '');
+    if (!z || !m || !s.form) continue;
+    const lo = z.xxsLowerBound, hi = z.xxlUpperBound;
+    const bands = [['xxs', lo, z.xsLowerBound], ['xs', z.xsLowerBound, z.mLowerBound], ['m', z.mLowerBound, z.mUpperBound], ['xl', z.mUpperBound, z.xlUpperBound], ['xxl', z.xlUpperBound, hi]];
+    const sizes = bands.filter(([c, a, b]) => b > a || (c === 'm' && b >= a && a > lo && b < hi)).map(([c]) => c);
+    if (sizes.length) out.set(m[1].toLowerCase(), sizes);
+  }
+  return out;
+}
+
+/**
+ * Give "sizes" to the forms of a Pokedex number whose size classes don't all match (so the search can tell them
+ * apart by size). A form the game's data doesn't name is reported and left without, so it is judged with all of them.
+ */
+export function applySizes(species, sizes) {
+  const problems = [];
+  const sized = new Set(species.filter((s) => sizes.has(s.id)).map((s) => s.dex));
+  const out = species.map(({ sizes: _old, ...s }) => {
+    if (!sized.has(s.dex) || s.mega) return s;
+    const z = sizes.get(s.id);
+    if (!z) { problems.push(`${s.id}: no size settings, though other forms of #${s.dex} have them`); return s; }
+    return { ...s, sizes: z };
+  });
+  // only worth keeping where the classes differ between forms of one number
+  const keep = new Set([...sized].filter((d) => new Set(out.filter((s) => s.dex === d && s.sizes).map((s) => s.sizes.join())).size > 1));
+  return { species: out.map((s) => (s.sizes && !keep.has(s.dex) ? (({ sizes: _x, ...r }) => r)(s) : s)), problems };
+}
+
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
