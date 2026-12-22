@@ -961,8 +961,8 @@ function langDetailHtml(lang: string): string {
   const st = langStanding();
   return `${verified ? `<p class="hint">These words were checked word by word on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
       : st.ready
-        ? `<p class="hint">You've checked these ${esc(LANGUAGES[lang].name)} words in your game; nobody else has yet.${progress().ready ? ` <a href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a> so others can rely on them too.` : ''}</p>`
-        : `<p class="warn">Nobody has checked these ${esc(LANGUAGES[lang].name)} words in the game yet. Check every word before you transfer anything.</p>`}
+        ? `<p class="hint">You've checked these ${esc(LANGUAGES[lang].name)} words in your game. The site doesn't list them as confirmed yet.${progress().ready ? ` <a href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a> so others can rely on them too.` : ''}</p>`
+        : `<p class="warn">These ${esc(LANGUAGES[lang].name)} words aren't confirmed in the game yet. Check every word before you transfer anything.</p>`}
     ${changedHtml(lang)}
     <p class="${st.ready ? 'ok' : 'warn'}" id="words-status">${st.ready ? '✓ ' : ''}${esc(leftText())}</p>
     <p><button type="button" class="${st.ready ? 'ghost' : ''}" id="words-open">${st.ready ? 'Review words' : 'Check words'}</button></p>`;

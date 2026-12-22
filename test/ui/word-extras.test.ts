@@ -22,7 +22,7 @@ describe('a language nobody else has checked', () => {
   it('says so calmly once this device has checked every word, with a way to report them', () => {
     const opts = $('#opts').textContent!;
     expect(opts).not.toContain('Check every word before you transfer anything');
-    expect(opts).toMatch(/You've checked these \S+ words in your game; nobody else has yet\. Report that they work so others can rely on them too\./);
+    expect(opts).toMatch(/You've checked these \S+ words in your game\. The site doesn't list them as confirmed yet\. Report that they work so others can rely on them too\./);
   });
 });
 
