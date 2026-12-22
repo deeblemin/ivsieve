@@ -941,7 +941,7 @@ function reportWorksUrl(lang: string): string {
 
 function langHtml(): string {
   const lang = langNow();
-  const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(c === 'english' ? l.name : `${l.name} (${VERIFIED[c] ? 'checked on a device' : 'not checked yet'})`), lang)).join('');
+  const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(VERIFIED[c] ? l.name : `${l.name} (not checked yet)`), lang)).join('');
   const other = lang !== 'english';
   return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
     <p class="hint">The game only reads search words in its own language. A wrong word could let a protected Pokémon be selected, so each word is checked once in your game.</p>
