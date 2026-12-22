@@ -45,7 +45,7 @@ test('updates when a setting changes and keeps focus', async ({ page }) => {
   const mode = page.locator('select[data-t="0"][data-r="0"][data-k="mode"]');
   await mode.focus(); // selectOption sets the value without focusing, unlike a real user
   await mode.selectOption('stats');
-  await expect(page.locator('[data-range="0-0"]')).toContainText('Possible at level 50');
+  await expect(page.locator('[data-range="0-0"]')).toContainText('Possible with levels up to 50:');
   await expect(page.locator('select[data-t="0"][data-r="0"][data-k="mode"]')).toBeFocused();
 });
 

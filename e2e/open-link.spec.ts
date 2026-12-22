@@ -10,10 +10,9 @@ test.beforeEach(async ({ page }) => {
 
 test('the installed app opens a pasted link like a tapped one', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
-  await page.goto('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
-  await expect(page.locator('.card h3')).toHaveText('Registeel');
-  const link = page.url();
+  // A friend's link, never opened on this device (opening it here would save it: a new device has nothing to protect).
   await page.goto('./');
+  const link = new URL('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ', page.url()).href;
   await expect(page.locator('.card h3')).toHaveText('Azumarill');
 
   const box = page.locator('.open-link');
