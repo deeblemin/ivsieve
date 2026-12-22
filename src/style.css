@@ -74,7 +74,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .meta{font-size:14px;color:var(--mute)}
 .ok{color:var(--good);font-weight:500}
 .warn{color:var(--bad)}
-.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:4px 0 12px}
+.facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,max-content);gap:10px 28px;margin:4px 0 12px}
+.facts .meta{display:block;line-height:1.3}
 .facts b{display:block;font-size:28px;line-height:1.1}
 details{margin-top:10px}
 summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;list-style-position:inside}

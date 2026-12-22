@@ -386,9 +386,9 @@ function setupActionsHtml(): string {
       <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per league or event, and switch between them at the top of the page.'}`}</p></div>
     <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
-      <p class="hint">To share it, or as a backup. It includes everything on this page except the paste length, which stays each device's own.</p>
+      <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
-        <p class="hint">It opens as a new, unsaved setup with their own paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
+        <p class="hint">On a device with no setups yet, it's saved as their setup right away. Otherwise it opens unsaved, and becomes a new setup (“Shared: …”) when they keep it or change anything; if they already have the same settings, that setup opens instead. It uses their own paste length, turns "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   </div>`;
 }
@@ -1510,7 +1510,7 @@ function show(res: JobResult) {
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
       <div><b>${pieces.length}</b><span class="meta">${pieces.length === 1 ? 'paste' : 'pastes'}</span></div>
-      <div><b>${left.toFixed(1)}%</b><span class="meta">of non-keepers left to check</span></div>
+      <div><b>${left.toFixed(1)}%</b><span class="meta">non-keepers left to check</span></div>
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
@@ -1551,7 +1551,7 @@ function show(res: JobResult) {
       <p>No comparing needed: the test checks itself. It is a list of impossibly high CP values (no Pokémon reaches CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}1-</code>, at the very end.</p>
       <ul class="tight">
         <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
-        <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
+        <li><b>Nothing shows up:</b> the end was cut off. Use a shorter limit.</li>
       </ul>
       <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>

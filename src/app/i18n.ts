@@ -70,7 +70,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   background: { group: 'Protections', samples: ['background'], finds: 'Pokémon with a background (location or special)' },
   specialbackground: { group: 'Protections', samples: ['specialbackground'], finds: 'Pokémon with a special (event) background, not a location one' },
   locationbackground: { group: 'Protections', samples: ['locationbackground'], finds: 'Pokémon with a location background (a place name on their page)' },
-  dynamax: { group: 'Protections', samples: ['dynamax'], finds: 'Pokémon that can Dynamax (Gigantamax ones may be included)' },
+  dynamax: { group: 'Protections', samples: ['dynamax'], finds: 'Pokémon that can Dynamax (not Gigantamax ones: they have their own word)' },
   gigantamax: { group: 'Protections', samples: ['gigantamax'], finds: 'Pokémon that can Gigantamax (G-Max)' },
   hypertraining: { group: 'Protections', samples: ['hypertraining'], finds: 'Pokémon being hyper trained right now' },
   alola: { group: 'Regional forms', samples: ['alola'], finds: 'Alolan forms (like Alolan Vulpix) and Pokémon first found in Alola (like Rowlet)' },
