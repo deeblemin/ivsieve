@@ -18,6 +18,14 @@ beforeAll(async () => {
   await boot();
 }, 60_000);
 
+describe('a language nobody else has checked', () => {
+  it('says so calmly once this device has checked every word, with a way to report them', () => {
+    const opts = $('#opts').textContent!;
+    expect(opts).not.toContain('Check every word before you transfer anything');
+    expect(opts).toMatch(/You've checked these \S+ words in your game; nobody else has yet\. Report that they work so others can rely on them too\./);
+  });
+});
+
 describe('words the setup does not use', () => {
   it('are offered in a closed section at the end', async () => {
     expect(extra).toEqual(expect.arrayContaining(['male', 'female', 'xs', 'xl']));
