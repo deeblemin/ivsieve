@@ -366,9 +366,9 @@ function setupActionsHtml(): string {
       <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per league or event, and switch between them at the top of the page.'}`}</p></div>
     <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
-      <p class="hint">To share it, or as a backup. It includes everything on this page.</p>
+      <p class="hint">To share it, or as a backup. It includes everything on this page except the paste length, which stays each device's own.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
-        <p class="hint">It opens as a new, unsaved setup with the safe paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
+        <p class="hint">It opens as a new, unsaved setup with their own paste length and "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   </div>`;
 }
