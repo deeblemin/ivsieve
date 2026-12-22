@@ -25,8 +25,9 @@ export function packSpecies(rows) {
   };
 }
 
-/** Vite plugin: importing species.json gives the unpacked rows, shipped packed. */
-export function speciesPlugin() {
+/** Vite plugin: importing species.json gives the unpacked rows, shipped packed.
+ * fromPage: for the worker build. The worker gets the rows from the page (src/app/workerEntry.ts) instead of shipping its own copy. */
+export function speciesPlugin({ fromPage = false } = {}) {
   const VIRTUAL = '\0ivsieve-species';
   const file = fileURLToPath(new URL('../src/data/species.json', import.meta.url));
   const unpacker = fileURLToPath(new URL('../src/data/pack.ts', import.meta.url));
@@ -36,6 +37,7 @@ export function speciesPlugin() {
     resolveId(source) { return source.endsWith('/species.json') && !source.includes('?') ? VIRTUAL : null; },
     load(id) {
       if (id !== VIRTUAL) return null;
+      if (fromPage) return `const rows = globalThis.__ivsieveSpecies;\nif (!Array.isArray(rows)) throw new Error('species table not sent by the page');\nexport default rows;\n`;
       this.addWatchFile?.(file);
       const packed = packSpecies(JSON.parse(readFileSync(file, 'utf8')));
       return `import { unpack } from ${JSON.stringify(unpacker)};\nexport default unpack(${JSON.stringify(packed)});\n`;

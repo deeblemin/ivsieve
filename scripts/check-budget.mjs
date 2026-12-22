@@ -18,7 +18,11 @@ const budgets = [
   // 61 KB since 21 Dec 2026: the note and confirmation for a species that can still evolve.
   // 62 KB since 22 Dec 2026: cards that close to a summary, and spreads' More options.
   // 64 KB since 22 Dec 2026, for the fixes from exploratory testing (stale copies, limits, links); to come back down once they land.
-  ['main script', pick(/^index-.*\.js$/), 64 * KB],
+  // 50 KB since 22 Dec 2026: the species table moved to its own file (below).
+  ['main script', pick(/^index-.*\.js$/), 50 * KB],
+  // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
+  // across code-only releases. The page hands it to the workers, so it is downloaded once.
+  ['species table', pick(/^species-.*\.js$/), 21 * KB],
   // The word check panel, loaded the first time it opens.
   ['word check', pick(/^wordPanel-.*\.js$/), 4 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
@@ -27,11 +31,18 @@ const budgets = [
   ...pick(/^names-.*\.js$/).map((f) => [f.replace(/^assets\/names-(\w+)-.*$/, '$1 names'), [f], 12 * KB]),
   ['name search', pick(/^localNames-.*\.js$/), 2 * KB],
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
-  // 40 KB since 21 Dec 2026, with the packed species table (was 50).
-  ['worker script', pick(/^worker-.*\.js$/), 40 * KB],
+  // 40 KB since 21 Dec 2026, with the packed species table (was 50). 17 KB since 22 Dec 2026: the workers get the table
+  // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
+  ['worker script', pick(/^worker(Entry)?-.*\.js$/), 17 * KB],
   ['styles', pick(/\.css$/), 6 * KB],
 ];
 let ok = true;
+// The species table ships once, in its own file: a second copy in the main script or a worker would double what a visit
+// downloads without any budget line noticing. Its first row's name is the marker.
+const SPECIES_MARK = JSON.parse(readFileSync(new URL('../src/data/species.json', import.meta.url), 'utf8'))[0].name;
+for (const f of pick(/^(index|worker|workerEntry)-.*\.js$/)) {
+  if (readFileSync(new URL(f, dist), 'utf8').includes(SPECIES_MARK)) { console.error(`DUPLICATE  ${f} has its own copy of the species table`); ok = false; }
+}
 for (const [name, files, max] of budgets) {
   if (!files.length) { console.error(`missing ${name}`); ok = false; continue; }
   const size = files.reduce((n, f) => n + gz(f), 0);

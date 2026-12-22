@@ -10,10 +10,13 @@ export default defineConfig({
   // species.json ships packed, in the page and in the worker (see scripts/pack-species.mjs)
   // index.html lists its release's files, for the offline cache (see scripts/asset-list.mjs)
   plugins: [speciesPlugin(), assetListPlugin()],
-  worker: { format: 'es', plugins: () => [speciesPlugin()] },
+  // The worker gets the species table from the page (src/app/workerEntry.ts), so a visit downloads it once.
+  worker: { format: 'es', plugins: () => [speciesPlugin({ fromPage: true })] },
   build: { target: TARGETS, modulePreload: { polyfill: false }, rollupOptions: {
     input: { index: 'index.html' },
     // The game-language word tables load as their own file, in parallel with the main script, as they did when a second page shared them.
-    output: { manualChunks: (id) => (/src\/app\/i18n\.ts|src\/data\/terms\.json/.test(id) ? 'i18n' : undefined) },
+    // The species table (packed, with its unpacker) too: it changes only when the data is rebuilt, so returning players
+    // keep it cached across code-only releases.
+    output: { manualChunks: (id) => (/src\/app\/i18n\.ts|src\/data\/terms\.json/.test(id) ? 'i18n' : id.includes('ivsieve-species') || /src\/data\/pack\.ts/.test(id) ? 'species' : undefined) },
   } },
 });

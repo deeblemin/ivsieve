@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, EXTRA_OK, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
@@ -1173,7 +1173,8 @@ function refreshWordsMeta() {
 /* ---------- computing (in a worker when available) ---------- */
 
 // A few background workers build the strategies side by side (one fewer than the device's cores, up to 4).
-const makeWorker = () => new Worker(new URL('./app/worker.ts', import.meta.url), { type: 'module' });
+// Each starts with the species table from the page (see app/workerEntry.ts), so a visit downloads it once.
+const makeWorker = () => { const w = new Worker(new URL('./app/workerEntry.ts', import.meta.url), { type: 'module' }); w.postMessage({ species: ALL_ROWS }); return w; };
 let pool: Pool | null = null;
 try { pool = new Pool(makeWorker, Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))); } catch { pool = null; }
 // Which engine computed the strings: 'worker' (background threads) or 'inline' (fallback). Read by browser tests.

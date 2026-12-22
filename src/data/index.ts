@@ -16,6 +16,8 @@ export interface SpeciesRow {
   fromForms?: string[];
 }
 const ROWS = raw as SpeciesRow[];
+/** Every row, in order: what the page hands its background workers (they don't ship their own copy). */
+export const ALL_ROWS: readonly SpeciesRow[] = ROWS;
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
 export const SPECIES = ROWS.filter((s) => !s.mega);
 const byDex = new Map<number, SpeciesRow[]>();
