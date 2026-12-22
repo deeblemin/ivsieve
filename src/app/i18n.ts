@@ -44,6 +44,13 @@ export const langSig = (lang: string, fixes: Record<string, string> = {}) => { c
 /** Languages the strings can be written in: English and every language whose words can be typed. */
 export const usableLang = (lang: string) => (LANGUAGES[lang] && !LANGUAGES[lang].blocked ? lang : 'english');
 /** A game language's name in English ("English" for the default, or an unknown code as is). */
+/** The game language a phone language suggests ("es-MX" -> Latin American Spanish), if the game has it. */
+export function phoneLang(tag: string): string | undefined {
+  const [l, r = ''] = tag.toLowerCase().split(/[-_]/);
+  const pick: Record<string, string> = { es: r === 'es' || r === '' ? 'spanish' : 'latinamericanspanish', pt: 'brazilianportuguese', de: 'german', fr: 'french', it: 'italian', ja: 'japanese', ko: 'korean', zh: r === 'tw' || r === 'hk' || r === 'hant' ? 'chinesetraditional' : '', ru: 'russian', id: 'indonesian', tr: 'turkish', th: 'thai', hi: 'hindi' };
+  const c = pick[l];
+  return c && LANGUAGES[c] && !LANGUAGES[c].blocked ? c : undefined;
+}
 export const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang]?.name ?? lang);
 
 /* The word-by-word check's texts live here, in the chunk shared with the language check page, to keep the main script small. */
@@ -80,3 +87,12 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   xs: { group: 'Genders and sizes', samples: ['xs'], finds: 'Pokémon of size XS (not XXS)' },
   xl: { group: 'Genders and sizes', samples: ['xl'], finds: 'Pokémon of size XL (not XXL)' },
 };
+
+/** The English searches that check a word. A word written with a hyphen or a space also gets a range ("0-1…"), as the
+ * strings use ranges and the game could read the word differently next to one. */
+export function samplesFor(w: string, inUse = ''): string[] {
+  const base = WORD_INFO[w]?.samples ?? [w];
+  if (!/[- ]/.test(inUse)) return base;
+  const range = base.map((t) => t.replace(/^\d+([a-z]+)$/, '0-1$1').replace(/^([a-z]+)\d+$/, '$10-1')).filter((t, i) => t !== base[i] && !base.includes(t));
+  return [...base, ...range];
+}

@@ -29,7 +29,7 @@ describe('a language checked word by word on a device, used like English', () =>
     expect(pieces().length).toBeGreaterThan(0);
     expect(pieces().join(' ')).toContain('pcx');
     expect(pieces().join(' ')).toContain(wordsFor('spanish').hp);
-    expect($('#result').textContent).toMatch(/Written in Español \(España\), with words checked on a device \(December 2026\)\./);
+    expect($('#result').textContent).toMatch(/Written in Español \(España\), with words checked on a device \(December 2026\) and your fix for [^.]+ \(“pcx”\)\./);
     expect($('#result').textContent).not.toContain('Not checked on this device');
     expect($('#words-left').textContent).toMatch(/^1 of \d+ words checked \(optional, as in English\)$/);
   });

@@ -6,7 +6,7 @@
  * the page lists what changed, which protections the link switches off (the owner chose to carry those over), and
  * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
-import { LANGUAGES, WORD_LIST, langName, langSig } from './i18n';
+import { LANGUAGES, WORD_LIST, langName, langSig, wordsFor } from './i18n';
 import { ANDROID_SAFE, GUARD_LABELS, example, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
@@ -30,6 +30,15 @@ export function langLine({ lang, words }: Lang): string {
   const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
   if (lang === 'english') return fixes.length ? `Strings are in English, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}. They are used once you check them under Options on this device.` : 'Strings are in English.';
   return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. They appear once you check its words under Options on this device.`;
+}
+
+/** How the link's words differ from the player's own, same language: "HP as “ps” (you use “puntos de salud”)",
+ * or, past two words, just which words ("3 words: HP, attack bar +1"). */
+export function wordDiff(link: Lang, own: Lang): string {
+  const mine = wordsFor(own.lang, own.words), theirs = wordsFor(link.lang, link.words);
+  const diff = WORD_LIST.filter(([w]) => theirs[w] !== mine[w]);
+  if (diff.length > 2) return `changes ${diff.length} words: ${list(diff.map(([, m]) => m))}`;
+  return `writes ${list(diff.map(([w, m]) => `${m} as “${theirs[w]}” (you use “${mine[w]}”)`))}`;
 }
 
 /** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.

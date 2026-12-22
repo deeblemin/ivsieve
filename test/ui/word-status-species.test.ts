@@ -25,7 +25,7 @@ describe('the word-check status after changing species', () => {
     type($<HTMLInputElement>('#sp-0'), 'Azumarill');
     await settle();
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('#words-status').textContent).toBe('Checked on a device (December 2026). Checking is optional.');
+    expect($('#words-status').textContent).toBe('No words checked on this device yet (optional)'); // the box's intro says where they were checked
     expect($('#words-status').className).toBe('hint'); // as in English
   });
 });

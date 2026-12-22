@@ -21,9 +21,9 @@ describe('game language (advanced)', () => {
     const opts = $$<HTMLOptionElement>('#o-lang option');
     expect(opts.map((o) => o.value)).toContain('spanish');
     expect(opts.map((o) => o.value)).not.toContain('thai');
-    expect(opts.find((o) => o.value === 'spanish')!.textContent).toBe('Español (España)'); // checked on a device, so named plainly, like English
-    expect(opts.find((o) => o.value === 'german')!.textContent).toMatch(/\(not checked yet\)$/);
-    expect(opts.find((o) => o.value === 'german')!.textContent).toMatch(/not checked yet/);
+    expect(opts.find((o) => o.value === 'spanish')!.textContent).toBe('Español (España) ✓'); // checked on a device
+    expect(opts.find((o) => o.value === 'german')!.textContent).toBe('Deutsch (check words first)'); // says what the player does
+    expect(opts.find((o) => o.value === 'english')!.textContent).toBe('English');
     expect($('[data-wrow]')).toBeNull();
   });
 

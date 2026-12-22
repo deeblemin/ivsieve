@@ -1,6 +1,6 @@
 /* The word check panel: loaded the first time it opens, so the main script stays small. The page hands it what it
    needs to know about the player's words through init(). */
-import { LANGUAGES, VERIFIED, WORD_INFO, langName, translateWith, wordsFor } from './i18n';
+import { LANGUAGES, VERIFIED, WORD_INFO, langName, samplesFor, translateWith, wordsFor } from './i18n';
 import { answerOf, type Answer, type WordStore } from './wordCheck';
 
 export interface PanelPage {
@@ -34,13 +34,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 const ANSWERS: [Answer, string][] = [['ok', 'Finds what it says'], ['wrong', 'Finds nothing or the wrong ones'], ['none', "I don't own any"]];
 export const sampleIn = (lang: string, text: string) => { try { return translateWith(text, wordsFor(lang, p.words())); } catch (e) { return `(${(e as Error).message})`; } };
+/** The searches that check a word, each with a copy button; for a word with a hyphen or space, a note on its range search. */
+export const samplesOf = (lang: string, w: string) => samplesFor(w, p.wordIn(lang, w));
+function samplesHtml(lang: string, w: string): string {
+  const all = samplesOf(lang, w), base = WORD_INFO[w]?.samples ?? [w];
+  const html = all.map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(p.meaningOf(w))}">Copy</button></span>`).join(' ');
+  const extra = all.slice(base.length);
+  return extra.length ? `${html}<span class="meta w-range">Also search ${extra.map((t) => `<code translate="no">${esc(sampleIn(lang, t))}</code>`).join(', ')}: ${extra.length === 1 ? 'it' : 'each'} should find the same as ${extra.map((t) => `<code translate="no">${esc(t)}</code>`).join(', ')} in English. The strings use ranges like this.</span>` : html;
+}
 function wordRowInner(lang: string, w: string): string {
   const info = WORD_INFO[w], words = p.words();
   const a = answerOf(p.readWords(), lang, w, p.wordIn(lang, w));
   const base = LANGUAGES[lang].terms[w] ?? '';
-  const samples = (info?.samples ?? [w]).map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(p.meaningOf(w))}">Copy</button></span>`).join(' ');
   return `<legend>${esc(p.meaningOf(w))}</legend>
-    <p class="w-samples">${samples}</p>
+    <p class="w-samples">${samplesHtml(lang, w)}</p>
     <p class="meta">Should find: ${esc(info?.finds ?? p.meaningOf(w))}</p>
     <div class="w-answers">${ANSWERS.map(([v, label]) => `<label><input type="radio" name="wa-${w}" value="${v}" data-wans="${w}"${a === v ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>
     <div class="word-fix"${a === 'wrong' || words[w] ? '' : ' hidden'}>
@@ -66,28 +73,31 @@ export function setCount(at: string, value: string) {
   refreshCompareMarks(w);
 }
 /** How a pair of counts compares. Two zeros prove nothing: an unknown word finds nothing too. */
-function pairMark(a: string | undefined, b: string | undefined): string {
+function pairMark(w: string, a: string | undefined, b: string | undefined): string {
   if (!a || !b) return '';
   if (a !== b) return '<span class="bad-mark">✗ different: this word is wrong</span>';
-  return +a === 0 ? '<span class="meta">– none to compare</span>' : '<span class="ok-mark">✓ same</span>';
+  if (+a === 0) return '<span class="meta">– none to compare</span>';
+  // Same counts are strong evidence, not proof, and a word's answer decides a protection: it stays the player's tap.
+  const done = answerOf(p.readWords(), p.lang(), w, p.wordIn(p.lang(), w)) === 'ok';
+  return `<span class="ok-mark">✓ Same count.</span>${done ? ' <span class="meta">Marked as working.</span>' : ` <button type="button" class="ghost small" data-cmark-ok="${w}">Mark as working</button>`}`;
 }
 function compareHtml(lang: string, w: string, open: boolean): string {
-  const rows = (WORD_INFO[w]?.samples ?? [w]).map((t, i) => {
+  const rows = samplesOf(lang, w).map((t, i) => {
     const a = compareCounts[compareKey('en', w, i)], b = compareCounts[compareKey(lang, w, i)];
     const box = (who: string, v: string | undefined, name: string) => `<input class="count" inputmode="numeric" pattern="[0-9]*" data-ccount="${who}|${w}|${i}" value="${esc(v ?? '')}" placeholder="count" aria-label="${esc(p.meaningOf(w))}: how many in ${esc(name)}">`;
     return `<div class="lc-pair">
       <div><span class="meta">English</span><code translate="no" class="mini">${esc(t)}</code><button type="button" class="ghost" data-ccopy="${w}|${i}">Copy</button>${box('en', a, 'English')}</div>
       <div><span class="meta">${esc(langName(lang))}</span><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}">Copy</button>${box(lang, b, langName(lang))}</div>
-      <p class="meta" data-cmark="${w}|${i}">${pairMark(a, b)}</p></div>`;
+      <p class="meta" data-cmark="${w}|${i}">${pairMark(w, a, b)}</p></div>`;
   }).join('');
   return `<details class="w-compare"${open ? ' open' : ''}><summary>Compare with English</summary>
     <p class="meta">Switch your game to English, run the English search and type how many it finds. Switch back and do the same with the other one. Different counts mean the word is wrong: try another above until the counts match.</p>${rows}</details>`;
 }
 function refreshCompareMarks(w: string) {
   const lang = p.lang();
-  (WORD_INFO[w]?.samples ?? [w]).forEach((_, i) => {
+  samplesOf(lang, w).forEach((_, i) => {
     const m = document.querySelector(`[data-cmark="${w}|${i}"]`);
-    if (m) m.innerHTML = pairMark(compareCounts[compareKey('en', w, i)], compareCounts[compareKey(lang, w, i)]);
+    if (m) m.innerHTML = pairMark(w, compareCounts[compareKey('en', w, i)], compareCounts[compareKey(lang, w, i)]);
     const box = document.querySelector(`[data-ccount="${lang}|${w}|${i}"]`) as HTMLInputElement | null;
     if (box && document.activeElement !== box) box.value = compareCounts[compareKey(lang, w, i)] ?? '';
   });
@@ -142,7 +152,7 @@ export function openWordPanel(focusFirst = true) {
   const ready = p.ready();
   dlg.innerHTML = `<div class="wp-head"><h2 id="word-panel-h">Check words in ${esc(langName(lang))}</h2><button type="button" id="words-done">Done</button></div>
     ${lang === 'english' ? '<p class="hint">Optional in English: these words were checked on a device. Check any you doubt, and fix one if the game has changed it. A changed word must be checked before strings use it.</p>' : ''}
-    <p class="hint">With your game set to ${esc(langName(lang))}, paste each search and compare what it finds with what it should find: check that some you know are there, and that nothing else is. Own some but the search shows nothing? The word is wrong. Words you already use in the game can be marked straight away. Each answer is saved on this device, so this is needed once.</p>
+    <p class="hint">With your game set to ${esc(langName(lang))}, paste each search and compare what it finds with what it should find: check that some you know are there, and that nothing else is. Own some but the search shows nothing? The word is wrong. Words you already use in the game can be marked straight away.${p.canTrust(lang) ? '' : ' Each answer is saved on this device, so this is needed once.'}</p>
     ${trustHtml(lang)}
     <p class="meta" id="words-left" role="status">${esc(p.leftText())}</p>
     <div class="word-rows" id="word-rows">${wordRowsHtml(lang)}</div>
@@ -161,7 +171,12 @@ export function refreshWordRow(w: string) {
   const lang = p.lang();
   const row = document.querySelector(`[data-wrow="${w}"]`);
   if (row) {
-    WORD_INFO[w]?.samples.forEach((t, i) => row.querySelectorAll(`[data-wsample="${w}|${i}"]`).forEach((c) => { c.textContent = sampleIn(lang, t); }));
+    const list = row.querySelector('.w-samples'), cmp = row.querySelector('.w-compare') as HTMLDetailsElement | null;
+    if (list && list.querySelectorAll('[data-wcopy]').length !== samplesOf(lang, w).length) {
+      // A new word with (or without) a hyphen or space: the range search comes (or goes), so its searches are redrawn.
+      list.innerHTML = samplesHtml(lang, w);
+      if (cmp) cmp.outerHTML = compareHtml(lang, w, cmp.open);
+    } else samplesOf(lang, w).forEach((t, i) => row.querySelectorAll(`[data-wsample="${w}|${i}"]`).forEach((c) => { c.textContent = sampleIn(lang, t); }));
     const a = answerOf(p.readWords(), lang, w, p.wordIn(lang, w));
     row.querySelectorAll<HTMLInputElement>('[data-wans]').forEach((r) => { r.checked = r.value === a; });
   }

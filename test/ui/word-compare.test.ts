@@ -39,7 +39,14 @@ describe('comparing a word with English', () => {
     expect($<HTMLInputElement>('[data-ccount="en|shiny|0"]').value).toBe('12');
     expect($('[data-wrow="shiny"] .w-compare').textContent).toContain('brillante');
     type($<HTMLInputElement>('[data-ccount="spanish|shiny|0"]'), '12');
-    expect($('[data-cmark="shiny|0"]').textContent).toMatch(/same/);
+    expect($('[data-cmark="shiny|0"]').textContent).toMatch(/^✓ Same count\. Mark as working$/);
+    // Same counts don't decide by themselves: the player's tap does, and it is the same answer as the radio.
+    expect($<HTMLInputElement>('[data-wans="shiny"][value="ok"]').checked).toBe(false);
+    $<HTMLButtonElement>('[data-cmark-ok="shiny"]').click();
+    await settle();
+    expect($<HTMLInputElement>('[data-wans="shiny"][value="ok"]').checked).toBe(true);
+    expect($('[data-cmark="shiny|0"]').textContent).toBe('✓ Same count. Marked as working.');
+    expect(JSON.parse(localStorage.getItem('ivsieve-words')!).spanish.shiny).toMatchObject({ as: 'brillante', s: 'ok' });
   });
   it('keeps the counts for the session, for a reload while in the game', () => {
     const saved = JSON.parse(sessionStorage.getItem('ivsieve-compare')!);
