@@ -773,7 +773,12 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   }).join('');
 }
 
+/** The note under the species: its words, then any Add buttons (a closed card shows only the buttons). */
 function famText(i: number): string {
+  const out = famBody(i), k = out.indexOf('<span class="evo-adds">');
+  return k < 0 ? `<span class="ntext">${out}</span>` : `<span class="ntext">${out.slice(0, k)}</span>${out.slice(k)}`;
+}
+function famBody(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
   const mega = s?.mega ? byId.get(s.mega) : undefined;
@@ -1506,7 +1511,7 @@ function show(res: JobResult) {
     </details>
     ${breakdownHtml(total, breakdown)}
     <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>No comparing needed: the test checks itself. It is a list of impossible CP values (no Pokémon has CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}1-</code>, at the very end.</p>
+      <p>No comparing needed: the test checks itself. It is a list of impossibly high CP values (no Pokémon reaches CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}1-</code>, at the very end.</p>
       <ul class="tight">
         <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
         <li><b>Nothing (or almost nothing) shows up:</b> the end was cut off. Use a shorter limit.</li>
@@ -1729,6 +1734,7 @@ function copyText(text: string, b: HTMLButtonElement, done: string) {
     let done = false;
     try { done = document.execCommand('copy'); } catch { done = false; }
     ta.remove();
+    b.focus({ preventScroll: true }); // selecting the hidden text took focus: give it back to the button
     (done ? ok : fail)();
   };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, legacy);

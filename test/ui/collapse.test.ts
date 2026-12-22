@@ -25,6 +25,9 @@ describe('closing species cards', () => {
     // Notes with something to add stay in view; the others are left out while it's closed.
     expect($('[data-fam="1"]').classList.contains('bare')).toBe(false);
     expect($('[data-fam="1"] [data-evo-add="1|ralts"]')).not.toBeNull();
+    // ...but only its buttons: the words sit in .ntext, which a closed card hides (style.css).
+    expect($('[data-fam="1"] .ntext').textContent).toMatch(/Ralts/);
+    expect($('[data-fam="1"] .ntext [data-evo-add]')).toBeNull();
     expect($('[data-evo="1"]').classList.contains('bare')).toBe(true);
     expect($('.card[data-i="1"]').classList.contains('closed')).toBe(true);
     expect($('#card-h-1').textContent).toBe('Kirlia');
@@ -76,5 +79,13 @@ describe('closing species cards', () => {
     type($<HTMLInputElement>('#sp-2'), 'Ralts');
     await settle();
     expect(parts(2).every((p) => !p.hidden)).toBe(true);
+  });
+});
+
+describe('closed-card styles', () => {
+  it('hide note words and the evolution paragraph, not buttons or warnings', async () => {
+    const css = (await import('node:fs')).readFileSync('src/style.css', 'utf8');
+    expect(css).toMatch(/\.card\.closed \[data-evo\] p,\.card\.closed \.ntext\{display:none\}/);
+    expect(css).not.toMatch(/\.card\.closed[^{]*(evo-adds|warn)[^{]*\{display:none/);
   });
 });

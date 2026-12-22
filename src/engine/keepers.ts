@@ -1,4 +1,4 @@
-import { ALL_IVS, bestStats } from './stats';
+import { ALL_IVS, atShown, bestStats } from './stats';
 import { cpmAt } from './cpm';
 import type { BaseStats, Bound, IV, KeeperSpec } from './types';
 
@@ -7,7 +7,7 @@ const within = (v: number, b?: Bound) => !b || ((b.min === undefined || v >= b.m
 export function qualifies(base: BaseStats, iv: IV, spec: KeeperSpec, maxLevel: number): boolean {
   const s = bestStats(base, iv, spec.cap, maxLevel);
   if (!s) return false;
-  return within(s.atk, spec.atk) && within(s.def, spec.def) && within(s.hp, spec.hp) && within(s.product, spec.product) && within(s.def * s.hp, spec.bulk) && within(s.cp, spec.cp);
+  return within(atShown(s.atk), spec.atk) && within(atShown(s.def), spec.def) && within(s.hp, spec.hp) && within(s.product, spec.product) && within(s.def * s.hp, spec.bulk) && within(s.cp, spec.cp);
 }
 
 /** All IV combinations that meet the spec. With Best Buddy on, an IV qualifies at either level limit. */
@@ -30,7 +30,7 @@ export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number
   for (const L of levels) {
     const scored = ALL_IVS.map((iv) => {
       const s = bestStats(base, iv, cap, L);
-      return { iv, v: s && s.atk >= minAtk && s.cp >= minCp ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
+      return { iv, v: s && atShown(s.atk) >= minAtk && s.cp >= minCp ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
     }).filter((x) => x.v >= 0).sort((a, b) => b.v - a.v);
     if (!scored.length || n <= 0) continue;
     const cut = scored[Math.min(n, scored.length) - 1].v;

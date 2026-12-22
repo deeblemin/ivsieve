@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_IVS, HUNDO, NUNDO, bestStats, functionalHundos, keepers, qualifies, topKeepers } from '../../src/engine';
+import { ALL_IVS, HUNDO, NUNDO, atShown, bestStats, functionalHundos, keepers, qualifies, topKeepers } from '../../src/engine';
 import { get } from '../helpers';
 
 const key = (iv: readonly number[]) => iv.join('/');
@@ -18,7 +18,7 @@ describe('stat-limit keepers', () => {
     const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: false, atk: { max: 105 }, product: { min: 1.9e6 } };
     for (const iv of keepers(b, spec)) {
       const s = bestStats(b, iv, 1500, 50)!;
-      expect(s.atk).toBeLessThanOrEqual(105);
+      expect(atShown(s.atk)).toBeLessThanOrEqual(105); // as the tables show it, to one decimal
       expect(s.product).toBeGreaterThanOrEqual(1.9e6);
     }
   });
@@ -113,9 +113,9 @@ describe('bulk minimum (Def x HP) in custom limits', () => {
 
 describe('top N among IVs with at least some Attack (a breakpoint)', () => {
   const b = get('medicham').base;
-  /** The rule written out the slow, obvious way: filter by Attack, rank by bulk, keep the top N and ties. */
+  /** The rule written out the slow, obvious way: filter by Attack (as shown, to one decimal), rank by bulk, keep the top N and ties. */
   function slow(minAtk: number, n: number, level: number) {
-    const rows = ALL_IVS.map((iv) => ({ iv, s: bestStats(b, iv, 1500, level) })).filter((x) => x.s && x.s.atk >= minAtk);
+    const rows = ALL_IVS.map((iv) => ({ iv, s: bestStats(b, iv, 1500, level) })).filter((x) => x.s && atShown(x.s.atk) >= minAtk);
     const v = rows.map((x) => x.s!.def * x.s!.hp).sort((p, q) => q - p);
     const cut = v[Math.min(n, v.length) - 1];
     return new Set(rows.filter((x) => x.s!.def * x.s!.hp >= cut - 1e-9).map((x) => key(x.iv)));
@@ -125,7 +125,7 @@ describe('top N among IVs with at least some Attack (a breakpoint)', () => {
     const minAtk = atks[Math.floor(atks.length * 0.6)]; // a breakpoint only the top 40% of Attack reach
     const got = new Set(topKeepers(b, 1500, 50, false, 30, 'bulk', 0, minAtk).map(key));
     expect(got).toEqual(slow(minAtk, 30, 50));
-    for (const k of got) expect(bestStats(b, k.split('/').map(Number) as never, 1500, 50)!.atk).toBeGreaterThanOrEqual(minAtk);
+    for (const k of got) expect(atShown(bestStats(b, k.split('/').map(Number) as never, 1500, 50)!.atk)).toBeGreaterThanOrEqual(minAtk);
   });
   it('with Best Buddy, applies the Attack at each level limit separately', () => {
     const atks = ALL_IVS.map((iv) => bestStats(b, iv, 1500, 50)!.atk).sort((p, q) => p - q);

@@ -63,3 +63,9 @@ export function statTable(b: BaseStats): { cp: Uint16Array; hp: Uint16Array } {
   }
   return t;
 }
+
+/**
+ * A stat as the page shows it (Attack and Defense to one decimal). Limits are compared with this, so an IV whose
+ * table row reads "Attack 135.0" passes "Attack at least 135". Rounding only ever lets more IVs through, so it's safe.
+ */
+export const atShown = (v: number) => Math.round(v * 10) / 10;

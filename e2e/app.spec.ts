@@ -113,3 +113,17 @@ test('without background workers, the page downloads the builder and computes on
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'inline');
   await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
 });
+
+test('long names without spaces wrap instead of widening the page', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout only');
+  await ready(page);
+  const name = page.locator('#setup-name').first();
+  if (await name.isVisible()) { await name.fill('W'.repeat(60)); await name.press('Tab'); }
+  await page.locator('[data-k="speciesName"]').first().fill('Galarian Darmanitan Zen');
+  await page.locator('[data-k="speciesName"]').first().press('Tab');
+  await page.locator('[data-k="topN"]').first().fill('7'); // saves the setup under the long name
+  await page.waitForTimeout(800);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+

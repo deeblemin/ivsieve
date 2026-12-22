@@ -1,5 +1,5 @@
 // Direct imports, not the engine's index: the page loads this, and the string builder stays out of its script.
-import { bestStats, cpOf, ALL_IVS } from '../engine/stats';
+import { atShown, bestStats, cpOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
@@ -251,7 +251,7 @@ export interface RuleReport {
 export function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0, minCp = 0): Float64Array {
   return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}|${minCp}`, () => {
     const v: number[] = [];
-    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
+    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && atShown(b.atk) >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
     return Float64Array.from(v).sort().reverse();
   });
 }
@@ -269,7 +269,7 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
     for (const L of levels) {
       const me = bestStats(s.base, iv, cap, L);
       if (!me) continue;
-      if (me.atk < minAtk) {
+      if (atShown(me.atk) < minAtk) {
         if (!short || me.atk > short.shortAtk!.atk) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortAtk: { atk: me.atk, min: minAtk } };
         continue;
       }
