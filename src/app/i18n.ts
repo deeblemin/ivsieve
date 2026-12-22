@@ -18,7 +18,7 @@ export function translate(text: string, lang: string): string {
 /** Languages confirmed on a device with the language check, and when. */
 export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 'December 2026' };
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
-export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['buddy'] }; // buddy (Dec 2026) came after Spanish's device check of 20 Dec 2026
+export const ADDED_SINCE: Record<string, readonly string[]> = {}; // Spanish's gender and size words (20 Dec 2026) and buddy (21 Dec 2026): checked on a device
 
 /** The words a player can correct, in the order shown, with what each means in English. */
 export const WORD_LIST: [word: string, meaning: string][] = [

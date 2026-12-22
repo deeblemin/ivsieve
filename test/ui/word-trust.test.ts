@@ -10,7 +10,6 @@ const mine: State = { ...example(), lang: 'spanish', words: { cp: 'pcx' } };
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
-  localStorage.setItem('ivsieve-words', JSON.stringify({ spanish: { buddy: { as: 'compañero', s: 'ok' } } })); // added after the device check, so asked here
   await boot();
 }, 60_000);
 
@@ -32,7 +31,7 @@ describe('a language checked word by word on a device, used like English', () =>
     expect(pieces().join(' ')).toContain(wordsFor('spanish').hp);
     expect($('#result').textContent).toMatch(/Written in Español \(España\), with words checked on a device \(December 2026\)\./);
     expect($('#result').textContent).not.toContain('Not checked on this device');
-    expect($('#words-left').textContent).toMatch(/^2 of \d+ words checked \(optional, as in English\)$/); // cp, and buddy (asked as new since the device check)
+    expect($('#words-left').textContent).toMatch(/^1 of \d+ words checked \(optional, as in English\)$/);
   });
   it('withholds strings again when the player chooses to check every word on this device, and can go back', async () => {
     $<HTMLButtonElement>('#word-panel [data-trust="off"]').click();
