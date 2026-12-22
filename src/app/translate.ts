@@ -2,7 +2,7 @@
 const SEP = /([&|,:;])/;
 const RANGE = '(\\d+-\\d*|-?\\d+)';
 const NUMS = new RegExp(`^${RANGE}\\*?$`);
-const PREFIXED = new RegExp(`^(age|cp|hp|buddy|mega)${RANGE}$`);
+const PREFIXED = new RegExp(`^(age|cp|hp|buddy)${RANGE}$`);
 const SUFFIXED = new RegExp(`^${RANGE}(attack|defense|hp)$`);
 
 /**

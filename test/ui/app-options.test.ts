@@ -32,7 +32,7 @@ describe('protections', () => {
     tick($('[data-guard="!shiny"]'), false);
     await settle();
     expect(pieces().join()).not.toContain('!shiny');
-    expect($('#g-count').textContent).toBe('15 of 16 on');
+    expect($('#g-count').textContent).toBe('14 of 15 on');
     tick($('[data-guard="!shiny"]'), true);
     await settle();
     expect(pieces()[0]).toContain('!shiny');

@@ -41,7 +41,6 @@ export const TERM_KEYS = {
   gigantamax: ['filter_key_dough'],
   dynamax: ['filter_key_bread'],
   special: ['filter_key_special_move'], // written as @special
-  mega: ['filter_key_mega_level'], // written with a level, as !mega1-4 (ever Mega Evolved)
   buddy: ['buddy_level_0', 'general_buddy'], // written with a level, as buddy0 (never been a buddy); the game has no search key for it, so this is the word for Buddy
   // numbers and appraisal
   age: ['filter_key_age'],
