@@ -3,20 +3,51 @@
 const MEGA_ID = /_(mega|mega_x|mega_y|primal)$/;
 
 /**
- * pvpoke game master -> species rows. Skips unreleased and shadow entries. Mega and Primal
- * forms are kept with `mega` set to the id of the form they evolve from: they are only ever
- * targets to rank against, since the game stores them as that form.
+ * pvpoke game master -> species rows. Skips shadow entries. Mega and Primal forms are kept with `mega` set to
+ * the id of the form they evolve from: they are only ever targets to rank against, since the game stores them as
+ * that form. pvpoke's "released: false" means "not in its PvP rankings", not "not in the game" (Ditto, Spewpa):
+ * those rows are marked `unranked`, and selectSpecies decides which to keep.
  */
 export function fromPvpokeJson(gm) {
   return gm.pokemon
-    .filter((p) => p.released !== false && p.baseStats && !p.speciesId.endsWith('_shadow'))
+    .filter((p) => p.baseStats && !p.speciesId.endsWith('_shadow'))
     .map((p) => ({
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
       ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
+      ...(p.released === false ? { unranked: true } : {}),
     }));
 }
+
+/**
+ * Which rows to keep: every ranked one; every earlier evolution of a kept species (a species must be listed to be
+ * covered as an earlier stage: Spewpa for Vivillon); and the unranked ones named in `include`, each with a reason.
+ */
+export function selectSpecies(rows, edges, include = {}) {
+  const keep = new Set(rows.filter((r) => !r.unranked || r.id in include).map((r) => r.dex));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [from, to] of edges) if (keep.has(to) && !keep.has(from) && rows.some((r) => r.dex === from)) { keep.add(from); grew = true; }
+  }
+  const ancestors = new Set([...keep].filter((d) => !rows.some((r) => r.dex === d && (!r.unranked || r.id in include))));
+  return rows
+    .filter((r) => !r.unranked || r.id in include || (ancestors.has(r.dex) && !r.mega))
+    .map(({ unranked: _u, ...r }) => r);
+}
+
+/** The family of each Pokedex number, from the game's own data (pvpoke leaves it out for some: Gastrodon, Corsola, Megas). */
+export function gameFamilies(gm) {
+  const out = new Map();
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings;
+    const m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.familyId && m && !out.has(+m[1])) out.set(+m[1], s.familyId);
+  }
+  return out;
+}
+/** Gives every row its number's family from the game's data, where the game has one. */
+export const applyFamilies = (species, families) => species.map((s) => ({ ...s, family: families.get(s.dex) ?? s.family }));
 
 /** PokeMiners game master -> species rows (fallback source), with Mega and Primal forms from tempEvoOverrides. */
 export function fromPokeminersJson(gm) {
@@ -102,6 +133,8 @@ export function applyEvolutions(species, edges) {
   const fromOf = new Map();
   for (const [from, to] of edges) if (dexes.has(from)) fromOf.set(to, [...(fromOf.get(to) ?? []), from]);
   for (const [to, froms] of fromOf) if (froms.length > 1) problems.push(`#${to} evolves from several: ${froms.join(', ')}`);
+  // A gap in a chain: the species would cover none of its earlier stages, without a word. Refuse it instead.
+  for (const [from, to] of edges) if (dexes.has(to) && !dexes.has(from)) problems.push(`#${to} evolves from #${from}, which isn't listed`);
   const out = species.map(({ from: _old, ...s }) => {
     const froms = fromOf.get(s.dex);
     return froms?.length === 1 ? { ...s, from: froms[0] } : s;

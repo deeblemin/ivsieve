@@ -12,11 +12,11 @@ const picked = (x: SpeciesRow) => { const id = formGroup(x)[0].id; return PICKAB
  * own region's evolutions: Galarian Zigzagoon to Obstagoon, the original Zigzagoon to Linoone only. */
 export function laterForms(s: SpeciesRow): SpeciesRow[] {
   const own = storageForm(s);
-  if (s.mega || !own.family) return [];
+  if (s.mega) return [];
   // The terms a string for the evolution uses also say which of this species' forms it evolves from.
   const mine = (sizesOf(own) ?? [undefined]).map((size) => ({ region: regionOf(own), gender: genderOf(own), size }));
   return SPECIES
-    .filter((x) => x.family === own.family && earlierDex(x).includes(own.dex))
+    .filter((x) => !x.mega && earlierDex(x).includes(own.dex)) // what evolves into what: the game's own data, one source
     .filter((x) => { const terms = formTerms(x, lineDex(x)); return mine.some((f) => formPasses(own.dex, f, terms)); })
     .filter((x) => !(x.fromForms && x.from === own.dex) || x.fromForms.includes(own.id)) // Plant Cloak Burmy: Plant Cloak Wormadam
     .map(picked) // forms the search sorts together are one choice (Pikachu's costumes)

@@ -30,7 +30,7 @@ describe('species data', () => {
     expect(lineDex(get('marill'))).toEqual([183, 298]);
     expect(lineDex(get('gardevoir'))).toEqual([280, 281, 282]);
     expect(lineDex(get('gallade'))).toEqual([280, 281, 475]); // a branch skips its sibling
-    expect(lineDex(get('solgaleo'))).toEqual([791]); // a missing earlier form stops the walk
+    expect(lineDex(get('solgaleo'))).toEqual([789, 790, 791]); // Cosmog and Cosmoem are listed now, though PvP rankings leave them out
   });
   it('records what evolved species evolve from', () => {
     expect(SPECIES.filter((s) => s.from).length).toBeGreaterThan(400);

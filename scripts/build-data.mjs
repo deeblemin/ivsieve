@@ -2,7 +2,7 @@
 // Usage: node scripts/build-data.mjs [--source=pvpoke|pokeminers] [--accept] [--out=path]
 // Refuses to overwrite when the new data looks wrong, unless --accept is given.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { applyEvolutionDetails, applyEvolutions, applyOverrides, applySizes, gameEvolutionForms, gameEvolutions, gameGenderNeeds, gameSizes, genderNeedsProblems, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from './data-lib.mjs';
+import { applyEvolutionDetails, applyEvolutions, applyFamilies, applyOverrides, gameFamilies, selectSpecies, applySizes, gameEvolutionForms, gameEvolutions, gameGenderNeeds, gameSizes, genderNeedsProblems, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from './data-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const OUT = args.out ? new URL(args.out, 'file://' + process.cwd() + '/') : new URL('../src/data/species.json', import.meta.url);
@@ -12,12 +12,19 @@ const SOURCES = {
   pokeminers: 'https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/latest.json',
 };
 
+/** In the game, though pvpoke leaves them out of its PvP rankings (it marks them "released: false"). */
+const INCLUDE = {
+  ditto: 'in the game since 2016; it only transforms, so PvP rankings leave it out',
+  shedinja: 'in the game since 2020 (from evolving Nincada); its 1 HP keeps it out of PvP rankings',
+};
+
 const source = args.source ?? 'pvpoke';
 const gm = await (await fetch(SOURCES[source])).json();
-const raw = source === 'pokeminers' ? fromPokeminersJson(gm) : fromPvpokeJson(gm);
-// What evolves into what always comes from the game's own data.
+// What evolves into what, and families, always come from the game's own data.
 const game = source === 'pokeminers' ? gm : await (await fetch(SOURCES.pokeminers)).json();
-const evolved = applyEvolutions(applyOverrides(raw, existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : []), gameEvolutions(game));
+const edges = gameEvolutions(game);
+const raw = applyFamilies(source === 'pokeminers' ? fromPokeminersJson(gm) : selectSpecies(fromPvpokeJson(gm), edges, INCLUDE), gameFamilies(game));
+const evolved = applyEvolutions(applyOverrides(raw, existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : []), edges);
 // So do the size classes of forms told apart by size (Pumpkaboo's pumpkin sizes).
 const sized = applySizes(evolved.species, gameSizes(game));
 const sizeProblems = sized.problems;

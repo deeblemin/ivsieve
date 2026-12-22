@@ -1,17 +1,32 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyEvolutions, applyOverrides, applySizes, gameEvolutions, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from '../../scripts/data-lib.mjs';
+import { applyEvolutions, applyFamilies, applyOverrides, applySizes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
 const row = (id: string, dex: number, atk = 100, def = 100, hp = 100): Row => ({ id, name: id, dex, base: { atk, def, hp }, family: null });
 
 describe('pvpoke import', () => {
-  it('keeps released species, marks Mega and Primal forms, and drops shadow and unreleased entries', () => {
+  it('reads species, marks Mega and Primal forms and the ones PvP rankings leave out, and drops shadow entries', () => {
     const p = (speciesId: string, extra = {}) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family: { id: 'F' }, ...extra });
     const gm = { pokemon: [p('bulbasaur'), p('venusaur_mega'), p('charizard_mega_x'), p('kyogre_primal'), p('bulbasaur_shadow'), p('mew', { released: false }), { speciesId: 'nostats' }] };
     const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', ...extra });
-    expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' })]);
+    expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' }), row('mew', { unranked: true })]);
+  });
+});
+
+describe('which species are listed', () => {
+  const r = (id: string, dex: number, extra = {}) => ({ ...row(id, dex), ...extra });
+  it('keeps ranked ones, earlier stages of kept ones, and named exceptions; drops other unranked ones', () => {
+    const rows = [r('scatterbug', 664), r('spewpa', 665, { unranked: true }), r('vivillon', 666), r('ditto', 132, { unranked: true }), r('chewtle', 833, { unranked: true }), r('drednaw', 834, { unranked: true }),
+      r('cosmog', 789, { unranked: true }), r('cosmoem', 790, { unranked: true }), r('solgaleo', 791), r('future_mega', 791, { unranked: true, mega: 'solgaleo' })];
+    const edges = [[664, 665], [665, 666], [833, 834], [789, 790], [790, 791]];
+    expect(selectSpecies(rows, edges, { ditto: 'transforms only' }).map((x: Row) => x.id)).toEqual(['scatterbug', 'spewpa', 'vivillon', 'ditto', 'cosmog', 'cosmoem', 'solgaleo']);
+    expect(selectSpecies(rows, edges).every((x: Row & { unranked?: boolean }) => !('unranked' in x))).toBe(true);
+  });
+  it("takes each number's family from the game's data", () => {
+    const gm = [{ templateId: 'V0423_POKEMON_GASTRODON', data: { pokemonSettings: { familyId: 'FAMILY_SHELLOS' } } }, { templateId: 'ITEM_X' }];
+    expect(applyFamilies([row('gastrodon', 423), row('other', 1)], gameFamilies(gm)).map((x: Row) => x.family)).toEqual(['FAMILY_SHELLOS', null]);
   });
 });
 
@@ -32,10 +47,15 @@ describe('evolutions', () => {
       t(222, 'CORSOLA_GALARIAN', ['CURSOLA']), t(222, 'CORSOLA'), t(864, 'CURSOLA'), t(123, 'SCYTHER', ['SCIZOR']), t(900, 'KLEAVOR'), { templateId: 'ITEM_X' }];
     expect(gameEvolutions(gm)).toEqual([[371, 372], [372, 373], [222, 864], [1012, 1013]]);
   });
-  it('gives each species the one it evolves from, if that one is listed', () => {
-    const { species, problems } = applyEvolutions([row('bagon', 371), row('shelgon', 372), row('vivillon', 666), row('salamence', 373)], [[371, 372], [665, 666], [372, 373]]);
-    expect(species).toEqual([row('bagon', 371), { ...row('shelgon', 372), from: 371 }, row('vivillon', 666), { ...row('salamence', 373), from: 372 }]);
+  it('gives each species the one it evolves from', () => {
+    const { species, problems } = applyEvolutions([row('bagon', 371), row('shelgon', 372), row('salamence', 373)], [[371, 372], [372, 373]]);
+    expect(species).toEqual([row('bagon', 371), { ...row('shelgon', 372), from: 371 }, { ...row('salamence', 373), from: 372 }]);
     expect(problems).toEqual([]);
+  });
+  it('refuses a gap in a chain: a species whose earlier stage is missing would quietly cover none of them', () => {
+    const { species, problems } = applyEvolutions([row('vivillon', 666)], [[665, 666]]);
+    expect(species).toEqual([row('vivillon', 666)]);
+    expect(problems).toEqual(["#666 evolves from #665, which isn't listed"]);
   });
   it('reports a species that seems to evolve from two, and gives it neither', () => {
     const { species, problems } = applyEvolutions([row('a', 1), row('b', 2), row('c', 3)], [[1, 3], [2, 3]]);
