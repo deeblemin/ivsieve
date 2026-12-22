@@ -69,6 +69,12 @@ const isSubsequence = (q: string, n: string) => { let i = 0; for (const ch of n)
  * word in it, then anywhere in it, then small typos ("azumaril", "medichamp"), then letters in order.
  */
 export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
+  return searchScored(typed, limit).map((x) => x.s);
+}
+/** A match good enough for Enter to pick: the name, its start, a word in it, inside it, or one typo away. */
+export const CONFIDENT = 5;
+/** As searchSpecies, with each match's score (lower is closer; see CONFIDENT). */
+export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: number }[] {
   const q = plain(typed);
   const scored: { s: SpeciesRow; score: number }[] = local?.search(typed) ?? [];
   if (!q) return finish(scored, limit);
@@ -91,9 +97,10 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
   }
   return finish(scored, limit);
 }
-function finish(scored: { s: SpeciesRow; score: number }[], limit: number): SpeciesRow[] {
+function finish(scored: { s: SpeciesRow; score: number }[], limit: number): { s: SpeciesRow; score: number }[] {
   scored.sort((a, b) => a.score - b.score || a.s.name.length - b.s.name.length || a.s.dex - b.s.dex || a.s.name.localeCompare(b.s.name));
-  return [...new Set(scored.map((x) => x.s))].slice(0, limit); // an entry found by several of its forms' names once
+  const seen = new Set<SpeciesRow>();
+  return scored.filter((x) => !seen.has(x.s) && !!seen.add(x.s)).slice(0, limit); // an entry found by several of its forms' names once, at its best score
 }
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));

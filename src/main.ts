@@ -11,7 +11,7 @@ import {
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
-import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
+import { CONFIDENT, byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
 import type { Job, JobResult } from './app/worker';
@@ -1882,6 +1882,7 @@ document.addEventListener('click', (e) => {
     focusQuietly(document.querySelector<HTMLElement>(`[data-fam="${i}"] [data-evo-add^="${i}|"]:not([disabled])`) ?? document.getElementById(`card-h-${i}`));
     return announce(`Added ${listNames(add.map(displayName))} below, with the same spreads, closed.${fits.map((f) => f.off).join('')}`);
   }
+  if (b.dataset.goto) { const k = +b.dataset.goto; showCard(k, true); document.querySelector(`.card[data-i="${k}"]`)?.scrollIntoView({ block: 'start' }); focusQuietly(document.getElementById(`card-h-${k}`) ?? document.getElementById(`sp-${k}`)); return; }
   if (b.dataset.toggle) { const i = +b.dataset.toggle; return showCard(i, !isOpen(state.targets[i])); }
   if (b.dataset.evoPick) { showCard(+b.dataset.evoPick, true); const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
   if (b.dataset.evoOk) {
@@ -1953,13 +1954,15 @@ function showSuggestions(el: HTMLInputElement) {
   const hint = shintOf(el);
   hint.classList.remove('warn');
   const typed = el.value.trim();
-  const list = searchSpecies(typed);
+  const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
-    hint.textContent = typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters.` : '';
+    hint.textContent = typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. Names follow your game language, under Options.` : '';
     return;
   }
-  hint.textContent = '';
+  // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
+  const sure = scored[0].score <= CONFIDENT;
+  hint.textContent = sure ? '' : `No close match for "${typed}". Tap a suggestion, or keep typing.`;
   const ul = listOf(el);
   const exact = findSpecies(typed);
   // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
@@ -1967,7 +1970,7 @@ function showSuggestions(el: HTMLInputElement) {
   ul.hidden = false;
   el.setAttribute('aria-expanded', 'true');
   suggestions.set(el, { list, active: -1 });
-  setActive(el, exact ? list.indexOf(exact) : 0);
+  setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1);
 }
 
 function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
@@ -1981,6 +1984,9 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   if (head) head.textContent = bothNames(s);
   const fam = document.querySelector(`[data-fam="${i}"]`);
   if (fam) fam.innerHTML = famText(i);
+  // Already on another card: allowed (spreads can differ), but say where.
+  const other = state.targets.findIndex((x, k) => k !== i && x.species === s.id);
+  if (other >= 0) shintOf(el).innerHTML = `${esc(displayName(s))} is already on your list. <button type="button" class="ghost small" data-goto="${other}">Go to it</button>`;
 }
 
 function choose(el: HTMLInputElement, j: number) {
@@ -2028,7 +2034,13 @@ document.addEventListener('focusout', (e) => {
   closeSuggestions(el);
   const typed = el.value.trim();
   const s = state.targets[+el.dataset.t!] && byId.get(state.targets[+el.dataset.t!].species);
-  if (typed && !findSpecies(typed)) {
+  if (!typed && s) {
+    // An empty box doesn't drop the species: put its name back, and say so.
+    el.value = displayName(s);
+    const hint = shintOf(el);
+    hint.textContent = `Still sorting for ${displayName(s)}.${state.targets.length > 1 ? ' To drop it, use Remove this species.' : ''}`;
+    hint.classList.remove('warn');
+  } else if (typed && !findSpecies(typed)) {
     const hint = shintOf(el);
     hint.textContent = s ? `"${typed}" isn't a species name, so the tool is still using ${displayName(s)}. Pick a name from the list.` : `"${typed}" isn't a species name. Pick a name from the list.`;
     hint.classList.add('warn');
@@ -2042,7 +2054,9 @@ document.addEventListener('compositionend', (e) => { const el = e.target as HTML
 // again (a half-typed "azu" left behind gets its suggestions back).
 document.addEventListener('focusin', (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => { el.select(); if (document.activeElement === el && el.value.trim()) showSuggestions(el); }, 0);
+  // Select only if nothing was typed meanwhile, or the first letter typed would be selected and replaced by the next.
+  const v = el.value;
+  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => { if (el.value === v) el.select(); if (document.activeElement === el && el.value.trim()) showSuggestions(el); }, 0);
 });
 
 document.addEventListener('toggle', (e) => {
