@@ -39,7 +39,7 @@ export const SHORT: Record<League, string> = { little: 'Little', great: 'Great',
 /** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
 export const ANDROID_SAFE = 5000; // the Android app keeps exactly 5,000 characters (checked with Latin, Cyrillic and Japanese text)
 export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000] as const;
-export const MIN_LEN = 60;
+export const MIN_LEN = 1000; // below about 500 nothing useful fits: the protections alone take about 200 characters
 export const MAX_LEN = 100000;
 export const MAX_DAYS = 3650;
 export const clampDays = (n: number) => (Number.isFinite(n) && n >= 1 ? Math.min(MAX_DAYS, Math.floor(n)) : 0);
@@ -88,6 +88,12 @@ function cleanRule(input: unknown, mode?: Rule['mode'], cut?: () => void): Rule 
 }
 
 /**
+ * What extra protections may hold: what a search can use (letters in any script, digits, spaces, ! & | , ; : - + # @ * . ').
+ * Anything else can't be part of a search term, and keeps a link from carrying a web address or other text to show.
+ */
+export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
+
+/**
  * Fill in missing fields, convert older saved shapes (one league per target, a stars toggle), and keep only
  * known fields of the right type and size. Saved settings and shared links both pass through here, so a
  * tampered or junk-filled link can't break the page or fill the device's storage.
@@ -122,9 +128,13 @@ export function migrate(input: unknown, report: string[] = []): State {
   // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
   if (Array.isArray(raw.guardsOff)) st.guardsOff = [...new Set(raw.guardsOff.filter((g): g is string => typeof g === 'string' && g.length <= 80 && g !== '!legendary' && g !== '!mythical'))].slice(0, 40);
   if (typeof raw.extraGuards === 'string') {
+    const terms = raw.extraGuards.split('&'), kept = terms.filter((t) => EXTRA_OK.test(t)), dropped = terms.length - kept.length;
+    // The terms themselves aren't repeated: a link must not get to put its own words on the page.
+    if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under Options.`);
+    const ok = kept.join('&');
     // Cut only between terms: half a term could protect something else, or nothing.
-    st.extraGuards = raw.extraGuards.length <= 500 ? raw.extraGuards : raw.extraGuards.slice(0, raw.extraGuards.lastIndexOf('&', 500) + 1).replace(/&$/, '');
-    if (st.extraGuards !== raw.extraGuards) report.push(`The extra protections were longer than 500 characters: only "${st.extraGuards.slice(-40)}" and what comes before it are kept. Check them under Options.`);
+    st.extraGuards = ok.length <= 500 ? ok : ok.slice(0, ok.lastIndexOf('&', 500) + 1).replace(/&$/, '');
+    if (st.extraGuards !== ok) report.push('The extra protections were longer than 500 characters: only the first ones are kept. Check them under Options.');
   }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
@@ -140,7 +150,7 @@ export function migrate(input: unknown, report: string[] = []): State {
  * SCHEMA, freeze the old defaults below, and add an upgrade step: see docs/compatibility.md. The contract test
  * (test/unit/compat.test.ts) fails until you do.
  */
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 
 /** Version 1 defaults, frozen as literals: links leave these out, so they must never change. */
 const RULE_V1 = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
@@ -160,8 +170,13 @@ const RULE_V3: Readonly<Rule> = RULE_V2;
 const TARGET_V3 = TARGET_V2;
 const TOP_V3: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 export const FROZEN_V3 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V3 };
+/** Version 4 (Dec 2026): links no longer carry the paste length (each device keeps its own). Defaults as version 3. */
+const FROZEN_V4 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V3 };
+export { FROZEN_V4 };
 /** The defaults links of the current version leave out. */
-const CUR = FROZEN_V3;
+const CUR = FROZEN_V4;
+/** Fields that describe the device, not the setup: never written into a link. */
+const DEVICE_ONLY = ['maxLen'] as const;
 
 type Raw = Record<string, unknown>;
 /** Steps that turn version n settings (expanded, every field present) into version n + 1. Never edit or remove one. */
@@ -176,6 +191,8 @@ export const UPGRADES: Record<number, (st: Raw) => Raw> = {
   // 2 -> 3: 4,999 was the default, one under the Android limit; 5,000 has since been shown to fit, so it moves up
   // to the new default. Any other length (a player's own choice) stays as it was.
   2: (st) => (st.maxLen === 4999 ? { ...st, maxLen: 5000 } : st),
+  // 3 -> 4: nothing changes in meaning; version 4 links just leave the paste length out.
+  3: (st) => st,
 };
 
 /** Runs the upgrade steps from version `from` up to SCHEMA. `steps` is replaceable for tests. */
@@ -198,7 +215,9 @@ function diff<T extends object>(value: T, defaults: Readonly<Partial<T>>): Parti
 
 /** The settings with every default value of the current version left out: what goes in a link. */
 export function compact(st: State): Raw {
-  const { targets, ...top } = migrate(st);
+  const { targets, ...all } = migrate(st);
+  const top: Partial<typeof all> = { ...all };
+  for (const k of DEVICE_ONLY) delete top[k];
   return {
     t: targets.map((t) => {
       const out: Raw = diff({ species: t.species, family: t.family }, CUR.target);
@@ -225,9 +244,10 @@ function expandWith(d: { rule: object; target: object; top: object }) {
 export const expandV1 = expandWith(FROZEN_V1);
 export const expandV2 = expandWith(FROZEN_V2);
 export const expandV3 = expandWith(FROZEN_V3);
+export const expandV4 = expandWith(FROZEN_V4);
 
 /** How each link version is read. Keep every entry forever: links outlive releases. */
-const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3 };
+const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3, 4: expandV4 };
 
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

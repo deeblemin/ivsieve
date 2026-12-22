@@ -124,20 +124,20 @@ describe('options', () => {
   it('offers longer limits and runs the paste test at that length', async () => {
     type($('#o-len'), '20000');
     await settle();
-    expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).maxLen).toBe(20000);
+    expect(localStorage.getItem('ivsieve-max-len')).toBe('20000'); // the device's own: links don't carry it
     expect($('.canary summary').textContent).toMatch(/20,000 characters/);
     for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(20000);
     recheck();
   });
-  it('accepts a custom limit, clamped to a sane range', async () => {
+  it('accepts a custom limit in range', async () => {
     type($('#o-len'), 'custom');
     await settle();
     const box = $<HTMLInputElement>('#o-max');
     expect(box.value).toBe('20000'); // starts at the limit in use, which picking Custom… alone doesn't change
     expect(localStorage.getItem('ivsieve-max-len')).toBe('20000');
-    type(box, '300');
+    type(box, '1200');
     await settle();
-    for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(300);
+    for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(1200);
     recheck();
     type($('#o-len'), '5000');
     await settle();

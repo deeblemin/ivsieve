@@ -7,7 +7,7 @@ import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
 import { SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
-  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, EXTRA_OK, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
@@ -56,6 +56,7 @@ let firstVisit = false;
 /** Fields the page can't read right now (the strings wait for them). */
 let daysBad = false;
 let maxBad = false;
+let extraBad = false;
 const badWords = new Set<string>();
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
@@ -816,7 +817,7 @@ let lenCustom = false;
 function lenChoice(): string { return !lenCustom && (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
 function renderOpts() {
-  maxBad = false; badWords.clear(); // the fields are redrawn from the saved, valid values
+  maxBad = false; extraBad = false; badWords.clear(); // the fields are redrawn from the saved, valid values
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const choice = lenChoice();
   $('#opts').innerHTML = `<h2>Options</h2>
@@ -1181,7 +1182,7 @@ function compute() {
     const [ti, ri] = sum.dataset.moreSum!.split('-').map(Number), r = state.targets[ti]?.rules[ri];
     if (r) sum.textContent = moreLabel(r);
   }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? ['Options, other search terms to exclude: only what a search can use.'] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
     lastInput = null;
     shownPieces = []; modelPieces = [];
@@ -1345,7 +1346,7 @@ let modelPieces: string[] = []; // in English, as the safety check and the IV ch
 let canaryWords: [cp: string, hp: string] = ['cp', 'hp'];
 let shownUserTerms: string[] = [];
 /** Everything the strings depend on. Copying compares it with the strings on screen, so a copy can never hand out strings for older settings, whichever way the settings changed. */
-const inputKey = () => JSON.stringify([state, readWords(), daysBad, maxBad, [...badWords]]);
+const inputKey = () => JSON.stringify([state, readWords(), daysBad, maxBad, extraBad, [...badWords]]);
 let jobKey = ''; // the settings the strings being built are for
 let shownKey = ''; // the settings the strings on screen are for ('' while none are)
 /** Whether the strings on screen match the current settings. */
@@ -1614,7 +1615,11 @@ document.addEventListener('input', (e) => {
     $('#g-count').textContent = `${GUARD_LABELS.length - state.guardsOff.filter((x) => GUARD_LABELS.some(([t]) => t === x)).length} of ${GUARD_LABELS.length} on`;
     return refresh();
   }
-  if (el.id === 'o-extra') { state.extraGuards = el.value; return later(); }
+  if (el.id === 'o-extra') {
+    extraBad = markField(el, EXTRA_OK.test(el.value) ? null : "Use only what a search can: letters, digits, spaces and ! & | , ; : - + # @ * . '");
+    if (!extraBad) state.extraGuards = el.value;
+    return later();
+  }
   if (el.id === 'o-len') {
     lenCustom = el.value === 'custom';
     if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }

@@ -53,3 +53,24 @@ describe('links copied with something stuck to the end', () => {
     expect(() => decodeState(v.slice(0, -6))).toThrow();
   });
 });
+
+describe('extra protections from a link', () => {
+  it('keeps terms a search can use, in any script', () => {
+    const report: string[] = [];
+    const ok = "!traded&!#pvp&!@1fire&!ピカチュウ&!mr. mime&!farfetch'd&!age0-30,cp-1500";
+    expect(migrate({ ...example(), extraGuards: ok }, report).extraGuards).toBe(ok);
+    expect(report).toEqual([]);
+  });
+  it('leaves out terms that could carry a web address or markup, without repeating them', () => {
+    const report: string[] = [];
+    const st = migrate({ ...example(), extraGuards: '!traded&visit https://evil.example/x&<b>hi</b>&!#pvp' }, report);
+    expect(st.extraGuards).toBe('!traded&!#pvp');
+    expect(report).toEqual(["2 extra protections had characters a search can't use, so they were left out. Check them under Options."]);
+    expect(report.join(' ')).not.toMatch(/evil|<b>/);
+  });
+  it('never changes the settings it was given', () => {
+    const raw = { ...example(), extraGuards: '!a&b/c' };
+    migrate(raw);
+    expect(raw.extraGuards).toBe('!a&b/c');
+  });
+});

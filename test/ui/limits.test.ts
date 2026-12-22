@@ -44,16 +44,31 @@ describe('numbers outside their range', () => {
     type(len, 'custom');
     await settle();
     const before = localStorage.getItem('ivsieve-max-len');
-    for (const v of ['', '0', '59', '100001']) {
+    for (const v of ['', '0', '999', '100001']) {
       type($<HTMLInputElement>('#o-max'), v);
       await settle();
       expect(pieces()).toEqual([]);
-      expect($('#result').textContent).toContain('Options, Characters per paste: Use a whole number from 60 to 100,000.');
+      expect($('#result').textContent).toContain('Options, Characters per paste: Use a whole number from 1,000 to 100,000.');
       expect(localStorage.getItem('ivsieve-max-len')).toBe(before);
     }
     type($<HTMLInputElement>('#o-max'), '5000');
     await settle();
     expect(pieces().length).toBeGreaterThan(0);
+  });
+});
+
+describe('extra protections', () => {
+  it('a character a search cannot use is an error, and the strings wait', async () => {
+    const box = $<HTMLInputElement>('#o-extra');
+    type(box, '!traded&https://x.example');
+    await settle();
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(pieces()).toEqual([]);
+    type(box, '!traded');
+    await settle();
+    expect(pieces()[0]).toContain('!traded');
+    type(box, '');
+    await settle();
   });
 });
 

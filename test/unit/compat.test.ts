@@ -9,14 +9,16 @@ import links2 from '../fixtures/links-v2.json';
 import saved2 from '../fixtures/setups-v2.json';
 import links3 from '../fixtures/links-v3.json';
 import saved3 from '../fixtures/setups-v3.json';
+import links4 from '../fixtures/links-v4.json';
+import saved4 from '../fixtures/setups-v4.json';
 import {
-  FROZEN_V1, FROZEN_V2, FROZEN_V3, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
+  FROZEN_V1, FROZEN_V2, FROZEN_V3, FROZEN_V4, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
 import { loadState, parseStore, serialize, type Store } from '../../src/app/setups';
 
 /** Golden fixtures of every version: written once when that version shipped, never edited. */
-const LINKS: Record<number, { name: string; link: string; settings: unknown }[]> = { 1: links1, 2: links2, 3: links3 };
-const SAVED: Record<number, { stamped: string; expected: unknown }> = { 1: saved1, 2: saved2, 3: saved3 };
+const LINKS: Record<number, { name: string; link: string; settings: unknown }[]> = { 1: links1, 2: links2, 3: links3, 4: links4 };
+const SAVED: Record<number, { stamped: string; expected: unknown }> = { 1: saved1, 2: saved2, 3: saved3, 4: saved4 };
 const saved = saved1;
 /** What settings saved by version v must open as today: that version's settings run through the upgrade steps. */
 const today = (settings: unknown, v: number) => migrate(upgradeState(settings, v));
@@ -41,8 +43,13 @@ const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[]
     target: ['family', 'rules', 'species'],
     rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
   },
+  4: {
+    state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
+    target: ['family', 'rules', 'species'],
+    rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
+  },
 };
-const FROZEN: Record<number, { rule: object; target: object; top: object }> = { 1: FROZEN_V1, 2: FROZEN_V2, 3: FROZEN_V3 };
+const FROZEN: Record<number, { rule: object; target: object; top: object }> = { 1: FROZEN_V1, 2: FROZEN_V2, 3: FROZEN_V3, 4: FROZEN_V4 };
 const sorted = (o: object) => Object.keys(o).sort();
 
 describe('settings contract (fails when the settings change without a new version)', () => {
@@ -76,6 +83,13 @@ describe('links people already shared', () => {
       });
     }
   }
+  it('never writes the paste length into a link: it is each device\'s own', () => {
+    for (const maxLen of [300, 4999, 10000, 20000]) {
+      const v = encodeState({ ...example(), maxLen });
+      expect(v).toBe(encodeState(example()));
+      expect(JSON.stringify(compact({ ...example(), maxLen }))).not.toContain('maxLen');
+    }
+  });
   it('writes links of this version exactly as its fixtures recorded', () => {
     for (const f of LINKS[SCHEMA]) expect(encodeState(f.settings as State), f.name).toBe(f.link);
   });

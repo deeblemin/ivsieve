@@ -6,8 +6,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 ## How settings are stored
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
-  means, and the defaults that links leave out. It is 3 today.
-- **Links.** `#s=3.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  means, and the defaults that links leave out. It is 4 today.
+- **Links.** `#s=4.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
@@ -33,6 +33,9 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 - **1** (Dec 2026): the first versioned format.
 - **2** (Dec 2026): spreads gained `bulkMin` (custom limits: Def × HP at least) and `topAtkMin` (Top N: rank only
   IVs with at least this Attack). The upgrade step sets both blank, which keeps every older spread's keepers the same.
+- **3** (Dec 2026): 5,000 characters per paste by default (it was 4,999); the old default moves up, any other length stays.
+- **4** (Dec 2026): links leave out the paste length (`DEVICE_ONLY` in state.ts), which each device keeps for itself.
+  Nothing changes in meaning: the upgrade step does nothing, and a version 3 link's length is ignored as before.
 
 ## Changes that need no new version
 
