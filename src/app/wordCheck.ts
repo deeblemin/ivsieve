@@ -24,7 +24,7 @@ const ALWAYS = ['alola', 'galar', 'hisui', 'paldea', 'cp', 'hp', 'attack', 'defe
  * Fixed per setup, so a finished check stays finished. */
 export function wordsToAsk(st: Pick<State, 'guardsOff' | 'extraGuards'>, formWords: readonly string[] = []): string[] {
   const used = new Set<string>(formWords); // genders and sizes, for species whose entries are told apart by them
-  for (const [t] of GUARD_LABELS) if (!st.guardsOff.includes(t)) for (const p of t.split('&')) { const w = p.replace(/^!@?/, ''); if (w !== '#') used.add(w); }
+  for (const [t] of GUARD_LABELS) if (!st.guardsOff.includes(t)) for (const p of t.split('&')) { const w = p.replace(/^!@?/, '').replace(/\d.*$/, ''); if (w !== '#') used.add(w); }
   for (const w of ALWAYS) used.add(w);
   for (const tok of st.extraGuards.split(/[&|,:;]/)) {
     const w = keywordOf(tok.trim().toLowerCase().replace(/^!/, ''));

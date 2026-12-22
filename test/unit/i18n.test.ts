@@ -7,7 +7,7 @@ import { buildTransfer, type Entry } from '../../src/engine';
 
 describe('search word translation', () => {
   it('has every word IV Sieve writes, in every language', () => {
-    const words = new Set([...DEFAULT_GUARDS, ...GUARD_LABELS.flatMap(([t]) => t.split('&'))].map((g) => g.replace(/^!/, '').replace(/^@/, '')).filter((g) => g !== '#'));
+    const words = new Set([...DEFAULT_GUARDS, ...GUARD_LABELS.flatMap(([t]) => t.split('&'))].map((g) => g.replace(/^!/, '').replace(/^@/, '').replace(/\d+$/, '')).filter((g) => g !== '#'));
     for (const w of ['age', 'cp', 'hp', 'attack', 'defense', 'kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']) words.add(w);
     for (const [code, l] of Object.entries(LANGUAGES)) for (const w of words) expect(l.terms[w], `${code} ${w}`).toBeTruthy();
   });

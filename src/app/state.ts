@@ -28,6 +28,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], // All three words: in English, !background alone misses some special backgrounds (device test, Dec 2026).
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
+  ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
 ];
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;

@@ -16,6 +16,7 @@ export interface Mon {
   ageDays: number;
   region: string;         // regional variant or native region, e.g. "galar"
   gender?: string;        // "male" or "female" where the checks tell them apart
+  buddy?: number;         // buddy level, 0 (never a buddy) to 5 (best buddies); 0 when left out
 }
 
 const FLAGS = new Set([
@@ -63,6 +64,8 @@ function term(t: string): Pred {
   if ((x = /^hp([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.hp >= lo && m.hp <= hi, 'stat'); }
   // age ranges such as "age0-6" confirmed on device (Dec 2026)
   if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.ageDays >= lo && m.ageDays <= hi, 'fixed'); }
+  // buddy0 (never a buddy) to buddy5 (best buddies), per Pokémon GO's help on searching (Dec 2026)
+  if ((x = /^buddy([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => (m.buddy ?? 0) >= lo && (m.buddy ?? 0) <= hi, 'fixed'); }
   if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return kind((m) => m.family.includes(d), 'fixed'); }
   if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); }
   if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
