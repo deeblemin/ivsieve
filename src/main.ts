@@ -57,6 +57,8 @@ let firstVisit = false;
 let daysBad = false;
 let maxBad = false;
 let extraBad = false;
+/** "Never powered up" as ticked before the days were cleared, to put back when they're entered again. */
+let freshBefore = false;
 const badWords = new Set<string>();
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
@@ -830,7 +832,7 @@ function renderSession() {
     <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${state.catchDays || ''}"></label>
   </div>
   <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code translate="no">${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
-  ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
+  ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
   <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
 }
 
@@ -1383,6 +1385,21 @@ function markStale() {
   if (t) t.textContent = 'Updating…';
 }
 let extraCopies: string[] = [];
+/**
+ * What the strings keep, and what else stays, said once above them: "Keeps the best for Salamence (Great, Ultra)".
+ * A default protection that is off here is a warning, since the player may expect it.
+ */
+function coverHtml(): string {
+  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}`}`;
+  const ts = state.targets.filter((t) => byId.has(t.species));
+  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${[...new Set(t.rules.map(spread))].join(', ')})`);
+  const more = ts.length > 4 ? `${ts.length - 4} more` : '';
+  const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => l.replace(/ \(.*\)$/, '').toLowerCase());
+  const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => l);
+  return `<p class="hint">Keeps the best for ${listNames(more ? [...named, more] : named)}. Everything else stays: keepers, the ones left to check${on.length ? `, and every Pokémon you protect (${esc(listNames(on.length > 3 ? [...on.slice(0, 3), `${on.length - 3} more`] : on))})` : ''}.</p>${
+    off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`;
+}
+
 /** Tag for the review-first workflow. */
 export const REVIEW_TAG = 'sieve';
 function show(res: JobResult) {
@@ -1455,6 +1472,7 @@ function show(res: JobResult) {
       <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
     </div>
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
+    ${coverHtml()}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
@@ -1482,7 +1500,7 @@ function show(res: JobResult) {
         <li>Check that the search box ends with the text shown under the string. If it doesn't, the paste was cut off: don't transfer.</li>
         <li>Long-press any result, tap Select All, then transfer.</li>
         <li>Repeat for each paste if there is more than one.</li>
-        <li>What remains could still be a keeper. Appraise those, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
+        <li>What remains could still be a keeper. Find its exact IVs (an IV calculator app; the appraisal bars only rule out obvious ones), check them with “Check one … IVs” on its card, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
       </ol>
       <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
     </details>
@@ -1679,8 +1697,11 @@ document.addEventListener('input', (e) => {
     const hint = $('#o-days-hint');
     hint.innerHTML = state.catchDays ? `Adds <code translate="no">${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
     const fresh = $<HTMLInputElement>('#o-fresh');
+    // Clearing the days and entering them again puts back the player's tick from before.
+    if (had && !state.catchDays) freshBefore = fresh.checked; else if (!had && state.catchDays) state.fresh = freshBefore;
     fresh.disabled = !state.catchDays; fresh.checked = state.fresh;
     fresh.closest('label')!.classList.toggle('off', !state.catchDays);
+    fresh.nextElementSibling!.textContent = `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`;
     if (had !== state.catchDays > 0) return refresh();
     return later();
   }
