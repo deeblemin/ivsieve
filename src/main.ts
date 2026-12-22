@@ -851,16 +851,17 @@ const gateWords = () => {
   return askNow().filter((w) => fixes.includes(w) || answerOf(store, 'english', w, wordIn('english', w)) === 'wrong'); // a word marked as not working holds the strings back too
 };
 /** What holds the strings back (in English, only changed words). */
-/** Languages this device uses without checking their default words (only those checked word by word on a device). */
-const TRUST_KEY = 'ivsieve-trust';
-let sessionTrust: string[] | null = null;
-const trusted = (): string[] => { if (sessionTrust) return sessionTrust; try { const v = JSON.parse(localStorage.getItem(TRUST_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+/** Languages checked word by word on a device are used like English: their default words need no check here, unless
+ * the player chose to check them on this device (kept in this list). */
+const CHECK_HERE_KEY = 'ivsieve-check-here';
+let sessionCheckHere: string[] | null = null;
+const checkHere = (): string[] => { if (sessionCheckHere) return sessionCheckHere; try { const v = JSON.parse(localStorage.getItem(CHECK_HERE_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 function setTrusted(lang: string, on: boolean) {
-  const next = [...trusted().filter((x) => x !== lang), ...(on ? [lang] : [])];
-  try { localStorage.setItem(TRUST_KEY, JSON.stringify(next)); sessionTrust = null; } catch { sessionTrust = next; }
+  const next = [...checkHere().filter((x) => x !== lang), ...(on ? [] : [lang])];
+  try { localStorage.setItem(CHECK_HERE_KEY, JSON.stringify(next)); sessionCheckHere = null; } catch { sessionCheckHere = next; }
 }
 const canTrust = (lang: string) => lang !== 'english' && !!VERIFIED[lang];
-const isTrusted = (lang: string) => canTrust(lang) && trusted().includes(lang);
+const isTrusted = (lang: string) => canTrust(lang) && !checkHere().includes(lang);
 /** A word changed from the default (the player's or a link's fix): it is always checked on this device. */
 const isFix = (lang: string, w: string) => !!state.words[w] && state.words[w] !== LANGUAGES[lang]?.terms[w];
 /** What holds the strings back (in English, only changed words; in a language used without checking, only fixes and words marked wrong). */
@@ -904,7 +905,8 @@ const leftText = () => {
     const added = g.open.filter((w) => ADDED_SINCE[langNow()]?.includes(w) && !isFix(langNow(), w)).length;
     const kind = !added ? 'changed' : added === n ? 'new' : 'new or changed';
     if (n) return `${n === 1 ? `A ${kind} word needs` : `${n} ${kind} words need`} checking: ${wordNames(langNow(), [...g.open, ...g.wrong])}`;
-    return `Using the default words without checking (${askNow().length - g.unchecked.length} of ${askNow().length} checked here)`;
+    const done = askNow().length - g.unchecked.length;
+    return done ? `${done} of ${askNow().length} words checked (optional, as in English)` : `Checked on a device (${VERIFIED[langNow()]}). Checking is optional.`;
   }
   const st = progress(); const n = st.open.length + st.wrong.length; return n ? `${n} of ${askNow().length} words left to check` : `All ${askNow().length} words checked`;
 };
@@ -960,13 +962,14 @@ function englishDetailHtml(): string {
 function langDetailHtml(lang: string): string {
   const verified = VERIFIED[lang];
   const st = langStanding();
-  return `${verified ? `<p class="hint">These words were checked word by word on a device in ${esc(verified)}. Game updates can change them, so check them in your game too.</p>`
+  const easy = isTrusted(lang) && st.ready; // used like English: nothing to celebrate or warn about
+  return `${verified ? `<p class="hint">These words were checked word by word on a device in ${esc(verified)}, so, as in English, checking them in your game is optional. A word you change is always checked.</p>`
       : st.ready
         ? `<p class="hint">You've checked these ${esc(LANGUAGES[lang].name)} words in your game. The site doesn't list them as confirmed yet.${progress().ready ? ` <a href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a> so others can rely on them too.` : ''}</p>`
         : `<p class="warn">These ${esc(LANGUAGES[lang].name)} words aren't confirmed in the game yet. Check every word before you transfer anything.</p>`}
     ${changedHtml(lang)}
-    <p class="${st.ready ? 'ok' : 'warn'}" id="words-status">${st.ready ? '✓ ' : ''}${esc(leftText())}</p>
-    <p><button type="button" class="${st.ready ? 'ghost' : ''}" id="words-open">${st.ready ? 'Review words' : 'Check words'}</button></p>`;
+    <p class="${easy ? 'hint' : st.ready ? 'ok' : 'warn'}" id="words-status">${st.ready && !easy ? '✓ ' : ''}${esc(leftText())}</p>
+    <p><button type="button" class="${st.ready ? 'ghost' : ''}" id="words-open">${easy ? 'Check or fix words' : st.ready ? 'Review words' : 'Check words'}</button></p>`;
 }
 
 /** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
@@ -1043,7 +1046,7 @@ function refreshWordsMeta() {
   const left = document.getElementById('words-left');
   if (left) left.textContent = leftText();
   const status = document.getElementById('words-status');
-  if (status) { const ready = langStanding().ready, en = langNow() === 'english'; status.className = ready ? (en ? 'hint' : 'ok') : 'warn'; status.textContent = `${ready && !en ? '✓ ' : ''}${leftText()}`; }
+  if (status) { const ready = langStanding().ready, en = langNow() === 'english' || isTrusted(langNow()); status.className = ready ? (en ? 'hint' : 'ok') : 'warn'; status.textContent = `${ready && !en ? '✓ ' : ''}${leftText()}`; }
   const reset = document.getElementById('words-reset-wrap');
   if (reset) reset.hidden = !hasFixes();
   const works = document.getElementById('report-works-wrap');
@@ -1340,11 +1343,10 @@ function show(res: JobResult) {
   const all = [...o.result.warnings, ...warnings];
   const lstNow = words ? langStanding() : null;
   const none = lstNow ? lstNow.none : [];
-  const notHere = lstNow?.unchecked.length ? `<p class="hint lang-note">Not checked on this device: ${lstNow.unchecked.length} default ${lstNow.unchecked.length === 1 ? 'word' : 'words'}, used as checked on a device by others (${esc(VERIFIED[lang] ?? '')}). Check them under Options any time.</p>` : '';
   const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<div class="lang-note"><p class="warn">Is your game in another language? These strings are in English, and the game only reads search words in its own language, so a protection could fail. Set your game\'s language first.</p><button type="button" class="ghost" id="go-lang-box">Set my game\'s language</button></div>' : '';
-  const langNote = !words ? otherGame : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? '' : ', with words you checked in your game'}.</p>${none.length ? VERIFIED[lang]
+  const langNote = !words ? otherGame : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}.</p>${none.length ? VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>`
-    : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}${notHere}`;
+    : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}`;
   out.innerHTML = `<h2 id="result-h">Your search strings</h2>
     <p class="meta" id="status" role="status"></p>
     <div class="facts">

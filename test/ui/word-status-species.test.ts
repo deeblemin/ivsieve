@@ -12,7 +12,6 @@ const mine: State = { ...example(), lang: 'spanish', targets: [{ species: 'indee
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
-  localStorage.setItem('ivsieve-trust', JSON.stringify(['spanish']));
   await boot();
   await settle();
 }, 60_000);
@@ -26,7 +25,7 @@ describe('the word-check status after changing species', () => {
     type($<HTMLInputElement>('#sp-0'), 'Azumarill');
     await settle();
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('#words-status').textContent).toMatch(/^✓ Using the default words without checking/);
-    expect($('#words-status').className).toBe('ok');
+    expect($('#words-status').textContent).toBe('Checked on a device (December 2026). Checking is optional.');
+    expect($('#words-status').className).toBe('hint'); // as in English
   });
 });

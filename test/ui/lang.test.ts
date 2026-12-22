@@ -9,7 +9,10 @@ import { plan } from '../../src/app/plan';
 let clip: string[];
 let english: string[];
 const flush = () => new Promise((r) => setTimeout(r, 80));
-beforeAll(async () => { ({ clip } = await boot()); english = pieces(); }, 60_000);
+beforeAll(async () => {
+  localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
+  ({ clip } = await boot()); english = pieces();
+}, 60_000);
 
 describe('game language (advanced)', () => {
   it('starts in English, collapsed, with every typeable language offered', () => {

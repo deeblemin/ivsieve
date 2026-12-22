@@ -9,6 +9,7 @@ import { LANGUAGES, langSig } from '../../src/app/i18n';
 const mine: State = { ...example(), lang: 'spanish', words: { shiny: 'brillo' } };
 
 beforeAll(async () => {
+  localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   localStorage.setItem('ivsieve-langok', JSON.stringify([langSig('spanish', { shiny: 'brillo' })]));
   LANGUAGES.spanish.terms.shiny = 'brillo'; // a later release corrects the built-in word to the player's fix

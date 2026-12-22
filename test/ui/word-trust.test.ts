@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Spanish (checked word by word on a device by others) used without checking here; a changed word is still checked. */
+/** Spanish (checked word by word on a device by others) is used like English: only a changed word is checked here. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, $$, boot, pieces, settle, tick, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
@@ -13,20 +13,14 @@ beforeAll(async () => {
   await boot();
 }, 60_000);
 
-describe('using a device-checked language without checking it here', () => {
-  it('withholds strings at first and offers to use the words without checking', () => {
-    expect(pieces()).toEqual([]);
-    expect($('#result [data-trust="on"]')).not.toBeNull();
-  });
-  it('still asks about the changed word after trusting the defaults', async () => {
-    $<HTMLButtonElement>('#result [data-trust="on"]').click();
-    await settle();
-    expect(JSON.parse(localStorage.getItem('ivsieve-trust')!)).toEqual(['spanish']);
+describe('a language checked word by word on a device, used like English', () => {
+  it('asks only about the word the player changed', () => {
     expect(pieces()).toEqual([]);
     expect($('#result').textContent).toContain('check a word');
     expect($('#result [data-trust="on"]')).toBeNull();
+    expect(localStorage.getItem('ivsieve-check-here')).toBeNull();
   });
-  it('shows strings, with a standing note, once the changed word is checked', async () => {
+  it('shows strings once the changed word is checked, saying where the other words were checked', async () => {
     await openWords();
     expect($('#word-panel [data-trust="off"]')).not.toBeNull();
     expect($('#words-left').textContent).toContain('A changed word needs checking');
@@ -35,14 +29,19 @@ describe('using a device-checked language without checking it here', () => {
     expect(pieces().length).toBeGreaterThan(0);
     expect(pieces().join(' ')).toContain('pcx');
     expect(pieces().join(' ')).toContain(wordsFor('spanish').hp);
-    expect($('#result').textContent).toMatch(/Not checked on this device: \d+ default words, used as checked on a device by others/);
-    expect($('#words-left').textContent).toMatch(/Using the default words without checking \(1 of \d+ checked here\)/);
+    expect($('#result').textContent).toMatch(/Written in Español \(España\), with words checked on a device \(December 2026\)\./);
+    expect($('#result').textContent).not.toContain('Not checked on this device');
+    expect($('#words-left').textContent).toMatch(/^1 of \d+ words checked \(optional, as in English\)$/);
   });
-  it('withholds strings again when checking on this device is turned back on', async () => {
+  it('withholds strings again when the player chooses to check every word on this device, and can go back', async () => {
     $<HTMLButtonElement>('#word-panel [data-trust="off"]').click();
     await settle();
-    expect(JSON.parse(localStorage.getItem('ivsieve-trust')!)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('ivsieve-check-here')!)).toEqual(['spanish']);
     expect(pieces()).toEqual([]);
     expect($$('#word-panel [data-trust="on"]').length).toBe(1);
+    $<HTMLButtonElement>('#word-panel [data-trust="on"]').click();
+    await settle();
+    expect(JSON.parse(localStorage.getItem('ivsieve-check-here')!)).toEqual([]);
+    expect(pieces().length).toBeGreaterThan(0);
   });
 });

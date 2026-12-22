@@ -10,6 +10,7 @@ const now = LANGUAGES.spanish.terms.shiny;
 const mine: State = { ...example(), lang: 'spanish', words: {} };
 
 beforeAll(async () => {
+  localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   // Confirmed back when the site's word for shiny was "brillo".
   localStorage.setItem('ivsieve-langok', JSON.stringify([langSig('spanish', { shiny: 'brillo' })]));

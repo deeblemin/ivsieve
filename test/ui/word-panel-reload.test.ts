@@ -8,6 +8,7 @@ import { fresh, serialize } from '../../src/app/setups';
 const mine: State = { ...example(), lang: 'spanish', words: {} };
 
 beforeAll(async () => {
+  localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   sessionStorage.setItem('ivsieve-wordcheck-open', 'spanish');
   await boot();

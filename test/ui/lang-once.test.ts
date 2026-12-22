@@ -10,6 +10,7 @@ const words = { shiny: 'brillante' };
 const mine: State = { ...example(), lang: 'spanish', words };
 
 beforeAll(async () => {
+  localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
   localStorage.setItem('ivsieve-setups', serialize(addSetup(fresh(mine, 'Mine'), mine, 'Also mine').store));
   localStorage.setItem('ivsieve-langok', JSON.stringify([langSig('spanish', words)]));
   await boot();
