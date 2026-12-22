@@ -840,6 +840,8 @@ const formWords = () => {
   return [...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
 };
 const askNow = () => wordsToAsk(state, formWords());
+/** The site's words this setup doesn't use. */
+const extraNow = () => { const ask = new Set(askNow()); return Object.keys(WORD_INFO).filter((w) => !ask.has(w)); };
 /** English words are built in and checked on a device, so only a word the player changed must be checked there. */
 const englishFixes = () => Object.keys(state.words).filter((w) => state.words[w] && state.words[w] !== LANGUAGES.english.terms[w]);
 const gateWords = () => {
@@ -925,9 +927,11 @@ function reportWorksUrl(lang: string): string {
   const store = readWords(), words = wordsFor(lang, state.words);
   const ask = askNow();
   const by = (s: Answer) => ask.filter((w) => answerOf(store, lang, w, words[w]) === s);
+  const extra = (s: Answer) => extraNow().filter((w) => answerOf(store, lang, w, words[w]) === s);
   const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, `Site words from: ${TERMS_BUILT}`, '',
     'Found what they should in my game:', ...by('ok').map((w) => `- ${w}: "${words[w]}"`), '',
     "Couldn't test (I own none):", ...(by('none').length ? by('none').map((w) => `- ${w}: "${words[w]}"`) : ['- (none)']), '',
+    ...(extra('ok').length || extra('none').length ? ['Also checked, though my setup doesn\'t use them:', ...extra('ok').map((w) => `- ${w}: "${words[w]}"`), ...extra('none').map((w) => `- ${w}: "${words[w]}" (couldn't test, I own none)`), ''] : []),
     'Game version (Settings, at the bottom): ', 'Device: Android / iPhone / iPad'].join('\n');
   return `${REPO}/issues/new?title=${encodeURIComponent(`Words checked for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
 }
@@ -1010,7 +1014,7 @@ function withPanel(f: (m: Panel) => void) {
   if (panel) return f(panel);
   import('./app/wordPanel').then((m) => {
     m.init({
-      words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, readWords, wordIn, meaningOf, wordNames, isFix,
+      words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, extraNow, readWords, wordIn, meaningOf, wordNames, isFix,
       ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
       canTrust, isTrusted, refreshWordsMeta, closed: closedWordPanel,
     });

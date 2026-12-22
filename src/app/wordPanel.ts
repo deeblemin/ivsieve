@@ -8,6 +8,8 @@ export interface PanelPage {
   wallAsk: () => string | null;
   lang: () => string;
   askNow: () => string[];
+  /** Words the setup doesn't use: offered to check, to help others, without holding back any strings. */
+  extraNow: () => string[];
   readWords: () => WordStore;
   wordIn: (lang: string, w: string) => string;
   meaningOf: (w: string) => string;
@@ -104,7 +106,17 @@ function wordRowsHtml(lang: string): string {
     return ws.length ? `${head}${ws.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}` : '';
   }).join('');
   const done = ask.filter(isDone).length;
-  return `${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}`;
+  return `${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}${extrasHtml(lang)}`;
+}
+/** The words this setup doesn't use, closed at the end: for players who'd like to check every word for others. */
+function extrasHtml(lang: string): string {
+  const extra = p.extraNow(), store = p.readWords();
+  if (!extra.length) return '';
+  const left = extra.filter((w) => { const a = answerOf(store, lang, w, p.wordIn(lang, w)); return !a || a === 'wrong'; }).length;
+  const groups = [...new Set(extra.map((w) => WORD_INFO[w]?.group ?? 'Other'))];
+  const rows = groups.map((g) => `<h4>${esc(g)}</h4>${extra.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g).map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}`).join('');
+  return `<details class="checked-words" id="extra-words"><summary>Help check the rest (${extra.length} more${left < extra.length ? `, ${left} left` : ''})</summary>
+    <p class="hint">Your setup doesn't use these, so they never hold back your strings. Checking them helps players who need them: they're included when you report that the words work.</p>${rows}</details>`;
 }
 
 /** For a language someone checked word by word on a device: use its default words without checking each here. */
