@@ -1106,7 +1106,9 @@ document.querySelector('a.skip')?.addEventListener('click', (e) => { e.preventDe
 if (pool) pool.onBroken = () => { pool = null; if (current?.id === jobId) dispatch(current); };
 
 function compute() {
-  piecesCurrent = false; // the strings on screen are for the previous settings until the new ones arrive
+  shownKey = ''; // the strings on screen are for the previous settings until the new ones arrive
+  jobKey = inputKey();
+  $('#result').classList.remove('stale');
   refreshWordsMeta(); // which words need checking depends on the species (genders and sizes)
   const { entries, targets, warnings } = plan(state);
   targets.forEach((tp, i) => {
@@ -1161,7 +1163,7 @@ function compute() {
   const asks = underCapAsks();
   if (asks.length) {
     lastInput = null;
-    shownPieces = []; modelPieces = []; extraCopies = []; piecesCurrent = false;
+    shownPieces = []; modelPieces = []; extraCopies = []; 
     out.classList.remove('busy');
     out.innerHTML = `<h2 id="result-h">Your search strings</h2>${underCapHtml(asks)}`;
     bar(null);
@@ -1180,7 +1182,7 @@ function compute() {
       <p class="hint">Under Options, in <b>Game language</b>.${lang === 'english' ? '' : ' Or switch to English.'}</p>
       ${canTrust(lang) && !isTrusted(lang) && lst.open.some((w) => !isFix(lang, w)) ? `<p class="hint">${esc(langName(lang))}'s default words were checked word by word on a device by others (${esc(VERIFIED[lang])}).</p><button type="button" class="ghost" data-trust="on">Use without checking</button>` : ''}
       <button type="button" class="ghost" id="go-lang">Go to the word check</button>`;
-    extraCopies = []; piecesCurrent = false;
+    extraCopies = []; 
     bar(null);
     return;
   }
@@ -1280,7 +1282,7 @@ function levelRuns(ls: number[]): string {
 }
 /** Whether the strings shown now would transfer a non-keeper with these IVs, at the whole levels catches come in. */
 function transferText(s: SpeciesRow, iv: IV): string {
-  if (!piecesCurrent || !modelPieces.length) return '';
+  if (!upToDate() || !modelPieces.length) return '';
   // forms picked together: selected at a level if the strings select it as any of them
   const hit = [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms, genderOf(st), sizesOf(st)?.[0])))].sort((a, b) => a - b);
   if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
@@ -1298,7 +1300,21 @@ let shownPieces: string[] = []; // as copied: in the game's language
 let modelPieces: string[] = []; // in English, as the safety check and the IV checker read them
 let canaryWords: [cp: string, hp: string] = ['cp', 'hp'];
 let shownUserTerms: string[] = [];
-let piecesCurrent = false;
+/** Everything the strings depend on. Copying compares it with the strings on screen, so a copy can never hand out strings for older settings, whichever way the settings changed. */
+const inputKey = () => JSON.stringify([state, readWords(), daysBad, maxBad, [...badWords]]);
+let jobKey = ''; // the settings the strings being built are for
+let shownKey = ''; // the settings the strings on screen are for ('' while none are)
+/** Whether the strings on screen match the current settings. */
+const upToDate = () => shownKey !== '' && shownKey === inputKey();
+/** Right after any change: show at once that the strings on screen are about to be replaced. */
+function markStale() {
+  const out = document.getElementById('result');
+  if (!out?.querySelector('[data-copy]')) return;
+  out.classList.add('stale');
+  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy],[data-canary]')) { b.setAttribute('aria-disabled', 'true'); b.textContent = 'Updating…'; }
+  const t = document.getElementById('bar-text');
+  if (t) t.textContent = 'Updating…';
+}
 let extraCopies: string[] = [];
 /** Tag for the review-first workflow. */
 export const REVIEW_TAG = 'sieve';
@@ -1329,7 +1345,7 @@ function show(res: JobResult) {
     const open = isTrusted(ln) ? st0.open.filter((w) => isFix(ln, w)) : st0.open; // a language used without checking: only its fixes must be answered
     const st = { ...st0, open, ready: !open.length && !st0.wrong.length };
     if (!st.ready) {
-      shownPieces = []; modelPieces = []; extraCopies = []; piecesCurrent = false;
+      shownPieces = []; modelPieces = []; extraCopies = []; 
       out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}, so they aren't shown.</p>
         <p><a href="${esc(failureReportUrl('Strings used unchecked words', [...st.open, ...st.wrong]))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings)</span></p>`;
       bar(null);
@@ -1348,7 +1364,7 @@ function show(res: JobResult) {
   canaryWords = words ? [words.cp, words.hp] : ['cp', 'hp'];
   const lang = words ? langNow() : 'english';
   shownUserTerms = input.userTerms;
-  piecesCurrent = true;
+  shownKey = jobKey;
   state.targets.forEach((_, i) => ivCheck(i)); // the IV checker reports what these strings do
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
   // Same catch window as the strings, so the review shows what stays from this batch, not the whole collection.
@@ -1492,6 +1508,7 @@ function relabelSetups(from: (id: string) => string | undefined, to: (id: string
 /** Before the game language changes: names the page gave in the old language go back to English, then follow the new one. */
 const leavingLang = () => relabelSetups(speciesName, englishName);
 function refresh(full = false) {
+  markStale();
   // Species names follow the game language: load its names (a small file), then draw again with them.
   if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => {
     if (namesLang !== lang || reloadIfStale(pickedLang ? 'lang' : 'page')) return;
@@ -1513,7 +1530,7 @@ function refresh(full = false) {
 /* ---------- events ---------- */
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-const later = (full = false) => { clearTimeout(timer); timer = setTimeout(() => refresh(full), 250); };
+const later = (full = false) => { markStale(); clearTimeout(timer); timer = setTimeout(() => refresh(full), 250); };
 const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
 
 document.addEventListener('input', (e) => {
@@ -1722,6 +1739,11 @@ document.addEventListener('click', (e) => {
     const [ti, ri] = b.dataset.delrule.split('-').map(Number);
     const name = spreadName(state.targets[ti].rules, ri);
     return withUndo(`Removed the ${name} League spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
+  }
+  if ((b.dataset.copy || b.dataset.xcopy || b.dataset.canary) && !upToDate()) {
+    // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
+    markStale(); refresh();
+    return announce('Strings are updating. Copy again in a second.');
   }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;

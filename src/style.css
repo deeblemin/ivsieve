@@ -56,7 +56,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .guards-box summary{font-weight:700}
 .nowrap{white-space:nowrap}
 .result{scroll-margin-top:8px}
-.result.busy .pieces,.result.busy .facts{opacity:.45;transition:opacity .2s}
+.result.busy .pieces,.result.busy .facts,.result.stale .pieces,.result.stale .facts{opacity:.45;transition:opacity .2s}
+.result.busy code,.result.stale code{-webkit-user-select:none;user-select:none}
 .pieces{list-style:none;margin:0;padding:0}
 .piece{border:2px solid var(--ink);border-radius:8px;padding:12px;margin-bottom:12px}
 .piece.done{border-color:var(--good)}

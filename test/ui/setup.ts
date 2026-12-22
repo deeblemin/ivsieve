@@ -26,7 +26,7 @@ export async function settle() {
   await sleep(300);
   for (let i = 0; i < 600; i++) {
     const r = document.querySelector('#result')!;
-    if (!r.classList.contains('busy')) return;
+    if (!r.classList.contains('busy') && !r.classList.contains('stale')) return; // stale: a change is waiting to be built
     await sleep(25);
   }
   throw new Error('result never settled');
