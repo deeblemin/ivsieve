@@ -464,11 +464,13 @@ function clearUndo() {
 const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
 const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
 
+/** How high a spread's levels go: "up to level 51 with best buddy", or "up to level 50, no best buddy". */
+const levelReach = (r: Rule) => (r.bestBuddy ? `up to level ${r.maxLevel + 1} with best buddy` : `up to level ${r.maxLevel}, no best buddy`);
 /** Spreads whose "More options" the player opened (or that opened for a field that can't be read). */
 const moreOpen = new WeakSet<Rule>();
 /** What "More options" holds, said while it's closed: "More options: level 50, best buddy, min CP 1,490". */
 function moreLabel(r: Rule): string {
-  const parts = [`level ${r.maxLevel}`, r.bestBuddy ? 'best buddy' : 'no best buddy'];
+  const parts = [levelReach(r)];
   if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
   if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
   return `More options: ${parts.join(', ')}`;
@@ -518,8 +520,7 @@ const pinCards = () => state.targets.forEach((t) => cardOpen.set(t, isOpen(t)));
 /** A spread in a few words, with every setting that differs from a new spread's: "Ultra: top 50 by bulk, level 40". */
 function spreadSummary(r: Rule): string {
   const parts = [r.mode === 'top' ? `top ${r.topN.trim() || '?'}${r.rankBy === 'bulk' ? ' by bulk' : ''}` : 'stat limits'];
-  if (r.maxLevel !== 50) parts.push(`level ${r.maxLevel}`);
-  if (!r.bestBuddy) parts.push('no best buddy');
+  if (r.maxLevel !== 50 || !r.bestBuddy) parts.push(levelReach(r));
   if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
   if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
   return `${SHORT[r.league]}: ${parts.join(', ')}`;

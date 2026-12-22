@@ -48,7 +48,7 @@ describe('closing species cards', () => {
     sel.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     $<HTMLButtonElement>('#card-h-1').click();
-    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100, level 40\n/);
+    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100, up to level 41 with best buddy\n/);
   });
   it('opens by itself when a field in it can not be read', async () => {
     expect(closed(1)).toBe(true);

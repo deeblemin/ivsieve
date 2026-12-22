@@ -11,7 +11,7 @@ describe('more options on a spread', () => {
   it('starts closed, and its label says what is set', async () => {
     await settle();
     expect(more().open).toBe(false);
-    expect(more().querySelector('summary')!.textContent).toBe('More options: level 50, best buddy');
+    expect(more().querySelector('summary')!.textContent).toBe('More options: up to level 51 with best buddy');
     expect(more().contains(field('cpMin'))).toBe(true);
     expect(more().contains(field('topAtkMin'))).toBe(true);
     expect(more().contains(field('topN'))).toBe(false);
@@ -19,7 +19,7 @@ describe('more options on a spread', () => {
   it('updates the label as the fields inside change', async () => {
     type(field('cpMin'), '1490');
     await settle();
-    expect(more().querySelector('summary')!.textContent).toBe('More options: level 50, best buddy, min CP 1490');
+    expect(more().querySelector('summary')!.textContent).toBe('More options: up to level 51 with best buddy, min CP 1490');
     type(field('cpMin'), '');
     await settle();
   });
