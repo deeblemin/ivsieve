@@ -1,5 +1,5 @@
 // Packs src/data/species.json for the page: one list per field instead of one object per species, ids left out
-// where they follow from the name, and families as numbers. About 8 KB smaller once compressed, in the main
+// where they follow from the name, and families as numbers (only which rows share one matters, never its name). About 8 KB smaller once compressed, in the main
 // script and the worker alike. src/data/pack.ts unpacks it; a test checks the round trip gives the file back exactly.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,6 @@ export function packSpecies(rows) {
     id: Object.fromEntries(rows.flatMap((r, i) => (r.id === idFromName(r.name) ? [] : [[i, r.id]]))),
     dex: rows.map((r) => r.dex),
     base: rows.map((r) => [r.base.atk, r.base.def, r.base.hp]),
-    families,
     family: rows.map((r) => (r.family ? families.indexOf(r.family) : -1)),
     mega: sparse('mega'),
     from: sparse('from'),

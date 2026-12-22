@@ -5,7 +5,7 @@ import './style.css';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { SPECIES, bothNames, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
@@ -604,7 +604,7 @@ function renderTargets() {
       <div class="hint evo" data-evo="${i}" id="evo-${i}">${evoHtml(i)}</div>
       <div ${part}>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
-      ${check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
+      ${s && coveredLine(s.mega ? byId.get(s.mega) ?? s : s).length === 1 ? '' : check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       </div>
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
       <div ${part}>
@@ -637,7 +637,8 @@ function lineNames(s: SpeciesRow): { earlier: string[] } {
     return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
-  const earlier = earlierDex(s).reverse().filter((d) => formBases(d, terms).length);
+  const covered = coveredLine(s);
+  const earlier = earlierDex(s).reverse().filter((d) => covered.includes(d));
   return { earlier: earlier.map(nameOf) };
 }
 
@@ -1327,6 +1328,18 @@ function ending(text: string): string {
   return '…' + text.slice(cut >= 0 && text.length - cut <= 28 ? cut : Math.max(0, text.length - 20));
 }
 
+/**
+ * Why the strings select none of a species: a protection that every one of its forms the strings cover runs into
+ * (Super Size Gourgeist are all XXL), named with where to change it; otherwise a general pointer.
+ */
+function blindText(label: string, input: OptimizeInput): string {
+  const e = input.entries.find((x) => x.label === label);
+  const hit = e?.formTerms?.map((t) => GUARD_LABELS.find(([g]) => g.split('&').includes(`!${t}`) && input.guards.includes(g))).find(Boolean);
+  return hit
+    ? `These strings can't select any ${label}: every one is ${hit[1]}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under Protections (it applies to every species).`
+    : `These strings can't select any ${label}, so every one stays. Check your protections and extra excludes under Options.`;
+}
+
 let shownPieces: string[] = []; // as copied: in the game's language
 let modelPieces: string[] = []; // in English, as the safety check and the IV checker read them
 let canaryWords: [cp: string, hp: string] = ['cp', 'hp'];
@@ -1404,7 +1417,7 @@ function show(res: JobResult) {
   const left = o.check.leftoverShare * 100;
   const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35 (up to 45 with 13 or more in every IV, as a Mighty Pokémon can be)' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   shownFor = { id: res.id, left, pieces: pieces.length };
-  const all = [...o.result.warnings, ...warnings];
+  const all = [...o.result.warnings, ...warnings, ...(o.check.blind ?? []).map((label) => blindText(label, input))];
   const lstNow = words ? langStanding() : null;
   const none = lstNow ? lstNow.none : [];
   const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<div class="lang-note"><p class="warn">Is your game in another language? These strings are in English, and the game only reads search words in its own language, so a protection could fail. Set your game\'s language first.</p><button type="button" class="ghost" id="go-lang-box">Set my game\'s language</button></div>' : '';

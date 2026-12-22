@@ -15,6 +15,7 @@ export interface Verification {
   ok: boolean;
   failures: string[];      // keepers some piece would transfer (must be empty)
   leftoverShare: number;   // share of non-keeper IVs no piece transfers, 0..1
+  blind?: string[];        // labels of entries the strings can't select a single Pokémon of (a guard contradicts its form, say)
 }
 
 
@@ -39,7 +40,38 @@ const usesGender = (entries: Entry[], pieces: Piece[]) => mentionsGender(entries
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
 export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: KeeperLevels = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
   const { failures, stopped } = keeperCheck(entries, pieces, dexInfo, keeperLevels, assumeTrue);
-  return { ok: failures.length === 0, failures, leftoverShare: stopped ? NaN : leftoverShare(entries, pieces, dexInfo, assumeTrue) };
+  return { ok: failures.length === 0, failures, leftoverShare: stopped ? NaN : leftoverShare(entries, pieces, dexInfo, assumeTrue), blind: blindEntries(entries, pieces, dexInfo, assumeTrue) };
+}
+
+/**
+ * Entries the strings can't select a single non-keeper of, in any form or wild level they cover. Whatever the cause
+ * (XXL protection on a Super Size Gourgeist, an extra exclude that matches the species), the player should hear it
+ * rather than see a high "left to check". Stops at the first Pokémon a string selects, so it's quick unless blind.
+ */
+export function blindEntries(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, assumeTrue: readonly string[] = []): string[] {
+  if (!pieces.length) return [];
+  const genders = usesGender(entries, pieces);
+  return entries.filter((e) => {
+    const keep = new Set(e.keepers.map((k) => k.join(',')));
+    if (keep.size >= ALL_IVS.length) return false; // every IV is kept: nothing to select
+    for (const d of e.scope) {
+      const info = dexInfo(d);
+      for (const f of formsFor(e, d, info, genders).covered) {
+        for (const base of basesIn(info, f)) {
+          const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(d, info, [0, 0, 0], 1, f.region, base, f.gender, f.size)));
+          const t = statTable(base);
+          for (const iv of ALL_IVS) {
+            if (keep.has(iv.join(','))) continue;
+            const tests = staged.map((s) => s(iv));
+            if (tests.some((x) => x === true)) return false;
+            const row = ivIndex(iv) * CPMS.length;
+            for (const x of tests) if (typeof x === 'function' && WILD.some((L) => x(t.cp[row + (L - 1) * 2], t.hp[row + (L - 1) * 2]))) return false;
+          }
+        }
+      }
+    }
+    return true;
+  }).map((e) => e.label);
 }
 
 /**
@@ -94,11 +126,13 @@ export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: 
   }
   const genders = usesGender(entries, pieces);
   const formFor = new Map<number, Form>();
-  for (const e of entries) for (const d of e.scope) if (!formFor.has(d)) formFor.set(d, formsFor(e, d, dexInfo(d), genders).covered[0] ?? formsOf(dexInfo(d), genders)[0]);
+  // A number with no form the entry covers has nothing to select: counting it would only inflate "left to check".
+  for (const e of entries) for (const d of e.scope) { const f = formsFor(e, d, dexInfo(d), genders).covered[0]; if (f && !formFor.has(d)) formFor.set(d, f); }
   const n = CPMS.length;
   for (const [dex, keep] of allKeep) {
     const info = dexInfo(dex);
-    const f = formFor.get(dex)!;
+    const f = formFor.get(dex);
+    if (!f) continue;
     const base = basesIn(info, f)[0];
     // Each piece worked out ahead for this Pokemon (same answers as the full simulator, see stage()).
     const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, f.region, base, f.gender, f.size)));

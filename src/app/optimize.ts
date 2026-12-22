@@ -1,4 +1,4 @@
-import { buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
+import { blindEntries, buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo, formBases } from '../data';
 import { formsOf } from '../engine/forms';
 import { keepTokens, translateWith } from './translate';
@@ -61,7 +61,7 @@ export function candidate(inp: OptimizeInput, config: Config): Candidate {
 /** The full keeper check of one candidate. */
 export function checkCandidate(inp: OptimizeInput, c: Candidate): Verification {
   const { failures, stopped } = keeperCheck(inp.entries, c.result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
-  return { ok: !failures.length, failures, leftoverShare: stopped ? NaN : c.left };
+  return { ok: !failures.length, failures, leftoverShare: stopped ? NaN : c.left, blind: blindEntries(inp.entries, c.result.pieces, dexInfo, inp.userTerms) };
 }
 
 /**

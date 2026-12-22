@@ -3,7 +3,7 @@ import type { SpeciesRow } from './index';
 
 export interface PackedSpecies {
   name: string[]; id: Record<number, string>; dex: number[]; base: [number, number, number][];
-  families: string[]; family: number[]; mega: Record<number, string>; from: Record<number, number>; sizes: Record<number, string[]>;
+  family: number[]; mega: Record<number, string>; from: Record<number, number>; sizes: Record<number, string[]>;
   needs: Record<number, 'male' | 'female'>; fromForms: Record<number, string[]>;
 }
 
@@ -13,7 +13,7 @@ export const idFromName = (name: string) => name.toLowerCase().replace(/[^a-z0-9
 export function unpack(p: PackedSpecies): SpeciesRow[] {
   return p.name.map((name, i) => {
     const [atk, def, hp] = p.base[i];
-    const r: SpeciesRow = { id: p.id[i] ?? idFromName(name), name, dex: p.dex[i], base: { atk, def, hp }, family: p.family[i] < 0 ? null : p.families[p.family[i]] };
+    const r: SpeciesRow = { id: p.id[i] ?? idFromName(name), name, dex: p.dex[i], base: { atk, def, hp }, family: p.family[i] < 0 ? null : `F${p.family[i]}` }; // the game's family names aren't shipped: only which rows share one
     if (p.mega[i] !== undefined) r.mega = p.mega[i];
     if (p.from[i] !== undefined) r.from = p.from[i];
     if (p.sizes[i] !== undefined) r.sizes = p.sizes[i];

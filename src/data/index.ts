@@ -48,6 +48,16 @@ export function lineDex(s: SpeciesRow): number[] {
   return [s.dex, ...earlierDex(s)].sort((a, b) => a - b);
 }
 
+/**
+ * The numbers a string for this species covers with "earlier evolutions" on: lineDex, less any number none of whose
+ * forms the string's form terms let through (Pikachu for an Alolan Raichu, Cubone for an Alolan Marowak). The one
+ * rule for both the strings and what the page says they cover.
+ */
+export function coveredLine(s: SpeciesRow): number[] {
+  const line = lineDex(s), terms = formTerms(s, line);
+  return line.filter((d) => d === s.dex || formBases(d, terms).length > 0);
+}
+
 /** Other forms sharing this dex number but with different base stats (a search by number can't tell them apart). */
 export function formsWithOtherStats(s: SpeciesRow): SpeciesRow[] {
   return SPECIES.filter((x) => x.dex === s.dex && x.id !== s.id &&

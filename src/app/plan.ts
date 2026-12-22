@@ -4,7 +4,7 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -209,10 +209,10 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     }
     if (state.keepNundo) add([NUNDO], 'Nundo');
     const ks = [...why.keys()].map((k) => k.split('/').map(Number) as unknown as IV);
-    const scope = t.family ? lineDex(stored) : [stored.dex]; // it and what it evolves from, never later evolutions
+    const scope = t.family ? coveredLine(stored) : [stored.dex]; // it and what it evolves from, never later evolutions
     const levelCaps: Record<string, number> = {};
     for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
-    entries.push({ label: displayName(s), scope, formTerms: formTerms(stored, scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
+    entries.push({ label: displayName(s), scope, formTerms: formTerms(stored, t.family ? lineDex(stored) : scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
     // Forms picked together are explained under the species box, so the results don't repeat it as a warning.
     return { species: s, keepers: ks, why };
   });
