@@ -1,4 +1,4 @@
-import { buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
+import { buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo, formBases } from '../data';
 import { formsOf } from '../engine/forms';
 import { keepTokens, translateWith } from './translate';
@@ -12,7 +12,7 @@ export interface OptimizeInput {
   userTerms: string[];     // the subset of guards the user typed (not modelled by the simulator)
   extraTerms: string[];    // e.g. ["age0"]
   maxLen: number;
-  keeperLevels?: readonly number[];
+  keeperLevels?: KeeperLevels;
   /** "pastes" (default): fewest pastes, then fewest left. "left": fewest left to check, even if that takes more pastes. */
   prefer?: Prefer;
   /** Game language words (English word -> that language). Strings are built in English and sized by their translated length. */

@@ -762,7 +762,7 @@ function renderSession() {
   </div>
   <p class="hint" id="o-days-hint">${state.catchDays ? `Adds <code translate="no">${ageTerm(state.catchDays)}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.` : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.'}</p>
   ${check('id="o-fresh"', state.fresh, 'None of them have been powered up (sharper strings)', state.catchDays ? '' : ' disabled')}
-  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
+  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
 }
 
 function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
@@ -1338,7 +1338,7 @@ function show(res: JobResult) {
   const reviewText = tr([dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
-  const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
+  const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35 (up to 45 with 13 or more in every IV, as a Mighty Pokémon can be)' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   shownFor = { id: res.id, left, pieces: pieces.length };
   const all = [...o.result.warnings, ...warnings];
   const lstNow = words ? langStanding() : null;

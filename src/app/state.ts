@@ -252,4 +252,10 @@ export function guardsFor(st: State): string[] {
 }
 
 /** Whole levels a wild catch, raid, egg or research reward can arrive at. */
-export const FRESH_LEVELS: readonly number[] = Array.from({ length: 35 }, (_, i) => i + 1);
+/** Levels a catch that was never powered up can show: whole levels 1 to 35, and, for a possible Mighty Pokémon (IVs of
+ * 13 or more in every stat; caught at 35 to 40, or 40 to 45 weather boosted, in GO Wild Area events), every level to 45,
+ * halves too in case. One more for each, as the player's current best buddy shows its CP a level higher. */
+export const FRESH_LEVELS = {
+  all: Array.from({ length: 36 }, (_, i) => i + 1),
+  mighty: [...Array.from({ length: 34 }, (_, i) => i + 1), ...Array.from({ length: 24 }, (_, i) => 34.5 + i / 2)],
+} as const;

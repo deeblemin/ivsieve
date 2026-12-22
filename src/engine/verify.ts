@@ -1,6 +1,6 @@
 import { ALL_LEVELS, CPMS } from './cpm';
 import { compile, stage } from './simulate';
-import { plain, type DexInfo } from './levels';
+import { levelsFor, plain, type DexInfo, type KeeperLevels } from './levels';
 
 export { selectedLevels, type DexInfo } from './levels';
 import { ALL_IVS, ivIndex, statTable } from './stats';
@@ -37,7 +37,7 @@ function formsFor(e: Entry, dex: number, info: DexInfo, genders: boolean): { cov
 const usesGender = (entries: Entry[], pieces: Piece[]) => mentionsGender(entries.flatMap((e) => e.formTerms ?? [])) || mentionsGender(pieces.map((p) => p.text));
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
-export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
+export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: KeeperLevels = ALL_LEVELS, assumeTrue: readonly string[] = []): Verification {
   const { failures, stopped } = keeperCheck(entries, pieces, dexInfo, keeperLevels, assumeTrue);
   return { ok: failures.length === 0, failures, leftoverShare: stopped ? NaN : leftoverShare(entries, pieces, dexInfo, assumeTrue) };
 }
@@ -46,10 +46,10 @@ export function verify(entries: Entry[], pieces: Piece[], dexInfo: (dex: number)
  * The safety half of verify: keepers some piece would transfer (none when safe).
  * Stops early (stopped) after 21 of them, or at the first excluded form a piece would transfer.
  */
-export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: readonly number[] = ALL_LEVELS, assumeTrue: readonly string[] = []): { failures: string[]; stopped: boolean } {
+export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: number) => DexInfo, keeperLevels: KeeperLevels = ALL_LEVELS, assumeTrue: readonly string[] = []): { failures: string[]; stopped: boolean } {
   const preds = pieces.map((p) => compile(p.text, assumeTrue));
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(p.text));
-  const levels = usesLevel ? keeperLevels : [20];
+  const levelsOf = (iv: IV) => (usesLevel ? levelsFor(keeperLevels, iv) : [20]);
   const failures: string[] = [];
   const genders = usesGender(entries, pieces);
   // A form one entry leaves out may still be another entry's to judge (Stunfisk and Galarian Stunfisk together).
@@ -61,7 +61,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
       const { covered, left } = formsFor(e, dex, info, genders);
       const protectedForms = left.filter((f) => !coveredSomewhere.has(`${dex}:${formKey(f)}`));
       const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
-      for (const f of covered) for (const base of basesIn(info, f)) for (const [ki, iv] of e.keepers.entries()) for (const L of levels) {
+      for (const f of covered) for (const base of basesIn(info, f)) for (const [ki, iv] of e.keepers.entries()) for (const L of levelsOf(iv)) {
         if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
         const m = plain(dex, info, iv, L, f.region, base, f.gender, f.size);
         const hit = preds.findIndex((p) => p(m));

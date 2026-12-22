@@ -2,10 +2,10 @@
 /** Protections, Megas, the keeper breakdown and Options. (each file starts from a fresh page, so the files can run in parallel). */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { $, $$, boot, pieces, settle, tick, type } from './setup';
-import { verify, compile, ALL_LEVELS } from '../../src/engine';
+import { verify, compile, ALL_LEVELS, type KeeperLevels } from '../../src/engine';
 import { mon } from '../helpers';
 import { dexInfo } from '../../src/data';
-import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
+import { decodeState, guardsFor, FRESH_LEVELS, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
 
 let clip: string[];
@@ -17,7 +17,7 @@ beforeAll(async () => {
 }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
-function recheck(levels: readonly number[] = ALL_LEVELS) {
+function recheck(levels: KeeperLevels = ALL_LEVELS) {
   const st = decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
   const { entries } = plan(st);
   const user = guardsFor(st).filter((g) => !GUARD_LABELS.some(([t]) => t === g));
@@ -159,7 +159,7 @@ describe('options', () => {
     tick($('#o-fresh'), true);
     await settle();
     expect($('.ok').textContent).toMatch(/whole level from 1 to 35/);
-    recheck(Array.from({ length: 35 }, (_, i) => i + 1));
+    recheck(FRESH_LEVELS);
     type($('#o-days'), '');
     await settle();
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);

@@ -5,6 +5,7 @@ import { ALL_IVS, ivIndex, statTable } from './stats';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
 import type { BaseStats, IV } from './types';
 import { GENDERS, SIZES, formKey, formPasses, mentionsGender, type Form } from './forms';
+import { levelsFor, type KeeperLevels } from './levels';
 
 export interface Entry {
   label: string;          // for messages, e.g. "Azumarill"
@@ -31,7 +32,7 @@ export interface BuildOptions {
   /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
   forms?: (dex: number) => Form[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
-  keeperLevels?: readonly number[];
+  keeperLevels?: KeeperLevels;
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
   perDex?: boolean;
   /**
@@ -109,7 +110,7 @@ function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
         const cap = capOf(g.levelCaps, iv);
         for (const b of bases) {
           const t = statTable(b), row = ivIndex(iv) * n;
-          for (const L of levels) if (L <= cap) { const li = Math.round((L - 1) * 2); Kcp.add(t.cp[row + li]); Khp.add(t.hp[row + li]); }
+          for (const L of levelsFor(levels, iv)) if (L <= cap) { const li = Math.round((L - 1) * 2); Kcp.add(t.cp[row + li]); Khp.add(t.hp[row + li]); }
         }
       }
       const b0 = bases[0];
