@@ -32,3 +32,21 @@ describe('buddy protection', () => {
     expect(wordsToAsk({ ...example(), guardsOff: ['buddy0'] })).not.toContain('buddy');
   });
 });
+
+describe('Mega protection', () => {
+  const m = (mega?: number): Mon => ({ ...mon(), ...(mega === undefined ? {} : { mega }) });
+  it('is on by default', () => expect(DEFAULT_GUARDS).toContain('!mega1-4'));
+  it('keeps every Pokémon that was ever Mega Evolved out, and leaves the rest in', () => {
+    const q = compile(DEFAULT_GUARDS.join('&'));
+    expect(q(m())).toBe(true); // a species with no Mega
+    expect(q(m(0))).toBe(true); // can Mega Evolve, never has
+    for (const l of [1, 2, 3, 4]) expect(q(m(l)), `Mega Level ${l}`).toBe(false);
+  });
+  it('is translated with its level kept', () => {
+    expect(translate('!mega1-4', 'french')).toBe('!méga1-4');
+  });
+  it('asks about the Mega word in the word check, unless switched off', () => {
+    expect(wordsToAsk(example())).toContain('mega');
+    expect(wordsToAsk({ ...example(), guardsOff: ['!mega1-4'] })).not.toContain('mega');
+  });
+});

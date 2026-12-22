@@ -9,7 +9,7 @@ const mine: State = { ...example(), lang: 'spanish', words: {} };
 
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
-  localStorage.setItem('ivsieve-words', JSON.stringify({ spanish: { shiny: { as: 'brillo', s: 'ok' } } }));
+  localStorage.setItem('ivsieve-words', JSON.stringify({ spanish: { shiny: { as: 'brillo', s: 'ok' }, mega: { as: 'mega', s: 'ok' } } }));
   localStorage.setItem('ivsieve-trust', JSON.stringify(['spanish']));
   await boot();
 }, 60_000);
