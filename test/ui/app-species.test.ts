@@ -130,7 +130,7 @@ describe('species and rules', () => {
   it('switches a rule to custom stat limits with a range hint, and warns when nothing qualifies', async () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
     await settle();
-    expect($('[data-range="0-0"]').textContent).toMatch(/^Possible at level 50/);
+    expect($('[data-range="0-0"]').textContent).toMatch(/^Possible with levels up to 50/);
     type($('input[data-t="0"][data-r="0"][data-k="defMin"]'), '9999');
     await settle();
     expect($('#result').textContent).toMatch(/no IV combination meets these requirements/);

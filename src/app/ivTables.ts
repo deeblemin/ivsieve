@@ -84,7 +84,7 @@ export function tableHtml(t: SpreadTable): string {
   const take = (rows: IvRow[]) => { const out = rows.slice(0, Math.max(0, left)); left -= out.length; return out.map(row).join(''); };
   const body = take(t.rows) + (t.buddy.length && left > 0 ? `<tr class="ivt-bb"><th colspan="7">Also kept as a best buddy (level ${t.buddyLevel})</th></tr>${take(t.buddy)}` : '');
   return `<table class="ivt"><thead><tr><th></th><th></th><th colspan="5">Stats at this CP</th></tr><tr><th>#</th><th>IVs</th><th>CP</th><th>Lvl</th><th>Atk</th><th>Def</th><th>HP</th></tr></thead><tbody>${body}</tbody></table>${count > MAX_ROWS ? `<p class="hint">Showing the best ${n(MAX_ROWS)} of ${n(count)}.</p>` : ''}
-    <p class="hint"># is the rank under this spread's ranking (tied IVs share a rank). Stats are at the highest level under the CP cap.</p>`;
+    <p class="hint"># is the rank under this spread's ranking (tied IVs share a rank). Stats are at the highest level under the CP cap.${t.buddy.length ? ` Best-buddy rows are ranked at level ${t.buddyLevel}, the level a best buddy reaches.` : ''}</p>`;
 }
 
 /** "Hundo: 15/15/15 · Functional hundos (3): 15/15/14, …": keeps that don't depend on a league. */

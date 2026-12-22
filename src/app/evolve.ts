@@ -24,6 +24,13 @@ export function laterForms(s: SpeciesRow): SpeciesRow[] {
     .sort((a, b) => earlierDex(b).length - earlierDex(a).length || a.dex - b.dex);
 }
 
+/** Later forms by stage: those it evolves into directly, then the rest ([[Shelgon], [Salamence]]; [[Gardevoir, Gallade]]). */
+export function evolutionStages(s: SpeciesRow, later = laterForms(s)): SpeciesRow[][] {
+  const own = storageForm(s).dex;
+  const next = later.filter((x) => earlierDex(x)[0] === own), rest = later.filter((x) => !next.includes(x));
+  return next.length && rest.length ? [next, rest] : [later];
+}
+
 /** The highest level a spread allows, best buddy included. */
 export const topLevel = (r: Rule) => r.maxLevel + (r.bestBuddy ? 1 : 0);
 

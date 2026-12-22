@@ -10,7 +10,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, EXTRA_OK, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
-import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
+import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -612,7 +612,7 @@ function renderTargets() {
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${SHORT[l]} League</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
       <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
-      <details class="ivcheck"><summary>Check one Pokémon's IVs</summary>
+      <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
@@ -688,21 +688,43 @@ function evoHtml(i: number): string {
   const name = esc(prose(s));
   const later = laterForms(s);
   if (later.length) {
-    const names = orList(later.map((x) => esc(prose(x))));
+    const names = stagesText(s, later);
     const listed = later.filter((x) => !notListed([x]).length);
     // With an evolution on the list too, this one was added to be sorted as it is (Kirlia beside Gardevoir).
     if (listed.length) {
       const also = listed.length === later.length ? 'also on your list' : `${esc(listNames(listed.map(prose)))} ${listed.length === 1 ? 'is' : 'are'} on your list`;
-      return `<p>${name} evolves into ${names} (${also}), so spreads below are for ${name} as it is, with its own stats.</p>`;
+      return `<p>${name} evolves into ${names} (${also}), so spreads below are for ${name} as it is, with its own stats.</p>${capFacts(s, t.rules)}`;
     }
     const choices = evoChoices(s);
     const many = choices.length > PICK_BUTTONS && choices.filter((x) => !x.mega).length > EVO_BUTTONS;
     const mega = choices.some((x) => x.mega) ? ' or its Mega' : '';
     return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
   }
-  const short = topRules(t.rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
+  return capFacts(s, t.rules);
+}
+/**
+ * Facts about a card that depend only on its species and spreads, never on what else is listed: said the same
+ * however the card came about (typed, added beside its evolution, sorted for all).
+ */
+function capFacts(s: SpeciesRow, rules: Rule[]): string {
+  const name = esc(prose(s));
+  const short = topRules(rules).map((r) => [r, shortOfCap(s, r)] as const).filter(([, top]) => top !== null);
   if (!short.length) return '';
-  return `<p>${short.map(([r, top]) => `${name}'s best is CP ${n0(top!)} (${levelText(r)}), under ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+  // One sentence per best CP: "under the Great and Ultra League caps" rather than the same sentence twice.
+  const byTop = new Map<string, League[]>();
+  for (const [r, top] of short) { const k = `${n0(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
+  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${SHORT[ls[0]]} League's ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => SHORT[l]))} League caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+}
+/** The spreads to copy onto an added species: those whose cap it can reach (Little League always), or all if none. */
+function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
+  const fit = rules.filter((r) => r.league === 'little' || shortOfCap(x, r) === null);
+  const keep = fit.length ? fit : rules;
+  const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => SHORT[r.league]))];
+  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} League left off for ${displayName(x)}: it can't reach the cap.` : '' };
+}
+/** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
+function stagesText(s: SpeciesRow, later: SpeciesRow[]): string {
+  return evolutionStages(s, later).map((xs) => orList(xs.map((x) => esc(prose(x))))).join(', then ');
 }
 /** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.
  * A Mega and its regular form each count as listed only by themselves, since their spreads come from their own stats. */
@@ -775,7 +797,7 @@ function famText(i: number): string {
   // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
   // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
   const needs = !genderOf(stored) && stored.needs;
-  const covers = `Also covers ${esc(listNames(nearest))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs && preName ? ` Only ${needs} ${preName} evolve into ${esc(prose(stored))}, but ${needs === 'female' ? 'male' : 'female'} ones are ranked as ${esc(prose(stored))} too, since the search can't tell them apart.` : ''}`;
+  const covers = `Also covers ${esc(listNames(nearest))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs && preName ? ` Only ${needs} ${preName} evolve into ${esc(prose(stored))}, and ${needs === 'female' ? 'male' : 'female'} ones are judged as ${esc(prose(stored))} too, so a few more stay for you to check.` : ''}`;
   // What else those earlier ones can become, and isn't on the list: an IV good only for that is not protected here.
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
@@ -1837,12 +1859,13 @@ document.addEventListener('click', (e) => {
     if (!add.length || add.length - 1 > room()) return; // the button is off then: only all of them covers it
     sortedAsEvolutions.add(s.id);
     pinCards();
-    const cards = add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) }));
+    const fits = add.map((x) => spreadsFor(x, t.rules));
+    const cards = add.map((x, k) => ({ species: x.id, family: true, rules: fits[k].rules }));
     cards.forEach((c, k) => cardOpen.set(c, k === 0 && isOpen(t))); // the first takes this card's place; the rest start closed
     state.targets.splice(i, 1, ...cards);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
-    return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.`);
+    return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.${fits.map((f) => f.off).join('')}`);
   }
   if (b.dataset.evoAdd) {
     const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];
@@ -1850,13 +1873,14 @@ document.addEventListener('click', (e) => {
     if (!t || !add.length || add.length > room()) return;
     add.forEach((x) => sortedAsEvolutions.delete(x.id));
     pinCards();
-    const cards = add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) }));
+    const fits = add.map((x) => spreadsFor(x, t.rules));
+    const cards = add.map((x, k) => ({ species: x.id, family: true, rules: fits[k].rules }));
     cards.forEach((c) => cardOpen.set(c, false)); // added below, closed: the note stays in view for adding more
     state.targets.splice(+i + 1, 0, ...cards);
     refresh(true);
     // Stay in the note, for adding the next one: the player picked this species, so its box needs no attention.
     focusQuietly(document.querySelector<HTMLElement>(`[data-fam="${i}"] [data-evo-add^="${i}|"]:not([disabled])`) ?? document.getElementById(`card-h-${i}`));
-    return announce(`Added ${listNames(add.map(displayName))} below, with the same spreads, closed.`);
+    return announce(`Added ${listNames(add.map(displayName))} below, with the same spreads, closed.${fits.map((f) => f.off).join('')}`);
   }
   if (b.dataset.toggle) { const i = +b.dataset.toggle; return showCard(i, !isOpen(state.targets[i])); }
   if (b.dataset.evoPick) { showCard(+b.dataset.evoPick, true); const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }

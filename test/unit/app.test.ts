@@ -215,7 +215,7 @@ describe('plan', () => {
     expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);
   });
   it('describes the reachable stat ranges', () => {
-    expect(rangeHint(get('azumarill'), rule('great'))).toMatch(/^Possible at level 50: Attack [\d.]+ to [\d.]+, Defense/);
+    expect(rangeHint(get('azumarill'), rule('great'))).toMatch(/^Possible with levels up to 50: Attack [\d.]+ to [\d.]+, Defense/);
     expect(rangeHint(get('mewtwo'), { ...rule('little') })).toMatch(/Possible|No IV/);
   });
   it('ranks a single IV under each rule', () => {

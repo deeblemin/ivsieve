@@ -145,7 +145,7 @@ function computeRangeHint(s: SpeciesRow, r: Rule): string {
   if (!st.length) return 'No IV combination fits under this cap.';
   const f = (k: 'atk' | 'def' | 'hp') => { const v = st.map((x) => x[k]); return `${Math.min(...v).toFixed(k === 'hp' ? 0 : 1)} to ${Math.max(...v).toFixed(k === 'hp' ? 0 : 1)}`; };
   const bulk = st.map((x) => x.def * x.hp);
-  return `Possible at level ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${Math.floor(Math.min(...bulk)).toLocaleString('en-US')} to ${Math.ceil(Math.max(...bulk)).toLocaleString('en-US')}.`;
+  return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${Math.floor(Math.min(...bulk)).toLocaleString('en-US')} to ${Math.ceil(Math.max(...bulk)).toLocaleString('en-US')}.`;
 }
 
 export interface TargetPlan {

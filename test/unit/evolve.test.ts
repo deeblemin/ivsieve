@@ -1,7 +1,7 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES } from '../../src/data';
-import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
+import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
 import { rule, type Rule } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
@@ -68,5 +68,21 @@ describe('earlier stages', () => {
     expect(stages('wormadam_plant')).toEqual(['burmy_plant']); // the entry for all of Burmy's cloaks, which the search sorts together
     expect(stages('wobbuffet')).toEqual(['wynaut']);
     expect(stages('bagon')).toEqual([]);
+  });
+});
+
+describe('evolutions stage by stage', () => {
+  const names = (id: string) => evolutionStages(sp(id)).map((st) => st.map((x) => x.id));
+  it('lists a chain in order, and a choice at one stage together', () => {
+    expect(names('bagon')).toEqual([['shelgon'], ['salamence']]);
+    expect(names('kirlia')).toEqual([['gardevoir', 'gallade']]);
+    expect(names('ralts')).toEqual([['kirlia'], ['gardevoir', 'gallade']]);
+  });
+  it('for every species: the stages hold exactly its later forms, and each later stage evolves from the one before', () => {
+    for (const s of SPECIES) {
+      const st = evolutionStages(s);
+      expect(st.flat().map((x) => x.id).sort()).toEqual(laterForms(s).map((x) => x.id).sort());
+      if (st.length === 2) for (const x of st[1]) expect(st[0].some((y) => y.dex === x.from), `${s.id} → ${x.id}`).toBe(true);
+    }
   });
 });

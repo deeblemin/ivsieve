@@ -92,7 +92,7 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, but male ones are ranked as Froslass too, since the search can't tell them apart. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
     expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 3']);
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
@@ -146,7 +146,7 @@ describe("a species that doesn't evolve and can't reach the cap", () => {
   it('gets a note, and its strings show', async () => {
     type(sp(), 'Wobbuffet');
     await settle();
-    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under Great League's 1,500 cap");
+    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under the Great and Ultra League caps"); // one sentence for both
     expect(pieces().length).toBeGreaterThan(0);
   });
 });
@@ -158,7 +158,8 @@ describe('suggestions after following one', () => {
     $<HTMLButtonElement>('[data-evo-add="0|kirlia"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Gardevoir', 'Kirlia']);
-    expect($('[data-evo="1"]').textContent).toBe('Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.');
+    // What the card says about its own spreads is the same however it was added: here, that it can't reach the caps.
+    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great and Ultra League caps, so its spreads are ranked at its highest level.");
     expect($('[data-evo="1"] button')).toBeNull();
     expect($('.evo-ask')).toBeNull();
     expect(pieces().length).toBeGreaterThan(0);
@@ -180,7 +181,7 @@ describe('suggestions after following one', () => {
     await settle();
     const uses = $$('[data-evo="0"] button').map((b) => b.textContent);
     expect(uses.filter((u) => u?.startsWith('Use Pikachu'))).toHaveLength(1);
-    expect($('[data-evo="0"] p').textContent).toBe('Pichu evolves into Raichu or Pikachu. Spreads below use Pichu\'s own stats. Sorting for an evolution or its Mega?');
+    expect($('[data-evo="0"] p').textContent).toBe('Pichu evolves into Pikachu, then Raichu. Spreads below use Pichu\'s own stats. Sorting for an evolution or its Mega?'); // stage by stage
   });
   it('gives buttons for each evolution and its Mega when there are a few', async () => {
     type(sp(), 'Ralts');
