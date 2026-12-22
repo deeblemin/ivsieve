@@ -4,8 +4,9 @@
  * ready, so previews, local copies and tests aren't counted and the page never waits for it.
  */
 export const BEACON = 'https://static.cloudflareinsights.com/beacon.min.js';
-const TOKEN = '1e18fad5482d4c98ad8bde62e1c03fd3';
-export const COUNTED_HOSTS = ['ivsieve.com', 'www.ivsieve.com', 'ivsieve.deeblemin.workers.dev'];
+/** The Web Analytics site for ivsieve.com (a token only counts its own domain, so the workers.dev address isn't counted). */
+const TOKEN = '32c4b51dc1c24c1ea38a37d7b68c043f';
+export const COUNTED_HOSTS = ['ivsieve.com', 'www.ivsieve.com'];
 
 export function startAnalytics(doc: Document = document, host = location.hostname): boolean {
   if (!COUNTED_HOSTS.includes(host) || doc.querySelector(`script[src="${BEACON}"]`)) return false;
