@@ -9,11 +9,13 @@ const withSpecies = (species: string): State => ({ ...example(), targets: [{ spe
 beforeAll(async () => { await boot(`#s=${encodeState(withSpecies('registeel'))}`); }, 60_000);
 
 describe('first visit through a shared link', () => {
-  it('just shows the settings: nothing to protect, so no note', () => {
+  it('just shows the settings: nothing to protect, so no note, and saves them at once so a reload keeps them', () => {
     expect($('.card h3').textContent).toBe('Registeel');
     expect($('.shared-note')).toBeNull();
     expect($('.example-note')).toBeNull();
-    expect(localStorage.getItem('ivsieve-setups')).toBeNull();
+    const s: Store = JSON.parse(localStorage.getItem('ivsieve-setups')!);
+    expect(s.setups.map((x) => x.name)).toEqual(['Registeel']);
+    expect(s.setups[0].state.targets[0].species).toBe('registeel');
   });
   it('a change makes it the visitor\'s own setup', async () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '40');

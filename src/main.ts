@@ -41,6 +41,15 @@ let openId = '';
 let sharedPending = false;
 /** After keeping a shared link: its name, for the note at the top. */
 let keptName = '';
+/** A link that couldn't be read (cut off when copied, for example): said at the top instead of silently ignored. */
+let brokenLink = false;
+/** The open setup's name when another tab deleted it: its settings stay on screen until kept or left. */
+let deletedName = '';
+/**
+ * What's on screen, as opposed to which setup it's saved in: replaced only when the player goes to other settings
+ * (opening a setup, going back from a link). Undo holds it, so it can tell whether it still applies.
+ */
+let view = {};
 const canStore = storageWorks();
 /** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
 let firstVisit = false;
@@ -113,7 +122,7 @@ const withDevice = (st: State): State => { const d = deviceLang(); return { ...s
 function boot(): State {
   let linked: State | null = null;
   const trimmed: string[] = []; // what the link lost to the page's limits, listed with its other notes
-  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h, trimmed); } catch { /* a broken link: ignore it */ }
+  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
   const tab = tabSetup();
   const dev = deviceLang();
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
@@ -143,6 +152,8 @@ let state = boot();
 /** Settings as last saved, so only real changes are written (see save). */
 let savedKey = canonical(state);
 if (openId) setTabSetup(openId);
+/** The setup on screen, if it is one: none while a link waits to be kept, or after another tab deleted it. */
+const onScreen = () => (sharedPending || deletedName ? undefined : store && setupById(store, openId));
 
 const speciesName = (id: string) => { const s = byId.get(id); return s && displayName(s); };
 const englishName = (id: string) => byId.get(id)?.name;
@@ -172,9 +183,10 @@ function persist(): boolean {
   else if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; store = updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
   else if (!setupById(latest, openId)) {
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
-    const name = setupById(store ?? latest, openId)?.name ?? 'My setup';
+    const name = deletedName || setupById(store ?? latest, openId)?.name || 'My setup';
     store = latest.setups.length >= MAX_SETUPS ? latest : addSetup(latest, state, name).store;
     openId = store.current;
+    if (deletedName) { deletedName = ''; queueMicrotask(renderSetupBar); }
   } else {
     // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
     const cur = setupById(latest, openId)!;
@@ -185,6 +197,8 @@ function persist(): boolean {
   setTabSetup(openId);
   return writeStore(store, state);
 }
+// A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
+if (linkNote && !sharedPending) persist();
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
@@ -224,7 +238,8 @@ function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
   clearUndo();
-  sharedPending = false; keptName = ''; linkNote = null;
+  sharedPending = false; keptName = ''; linkNote = null; deletedName = ''; brokenLink = false;
+  view = {};
   copiedFrom = pendingCopy; pendingCopy = '';
   openId = id;
   state = withDevice(migrate(st.state));
@@ -245,11 +260,11 @@ function newSetup(copy: boolean) {
   if (!store || store.setups.length >= MAX_SETUPS) return;
   // The first setup is still called "My setup" (from before names followed the species): name it first, so the two
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
-  const cur = setupById(store, openId);
+  const cur = onScreen();
   if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
   const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
-  pendingCopy = copy ? setupById(store, openId)?.name ?? '' : '';
+  pendingCopy = copy ? onScreen()?.name ?? '' : '';
   const r = addSetup(readStore() ?? store, st, name);
   store = r.store;
   writeStore(store, st);
@@ -265,7 +280,7 @@ let renameTimer = 0;
 function flushRename(leaving = false) {
   clearTimeout(renameTimer);
   const box = document.getElementById('setup-name') as HTMLInputElement | null;
-  if (!box || !store || box.dataset.id !== openId) return;
+  if (!box || !store || box.dataset.id !== openId || !onScreen()) return;
   const latest = readStore();
   if (!latest || !setupById(latest, openId)) return;
   // Clearing the box and leaving it names the setup after its species again (and it follows the species from then on).
@@ -358,7 +373,7 @@ const setupsOnTop = () => (store?.setups.length ?? 0) > 1 && !sharedPending && !
 /** Save, share and reset: under Options with one setup, in "Manage setups" at the top with several. */
 function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, top = setupsOnTop();
-  const cur = store && setupById(store, openId);
+  const cur = onScreen(); // never a setup other than the one on screen (a link waiting to be kept isn't one yet)
   // With one setup, its name sits here (with several, in Manage setups above these buttons).
   const nameField = !top && cur ? `<div><label>Name of this setup<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
       <p class="hint">Saved on this device as you go. Named after its species until you type a name; clear it to go back.</p></div>` : '';
@@ -411,6 +426,12 @@ function renderSetupBar() {
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
       <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+  } else if (deletedName) {
+    note = `<div class="shared-note" role="region" aria-label="Deleted setup"><p><b>“${esc(deletedName)}” was deleted in another tab.</b> Its settings are still here; any change saves them again.</p>
+      <div class="row"><button type="button" id="deleted-keep" class="ghost">Keep it</button>${store?.setups.length ? `<button type="button" id="deleted-open" class="ghost">Open “${esc(setupById(store, store.current)?.name ?? '')}”</button>` : ''}</div></div>`;
+  } else if (brokenLink) {
+    note = `<div class="shared-note" role="region" aria-label="Link not read"><p><b>This link couldn't be read.</b> It may have been cut off when it was copied. Showing your own settings instead.</p>
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (keptName) {
     note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
@@ -433,7 +454,7 @@ function renderSetupBar() {
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
-type Undo = { kind: 'state'; state: State; setup: string; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number };
+type Undo = { kind: 'state'; state: State; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number };
 /** What Undo puts back: the open setup's settings, or a deleted setup. Cleared by the next change. */
 let undoState: Undo | null = null;
 function withUndo(message: string, change: () => void) {
@@ -441,7 +462,7 @@ function withUndo(message: string, change: () => void) {
   const open = state.targets.map(isOpen);
   change();
   refresh(true);
-  showUndo(message, { kind: 'state', state: before, setup: openId, open });
+  showUndo(message, { kind: 'state', state: before, view, open });
 }
 function showUndo(message: string, undo: Undo) {
   undoState = undo;
@@ -461,10 +482,14 @@ function applyUndo() {
   const u = undoState;
   clearUndo();
   if (!u) return;
-  if (u.kind === 'state') { if (u.setup === openId) { state = { ...u.state, maxLen: deviceLen() }; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true); } }
-  else if (store) {
-    store = restoreSetup(readStore() ?? store, u.removed, u.index);
-    if (setupById(store, u.removed.id)) { writeStore(store, state); openSetup(u.removed.id, true); }
+  // Say so when there's nothing to put back, rather than "Undone." over a change that stayed.
+  if (u.kind === 'state') {
+    if (u.view !== view) return announce("Can't undo: other settings are open now.");
+    state = { ...u.state, maxLen: deviceLen() }; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true);
+  } else {
+    const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);
+    if (!back || !setupById(back, u.removed.id)) return announce(`Can't undo: there's no room to bring back ${u.removed.name}.`);
+    store = back; writeStore(store, state); openSetup(u.removed.id, true);
   }
   announce('Undone.');
 }
@@ -1704,9 +1729,11 @@ document.addEventListener('click', (e) => {
   if (b.id === 'setup-new') return newSetup(false);
   if (b.id === 'setup-delete') return deleteOpenSetup();
   if (b.id === 'shared-keep') return keepShared();
-  if (b.id === 'shared-back') { restoreOwnLang(); sharedPending = false; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
+  if (b.id === 'shared-back') { restoreOwnLang(); sharedPending = false; view = {}; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
-  if (b.id === 'link-close') { linkNote = null; renderSetupBar(); return; }
+  if (b.id === 'link-close') { linkNote = null; brokenLink = false; renderSetupBar(); return; }
+  if (b.id === 'deleted-keep') { persist(); deletedName = ''; renderSetupBar(); renderSetupsSec(); return announce('Saved again on this device.'); }
+  if (b.id === 'deleted-open') { if (store) openSetup(store.current); return; }
   if (b.id === 'link-replace-no') { confirmReplace = false; renderSetupBar(); (document.getElementById('link-lang') as HTMLElement | null)?.focus(); return; }
   if ((b.id === 'link-lang' || b.id === 'link-replace-yes') && linkNote?.lang) {
     const c = linkNote.lang;
@@ -2000,16 +2027,22 @@ returnAfterReload();
 function syncFromStorage() {
   const latest = readStore();
   if (!latest) return;
+  const before = store;
   store = latest;
   const own = setupById(latest, openId);
-  if (!own) { if (!sharedPending && openId) openSetup(latest.current, false); else renderSetupBar(); return; }
+  if (!own) {
+    // Deleted in another tab: keep it on screen and say so, rather than switch setups without a word.
+    if (!sharedPending && openId && !deletedName) deletedName = (before && setupById(before, openId)?.name) || 'This setup';
+    renderSetupBar(); renderSetupsSec();
+    return;
+  }
   const theirs = canonical(own.state);
   const mine = canonical(state);
   // Edits typed here but not saved yet win; they'll be saved in a moment.
   if (!sharedPending && theirs !== mine && mine === savedKey) {
     // Two tabs saved at the same moment and the other one wrote back our previous version: write ours again.
     if (theirs === priorKey && savedKey === canonical(state)) { persist(); return; }
-    clearUndo();
+    if (undoState?.kind === 'state') clearUndo(); // its settings were replaced; a deleted setup can still come back
     state = withDevice(migrate(own.state)); savedKey = canonical(state);
     renderSetupBar();
     refresh(true);

@@ -240,7 +240,8 @@ export function encodeState(st: State): string {
 
 /** Reads any link version this or an earlier release made. Throws on anything else (the page then ignores the link). */
 export function decodeState(s: string, report?: string[]): State {
-  const m = /^(\d{1,4})\.([A-Za-z0-9_-]*)$/.exec(s);
+  // A link copied out of a sentence or a chat often picks up a ")" or "." at its end: never part of a link.
+  const m = /^(\d{1,4})\.([A-Za-z0-9_-]*)$/.exec(s.trim().replace(/[).,;:!?'"\]>]+$/, ''));
   if (!m) throw new Error('Not a settings link');
   const v = Number(m[1]);
   const expand = EXPANDERS[v];

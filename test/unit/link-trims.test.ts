@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DAYS, MAX_RULES, MAX_TARGETS, decodeState, encodeState, example, migrate, rule } from '../../src/app/state';
+import { MAX_DAYS, MAX_RULES, MAX_TARGETS, decodeState, encodeState, example, linkValue, migrate, rule } from '../../src/app/state';
 
 /** A link never loses part of itself quietly: whatever had to go to fit the page's limits is reported. */
 describe('what a link loses to the limits', () => {
@@ -40,5 +40,16 @@ describe('what a link loses to the limits', () => {
     const report: string[] = [];
     decodeState(encodeState(example()), report);
     expect(report).toEqual([]);
+  });
+});
+
+describe('links copied with something stuck to the end', () => {
+  const v = encodeState({ ...example(), catchDays: 7 });
+  it.each([')', '.', ').', '"', ']', '>'])('opens a link ending in %j', (end) => {
+    expect(decodeState(v + end).catchDays).toBe(7);
+    expect(linkValue(`(see https://ivsieve.com/#s=${v}${end}`)).not.toBeNull();
+  });
+  it('still refuses a link cut short', () => {
+    expect(() => decodeState(v.slice(0, -6))).toThrow();
   });
 });

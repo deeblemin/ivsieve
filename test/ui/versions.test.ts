@@ -21,8 +21,8 @@ describe('settings from another version', () => {
   it('keeps the exact newer list aside before anything rewrites it', () => {
     expect(localStorage.getItem(`ivsieve-setups-v${SCHEMA + 1}`)).toBe(raw);
   });
-  it('ignores a link without a version (only links from before this format)', () => {
-    expect($('.shared-note')).toBeNull();
+  it('does not open a link without a version (only links from before this format), and says it could not be read', () => {
+    expect($('.shared-note')!.textContent).toMatch(/This link couldn't be read/);
     expect($<HTMLSelectElement>('#o-len').value).not.toBe('20000');
   });
 });
