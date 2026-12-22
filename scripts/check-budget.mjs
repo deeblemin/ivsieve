@@ -16,7 +16,8 @@ const budgets = [
   // 59 KB since 21 Dec 2026: the species table packed by column at build time (scripts/pack-species.mjs), and the
   // word check panel loaded only when opened. Lowered to keep that gain.
   // 61 KB since 21 Dec 2026: the note and confirmation for a species that can still evolve.
-  ['main script', pick(/^index-.*\.js$/), 61 * KB],
+  // 62 KB since 22 Dec 2026: cards that close to a summary, and spreads' More options.
+  ['main script', pick(/^index-.*\.js$/), 62 * KB],
   // The word check panel, loaded the first time it opens.
   ['word check', pick(/^wordPanel-.*\.js$/), 4 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.

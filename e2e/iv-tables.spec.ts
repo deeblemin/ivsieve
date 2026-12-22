@@ -6,6 +6,7 @@ const LINK = './#s=3.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIiwiZmFtaWx5IjpmYWxzZSw
 test('each spread opens its whole table in a panel that fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(LINK);
+  await page.locator('#card-h-0').click(); // with two species, cards open closed
   await page.locator('summary', { hasText: 'Matching IVs' }).first().click();
   const spreads = page.locator('[data-klist="0"] .ivt-open');
   await expect(spreads).toHaveCount(2);

@@ -8,7 +8,7 @@ import type { IV } from './engine/types';
 import { SPECIES, bothNames, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State,
+  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchSpecies } from './app/plan';
@@ -416,14 +416,15 @@ function renderSetupBar() {
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
-type Undo = { kind: 'state'; state: State; setup: string } | { kind: 'delete'; removed: Setup; index: number };
+type Undo = { kind: 'state'; state: State; setup: string; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number };
 /** What Undo puts back: the open setup's settings, or a deleted setup. Cleared by the next change. */
 let undoState: Undo | null = null;
 function withUndo(message: string, change: () => void) {
   const before: State = JSON.parse(JSON.stringify(state));
+  const open = state.targets.map(isOpen);
   change();
   refresh(true);
-  showUndo(message, { kind: 'state', state: before, setup: openId });
+  showUndo(message, { kind: 'state', state: before, setup: openId, open });
 }
 function showUndo(message: string, undo: Undo) {
   undoState = undo;
@@ -443,7 +444,7 @@ function applyUndo() {
   const u = undoState;
   clearUndo();
   if (!u) return;
-  if (u.kind === 'state') { if (u.setup === openId) { state = u.state; refresh(true); } }
+  if (u.kind === 'state') { if (u.setup === openId) { state = u.state; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true); } }
   else if (store) {
     store = restoreSetup(readStore() ?? store, u.removed, u.index);
     if (setupById(store, u.removed.id)) { writeStore(store, state); openSetup(u.removed.id, true); }
@@ -507,21 +508,63 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   </div>`;
 }
 
+/* ---------- collapsed cards ---------- */
+/** Cards the player opened or closed. Not saved: with 2 or more cards, each starts closed, as a one-line summary. */
+const cardOpen = new WeakMap<Target, boolean>();
+/** A lone card, or one with no species yet, is always open. */
+const isOpen = (t: Target) => state.targets.length < 2 || !t.species || (cardOpen.get(t) ?? false);
+/** Keep every card as it shows now, before a change to the list that would apply the defaults again. */
+const pinCards = () => state.targets.forEach((t) => cardOpen.set(t, isOpen(t)));
+/** A spread in a few words, with every setting that differs from a new spread's: "Ultra: top 50 by bulk, level 40". */
+function spreadSummary(r: Rule): string {
+  const parts = [r.mode === 'top' ? `top ${r.topN.trim() || '?'}${r.rankBy === 'bulk' ? ' by bulk' : ''}` : 'stat limits'];
+  if (r.maxLevel !== 50) parts.push(`level ${r.maxLevel}`);
+  if (!r.bestBuddy) parts.push('no best buddy');
+  if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
+  if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
+  return `${SHORT[r.league]}: ${parts.join(', ')}`;
+}
+function cardSummary(t: Target, keepers?: number): string {
+  return [t.rules.map(spreadSummary).join(' · '), [keepers === undefined ? '' : `${n(keepers)} matching IVs`, t.family ? '' : 'earlier evolutions not covered'].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+}
+/** Show a card open or closed, without redrawing it. */
+function showCard(i: number, open: boolean) {
+  const t = state.targets[i];
+  if (!t) return;
+  cardOpen.set(t, open);
+  open = isOpen(t);
+  document.querySelectorAll<HTMLElement>(`[data-part="${i}"]`).forEach((el) => { el.hidden = !open; });
+  const sum = document.querySelector<HTMLElement>(`[data-csum="${i}"]`);
+  if (sum) sum.hidden = open;
+  document.querySelector(`.card[data-i="${i}"]`)?.classList.toggle('closed', !open);
+  document.getElementById(`card-h-${i}`)?.setAttribute('aria-expanded', String(open));
+}
+
 function renderTargets() {
   $('#targets').innerHTML = state.targets.map((t, i) => {
     const s = byId.get(t.species);
-    return `<div class="card" data-i="${i}">
-      <header><h3 id="card-h-${i}" tabindex="-1">${s ? esc(bothNames(s)) : 'Choose a species'}</h3></header>
+    if (!t.species) cardOpen.set(t, true); // stays open once a species is picked in it
+    const open = isOpen(t), many = state.targets.length > 1;
+    const part = `data-part="${i}"${open ? '' : ' hidden'}`;
+    const title = s ? esc(bothNames(s)) : 'Choose a species';
+    return `<div class="card${open ? '' : ' closed'}" data-i="${i}">
+      <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
+      <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
+      <div id="card-b-${i}" ${part}>
       <div class="combo">
         <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
         <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i}">
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
+      </div>
       <div class="hint evo" data-evo="${i}" id="evo-${i}">${evoHtml(i)}</div>
+      <div ${part}>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
       ${check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
+      </div>
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
+      <div ${part}>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
       <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
@@ -529,7 +572,8 @@ function renderTargets() {
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
-      ${state.targets.length > 1 ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
+      </div>
+      ${many ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
   }).join('');
 }
@@ -1044,12 +1088,16 @@ function compute() {
     t.rules.forEach((r, ri) => { const h = document.querySelector(`[data-range="${i}-${ri}"]`); if (h) h.textContent = rangeHint(tp.species, r); });
     const sum = document.querySelector(`[data-ksum="${i}"]`);
     if (sum) sum.textContent = `Matching IVs: ${n(tp.keepers.length)} of 4,096`;
+    const csum = document.querySelector(`[data-csum="${i}"]`);
+    if (csum) csum.textContent = cardSummary(t, tp.keepers.length);
     const list = document.querySelector(`[data-klist="${i}"]`);
     if (list && (list.closest('details') as HTMLDetailsElement).open) keeperTable(i, list);
     ivCheck(i);
     const evo = document.querySelector(`[data-evo="${i}"]`);
     const html = evoHtml(i);
     if (evo && evo.innerHTML !== html) evo.innerHTML = html;
+    // A closed card keeps only the notes with something to add.
+    for (const note of document.querySelectorAll(`[data-evo="${i}"], [data-fam="${i}"]`)) note.classList.toggle('bare', !note.querySelector('button'));
   });
   const out = $('#result');
   if (!entries.length) {
@@ -1064,6 +1112,7 @@ function compute() {
     const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`);
     if (!el) continue;
     markField(el, p.message);
+    if (el.closest('[data-part]')?.hasAttribute('hidden')) showCard(p.ti, true); // never leave a field that needs fixing out of sight
     const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
     if (more && !more.open) more.open = true;
   }
@@ -1573,7 +1622,7 @@ initTheme();
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
-  if (b.id === 'add') { state.targets.push(blankTarget()); return refresh(true); }
+  if (b.id === 'add') { pinCards(); state.targets.push(blankTarget()); return refresh(true); }
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {
@@ -1687,7 +1736,10 @@ document.addEventListener('click', (e) => {
     const add = evoChoices(s);
     if (!add.length || add.length - 1 > room()) return; // the button is off then: only all of them covers it
     sortedAsEvolutions.add(s.id);
-    state.targets.splice(i, 1, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
+    pinCards();
+    const cards = add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) }));
+    cards.forEach((c, k) => cardOpen.set(c, k === 0 && isOpen(t))); // the first takes this card's place; the rest start closed
+    state.targets.splice(i, 1, ...cards);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
     return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.`);
@@ -1697,13 +1749,17 @@ document.addEventListener('click', (e) => {
     const add = ids.split(',').map((id) => byId.get(id)).filter((x): x is SpeciesRow => !!x);
     if (!t || !add.length || add.length > room()) return;
     add.forEach((x) => sortedAsEvolutions.delete(x.id));
-    state.targets.splice(+i + 1, 0, ...add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) })));
+    pinCards();
+    const cards = add.map((x) => ({ species: x.id, family: true, rules: t.rules.map((r) => ({ ...r })) }));
+    cards.forEach((c) => cardOpen.set(c, false)); // added below, closed: the note stays in view for adding more
+    state.targets.splice(+i + 1, 0, ...cards);
     refresh(true);
     // Stay in the note, for adding the next one: the player picked this species, so its box needs no attention.
     focusQuietly(document.querySelector<HTMLElement>(`[data-fam="${i}"] [data-evo-add^="${i}|"]:not([disabled])`) ?? document.getElementById(`card-h-${i}`));
-    return announce(`Added ${listNames(add.map(displayName))}, with the same spreads.`);
+    return announce(`Added ${listNames(add.map(displayName))} below, with the same spreads, closed.`);
   }
-  if (b.dataset.evoPick) { const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
+  if (b.dataset.toggle) { const i = +b.dataset.toggle; return showCard(i, !isOpen(state.targets[i])); }
+  if (b.dataset.evoPick) { showCard(+b.dataset.evoPick, true); const el = document.getElementById(`sp-${b.dataset.evoPick}`) as HTMLInputElement | null; el?.focus(); el?.select(); return; }
   if (b.dataset.evoOk) {
     const t = state.targets[+b.dataset.evoOk], s = t && byId.get(t.species);
     if (!s) return;
@@ -1797,7 +1853,8 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
   t.species = s.id;
-  el.closest('.card')!.querySelector('h3')!.textContent = bothNames(s);
+  const head = document.getElementById(`card-h-${i}`);
+  if (head) head.textContent = bothNames(s);
   const fam = document.querySelector(`[data-fam="${i}"]`);
   if (fam) fam.innerHTML = famText(i);
 }
