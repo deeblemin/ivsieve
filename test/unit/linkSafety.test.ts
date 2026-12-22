@@ -13,10 +13,10 @@ describe('settings from someone else\'s link', () => {
     expect(r.state.catchDays).toBe(7); // only narrows what is selected, so it stays
     expect(r.changed[0]).toMatch(/Never powered up/);
   });
-  it('brings a longer paste limit down to the Android-safe one, but keeps a shorter one', () => {
-    expect(adjustForNewcomer({ ...example(), maxLen: 20000 }).state.maxLen).toBe(ANDROID_SAFE);
-    expect(adjustForNewcomer({ ...example(), maxLen: 20000 }).changed[0]).toContain('the link had 20,000');
-    expect(adjustForNewcomer({ ...example(), maxLen: 3000 })).toMatchObject({ state: { maxLen: 3000 }, changed: [] });
+  it("uses this device's paste limit, whatever the link had, without a note", () => {
+    expect(adjustForNewcomer({ ...example(), maxLen: 20000 })).toMatchObject({ state: { maxLen: ANDROID_SAFE }, changed: [] });
+    expect(adjustForNewcomer({ ...example(), maxLen: 3000 }).state.maxLen).toBe(ANDROID_SAFE);
+    expect(adjustForNewcomer({ ...example(), maxLen: 5000 }, undefined, undefined, 20000).state.maxLen).toBe(20000);
   });
   it('carries switched-off protections over by default, and names them', () => {
     const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false };

@@ -133,7 +133,8 @@ describe('options', () => {
     type($('#o-len'), 'custom');
     await settle();
     const box = $<HTMLInputElement>('#o-max');
-    expect(box.value).toBe('7500');
+    expect(box.value).toBe('20000'); // starts at the limit in use, which picking Custom… alone doesn't change
+    expect(localStorage.getItem('ivsieve-max-len')).toBe('20000');
     type(box, '300');
     await settle();
     for (const p of pieces()) expect(p.length).toBeLessThanOrEqual(300);

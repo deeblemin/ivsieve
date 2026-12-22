@@ -93,7 +93,22 @@ function deviceLang(): DeviceLang {
   return init;
 }
 /** Settings with this device's game language in place of whatever a setup or link stored. */
-const withDevice = (st: State): State => { const d = deviceLang(); return { ...st, lang: d.lang, words: { ...d.words } }; };
+/* ---------- characters per paste: one per device (it is the device that cuts a long paste), not per setup ---------- */
+const LEN_KEY = 'ivsieve-max-len';
+let sessionLen: number | null = null; // in case storage is unavailable
+/** This device's paste limit: as set here; on first run, the setup open here (only ever raised on this device); else 5,000. */
+function deviceLen(): number {
+  if (sessionLen !== null) return sessionLen;
+  try { const v = localStorage.getItem(LEN_KEY); if (v !== null) return clampLen(Number(v)); } catch { /* fall through */ }
+  const cur = store && setupById(store, store.current);
+  const len = cur ? clampLen(cur.state.maxLen) : ANDROID_SAFE;
+  if (cur) writeDeviceLen(len);
+  return len;
+}
+function writeDeviceLen(len: number) {
+  try { localStorage.setItem(LEN_KEY, String(len)); sessionLen = null; } catch { sessionLen = len; }
+}
+const withDevice = (st: State): State => { const d = deviceLang(); return { ...st, lang: d.lang, words: { ...d.words }, maxLen: deviceLen() }; };
 
 function boot(): State {
   let linked: State | null = null;
@@ -105,12 +120,12 @@ function boot(): State {
   if (store && isUntouchedExample(store) && linked) {
     // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
     openId = store.setups[0].id;
-    linkNote = adjustForNewcomer(linked, mine);
+    linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
     return linkNote.state;
   }
   if (!store) {
     if (!linked) { firstVisit = true; return withDevice(example()); }
-    linkNote = adjustForNewcomer(linked, mine);
+    linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
     return linkNote.state;
   }
   const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
@@ -119,7 +134,7 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return withDevice(match.state); }
   sharedPending = true;
-  linkNote = adjustForNewcomer(linked, mine);
+  linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
   return linkNote.state;
 }
 let state = boot();
@@ -230,7 +245,7 @@ function newSetup(copy: boolean) {
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = setupById(store, openId);
   if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
-  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang() }; // the game language describes the player, not the setup
+  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   pendingCopy = copy ? setupById(store, openId)?.name ?? '' : '';
   const r = addSetup(readStore() ?? store, st, name);
@@ -444,7 +459,7 @@ function applyUndo() {
   const u = undoState;
   clearUndo();
   if (!u) return;
-  if (u.kind === 'state') { if (u.setup === openId) { state = u.state; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true); } }
+  if (u.kind === 'state') { if (u.setup === openId) { state = { ...u.state, maxLen: deviceLen() }; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true); } }
   else if (store) {
     store = restoreSetup(readStore() ?? store, u.removed, u.index);
     if (setupById(store, u.removed.id)) { writeStore(store, state); openSetup(u.removed.id, true); }
@@ -765,7 +780,9 @@ function renderSession() {
   <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
 }
 
-function lenChoice(): string { return (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
+/** Custom… picked, before a number is typed: the limit stays as it was until then. */
+let lenCustom = false;
+function lenChoice(): string { return !lenCustom && (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
 function renderOpts() {
   maxBad = false; badWords.clear(); // the fields are redrawn from the saved, valid values
@@ -792,7 +809,7 @@ function renderOpts() {
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${state.maxLen}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
-  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit.</p>
+  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit. The limit applies to every setup in this browser on this device.</p>
   <div class="grid">
     <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
   </div>
@@ -1538,10 +1555,11 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-extra') { state.extraGuards = el.value; return later(); }
   if (el.id === 'o-len') {
-    state.maxLen = el.value === 'custom' ? (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? 7500 : state.maxLen : +el.value;
+    lenCustom = el.value === 'custom';
+    if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }
     return refresh(true);
   }
-  if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) state.maxLen = clampLen(+el.value); return later(); }
+  if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
   if (el.id === 'o-lang') { leavingLang(); langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
@@ -1642,7 +1660,7 @@ document.addEventListener('click', (e) => {
     if (tip) setStored(KEYS.tip, '1');
     const cur = store && setupById(store, openId);
     const tipText = tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : '';
-    withUndo(`This setup was reset to defaults.${tipText}`, () => { state = { ...example(), ...myLang() }; });
+    withUndo(`This setup was reset to defaults.${tipText}`, () => { state = { ...example(), ...myLang(), maxLen: state.maxLen }; });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
     if (cur && followName(cur.name, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
       $('#toast span').textContent = `This setup was reset to defaults. It kept its name, “${cur.name}”.${tipText}`;
@@ -1972,7 +1990,11 @@ function syncFromStorage() {
   const focused = document.activeElement?.id;
   if (focused !== 'setup-name' && focused !== 'setup-pick') renderSetupBar();
 }
-window.addEventListener('storage', (e) => { if (e.key === KEYS.setups || e.key === null) syncFromStorage(); });
+window.addEventListener('storage', (e) => {
+  if (e.key === KEYS.setups || e.key === null) syncFromStorage();
+  // Another tab changed the paste limit: a stale higher one could be cut off by the game, so follow it at once.
+  if ((e.key === LEN_KEY || e.key === null) && deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; refresh(true); }
+});
 window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage(); });
 window.addEventListener('pagehide', () => flushRename());
 document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(true); });

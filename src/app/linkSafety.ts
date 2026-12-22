@@ -1,7 +1,8 @@
 /**
  * A link carries the sharer's whole setup, including settings that describe the sharer rather than whoever opens
  * it: their device's paste limit, whether their catches were powered up, the protections they chose to switch off.
- * Opened by someone else (it matches none of their saved setups), the first two go back to the safe default, and
+ * The paste limit is always this device's own (len), with no note, since a link can't change it. Opened by someone
+ * else (it matches none of their saved setups), "never powered up" goes back to the safe default, and
  * the page lists what changed, which protections the link switches off (the owner chose to carry those over), and
  * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
@@ -33,7 +34,7 @@ export function langLine({ lang, words }: Lang): string {
 
 /** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.
  * own: the game language this device's player already uses, if any (kept, with the link's offered as a choice). */
-export function adjustForNewcomer(input: State, own?: Lang, resetProtections = RESET_PROTECTIONS): Adjusted {
+export function adjustForNewcomer(input: State, own?: Lang, resetProtections = RESET_PROTECTIONS, len: number = ANDROID_SAFE): Adjusted {
   const st: State = JSON.parse(JSON.stringify(input));
   const changed: string[] = [];
   const carried: string[] = [];
@@ -41,10 +42,7 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     st.fresh = false;
     changed.push('"Never powered up" is off. Turn it on only if it is true of your own catches.');
   }
-  if (st.maxLen > ANDROID_SAFE) {
-    changed.push(`Characters per paste is ${n(ANDROID_SAFE)} (the link had ${n(st.maxLen)}). Raise it only after the paste test passes on your device.`);
-    st.maxLen = ANDROID_SAFE;
-  }
+  st.maxLen = len; // the device's own: a link never changes it
   const off = [
     ...GUARD_LABELS.filter(([t]) => st.guardsOff.includes(t)).map(([, label]) => label.replace(/ \(.*\)$/, '')),
     ...KEEPS.filter(([k]) => !st[k]).map(([, label]) => label),

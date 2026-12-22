@@ -19,7 +19,7 @@ describe('a first visit through a link with settings that describe the sharer', 
     const note = $('.shared-note');
     expect(note.textContent).toMatch(/settings from a link/);
     expect(note.textContent).toMatch(/Never powered up/);
-    expect(note.textContent).toMatch(/the link had 20,000/);
+    expect(note.textContent).not.toMatch(/the link had|Characters per paste/);
     expect(note.textContent).toMatch(/turns off protection for Shiny and Nundos/);
     expect($('#shared-keep')).toBeNull(); // nothing saved to protect, so no Keep or Back
     ($('#link-close') as HTMLButtonElement).click();
