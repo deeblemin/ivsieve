@@ -76,14 +76,14 @@ export const MAX_TARGETS = 30;
 export const MAX_RULES = 12;
 
 /** A rule with every field present and of the right type, whatever was saved or linked. */
-function cleanRule(input: unknown, mode?: Rule['mode']): Rule {
+function cleanRule(input: unknown, mode?: Rule['mode'], cut?: () => void): Rule {
   const r = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const out = rule((LEAGUES as string[]).includes(r.league as string) ? (r.league as League) : 'great');
   out.maxLevel = r.maxLevel === 40 || r.maxLevel === '40' ? 40 : 50;
   out.bestBuddy = r.bestBuddy === undefined ? out.bestBuddy : r.bestBuddy === true;
   out.mode = mode ?? (r.mode === 'stats' ? 'stats' : 'top');
   out.rankBy = r.rankBy === 'bulk' ? 'bulk' : 'product';
-  for (const k of RULE_TEXT) if (r[k] !== undefined && r[k] !== null) out[k] = String(r[k]).slice(0, 12);
+  for (const k of RULE_TEXT) if (r[k] !== undefined && r[k] !== null) { const v = String(r[k]); if (v.length > 12) cut?.(); out[k] = v.slice(0, 12); }
   return out;
 }
 
@@ -91,29 +91,41 @@ function cleanRule(input: unknown, mode?: Rule['mode']): Rule {
  * Fill in missing fields, convert older saved shapes (one league per target, a stars toggle), and keep only
  * known fields of the right type and size. Saved settings and shared links both pass through here, so a
  * tampered or junk-filled link can't break the page or fill the device's storage.
+ * Whatever had to be left out or changed to fit is described in `report`, so a link never loses part of itself quietly.
  */
-export function migrate(input: unknown): State {
+export function migrate(input: unknown, report: string[] = []): State {
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const st = example();
   const bool = (k: keyof State) => { if (typeof raw[k] === 'boolean') (st as unknown as Record<string, unknown>)[k] = raw[k]; };
   st.catchDays = raw.catchDays === undefined && raw.age0 === true ? 1 : clampDays(Number(raw.catchDays)); // age0: the old "last 24 hours" checkbox
+  if (Number(raw.catchDays) > MAX_DAYS) report.push(`"Caught in the last … days" was ${String(raw.catchDays).slice(0, 12)}, more than the ${MAX_DAYS.toLocaleString('en-US')} this page goes up to, so it is ${MAX_DAYS.toLocaleString('en-US')}.`);
   if (Array.isArray(raw.targets)) {
-    st.targets = raw.targets.filter((t) => t && typeof t === 'object').slice(0, MAX_TARGETS).map((t) => {
+    const all = raw.targets.filter((t) => t && typeof t === 'object');
+    if (all.length > MAX_TARGETS) report.push(`This link had ${all.length} species, more than the ${MAX_TARGETS} one setup holds: only the first ${MAX_TARGETS} are here.`);
+    let extraRules = 0, cut = false;
+    st.targets = all.slice(0, MAX_TARGETS).map((t) => {
       const old = t as Record<string, unknown>;
       const base = { species: String(old.species ?? '').slice(0, 60), family: old.family !== false };
       if (Array.isArray(old.rules)) {
-        const rules = old.rules.slice(0, MAX_RULES).map((r) => cleanRule(r));
+        extraRules += Math.max(0, old.rules.length - MAX_RULES);
+        const rules = old.rules.slice(0, MAX_RULES).map((r) => cleanRule(r, undefined, () => { cut = true; }));
         return { ...base, rules: rules.length ? rules : [rule('great')] };
       }
-      return { ...base, rules: [cleanRule(old, 'stats')] }; // one league per target, from before spreads
+      return { ...base, rules: [cleanRule(old, 'stats', () => { cut = true; })] }; // one league per target, from before spreads
     });
+    if (extraRules) report.push(`${extraRules === 1 ? 'A spread was' : `${extraRules} spreads were`} left out: one species holds at most ${MAX_RULES}.`);
+    if (cut) report.push('Some numbers in the spreads were too long and were cut to 12 characters: check them.');
     if (!st.targets.length) st.targets = [blankTarget()];
   }
   st.maxLen = clampLen(Number(raw.maxLen));
   for (const k of ['fresh', 'keepHundo', 'keepFunctional', 'keepNundo'] as const) bool(k);
   // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
   if (Array.isArray(raw.guardsOff)) st.guardsOff = [...new Set(raw.guardsOff.filter((g): g is string => typeof g === 'string' && g.length <= 80 && g !== '!legendary' && g !== '!mythical'))].slice(0, 40);
-  if (typeof raw.extraGuards === 'string') st.extraGuards = raw.extraGuards.slice(0, 500);
+  if (typeof raw.extraGuards === 'string') {
+    // Cut only between terms: half a term could protect something else, or nothing.
+    st.extraGuards = raw.extraGuards.length <= 500 ? raw.extraGuards : raw.extraGuards.slice(0, raw.extraGuards.lastIndexOf('&', 500) + 1).replace(/&$/, '');
+    if (st.extraGuards !== raw.extraGuards) report.push(`The extra protections were longer than 500 characters: only "${st.extraGuards.slice(-40)}" and what comes before it are kept. Check them under Options.`);
+  }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
   if (typeof raw.lang === 'string' && /^[a-z]{1,30}$/.test(raw.lang)) st.lang = raw.lang;
@@ -227,13 +239,13 @@ export function encodeState(st: State): string {
 }
 
 /** Reads any link version this or an earlier release made. Throws on anything else (the page then ignores the link). */
-export function decodeState(s: string): State {
+export function decodeState(s: string, report?: string[]): State {
   const m = /^(\d{1,4})\.([A-Za-z0-9_-]*)$/.exec(s);
   if (!m) throw new Error('Not a settings link');
   const v = Number(m[1]);
   const expand = EXPANDERS[v];
   if (!expand || v > SCHEMA) throw new Error(`Unknown settings version ${v}`);
-  return migrate(upgradeState(expand(JSON.parse(unb64(m[2]))), v));
+  return migrate(upgradeState(expand(JSON.parse(unb64(m[2]))), v), report);
 }
 
 /** The settings part of a pasted link (a whole address, or just its "1.…" value), if it opens as settings. */

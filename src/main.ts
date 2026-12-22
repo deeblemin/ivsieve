@@ -7,7 +7,7 @@ import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
 import { SPECIES, bothNames, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
-  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
@@ -23,7 +23,7 @@ import {
 import { startAnalytics } from './app/analytics';
 import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
 import { adjustForNewcomer, langLine, type Adjusted } from './app/linkSafety';
-import { daysProblem, numberProblem, ruleProblems } from './app/fields';
+import { BOUNDS, boundProblem, daysProblem, numberProblem, ruleProblems } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, translateWith, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
@@ -112,20 +112,22 @@ const withDevice = (st: State): State => { const d = deviceLang(); return { ...s
 
 function boot(): State {
   let linked: State | null = null;
-  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h); } catch { /* a broken link: ignore it */ }
+  const trimmed: string[] = []; // what the link lost to the page's limits, listed with its other notes
+  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h, trimmed); } catch { /* a broken link: ignore it */ }
   const tab = tabSetup();
   const dev = deviceLang();
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
   const mine = dev.chosen ? { lang: dev.lang, words: dev.words } : undefined;
+  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen()); a.changed.unshift(...trimmed); return a; };
   if (store && isUntouchedExample(store) && linked) {
     // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
     openId = store.setups[0].id;
-    linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
+    linkNote = note(linked);
     return linkNote.state;
   }
   if (!store) {
     if (!linked) { firstVisit = true; return withDevice(example()); }
-    linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
+    linkNote = note(linked);
     return linkNote.state;
   }
   const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
@@ -134,7 +136,7 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return withDevice(match.state); }
   sharedPending = true;
-  linkNote = adjustForNewcomer(linked, mine, undefined, deviceLen());
+  linkNote = note(linked);
   return linkNote.state;
 }
 let state = boot();
@@ -521,7 +523,7 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
         ${statRow('Attack', 'atkMin', 'atkMax', 'decimal')}${statRow('Defense', 'defMin', 'defMax', 'decimal')}
         ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}${statRow('Bulk product', 'bulkMin', null, 'decimal')}
       </div></fieldset><p class="hint" data-range="${ti}-${ri}"></p>` : ''}
-    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}" aria-label="Duplicate ${name} spread">Duplicate</button>${rules.length > 1 ? `<button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${name} spread">Remove</button>` : ''}</div>
+    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}"${rules.length < MAX_RULES ? '' : ' disabled'} aria-label="Duplicate ${name} spread">Duplicate</button>${rules.length > 1 ? `<button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${name} spread">Remove</button>` : ''}</div>
   </div>`;
 }
 
@@ -582,7 +584,7 @@ function renderTargets() {
       <p class="hint fam" data-fam="${i}">${famText(i)}</p>
       <div ${part}>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
-      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}">+ ${SHORT[l]} League</button>`).join('')}</div>
+      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${SHORT[l]} League</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
       <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one Pokémon's IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
@@ -592,6 +594,9 @@ function renderTargets() {
       ${many ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
   }).join('');
+  // The list's own add button sits outside the cards: off, with the reason, once the list is full.
+  $<HTMLButtonElement>('#add').disabled = !room();
+  $('#add-full').hidden = room() > 0;
 }
 
 /** Names of the earlier evolutions a string covers, one per Pokedex number. */
@@ -631,7 +636,7 @@ const prose = (s: SpeciesRow) => (pickedForms(s).length > 1 ? displayName(s).rep
 /** Move focus without scrolling the page or opening a keyboard. */
 const focusQuietly = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 /** Cards that still fit on the list. */
-const room = () => MAX_TARGETS - state.targets.length;
+const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
 /** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
 const sortedAsEvolutions = new Set<string>();
 /** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
@@ -1111,12 +1116,13 @@ function compute() {
   $('#result').classList.remove('stale');
   refreshWordsMeta(); // which words need checking depends on the species (genders and sizes)
   const { entries, targets, warnings } = plan(state);
+  const bad = new Set(ruleProblems(state, speciesName).map((p) => p.ti));
   targets.forEach((tp, i) => {
     const t = state.targets[i];
     if (!tp) return;
     t.rules.forEach((r, ri) => { const h = document.querySelector(`[data-range="${i}-${ri}"]`); if (h) h.textContent = rangeHint(tp.species, r); });
     const sum = document.querySelector(`[data-ksum="${i}"]`);
-    if (sum) sum.textContent = `Matching IVs: ${n(tp.keepers.length)} of 4,096`;
+    if (sum) sum.textContent = `Matching IVs: ${bad.has(i) ? '—' : `${n(tp.keepers.length)} of 4,096`}`; // not counted from a value the field rejects
     const csum = document.querySelector(`[data-csum="${i}"]`);
     if (csum) csum.textContent = cardSummary(t, tp.keepers.length);
     const list = document.querySelector(`[data-klist="${i}"]`);
@@ -1149,7 +1155,7 @@ function compute() {
     const [ti, ri] = sum.dataset.moreSum!.split('-').map(Number), r = state.targets[ti]?.rules[ri];
     if (r) sum.textContent = moreLabel(r);
   }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Options, caught in the last … days: ${daysProblem('x')}`] : []), ...(maxBad ? ['Options, custom limit: use a whole number of characters.'] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
     lastInput = null;
     shownPieces = []; modelPieces = [];
@@ -1576,7 +1582,7 @@ document.addEventListener('input', (e) => {
     if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }
     return refresh(true);
   }
-  if (el.id === 'o-max') { maxBad = markField(el, numberProblem(el.value, true)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
+  if (el.id === 'o-max') { maxBad = markField(el, boundProblem(el.value, BOUNDS.maxLen)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
   if (el.id === 'o-lang') { leavingLang(); langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
@@ -1666,7 +1672,7 @@ initTheme();
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
-  if (b.id === 'add') { pinCards(); state.targets.push(blankTarget()); return refresh(true); }
+  if (b.id === 'add') { if (!room()) return; pinCards(); state.targets.push(blankTarget()); return refresh(true); }
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {
@@ -1733,8 +1739,8 @@ document.addEventListener('click', (e) => {
     const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
   }
-  if (b.dataset.addrule) { state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
-  if (b.dataset.duprule) { const [ti, ri] = b.dataset.duprule.split('-').map(Number); const rs = state.targets[ti].rules; rs.splice(ri + 1, 0, { ...rs[ri] }); return refresh(true); }
+  if (b.dataset.addrule) { if (state.targets[+b.dataset.addrule].rules.length >= MAX_RULES) return; state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
+  if (b.dataset.duprule) { const [ti, ri] = b.dataset.duprule.split('-').map(Number); const rs = state.targets[ti].rules; if (rs.length >= MAX_RULES) return; rs.splice(ri + 1, 0, { ...rs[ri] }); return refresh(true); }
   if (b.dataset.delrule) {
     const [ti, ri] = b.dataset.delrule.split('-').map(Number);
     const name = spreadName(state.targets[ti].rules, ri);

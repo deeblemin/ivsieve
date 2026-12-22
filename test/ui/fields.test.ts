@@ -12,9 +12,9 @@ describe('a number the page cannot read', () => {
     type($<HTMLInputElement>('#o-days'), '0.5');
     await settle();
     expect($('#o-days').getAttribute('aria-invalid')).toBe('true');
-    expect($('#o-days').closest('label')!.querySelector('.field-err')!.textContent).toMatch(/whole days/);
+    expect($('#o-days').closest('label')!.querySelector('.field-err')!.textContent).toMatch(/whole number from 1 to 3,650/);
     expect(pieces()).toEqual([]);
-    expect($('#result').textContent).toMatch(/caught in the last … days/);
+    expect($('#result').textContent).toMatch(/Which catches are you sorting\?, Caught in the last … days: Use a whole number/); // where the field really is
     type($<HTMLInputElement>('#o-days'), '1');
     await settle();
     expect($('#o-days').getAttribute('aria-invalid')).toBe('false');

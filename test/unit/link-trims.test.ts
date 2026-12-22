@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_DAYS, MAX_RULES, MAX_TARGETS, decodeState, encodeState, example, migrate, rule } from '../../src/app/state';
+
+/** A link never loses part of itself quietly: whatever had to go to fit the page's limits is reported. */
+describe('what a link loses to the limits', () => {
+  const big = () => {
+    const st = example();
+    st.targets = Array.from({ length: MAX_TARGETS + 10 }, () => ({ species: 'azumarill', family: true, rules: Array.from({ length: MAX_RULES + 2 }, () => rule('great')) }));
+    return st;
+  };
+  it('reports species and spreads over the caps, and keeps the rest', () => {
+    const report: string[] = [];
+    const st = migrate(big(), report); // a link the page itself makes never goes over: an older or edited one can
+    expect(st.targets).toHaveLength(MAX_TARGETS);
+    expect(st.targets.every((t) => t.rules.length === MAX_RULES)).toBe(true);
+    expect(report).toEqual([
+      `This link had ${MAX_TARGETS + 10} species, more than the ${MAX_TARGETS} one setup holds: only the first ${MAX_TARGETS} are here.`,
+      `${MAX_TARGETS * 2} spreads were left out: one species holds at most ${MAX_RULES}.`,
+    ]);
+  });
+  it('reports a day count over the maximum', () => {
+    const report: string[] = [];
+    expect(migrate({ ...example(), catchDays: 99999 }, report).catchDays).toBe(MAX_DAYS);
+    expect(report).toEqual(['"Caught in the last … days" was 99999, more than the 3,650 this page goes up to, so it is 3,650.']);
+  });
+  it('cuts extra protections only between terms, and says so', () => {
+    const report: string[] = [];
+    const terms = Array.from({ length: 80 }, (_, i) => `!tag${i}`).join('&');
+    const st = migrate({ ...example(), extraGuards: terms }, report);
+    expect(st.extraGuards.length).toBeLessThanOrEqual(500);
+    expect(terms.startsWith(st.extraGuards + '&')).toBe(true); // whole terms only
+    expect(report[0]).toMatch(/extra protections were longer than 500 characters/);
+  });
+  it('reports numbers cut to fit', () => {
+    const report: string[] = [];
+    migrate({ ...example(), targets: [{ species: 'azumarill', rules: [{ ...rule('great'), atkMax: '120.0000000000001' }] }] }, report);
+    expect(report).toEqual(['Some numbers in the spreads were too long and were cut to 12 characters: check them.']);
+  });
+  it('reports nothing for a link within every limit', () => {
+    const report: string[] = [];
+    decodeState(encodeState(example()), report);
+    expect(report).toEqual([]);
+  });
+});
