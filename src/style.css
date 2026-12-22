@@ -1,4 +1,5 @@
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5a5a57;--plane:#ececE8;--line:#d2d2cd;--acc:#ffe600;--bad:#b3261e;--good:#1d6b35;--check:#111}
+[hidden]{display:none!important} /* the hidden attribute wins over any display a class sets (.bar, .setup-bar) */
 /* dark tokens: from the device setting unless the user picked light, or when the user picked dark */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1a1a19;--ink:#ededea;--mute:#a9a9a4;--plane:#262624;--line:#3b3b38;--bad:#ff8a80;--good:#7fd99a;--check:#ffe600}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1a1a19;--ink:#ededea;--mute:#a9a9a4;--plane:#262624;--line:#3b3b38;--bad:#ff8a80;--good:#7fd99a;--check:#ffe600}
