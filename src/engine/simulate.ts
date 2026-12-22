@@ -48,6 +48,8 @@ function term(t: string): Pred {
   if (t.startsWith('!')) {
     // Device test (Dec 2026): "!" does not work on appraisal terms ("!0attack", "!0-2attack"), so treat them as unsupported.
     if (/^!\d(-\d)?(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
+    // Device test (Dec 2026): "!" is ignored on Mega Levels ("!mega1" finds the same as "mega1"), so never write it.
+    if (/^!mega/.test(t)) throw new Error(`unsupported in game: ${t}`);
     const p = term(t.slice(1)); return kind((m) => !p(m), kinds.get(p)!);
   }
   let x: RegExpExecArray | null;

@@ -32,3 +32,10 @@ describe('buddy protection', () => {
     expect(wordsToAsk({ ...example(), guardsOff: ['buddy0'] })).not.toContain('buddy');
   });
 });
+
+describe('Mega Levels', () => {
+  it('can not be negated in the game, so the model refuses "!mega"', () => {
+    expect(() => compile('!mega1')).toThrow(/unsupported/);
+    expect(() => compile('!mega1-4')).toThrow(/unsupported/);
+  });
+});
