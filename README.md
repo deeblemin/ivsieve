@@ -1,5 +1,7 @@
 # IV Sieve
 
+Live at [ivsieve.com](https://ivsieve.com/).
+
 Build Pokémon GO search strings that select only Pokémon whose IVs cannot meet your PvP stat requirements, so you can transfer quickly without ever losing a keeper.
 
 Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company.
@@ -12,7 +14,7 @@ Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, 
 4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters).
 5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number the string covers, and refuse to show a string that matches any keeper.
 
-Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option (advanced) translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from PokeMiners, and species names in each language in `src/data/names/`, which the daily refresh also rebuilds), and asks the player to check each word in their game, one at a time, before showing translated strings (with an optional side-by-side count against English for a word that seems off).
+Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from PokeMiners, and species names in each language in `src/data/names/`, which the daily refresh also rebuilds), and asks the player to check each word in their game, one at a time, before showing translated strings (with an optional side-by-side count against English for a word that seems off).
 
 ## Development
 
