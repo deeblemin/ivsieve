@@ -136,14 +136,14 @@ describe('reset to defaults', () => {
     await settle();
     $<HTMLButtonElement>('[data-delrule="0-1"]').click();
     await settle();
-    expect($('#toast').textContent).toMatch(/Removed the Ultra League spread\./);
+    expect($('#toast').textContent).toMatch(/Removed Ultra League\./);
     $<HTMLButtonElement>('#undo').click();
     await settle();
     expect($$('.rule')).toHaveLength(3);
   }, 90_000);
   it('lets the Undo note be dismissed, and closes it after 10 seconds', async () => {
     const removeAndRestore = async (dismiss: () => void) => {
-      $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+      $<HTMLButtonElement>('[data-duprule="0-0"]').click();
       await settle();
       const n = $$('.rule').length;
       const dels = $$<HTMLButtonElement>('[data-delrule^="0-"]');

@@ -32,7 +32,7 @@ describe('protections', () => {
     tick($('[data-guard="!shiny"]'), false);
     await settle();
     expect(pieces().join()).not.toContain('!shiny');
-    expect($('#g-count').textContent).toBe(`${GUARD_LABELS.length - 1} of ${GUARD_LABELS.length} on`);
+    expect($('#g-count').textContent).toBe(`${GUARD_LABELS.length - 1} on, 4 off: shiny, traded, built for a league and 3 stars or better`);
     tick($('[data-guard="!shiny"]'), true);
     await settle();
     expect(pieces()[0]).toContain('!shiny');
@@ -68,13 +68,18 @@ describe('megas and paste preference', () => {
     await settle();
     expect($('[data-fam="0"]').textContent).not.toMatch(/Mega/);
   });
-  it('remembers the paste preference', async () => {
+  it('remembers the paste preference, asked for once there are several species', async () => {
+    expect($('#o-prefer')).toBeNull();
+    $('#add').click();
+    await settle();
     type($('#o-prefer'), 'left');
     await settle();
     expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).prefer).toBe('left');
     type($('#o-prefer'), 'pastes');
     await settle();
     expect(decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!).prefer).toBe('pastes');
+    $('[data-del="1"]').click();
+    await settle();
   });
 });
 
@@ -159,7 +164,7 @@ describe('options', () => {
     recheck();
     tick($('#o-fresh'), true);
     await settle();
-    expect($('.ok').textContent).toMatch(/whole level from 1 to 35/);
+    expect($('.checked').textContent).toMatch(/whole level from 1 to 35/);
     recheck(FRESH_LEVELS);
     type($('#o-days'), '');
     await settle();

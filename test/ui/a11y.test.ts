@@ -52,6 +52,7 @@ describe('structure', () => {
 
 describe('keyboard focus', () => {
   it('keeps focus on a control whose change redraws the form', async () => {
+    $('[data-toggle="0"]').click(); // adding the second species closed it
     const sel = $<HTMLSelectElement>('select[data-t="0"][data-r="0"][data-k="mode"]');
     sel.focus();
     type(sel, 'top');
@@ -93,7 +94,7 @@ describe('screen reader announcements', () => {
 describe('color theme', () => {
   it('follows the device by default and remembers a manual choice', () => {
     const sel = $<HTMLSelectElement>('#theme');
-    const pick = (v: string) => { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    const pick = (v: string) => { sel.value = v; sel.dispatchEvent(new Event('input', { bubbles: true })); };
     expect(sel.value).toBe('system');
     expect(document.documentElement.dataset.theme).toBeUndefined();
     pick('dark');

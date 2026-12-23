@@ -16,7 +16,7 @@ async function ready(page: Page) {
 test('builds and checks strings in this browser, in the background worker', async ({ page }) => {
   const errors = watchErrors(page);
   await ready(page);
-  await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
+  await expect(page.locator('#result .ok')).toContainText('Checked: no keeper under its CP cap is selected.');
   for (const text of await page.locator('.piece > code').allTextContents()) {
     expect(text.length).toBeLessThanOrEqual(5000);
     expect(text).toMatch(/^183,184,298&/);
@@ -111,7 +111,7 @@ test('without background workers, the page downloads the builder and computes on
   await page.addInitScript(() => { Object.defineProperty(window, 'Worker', { value: undefined }); });
   await ready(page);
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'inline');
-  await expect(page.locator('#result .ok')).toContainText('no keeper IV matches any string');
+  await expect(page.locator('#result .ok')).toContainText('Checked: no keeper under its CP cap is selected.');
 });
 
 test('long names without spaces wrap instead of widening the page', async ({ page, isMobile }) => {

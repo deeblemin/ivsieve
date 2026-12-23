@@ -9,7 +9,7 @@ type RuleField = keyof Rule & string;
 /** Whole numbers only. */
 const WHOLE = new Set<RuleField>(['topN', 'cpMin']);
 const LABELS: Partial<Record<RuleField, string>> = {
-  topN: 'How many (N)', cpMin: 'Min CP', topAtkMin: 'Min Attack',
+  topN: 'How many', cpMin: 'Min CP', topAtkMin: 'Min Attack',
   atkMin: 'Attack at least', atkMax: 'Attack at most', defMin: 'Defense at least', defMax: 'Defense at most',
   hpMin: 'HP at least', hpMax: 'HP at most', productMin: 'Stat product at least', bulkMin: 'Bulk product at least',
 };
@@ -26,7 +26,7 @@ const USED: Record<Rule['mode'], RuleField[]> = {
  */
 export interface Bound { label: string; min: number; max: number; blank: string | null }
 export const BOUNDS = {
-  topN: { label: 'How many (N)', min: 1, max: 4096, blank: null },
+  topN: { label: 'How many', min: 1, max: 4096, blank: null },
   catchDays: { label: 'Caught within (days)', min: 1, max: MAX_DAYS, blank: 'Leave it blank for any age.' },
   maxLen: { label: 'Characters per paste', min: MIN_LEN, max: MAX_LEN, blank: null },
 } satisfies Record<string, Bound>;

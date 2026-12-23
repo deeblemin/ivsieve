@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe('forms picked together', () => {
   it('names both forms and explains how the spreads apply', () => {
     expect($<HTMLInputElement>('#sp-0').value).toBe('Giratina (Altered & Origin)');
-    expect($('[data-fam="0"]').textContent).toMatch(/^The game's search can't tell Giratina \(Altered\) and Giratina \(Origin\) apart, so they're sorted together\. Each spread below is ranked for each form/);
+    expect($('[data-fam="0"]').textContent).toMatch(/^The game's search can't tell Giratina \(Altered\) and Giratina \(Origin\) apart, so they're sorted together\. Each league below is ranked for each form/);
   });
   it("reports one Pokémon's IVs for each form", async () => {
     for (const [j, v] of ['15', '15', '15'].entries()) type($(`[data-iv="0-${j}"]`), v);

@@ -24,7 +24,7 @@ describe('a number the page cannot read', () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '1.5');
     await settle();
     expect(pieces()).toEqual([]);
-    expect($('#result').textContent).toMatch(/Azumarill, Great League: How many \(N\): Use a whole number/);
+    expect($('#result').textContent).toMatch(/Azumarill, Great League: How many: Use a whole number/);
     expect($('[data-k="topN"]').getAttribute('aria-invalid')).toBe('true');
     type($<HTMLInputElement>('[data-k="topN"]'), '50');
     await settle();

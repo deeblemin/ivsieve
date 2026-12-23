@@ -9,7 +9,7 @@ beforeAll(() => boot(`#s=${encodeState({ ...example(), targets: [t('mewtwo'), t(
 
 describe('two Megas', () => {
   it('names only the species with two, with a search for those already Mega Evolved', () => {
-    expect($('#two-megas').textContent).toMatch(/Mewtwo has two Megas.*favorite the ones it finds/s);
+    expect($('#two-megas').textContent).toMatch(/^First: have you Mega Evolved one\? Paste this search, then favorite the ones it finds.*Mewtwo has two Megas/s);
     expect($('#two-megas').textContent).not.toContain('Gengar');
     expect($('#two-megas code').textContent).toBe('150&mega1,mega2,mega3,mega4');
   });

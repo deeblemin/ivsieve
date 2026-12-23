@@ -7,10 +7,10 @@ import { coreOf } from './engine/piece';
 import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
-  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, KEEP_STARS, OPTIONAL_GUARDS, TRADED, ownTerms, setShadows, shadowsOf, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
-import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
+import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -272,6 +272,8 @@ function freshRunsOut(): boolean {
   askWhy = widened ? 'fewer' : 'earlier';
   return askFresh = true;
 }
+/** The page opened on someone's settings, not on this device's own or the example. */
+const byLink = !!linkNote && canonical(state) !== canonical(withDevice(example()));
 // A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
 if (linkNote && !sharedPending) persist();
 
@@ -407,12 +409,22 @@ function markField(el: HTMLInputElement, problem: string | null): boolean {
 
 /** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
 function takeExtra(el: HTMLInputElement) {
-  extraBad = markField(el, extraProblem(el.value));
-  if (!extraBad) state.extraGuards = el.value;
+  const stars = keepsStars(state.extraGuards), all = stars ? withStars(el.value, true) : el.value;
+  extraBad = markField(el, extraProblem(all));
+  if (!extraBad) state.extraGuards = all;
+}
+/** "Keep 3 stars and better", from any of its checkboxes. The field for other terms never shows the two it stands for. */
+function setStars(on: boolean) {
+  const all = withStars(state.extraGuards, on);
+  if (on && extraProblem(all)) { refresh(true); return announce("There's no room left for it among your own search terms. Remove one first."); }
+  state.extraGuards = all;
+  const el = $<HTMLInputElement>('#o-extra');
+  if (!extraBad) el.value = typedTerms(all);
+  refresh(true);
 }
 function setExtra(terms: string[]) {
   const el = $<HTMLInputElement>('#o-extra');
-  el.value = terms.join('&');
+  el.value = typedTerms(terms.join('&'));
   takeExtra(el);
   refresh(true);
   if (extraBad) { const more = el.closest('details'); if (more) more.open = true; el.focus(); }
@@ -463,37 +475,25 @@ function fixesLost(): [string, string, string][] {
   return Object.entries(mine).filter(([w, v]) => v !== base[w] && (c.link.words[w] ?? base[w]) !== v).map(([w, v]) => [w, v, c.link.words[w] ?? base[w] ?? '']);
 }
 
-/** With 2 or more setups, everything about them lives in one place at the top (with one, under Options). */
-const setupsOnTop = () => (store?.setups.length ?? 0) > 1 && !sharedPending && !!(store && setupById(store, openId));
-/** Save, share and reset: under Options with one setup, in "Manage setups" at the top with several. */
+/** Save, share and reset: in one place at the top of the page, folded. */
 function setupActionsHtml(): string {
-  const full = (store?.setups.length ?? 0) >= MAX_SETUPS, top = setupsOnTop();
+  const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
   const cur = onScreen(); // never a setup other than the one on screen (a link waiting to be kept isn't one yet)
-  // With one setup, its name sits here (with several, in Manage setups above these buttons).
-  const nameField = !top && cur ? `<div><label>Name of this setup<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <p class="hint">Saved on this device as you go. Named after its species until you type a name; clear it to go back.</p></div>` : '';
   return `<div class="setup-actions">
-    ${nameField}
     <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per event or cup, and switch between them at the top of the page. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
     <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
       <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
-        <p class="hint">On a device with no setups yet, it's saved as their setup right away. Otherwise it opens unsaved, and becomes a new setup (“Shared: …”) when they keep it or change anything; if they already have the same settings, that setup opens instead. It uses their own paste length, turns "never powered up" off, and lists any protections the link turns off and any word fixes. Someone new to IV Sieve also gets the link's game language; a device that already uses another keeps its own and offers the link's. Strings in another language appear only after that device checks their words.</p></details></div>
+        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it. "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   </div>`;
 }
 
-/** The Setups part of Options: a pointer to Manage setups with several, the actions themselves with one. */
-function setupsSecHtml(): string {
-  return setupsOnTop() ? `<p class="hint">You have ${store!.setups.length} setups. Switch between them, and save, share, rename or reset them, under Manage setups at the top of the page.</p>
-  <button type="button" id="go-manage" class="ghost">Manage setups</button>` : setupActionsHtml();
-}
-
-/** Everything about setups: the picker and notes at the top, and their part of Options. */
+/** Everything about setups, and what Options says of them. */
 function renderSetups() { renderSetupBar(); renderOpts(); }
-/** The setup picker (only with 2 or more setups) and the note about a shared link. */
+/** The setups line (a picker with 2 or more), and the note about a shared link. */
 function renderSetupBar() {
   const bar = $('#setup-bar');
   const count = store?.setups.length ?? 0;
@@ -518,6 +518,9 @@ function renderSetupBar() {
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
       <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+  } else if (linkNote && !keptName && byLink) {
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>Opened from a shared link, and saved on this device.</p>
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (deletedName) {
     note = `<div class="shared-note" role="region" aria-label="Deleted setup"><p><b>“${esc(deletedName)}” was deleted in another tab.</b> Its settings are still here; any change saves them again.</p>
       <div class="row"><button type="button" id="deleted-keep" class="ghost">Keep it</button>${store?.setups.length ? `<button type="button" id="deleted-open" class="ghost">Open “${esc(setupById(store, store.current)?.name ?? '')}”</button>` : ''}</div></div>`;
@@ -529,15 +532,23 @@ function renderSetupBar() {
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
   }
   const current = store && setupById(store, openId);
-  const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <details id="setup-manage"><summary>Manage setups</summary>
-      <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>
+  const cur = !sharedPending && current ? current : null, several = count > 1;
+  const nameHtml = cur ? `<label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
+      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>` : '';
+  const picker = `${cur && several ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+    <details id="setup-manage"><summary>${several ? 'Manage or share setups' : 'Save or share this setup'}</summary>
+      ${nameHtml}
       ${setupActionsHtml()}
-      <div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
+      ${cur && several ? `<div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(cur.name)}"</button></div>` : ''}
+      ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
+        <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
+        <div class="row"><input id="link-in" type="url" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
+        <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
+      </details>` : ''}
       <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>
-    </details>` : '';
-  keepingFocus(() => { paint(bar, note + picker); bar.hidden = !note && !picker; });
+    </details>
+    ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}`;
+  keepingFocus(() => { paint(bar, note + picker); bar.hidden = false; });
 }
 
 
@@ -614,14 +625,13 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const statRow = (label: string, a: string, b: string | null, mode: string) => `<span>${label}</span>
     <input inputmode="${mode}" ${k(a)} value="${esc((r as unknown as Record<string, string>)[a])}" aria-label="${label} at least">
     ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
-  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)} spread">
-    <p class="rhead">${inLeague(name)} spread</p>
+  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)}">
+    <p class="rhead">${inLeague(name)}</p>
     <div class="grid">
-      <label>League<select ${k('league')}>${LEAGUES.map((l) => opt(l, LEAGUE_NAMES[l], r.league)).join('')}</select></label>
-      <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
+      <label>Keep<select ${k('mode')}>${opt('top', 'The best IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
       ${r.mode === 'top' ? `
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
-      <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
+      <label>How many<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
     </div>
     <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary>${esc(moreLabel(r))}</summary>
     <div class="grid">
@@ -629,8 +639,9 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
       ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
-    ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, N counts only IVs that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
-    ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${esc(String(r.maxLevel + 1))})`)}
+    ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, only IVs are counted that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
+    ${check(k('bestBuddy'), r.bestBuddy, `Also keep the best as a Best Buddy (level ${esc(String(r.maxLevel + 1))})`)}
+    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}"${rules.length < MAX_RULES ? '' : ' disabled'}>Add a second ${inLeague(SHORT[r.league])} rule</button></div>
     </details>
     ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
       <div class="stats">
@@ -638,7 +649,7 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
         ${statRow('Attack', 'atkMin', 'atkMax', 'decimal')}${statRow('Defense', 'defMin', 'defMax', 'decimal')}
         ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}${statRow('Bulk product', 'bulkMin', null, 'decimal')}
       </div></fieldset><p class="hint" data-range="${ti}-${ri}"></p>` : ''}
-    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}"${rules.length < MAX_RULES ? '' : ' disabled'} aria-label="Duplicate ${name} spread">Duplicate</button>${rules.length > 1 ? `<button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${name} spread">Remove</button>` : ''}</div>
+    ${rules.length > 1 ? `<div class="row"><button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${inLeague(name)}">Remove</button></div>` : ''}
   </div>`;
 }
 
@@ -662,7 +673,7 @@ function spreadSummary(r: Rule): string {
   return `${SHORT[r.league]}: ${parts.join(', ')}`;
 }
 function cardSummary(t: Target, keepers?: number, left?: number | null): string {
-  return [t.rules.map(spreadSummary).join(' · '), [keepers === undefined ? '' : `${n(keepers)} matching IVs`, left === undefined || left === null ? '' : `${(left * 100).toFixed(0)}% left to check`, t.family ? '' : 'earlier evolutions not covered'].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  return [t.rules.map(spreadSummary).join(' · '), [keepers === undefined ? '' : `${n(keepers)} keeper IVs`, left === undefined || left === null ? '' : `${(left * 100).toFixed(0)}% left to check`, t.family ? '' : 'earlier evolutions not covered'].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
 }
 /** Show a card open or closed. */
 function showCard(i: number, open: boolean) {
@@ -670,6 +681,20 @@ function showCard(i: number, open: boolean) {
   if (!t) return;
   cardOpen.set(t, open);
   renderTargets();
+}
+
+/** Which leagues a card keeps the best for: what decides most about what the strings take, so it comes first. */
+function leaguesHtml(t: Target, i: number): string {
+  const full = t.rules.length >= MAX_RULES, on = new Set(t.rules.map((r) => r.league));
+  return `<div class="leagues" role="group" aria-label="Leagues to keep the best for"><p>Keep the best for</p><div class="row">${LEAGUES.map((l) =>
+    `<button type="button" class="small" data-addrule="${i}" data-league="${l}" aria-pressed="${on.has(l)}"${on.has(l) ? (on.size < 2 ? ' disabled' : '') : full ? ' disabled' : ''}>${inLeague(SHORT[l])}</button>`).join('')}</div>
+    ${full ? `<p class="hint">${MAX_RULES} league rules is the most one species holds.</p>` : on.size < 2 ? '<p class="hint">Tap every league you play: the best for any other one can be transferred.</p>' : ''}</div>`;
+}
+/** The switch for a league on a card. Turning one off lets its keepers go, so that comes with Undo. */
+function toggleLeague(i: number, l: League) {
+  const t = state.targets[i], left = t.rules.filter((r) => r.league !== l);
+  if (left.length === t.rules.length) { if (left.length < MAX_RULES) { t.rules.push(rule(l)); refresh(true); } return; }
+  if (left.length) withUndo(`${inLeague(SHORT[l])} is off, so its best are no longer kept.`, () => { t.rules = left; });
 }
 
 function renderTargets(fresh = false) {
@@ -698,21 +723,23 @@ function renderTargets(fresh = false) {
       <div class="hint evo${bare(evo)}" data-key="evo" data-evo="${i}" id="evo-${i}">${evo}</div>
       <div ${part}>
       ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example">Got it</button></p>` : ''}
+      ${leaguesHtml(t, i)}
       ${s && coveredLine(s.mega ? byId.get(s.mega) ?? s : s).length === 1 ? '' : check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       </div>
-      <p class="hint fam${bare(fam)}" data-key="fam" data-fam="${i}">${fam}</p>
+      <div class="hint fam${fam.includes('class="evo-adds"') ? '' : ' bare'}" data-key="fam" data-fam="${i}">${fam}</div>
       <div ${part}>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
-      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${inLeague(SHORT[l])}</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
-      <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
+      <details><summary data-ksum="${i}">Keeper IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
       </div>
-      ${many ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
+      ${many ? `<div class="row end" ${part}><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
   }), fresh);
+  $('#list-top').hidden = state.targets.length < 2;
+  $<HTMLButtonElement>('#add-top').disabled = !room();
   // The list's own add button sits outside the cards: off, with the reason, once the list is full.
   $<HTMLButtonElement>('#add').disabled = !room();
   $('#add-full').hidden = room() > 0;
@@ -787,12 +814,12 @@ function evoHtml(i: number): string {
     // With an evolution on the list too, this one was added to be sorted as it is (Kirlia beside Gardevoir).
     if (listed.length) {
       const also = listed.length === later.length ? 'also on your list' : `${esc(listNames(listed.map(prose)))} ${listed.length === 1 ? 'is' : 'are'} on your list`;
-      return `<p>${name} evolves into ${names} (${also}), so spreads below are for ${name} as it is, with its own stats.</p>${capFacts(s, t.rules)}`;
+      return `<p>${name} evolves into ${names} (${also}), so the IVs below are for ${name} as it is, with its own stats.</p>${capFacts(s, t.rules)}`;
     }
     const choices = evoChoices(s);
     const many = choices.length > PICK_BUTTONS && choices.filter((x) => !x.mega).length > EVO_BUTTONS;
     const mega = choices.some((x) => x.mega) ? ' or its Mega' : '';
-    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. Spreads below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
+    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. The IVs below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
   }
   return capFacts(s, t.rules);
 }
@@ -807,14 +834,28 @@ function capFacts(s: SpeciesRow, rules: Rule[]): string {
   // One sentence per best CP: "under the Great and Ultra League caps" rather than the same sentence twice.
   const byTop = new Map<string, League[]>();
   for (const [r, top] of short) { const k = `${n(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
-  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its IVs are ranked at its highest level.`).join(' ')}</p>`;
 }
-/** The spreads to copy onto an added species: those whose cap it can reach (Little Cup always), or all if none. */
+/** Stat limits, which only make sense for the species they were set for. (Min CP stays: it is about the league.) */
+const NO_LIMITS = { atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' };
+const limitsFor = new WeakMap<Rule, Record<string, Partial<Rule>>>();
+/** The one way a card's species changes. Limits set for the last one go, or the strings would sort the new one by them; they come
+ * back with their species in this visit, so typing through another name ("Mew" on the way to "Mewtwo") loses nothing. */
+function setSpecies(t: Target, id: string) {
+  if (t.species && t.species !== id) for (const r of t.rules) {
+    const seen = limitsFor.get(r) ?? {};
+    seen[t.species] = { ...r };
+    limitsFor.set(r, seen);
+    for (const k of Object.keys(NO_LIMITS) as (keyof typeof NO_LIMITS)[]) r[k] = seen[id]?.[k] ?? '';
+  }
+  t.species = id;
+}
+/** The spreads to copy onto an added species, without this one's stat limits: those whose cap it can reach (Little Cup always), or all if none. */
 function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
   const fit = rules.filter((r) => r.league === 'little' || shortOfCap(x, r) === null);
   const keep = fit.length ? fit : rules;
   const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => inLeague(SHORT[r.league])))];
-  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
+  return { rules: keep.map((r) => ({ ...r, ...NO_LIMITS })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 /** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
 function stagesText(s: SpeciesRow, later: readonly SpeciesRow[]): string {
@@ -841,8 +882,6 @@ function answered(key: string) {
 const underCap = answered('ivsieve-under-cap-ok');
 /** Extra search terms meant to select only what they find. */
 const onlyThese = answered('ivsieve-only-ok');
-/** Species whose good raid Pokémon the player doesn't mind transferring. */
-const raidOk = answered('ivsieve-raid-ok');
 /** Extra terms without a "!", which select only what they find: asked about before any string is written with them. */
 const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
 function onlyHtml(asks: string[]): string {
@@ -869,7 +908,7 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
       .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n(CAPS[r.league]!)} cap: its best is CP ${n(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
     const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
-    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
+    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so its stats are used.</p>
       <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
   }).join('');
 }
@@ -890,8 +929,8 @@ function famBody(i: number): string {
   const kinds = stored ? kindsOf(stored) : [];
   const apart = kinds.length > 1 && new Set(kinds.map((k) => listNames([...new Set(k.map(displayName))]))).size > 1;
   const groupNote = apart ? `The strings tell ${esc(listNames(kinds.map((k) => k.map(displayName)).flat().filter((x, j, a) => a.indexOf(x) === j)))} apart by type, and judge each by its own stats. ` : new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
-    ? 'They have the same stats, so each spread below applies to all of them alike. '
-    : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
+    ? 'They have the same stats, so each league below applies to all of them alike. '
+    : 'Each league below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
   // protected unless it's on the list as well.
   const regular = mega && !state.targets.some((x) => x.species === mega.id) ? [mega] : [];
@@ -927,19 +966,25 @@ function notFrom(s: SpeciesRow): string {
   const name = esc(prose(from).replace(/ \(.*\)$/, ''));
   return `${name} can evolve into ${esc(prose(s))} only during some events, if at all, so this card leaves ${name} alone.`;
 }
-/** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
- * of Add buttons for them and for the other evolutions named before. */
+/** Close enough to a league's cap to be used there as it is: Chansey is, at 1,435. Little Cup is for Pokémon that haven't evolved. */
+const usableAsIs = (x: SpeciesRow, rules: Rule[]) => rules.some((r) => CAPS[r.league] !== null && topCp(x, r) >= CAPS[r.league]! * 0.8);
+/** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then Add buttons
+ * for them and for the other evolutions named before. Those whose best could well be wanted are in plain view, also on a
+ * closed card; the rest (Marill, at most CP 528) fold into one line that names them. */
 function addsHtml(i: number, s: SpeciesRow, stages: readonly SpeciesRow[], others: readonly SpeciesRow[], more = ''): string {
-  const one = stages.length === 1;
-  const text = stages.length ? ` ${esc(listNames(stages.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : '';
-  const all = [...stages, ...others];
-  if (!all.length) return text + more;
-  const fits = room() >= 1;
-  const off = fits ? '' : ' disabled';
-  const each = all.length > PICK_BUTTONS ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
-  const many = all.length > 1 && all.length <= room() ? `<button type="button" class="ghost small" data-evo-add="${i}|${all.map((x) => x.id).join(',')}">Add all ${all.length}</button>` : '';
-  const full = all.length > room() ? ` <span>${fits ? `Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.` : 'The list is full.'}</span>` : '';
-  return `${text}${more}<span class="evo-adds">${each}${many}${full}</span>`;
+  const rules = state.targets[i].rules;
+  const seen = [...stages.filter((x) => x.id === storageForm(s).id || usableAsIs(x, rules)), ...others], quiet = stages.filter((x) => !seen.includes(x));
+  const text = (xs: readonly SpeciesRow[]) => { const one = xs.length === 1; return xs.length ? ` ${esc(listNames(xs.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : ''; };
+  const buttons = (all: readonly SpeciesRow[]) => {
+    if (!all.length) return '';
+    const off = room() >= 1 ? '' : ' disabled';
+    const each = all.length > PICK_BUTTONS ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
+    const many = all.length > 1 && all.length <= room() ? `<button type="button" class="ghost small" data-evo-add="${i}|${all.map((x) => x.id).join(',')}">Add all ${all.length}</button>` : '';
+    const full = all.length > room() ? ` <span>${room() >= 1 ? `Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.` : 'The list is full.'}</span>` : '';
+    return `<span class="evo-adds">${each}${many}${full}</span>`;
+  };
+  const fold = quiet.length ? `<details class="as-is"><summary>Use ${esc(orList(quiet.map(prose)))} without evolving?</summary><p>${text(quiet).trim()}</p>${buttons(quiet).replace('class="evo-adds"', 'class="evo-more"')}</details>` : '';
+  return `${text(seen.filter((x) => stages.includes(x)))}${more}${fold}${buttons(seen)}`;
 }
 
 /** A search term as the strings write it: in the game language, with the player's word fixes. Any term shown in the page's
@@ -950,7 +995,7 @@ function shownTerm(t: string): string {
 }
 /** The player's own terms as the strings write them. */
 const shownOwn = (t: string) => (langNow() === 'english' && !englishFixes().length ? t : translateOwn(t, wordsFor(langNow(), state.words)));
-const daysText = () => (state.catchDays === 1 ? '24 hours' : `${n(state.catchDays)} days`);
+const daysText = () => (state.catchDays === 1 ? '24 hours' : `${esc(n(state.catchDays))} days`);
 const daysHint = () => state.catchDays
   ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
   : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
@@ -972,7 +1017,8 @@ function renderSession(fresh = false) {
   <p class="hint" id="o-days-hint">${daysHint()}</p>
   ${askFresh && state.catchDays ? `<p class="warn" id="ask-fresh">${freshAsk()} If that is true of all the ones you're sorting now, tick it again.</p>` : ''}
   ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
-  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>
+  ${state.catchDays ? `<p class="hint">Don't tick this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>
+  <details class="why"><summary>Why it helps</summary><p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that.</p></details>` : ''}
   <label class="apart">Shadow Pokémon<select id="o-shadows">${SHADOW_CHOICES.map(([v, l]) => opt(v, l, shadowsOf(state))).join('')}</select></label>`, fresh);
 }
 
@@ -980,24 +1026,45 @@ function renderSession(fresh = false) {
 let lenCustom = false;
 function lenChoice(): string { return !lenCustom && (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
+const STARS_LABEL = '3 stars or better';
+/** What the list of protections adds up to, naming what is off: "18 on" alone read as everything being covered. */
+function guardCount(): string {
+  const short = (l: string) => lowerFirst(l.replace(/ \(.*\)$/, ''));
+  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => short(l)),
+    ...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g)).map(([g, l]) => (g === BUILT ? 'built for a league' : short(l))), ...(keepsStars(state.extraGuards) ? [] : [STARS_LABEL])];
+  const all = GUARD_LABELS.length + OPTIONAL_GUARDS.length + 1;
+  return `${all - off.length} on${off.length ? `, ${off.length} off: ${off.length > 4 ? `${off.slice(0, 3).join(', ')} and ${off.length - 3} more` : listNames(off)}` : ''}`;
+}
+/** The two words the paste test is written with, in the game's language. */
+const canaryTerms = (): [cp: string, hp: string] => { if (langNow() === 'english' && !englishFixes().length) return ['cp', 'hp']; const w = wordsFor(langNow(), state.words); return [w.cp, w.hp]; };
+
 function renderOpts(fresh = false) {
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
+  const stars = keepsStars(state.extraGuards), typed = typedTerms(state.extraGuards);
+  const canaryNow = canaryTerms();
   const choice = lenChoice();
-  paint($('#opts'), `<h2>Options</h2>
-  <h3>Protections</h3>
-  <h4 class="sub">Always keep</h4>
+  const len = esc(n(state.maxLen));
+  paint($('#opts'), `<h2>What to keep</h2>
+  <p class="hint">For every species here, beside the best for its leagues.</p>
   <div class="grid">
     ${check('id="o-hundo"', state.keepHundo, 'Hundos (15/15/15)')}
     ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
     ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
   </div>
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
-  <details class="guards-box"${guardsOn < GUARD_LABELS.length || state.extraGuards ? ' open' : ''}><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
-    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}</div>
+  <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
+    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
     ${modelPieces.some((p) => p.includes('mega0')) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
-    <label>Other search terms to exclude, separated by &amp; (for example !3*&amp;!4*)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
+  ${state.targets.length > 1 ? `<div class="grid">
+    <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
+  </div>
+  <p class="hint">"Fewest left to check" can take more pastes, each with room for sharper CP and HP filters.</p>` : ''}
+  <h2 class="part">This device</h2>
+  <p class="hint">For every setup in this browser.</p>
+  ${langHtml()}
   <h3>Paste length</h3>
   <div class="grid">
     <label>Characters per paste<select id="o-len">
@@ -1005,20 +1072,16 @@ function renderOpts(fresh = false) {
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
-  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit. The limit applies to every setup in this browser on this device.</p>
-  <div class="grid">
-    <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
-  </div>
-  <p class="hint">Several species usually share a paste. "Fewest left to check" can split them over more pastes so each has room for sharper CP and HP filters.</p>
-  ${langHtml()}
-  <h3>Setups</h3>
-  <div id="setups-sec">${setupsSecHtml()}</div>
-  ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
-    <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
-    <div class="row"><input id="link-in" type="url" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
-    <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
-  </details>` : ''}
-  ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
+  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones may take more: run the paste test before relying on it.</p>
+    <details class="canary"><summary>Paste test: does your device take ${len} characters?</summary>
+      <p>The test finds nothing except by its very last term, <code translate="no">${esc(canaryNow[1])}1-</code>, which finds everything.</p>
+      <ul class="tight">
+        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${len} characters. This limit is safe.</li>
+        <li><b>Nothing shows up:</b> the end was cut off. Use a shorter limit.</li>
+      </ul>
+      <button type="button" class="copy" data-canary="1">Copy ${len}-character test</button>
+    </details>
+  <div class="grid"><label>Color theme<select id="theme">${THEMES.map(([v, l]) => opt(v, l, themeNow())).join('')}</select></label></div>
 `, fresh);
 }
 
@@ -1109,7 +1172,7 @@ function changedHtml(lang: string): string {
   const changes = changedSince(readWords(), lang, state.words, askNow());
   if (!changes.length) return '';
   return `<div class="word-change"><p class="warn">Since you checked ${esc(langName(lang))} on this device, the default ${changes.length === 1 ? 'word' : 'words'} changed: ${changes.map((c) => `${esc(meaningOf(c.w))} was "${esc(c.was)}", now "${esc(c.now)}"`).join('; ')}. This happens after a game update, or when a word is corrected from players' reports.</p>
-    <p class="hint">Check the new ${changes.length === 1 ? 'word' : 'words'} under Options. If the old one still works in your game, you can go back to it, but check it again first: an update can stop an old word working.</p>
+    <p class="hint">Check the new ${changes.length === 1 ? 'word' : 'words'} under This device. If the old one still works in your game, you can go back to it, but check it again first: an update can stop an old word working.</p>
     <button type="button" class="ghost" data-keep-checked>Use my old ${changes.length === 1 ? 'word' : 'words'} (check again)</button></div>`;
 }
 /** The open setup's game language and word fixes, for a new or reset setup. */
@@ -1390,7 +1453,7 @@ function compute() {
     if (!tp) return;
     t.rules.forEach((r, ri) => { const h = document.querySelector(`[data-range="${i}-${ri}"]`); if (h) h.textContent = rangeHint(tp.species, r); });
     const sum = document.querySelector(`[data-ksum="${i}"]`);
-    if (sum) sum.textContent = `Matching IVs: ${bad.has(i) ? '—' : `${n(tp.keepers.length)} of 4,096`}`; // not counted from a value the field rejects
+    if (sum) sum.textContent = `Keeper IVs: ${bad.has(i) ? '—' : `${n(tp.keepers.length)} of 4,096`}`; // not counted from a value the field rejects
     const csum = document.querySelector(`[data-csum="${i}"]`);
     if (csum) csum.textContent = cardSummary(t, tp.keepers.length);
     const list = document.querySelector(`[data-klist="${i}"]`);
@@ -1409,7 +1472,7 @@ function compute() {
     const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
     if (more && !more.open) more.open = true;
   }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`Options, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
     return noStrings(`<p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
       <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`, `No strings yet: ${where.length === 1 ? 'a field needs' : `${where.length} fields need`} fixing.`);
@@ -1424,7 +1487,7 @@ function compute() {
     return noStrings(`${changedHtml(lang)}
       ${lst.open.length ? `<p class="warn">To show strings in ${esc(langName(lang))}, check ${lst.open.length === 1 ? 'a word' : `${lst.open.length} words`} in your game (a few minutes, once).</p>` : ''}
       ${lst.wrong.length ? `<p class="warn">Marked as not working: ${esc(wordNames(lang, lst.wrong))}. Strings wait until ${lst.wrong.length === 1 ? 'it is' : 'they are'} fixed.</p>` : ''}
-      <p class="hint">Under Options, in <b>Game language</b>.${lang === 'english' ? '' : ' Or set your game to English, and choose English here.'}</p>
+      <p class="hint">Under This device, in <b>Game language</b>.${lang === 'english' ? '' : ' Or set your game to English, and choose English here.'}</p>
       ${canTrust(lang) && !isTrusted(lang) && lst.open.some((w) => !isFix(lang, w)) ? `<p class="hint">${esc(langName(lang))}'s default words were checked word by word on a device by others (${esc(VERIFIED[lang])}).</p><button type="button" class="ghost" data-trust="on">Use without checking</button>` : ''}
       <button type="button" class="ghost" id="go-lang">Go to the word check</button>`, 'No strings yet: check the words for your game language.');
   }
@@ -1474,7 +1537,7 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
     <p class="meta">${notes.map(esc).join(' ')}</p></details>`;
 }
 
-/** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
+/** The "Keeper IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
   const tp = plan(state, i).targets[i];
   if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale('page'); });
@@ -1560,13 +1623,12 @@ function blindText(label: string, input: OptimizeInput): string {
   const e = input.entries.find((x) => x.label === label);
   const hit = e?.formTerms?.map((t) => GUARD_LABELS.find(([g]) => g.split('&').includes(`!${t}`) && input.guards.includes(g))).find(Boolean);
   return hit
-    ? `These strings can't select any ${label}: every one ${hit[0] === '!costume' ? 'counts as a costume in the game' : `is ${hit[1]}`}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under Protections (it applies to every species).`
-    : `These strings can't select any ${label}, so every one stays. Check your protections and extra excludes under Options.`;
+    ? `These strings can't select any ${label}: every one ${hit[0] === '!costume' ? 'counts as a costume in the game' : `is ${hit[1]}`}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under What to keep (it applies to every species).`
+    : `These strings can't select any ${label}, so every one stays. Check What to keep, and your own search terms there.`;
 }
 
 let shownPieces: string[] = []; // as copied: in the game's language
 let modelPieces: string[] = []; // in English, as the safety check and the IV checker read them
-let canaryWords: [cp: string, hp: string] = ['cp', 'hp'];
 let shownUserTerms: string[] = [];
 /** Everything the strings depend on. Copying compares it with the strings on screen, so a copy can never hand out strings for older settings, whichever way the settings changed. */
 const inputKey = () => JSON.stringify([state, readWords(), daysBad, maxBad, extraBad, [...badWords]]);
@@ -1604,7 +1666,7 @@ function markStale() {
   const out = document.getElementById('result');
   if (!out?.querySelector('[data-copy]')) return;
   out.classList.add('stale');
-  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy],[data-canary]')) { b.setAttribute('aria-disabled', 'true'); tempLabel(b, 'Updating…'); }
+  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy]')) { b.setAttribute('aria-disabled', 'true'); tempLabel(b, 'Updating…'); }
   const t = document.getElementById('bar-text');
   if (t) t.textContent = 'Updating…';
 }
@@ -1615,7 +1677,7 @@ let shownNames: string[] = [];
  * What the strings keep, and what else stays, said once above them: "Keeps the best for Salamence (Great, Ultra)".
  * A default protection that is off here is a warning, since the player may expect it.
  */
-function coverHtml(): { short: string; full: string } {
+function coverHtml(): { sum: string; stays: string; off: string; full: string } {
   const least = (label: string, v: string) => (v.trim() ? `, ${label} ${n(Number(v))}+` : '');
   const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', r.topAtkMin)}`}${r.league === 'master' ? '' : least('CP', r.cpMin)}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
@@ -1623,22 +1685,26 @@ function coverHtml(): { short: string; full: string } {
   const named = each.length > 4 ? [...each.slice(0, 4), `${each.length - 4} more`] : each;
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
   const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => (g === BUILT ? l : lowerFirst(short(l))));
+  if (keepsStars(state.extraGuards)) on.push(STARS_LABEL);
   // Named first: the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
   const first = ['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l));
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow').map(([, l]) => l);
-  const typed = extraTerms(state.extraGuards).filter((t) => shownUserTerms.includes(t));
+  const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const own = typed.length ? `<p class="hint">Your own search terms (<span translate="no">${esc(listNames(typed.map(shownOwn)))}</span>) are added as you typed them, so check that they do what you want. The percentage doesn't count them.</p>` : '';
   const arrive = !state.guardsOff.includes('mega0') && modelPieces.some((p) => p.includes('mega0'));
   const sort = shadowsOf(state);
-  return { short: `<p class="hint">${sort === 'only' ? 'Only Shadow Pokémon: these select' : 'These select'}, to transfer, the ones that aren't among the best for ${listNames(named)}. These stay: keepers, the ones left to check${state.catchDays ? ', older catches' : ''}${names.length ? `, and every Pokémon you protect (${esc(listNames(names.length > 5 ? [...names.slice(0, 4), `${names.length - 4} more`] : names))})` : ''}.${sort === 'both' ? ' Shadow Pokémon are sorted too, as chosen under “Which catches are you sorting?”.' : ''}</p>${own}${
-    off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`,
+  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
+  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > 5 ? [...names.slice(0, 4), `${names.length - 4} more`] : names))}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}`,
+  off: off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : '',
   full: `<details class="keeps"><summary>Everything that stays</summary><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
+      <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
+      ${state.catchDays ? '<li>Older catches</li>' : ''}
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
-      ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these: many costumed or other protected ones may be left as well.</li>` : ''}
+      ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you favorite or tag them, or turn it on under Options: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></details>` };
+      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></details>` };
 }
 
 /** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
@@ -1646,14 +1712,20 @@ const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? 
 
 /** What the strings can take that a player may not expect, right where they copy them. Each choice stands on its own and stays in
  * place once made, so one tap never hides another choice, and any of them can be taken back here. */
-function beforeHtml(): string {
+function beforeHtml(cover: ReturnType<typeof coverHtml>): string {
   const leagues = new Set(state.targets.flatMap((t) => t.rules.map((r) => r.league)));
   const keep = (term: string, label: string) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), label);
-  return `<div class="before" id="before"><div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}.` : 'Pokémon of any age.'}</p>
+  // Good raid Pokémon are not PvP keepers: said for strong species, beside the choice that keeps them.
+  const stars = keepsStars(state.extraGuards), strong = !stars && strongElsewhere(state).length > 0;
+  const raid = strong ? `<b>Keep 3 stars or better, for raids.</b> Only ${listNames([...leagues].map((l) => inLeague(SHORT[l])))} ${leagues.size === 1 ? 'is' : 'are'} judged here.` : 'Keep 3 stars or better';
+  return `<div class="before" id="before" role="group" aria-labelledby="before-h"><h3 id="before-h">What these can transfer</h3>
+    ${cover.sum}
+    <div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}.` : 'Pokémon of any age.'}</p>
     <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : 3}">${state.catchDays ? 'Any age' : 'Only the last 3 days'}</button></div>
-    <details id="keep-more"${OPTIONAL_GUARDS.some(([g]) => state.guardsOn.includes(g)) ? ' open' : ''}><summary>Keep more: traded, or built for a league</summary>
-    ${keep(TRADED, 'Keep traded Pokémon')}
-    ${leagues.has('great') || leagues.has('ultra') ? keep(BUILT, 'Keep ones already built for Great or Ultra League (CP 1,450–1,500 and 2,450–2,500)') : ''}</details></div>`;
+    <div class="picks">${check('data-stars="1"', stars, raid).replace('class="check', strong ? 'class="ask check' : 'class="check')}
+    ${keep(TRADED, 'Keep traded')}
+    ${leagues.has('great') || leagues.has('ultra') ? keep(BUILT, 'Keep ones built for a league') : ''}</div>
+    ${cover.stays}</div>`;
 }
 
 /** Evolutions of the same Pokémon that aren't on the list: these strings take their keepers too, and a later string can't bring them back. */
@@ -1667,7 +1739,7 @@ function branchHtml(): string {
     const missing = otherBranches(stored).filter((x) => !on.has(x.id) && !eventOnly(x));
     if (pre && missing.length) by.set(prose(pre).replace(/ \(.*\)$/, ''), { i, missing });
   });
-  return [...by].map(([pre, { i, missing }]) => `<p class="warn">${esc(pre)}'s best for ${esc(orList(missing.map(prose)))} ${missing.length === 1 ? "isn't" : "aren't"} protected. If you want any, add ${missing.length === 1 ? 'it' : 'them'} before you transfer.${missing.length <= room() ? ` <button type="button" class="ghost small" data-evo-add="${i}|${missing.map((x) => x.id).join(',')}">Add ${missing.length === 1 ? esc(displayName(missing[0])) : `all ${missing.length}`}</button>` : ''}</p>`).join('');
+  return [...by].map(([pre, { i, missing }]) => `<p class="warn">${esc(pre)}'s best for ${missing.length > 3 ? `its ${missing.length} other evolutions` : esc(orList(missing.map(prose)))} ${missing.length === 1 ? "isn't" : "aren't"} protected. If you want any, add ${missing.length === 1 ? 'it' : 'them'} before you transfer.${missing.length <= room() ? ` <button type="button" class="ghost small" data-evo-add="${i}|${missing.map((x) => x.id).join(',')}">Add ${missing.length === 1 ? esc(displayName(missing[0])) : `all ${missing.length}`}</button>` : ''}</p>`).join('');
 }
 
 /** Strings live on in the game, in its saved searches: says when these keep more or other Pokémon than the ones copied did. */
@@ -1689,7 +1761,7 @@ function eachHtml(each: Record<string, number | null> | undefined, total: number
   const pct = (v: number | null) => (v === null ? 'all protected' : `${(v * 100).toFixed(0)}%`);
   const [top] = xs, low = xs.filter(([, v]) => v !== null).pop();
   return `<details class="each"><summary>Left to check, by species: ${esc(top[0])} ${pct(top[1])}${low && low !== top ? ` to ${esc(low[0])} ${pct(low[1])}` : ''}</summary>
-    <ul class="tight">${xs.map(([l, v]) => `<li>${esc(l)}: ${pct(v)}</li>`).join('')}</ul><p class="hint">To lower one, keep fewer IVs on its card: a smaller N, or one spread less.${xs.every(([, v]) => v === null || v > total) ? ' The total above is lower because earlier evolutions they share count once there, but for each of them here.' : ''}</p></details>`;
+    <ul class="tight">${xs.map(([l, v]) => `<li>${esc(l)}: ${pct(v)}</li>`).join('')}</ul><p class="hint">To lower one, keep fewer IVs on its card: a smaller number, or one league less.${xs.every(([, v]) => v === null || v > total) ? ' The total above is lower because earlier evolutions they share count once there, but for each of them here.' : ''}</p></details>`;
 }
 
 /** Another setup here sorts the same Pokémon by other rules: these strings select its keepers. */
@@ -1698,18 +1770,7 @@ function clashHtml(): string {
   const hit = clashingSetups(state, others);
   if (!hit.length) return '';
   const names = hit.slice(0, 3).map((x) => `“${esc(x.name)}” (${esc(displayName(x.species))})`);
-  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the spreads in one setup.</p>`;
-}
-
-/** Good raid Pokémon are not PvP keepers: says so for strong species, with one tap to keep every 3-star or better. */
-function raidHtml(): string {
-  if (KEEP_STARS.every((t) => shownUserTerms.includes(t))) return '';
-  const strong = strongElsewhere(state).filter((s) => !raidOk.read().has(s.id));
-  if (!strong.length) return '';
-  const leagues = [...new Set(state.targets.flatMap((t) => t.rules.map((r) => inLeague(SHORT[r.league]))))];
-  const names = strong.map((s) => esc(displayName(s)));
-  return `<div class="note-ask" id="raid"><p><b>Do you raid with ${orList(names)}?</b> Keepers are judged for ${listNames(leagues)} only, so these strings would also transfer strong ones for raids, even with 3 stars.</p>
-      <div class="row"><button type="button" class="ghost small" id="raid-keep">Keep 3 stars and better</button><button type="button" class="ghost small" id="raid-ok">Only PvP matters</button></div></div>`;
+  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
 }
 
 /**
@@ -1721,10 +1782,10 @@ function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[], tr: (t
   if (!two.length) return '';
   const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
   extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
-  const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under Never transfer Pokémon that are…, then favorite the ones it finds';
-  return `<div class="warn" id="two-megas"><p><b>Have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}? Do this first, and again each time you Mega Evolve another.</b> ${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Paste this search, then ${how}. The strings then leave them alone.</p>
-      <code translate="no" class="mini">${esc(extraCopies[2])}</code>
-      <button type="button" class="ghost" data-xcopy="2">Copy Mega search</button></div>`;
+  const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under What to keep, then favorite the ones it finds';
+  return `<div class="warn" id="two-megas"><p><b>First: have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}?</b> Paste this search, then ${how}, or these strings could transfer ${two.length > 1 ? 'them' : 'it'}. Do it again after each new Mega Evolution.</p>
+      <div class="row"><button type="button" class="ghost small" data-xcopy="2">Copy Mega search</button><details class="why"><summary>Why, and the search</summary><p>${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Once the ones it finds are protected, the strings leave them alone.</p>
+      <code translate="no" class="mini">${esc(extraCopies[2])}</code></details></div></div>`;
 }
 
 /** Tag for the review-first workflow. */
@@ -1766,7 +1827,6 @@ function show(res: JobResult) {
   const marks = copiedLately(texts);
   shownNames = pieces.map((p) => { const names = p.note.replace(/: transfers only.*| in one string$/, '').split(', '); return names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : listNames(names); });
   shownEach = o.check.each ?? {};
-  canaryWords = words ? [words.cp, words.hp] : ['cp', 'hp'];
   const lang = words ? langNow() : 'english';
   shownUserTerms = input.own ?? [];
   shownKey = jobKey;
@@ -1783,12 +1843,13 @@ function show(res: JobResult) {
   const lstNow = words ? langStanding() : null;
   const none = lstNow ? lstNow.none : [];
   const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<div class="lang-note"><p class="warn">Is your game in another language? These strings are in English, and the game only reads search words in its own language, so a protection could fail. Set your game\'s language first.</p><button type="button" class="ghost" id="go-lang-box">Set my game\'s language</button></div>' : '';
-  const langNote = !words ? otherGame : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length ? VERIFIED[lang]
-    ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>`
-    : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}`;
+  const langWarn = !words ? otherGame : none.length && !VERIFIED[lang]
+    ? `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under This device before transferring, or it could be selected.</p>` : '';
+  const langNote = !words ? '' : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length && VERIFIED[lang]
+    ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>` : ''}`;
   // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
   const batch = !state.catchDays ? '' : input.keeperLevels
-    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${!state.guardsOff.includes('!favorite') ? ' Favorite it' : !state.guardsOff.includes('!#') ? ' Tag it' : ' Turn on Favorited under Options, and favorite it'} before you power it up, and it stays.</p>`
+    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${!state.guardsOff.includes('!favorite') ? ' Favorite it' : !state.guardsOff.includes('!#') ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
     : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
   const cover = coverHtml();
   restoreLabels();
@@ -1796,18 +1857,16 @@ function show(res: JobResult) {
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
       <div><b>${pieces.length}</b><span class="meta">${pieces.length === 1 ? 'paste' : 'pastes'}</span></div>
-      <div><b>${left.toFixed(1)}%</b><span class="meta">non-keepers left to check</span></div>
-      <div><b>${n(total)}</b><span class="meta">keeper IVs protected</span></div>
+      <div><b>${left.toFixed(1)}%</b><span class="meta">left to check</span></div>
+      <div><b>${n(total)}</b><span class="meta">keeper IVs</span></div>
     </div>
-    <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-    ${cover.short}
-    ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
-    ${clashHtml()}${raidHtml()}
+    <p class="ok">✓ Checked: no keeper under its CP cap is selected.</p>
+    ${cover.off}${langWarn}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${clashHtml()}
     ${twoMegasHtml(input.entries, dexes, tr)}
     ${branchHtml()}${changedCopyHtml()}
     ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${askAtCopy ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
-    ${beforeHtml()}
-    <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
+    ${beforeHtml(cover)}
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${marks[i] ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
       <p class="meta">${esc(p.note)}</p>${batch}
@@ -1815,12 +1874,13 @@ function show(res: JobResult) {
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
-    ${eachHtml(o.check.each, left / 100)}
-    ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under Options. Keeping fewer IVs per spread (a smaller N) lowers both.</p>` : ''}
+    <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
+    ${langNote}${eachHtml(o.check.each, left / 100)}
+    ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
     ${cover.full}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
-        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
+        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else.)</li>
         <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${REVIEW_TAG} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
@@ -1829,29 +1889,19 @@ function show(res: JobResult) {
       <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
       <code translate="no" class="mini">${esc(reviewText)}</code>
       <button type="button" class="ghost" data-xcopy="0">Copy review search</button>
-      <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
     <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
       <ol class="tight">
         <li>Copy a string and paste it into the search bar of your Pokémon storage.</li>
-        <li>Check that the search box ends with the text shown under the string. If it doesn't, the paste was cut off: don't transfer.</li>
+        <li>Check that the search box ends with the text shown under the string. If it doesn't, don't transfer.</li>
         <li>Long-press any result, tap Select All, then transfer.</li>
         <li>Repeat for each paste if there is more than one.</li>
-        <li>Legendary or Mythical Pokémon? The game selects them in bulk only once you allow it in its settings, and a few, such as Mew, can't be transferred at all.</li>
-        <li>What remains could still be a keeper. Find its exact IVs (an IV calculator app; the appraisal bars only rule out obvious ones), check them with “Check one … IVs” on its card, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
+        <li>Legendary or Mythical? The game selects them in bulk only once you allow it in its settings.</li>
+        <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and tag real keepers: later strings skip tagged Pokémon.</li>
       </ol>
-      <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
     </details>
     ${breakdownHtml(total, breakdown)}
-    <details class="canary"><summary>Paste test: does your device take ${n(input.maxLen)} characters?</summary>
-      <p>No comparing needed: the test checks itself. It is a list of impossibly high CP values (no Pokémon reaches CP 99999) with one catch-all term, <code translate="no">${esc(canaryWords[1])}1-</code>, at the very end.</p>
-      <ul class="tight">
-        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(input.maxLen)} characters. This limit is safe.</li>
-        <li><b>Nothing shows up:</b> the end was cut off. Use a shorter limit.</li>
-      </ul>
-      <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
-      <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
-    </details>
+    <details class="checked"><summary>What was checked</summary><p class="meta">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p></details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
@@ -1871,7 +1921,7 @@ let shownEach: Record<string, number | null> = {};
 /** The hint that a 20,000-character limit would leave noticeably fewer to check, when it would. */
 function upsellHtml(compare: Outcome | null, left: number, pieces: number): string {
   const cmpLeft = compare && compare.result.pieces.length <= pieces ? compare.check.leftoverShare * 100 : null;
-  return cmpLeft !== null && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under Options, then run the paste test.</p>` : '';
+  return cmpLeft !== null && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under This device, then run it.</p>` : '';
 }
 const ivChecks: (() => void)[] = [];
 
@@ -1882,10 +1932,18 @@ function jumpToStrings() {
   const from = window.scrollY;
   window.scrollTo(0, top); // at once: a glide past thirty cards takes seconds, and a tap meanwhile lands elsewhere
   if (Math.abs(window.scrollY - from) < 2 && Math.abs(top - from) > 2) r.scrollIntoView();
+  if (wide()) $('#result [data-copy]')?.scrollIntoView({ block: 'nearest' }); // the strings scroll in their own column there
   r.focus({ preventScroll: true });
   r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
 }
 
+/** Two columns: the strings beside the settings. */
+const wide = () => window.innerWidth >= 960;
+/** The bar goes away once it has nothing to point to: with the strings on screen, or beside the settings, the Copy button. */
+function barAway(strings?: boolean) {
+  const r = $('#result').getBoundingClientRect(), copy = $('#result [data-copy]')?.getBoundingClientRect();
+  $('#bar').classList.toggle('away', wide() ? !copy || (copy.bottom <= Math.min(innerHeight, r.bottom) && copy.top >= Math.max(0, r.top)) : strings ?? (r.bottom > 0 && r.top < innerHeight));
+}
 /** The bottom bar: what the strings section says, in a few words. Empty while there is nothing to say yet. */
 function bar(text: string) {
   const b = $('#bar'), out = $('#bar-text');
@@ -1974,7 +2032,8 @@ const later = () => { markStale(); clearTimeout(timer); timer = setTimeout(() =>
 
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.id === 'theme' || el.id === 'link-in') return;
+  if (el.id === 'link-in') return;
+  if (el.id === 'theme') return setTheme(el.value);
   if (el.id === 'setup-pick') return openSetup(el.value);
   if (el.id === 'setup-name') { clearTimeout(renameTimer); renameTimer = window.setTimeout(flushRename, 400); return; }
   if (undoState) clearUndo();
@@ -2043,6 +2102,7 @@ document.addEventListener('input', (e) => {
     return later();
   }
   if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(true); } // the protection under Options, and what cards say of it, follow
+  if (el.dataset.stars) { setStars(el.checked); el.checked = keepsStars(state.extraGuards); return; }
   if (el.dataset.guardOn) {
     const g = el.dataset.guardOn;
     state.guardsOn = [...state.guardsOn.filter((x) => x !== g), ...(el.checked ? [g] : [])];
@@ -2095,25 +2155,35 @@ export function applyTheme(t: string) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
 }
-function initTheme() {
-  const sel = document.getElementById('theme') as HTMLSelectElement | null;
-  let t = 'system';
-  try { t = localStorage.getItem(THEME) ?? 'system'; } catch { /* ignore */ }
+const THEMES: [string, string][] = [['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']];
+let theme = 'system';
+/** As chosen on this device. */
+const themeNow = () => { try { theme = localStorage.getItem(THEME) ?? 'system'; } catch { /* this visit's */ } return ['light', 'dark'].includes(theme) ? theme : 'system'; };
+function setTheme(t: string) {
+  theme = t;
   applyTheme(t);
-  if (!sel) return;
-  sel.disabled = false; // off until now: before the page's script runs it couldn't do anything
-  sel.value = ['light', 'dark'].includes(t) ? t : 'system';
-  sel.addEventListener('change', () => {
-    applyTheme(sel.value);
-    try { if (sel.value === 'system') localStorage.removeItem(THEME); else localStorage.setItem(THEME, sel.value); } catch { /* ignore */ }
-  });
+  try { if (t === 'system') localStorage.removeItem(THEME); else localStorage.setItem(THEME, t); } catch { /* this visit only */ }
 }
-initTheme();
 
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
-  if (b.id === 'add') { if (!room()) return; pinCards(); state.targets.push(blankTarget()); refresh(true); return focusQuietly(document.getElementById(`card-h-${state.targets.length - 1}`)); }
+  if (b.id === 'add' || b.id === 'add-top') {
+    if (!room()) return;
+    state.targets.forEach((t) => cardOpen.set(t, false)); // the new card is the one to fill in
+    const at = b.id === 'add' ? state.targets.length : 0;
+    state.targets.splice(at, 0, blankTarget());
+    refresh(true);
+    return focusQuietly(document.getElementById(`card-h-${at}`));
+  }
+  if (b.id === 'start-fresh') {
+    // Only ever protects as much or more than before: a protection turned off for the last batch doesn't carry over unseen.
+    withUndo('Species cleared, and every usual protection is on.', () => {
+      state = { ...state, targets: [blankTarget()], fresh: false, guardsOff: [], keepHundo: true, keepFunctional: true, keepNundo: true };
+      setShadows(state, 'none'); askFresh = false;
+    });
+    return;
+  }
   if (b.id === 'try-again') { flushRename(); return location.reload(); }
   if (b.id === 'dismiss-example') { firstVisit = false; return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
@@ -2124,7 +2194,7 @@ document.addEventListener('click', (e) => {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
     const cur = store && setupById(store, openId);
-    const tipText = tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : '';
+    const tipText = tip ? ' Tip: "Copy to a new setup" at the top of the page keeps more than one.' : '';
     withUndo(`This setup was reset to defaults.${tipText}`, () => { drafts = {}; askFresh = false; state = { ...example(), ...myLang(), maxLen: state.maxLen }; });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
     if (cur && followName(cur.name, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
@@ -2183,16 +2253,16 @@ document.addEventListener('click', (e) => {
     const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
   }
-  if (b.dataset.addrule) { if (state.targets[+b.dataset.addrule].rules.length >= MAX_RULES) return; state.targets[+b.dataset.addrule].rules.push(rule(b.dataset.league as League)); return refresh(true); }
+  if (b.dataset.addrule) return toggleLeague(+b.dataset.addrule, b.dataset.league as League);
   if (b.dataset.duprule) { const [ti, ri] = b.dataset.duprule.split('-').map(Number); const rs = state.targets[ti].rules; if (rs.length >= MAX_RULES) return; rs.splice(ri + 1, 0, { ...rs[ri] }); return refresh(true); }
   if (b.dataset.delrule) {
     const [ti, ri] = b.dataset.delrule.split('-').map(Number);
     const name = spreadName(state.targets[ti].rules, ri);
-    return withUndo(`Removed the ${inLeague(name)} spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
+    return withUndo(`Removed ${inLeague(name)}.`, () => { state.targets[ti].rules.splice(ri, 1); });
   }
   // A page left open: "never powered up" may have been said about an earlier batch by now.
   if (b.dataset.copy && freshRunsOut()) { askAtCopy = true; refresh(true); return; }
-  if ((b.dataset.copy || b.dataset.xcopy || b.dataset.canary) && !upToDate()) {
+  if ((b.dataset.copy || b.dataset.xcopy) && !upToDate()) {
     // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
     markStale(); refresh();
     return announce('Strings are updating. Copy again in a second.');
@@ -2203,7 +2273,7 @@ document.addEventListener('click', (e) => {
     return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { noteCopy(openId, text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
-  if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryWords), b, 'Test copied ✓');
+  if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓');
   if (b.dataset.ccopy) {
     const [w, i] = b.dataset.ccopy.split('|');
     return copyText(panel?.samplesOf(langNow(), w)[+i] ?? w, b, 'Copied ✓');
@@ -2220,13 +2290,13 @@ document.addEventListener('click', (e) => {
     setWords(lang, { ...state.words, ...Object.fromEntries(changes.map((c) => [c.w, c.was])) });
     for (const c of changes) { const { [c.w]: _drop, ...rest } = store[lang] ?? {}; store = { ...store, [lang]: rest }; }
     writeWords(store);
-    announce(`Using your old ${changes.length === 1 ? 'word' : 'words'}. Check ${changes.length === 1 ? 'it' : 'them'} again in your game under Options.`);
+    announce(`Using your old ${changes.length === 1 ? 'word' : 'words'}. Check ${changes.length === 1 ? 'it' : 'them'} again in your game under This device.`);
     return refresh(true);
   }
   if (b.dataset.evoTo) {
     const [i, id] = b.dataset.evoTo.split('|'), to = byId.get(id), t = state.targets[+i];
     if (!to || !t) return;
-    t.species = to.id;
+    setSpecies(t, to.id);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`)); // the species box would select its text and list suggestions
     return announce(`Now sorting for ${displayName(to)}.`);
@@ -2258,7 +2328,7 @@ document.addEventListener('click', (e) => {
     state.targets.splice(i, 1, ...cards);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
-    return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same spreads. Each also covers ${displayName(s)}.${fits.map((f) => f.off).join('')}`);
+    return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same leagues. Each also covers ${displayName(s)}.${fits.map((f) => f.off).join('')}`);
   }
   if (b.dataset.evoAdd) {
     const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];
@@ -2273,7 +2343,7 @@ document.addEventListener('click', (e) => {
     refresh(true);
     // Stay in the note, for adding the next one: the player picked this species, so its box needs no attention.
     focusQuietly(document.querySelector<HTMLElement>(`[data-fam="${i}"] [data-evo-add^="${i}|"]:not([disabled])`) ?? document.getElementById(`card-h-${i}`));
-    return announce(`Added ${listNames(add.map(displayName))} below, with the same spreads, closed.${fits.map((f) => f.off).join('')}`);
+    return announce(`Added ${listNames(add.map(displayName))} below, with the same leagues, closed.${fits.map((f) => f.off).join('')}`);
   }
   if (b.dataset.goto) { const k = +b.dataset.goto; showCard(k, true); document.querySelector(`.card[data-i="${k}"]`)?.scrollIntoView({ block: 'start' }); focusQuietly(document.getElementById(`card-h-${k}`) ?? document.getElementById(`sp-${k}`)); return; }
   if (b.dataset.toggle) { const i = +b.dataset.toggle; return showCard(i, !isOpen(state.targets[i])); }
@@ -2286,12 +2356,6 @@ document.addEventListener('click', (e) => {
     $('#result').focus(); // the strings come into this section
     return;
   }
-  if (b.id === 'raid-keep') {
-    setExtra([...extraTerms(state.extraGuards), ...KEEP_STARS]);
-    if (extraBad) return;
-    announce('Every Pokémon with 3 stars or better stays. You can change it under Options, other search terms to exclude.');
-    return;
-  }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(openId, keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; saidFor = null; if (onScreen()) sayFresh(openId, true); return refresh(true); }
@@ -2300,13 +2364,17 @@ document.addEventListener('click', (e) => {
     refresh(true);
     return announce(state.catchDays ? `Only Pokémon caught in the last ${daysText()} now.` : 'Pokémon of any age now.');
   }
-  if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.dataset.onlyOut) {
     const out = leftOut(b.dataset.onlyOut);
     if (out) setExtra(extraTerms(state.extraGuards).map((t) => (t === b.dataset.onlyOut ? out : t)));
     return;
   }
   if (b.dataset.onlyOk) { onlyThese.add([b.dataset.onlyOk]); return refresh(true); }
+  if (b.id === 'go-keep') {
+    const box = document.querySelector<HTMLDetailsElement>('.guards-box')!;
+    box.open = true; $('#opts').scrollIntoView({ block: 'start' }); box.querySelector('summary')!.focus({ preventScroll: true });
+    return;
+  }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();
   if (b.id === 'go-manage') {
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
@@ -2386,7 +2454,7 @@ function showSuggestions(el: HTMLInputElement) {
   if (!typed || !list.length) {
     closeSuggestions(el);
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
-    hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under Options.` : '';
+    hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under This device.` : '';
     const phone = phoneLang(navigator.language ?? '');
     if (!several && typed.length >= 2 && langNow() === 'english' && phone) hint.insertAdjacentHTML('beforeend', ` <button type="button" class="ghost small" data-use-lang="${phone}">My game is in ${esc(langName(phone))}</button>`);
     return;
@@ -2421,7 +2489,7 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
   if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
   firstVisit = false;
-  t.species = s.id;
+  setSpecies(t, s.id);
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   const rest = new Set(state.targets.filter((x) => x !== t && x.species !== s.id && madeTogether.has(x)).map((x) => x.species)).size;
   if (fromList && madeTogether.has(t) && rest) {
@@ -2520,6 +2588,7 @@ document.addEventListener('toggle', (e) => {
   }
 }, true);
 
+applyTheme(themeNow());
 refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
 let reopen = false;
@@ -2594,12 +2663,15 @@ if ('IntersectionObserver' in window) {
     queued = false;
     const label = $('#result').getBoundingClientRect().bottom <= 0 ? 'Jump to strings ↑' : 'Jump to strings ↓';
     if (go.textContent !== label) go.textContent = label;
+    barAway();
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(arrow); } };
   new IntersectionObserver(([e]) => {
-    $('#bar').classList.toggle('away', e.isIntersecting);
     arrow();
+    barAway(e.isIntersecting);
   }).observe($('#result'));
   addEventListener('scroll', queue, { passive: true });
   addEventListener('resize', queue);
+  $('#result').addEventListener('scroll', queue, { passive: true });
+  new MutationObserver(queue).observe($('#result'), { childList: true, subtree: true });
 }

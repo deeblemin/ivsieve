@@ -26,10 +26,10 @@ describe('first load', () => {
   it('shows the example species and its strings', () => {
     expect($('.card h3').textContent).toBe('Azumarill');
     expect($$('.rule')).toHaveLength(1);
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread']);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League']);
     expect($('[data-delrule]')).toBeNull(); // the only spread can't be removed
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('.ok').textContent).toMatch(/no keeper IV matches any string, at any level from 1 to 51/);
+    expect($('.checked').textContent).toMatch(/No keeper IV matches any string, at any level from 1 to 51/);
     expect($('.facts').textContent).toMatch(/left to check/);
   });
   it('keeps every paste within the limit and says how long it is', () => {
@@ -55,7 +55,7 @@ describe('first load', () => {
     expect($('.example-note').textContent).toMatch(/This is an example/);
     expect($('[data-fam="0"]').textContent).toContain('Also covers Marill and Azurill: they keep their IVs when they evolve.');
     expect($('.steps').textContent).toMatch(/Select All, transfer/);
-    expect($('.left-explain').textContent).toMatch(/appraise by hand/);
+    expect($('.keeps').textContent).toMatch(/left to check: non-keepers the search can't tell apart from keepers/);
     expect($<HTMLDetailsElement>('.how-steps').open).toBe(true); // the step-by-step sits with the strings, open on a first visit
     expect($$('#result .piece')[0].compareDocumentPosition($('.how-steps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after the pastes
     expect($('#session #o-days')).not.toBeNull(); // the catch-age setting sits with the species, not in Options
@@ -117,6 +117,6 @@ describe('copying', () => {
   });
   it('says to run the paste test at 20,000 before switching to that limit', () => {
     expect($('#result').textContent).toMatch(/With a 20,000-character limit.*Only switch if the paste test passes on your device at 20,000 characters/s);
-    expect($$('#result [data-canary]')).toHaveLength(1);
+    expect($$('#opts [data-canary]')).toHaveLength(1);
   });
 });

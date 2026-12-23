@@ -1,4 +1,4 @@
-// The "Matching IVs" tables: one per spread, with the stats each IV has at that league's best level.
+// The "Keeper IVs" tables: one per spread, with the stats each IV has at that league's best level.
 // Loaded on demand (only once someone opens the list), so it stays out of the main script.
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
@@ -84,7 +84,7 @@ export function tableHtml(t: SpreadTable): string {
   const take = (rows: IvRow[]) => { const out = rows.slice(0, Math.max(0, left)); left -= out.length; return out.map(row).join(''); };
   const body = take(t.rows) + (t.buddy.length && left > 0 ? `<tr class="ivt-bb"><th colspan="7">Also kept as a best buddy (level ${t.buddyLevel})</th></tr>${take(t.buddy)}` : '');
   return `<table class="ivt"><thead><tr><th></th><th></th><th colspan="5">Stats at this CP</th></tr><tr><th>#</th><th>IVs</th><th>CP</th><th>Lvl</th><th>Atk</th><th>Def</th><th>HP</th></tr></thead><tbody>${body}</tbody></table>${count > MAX_ROWS ? `<p class="hint">Showing the best ${n(MAX_ROWS)} of ${n(count)}.</p>` : ''}
-    <p class="hint"># is the rank under this spread's ranking (tied IVs share a rank). Stats are at the highest level under the CP cap.${t.buddy.length ? ` Best-buddy rows are ranked at level ${t.buddyLevel}, the level a best buddy reaches.` : ''}</p>`;
+    <p class="hint"># is the rank under this league's ranking (tied IVs share a rank). Stats are at the highest level under the CP cap.${t.buddy.length ? ` Best-buddy rows are ranked at level ${t.buddyLevel}, the level a best buddy reaches.` : ''}</p>`;
 }
 
 /** "Hundo: 15/15/15 · Functional hundos (3): 15/15/14, …": keeps that don't depend on a league. */
@@ -102,7 +102,7 @@ function formsOf(tp: TargetPlan, rules: Rule[]) {
     .filter((f, k, all) => all.findIndex((g) => g.name === f.name) === k).map((f) => ({ ...f, tables: spreadTables(f.s, rules), several: others.length > 0 }));
 }
 
-/** The "Matching IVs" list for picked species i: one button per spread, each opening its full table. */
+/** The "Keeper IVs" list for picked species i: one button per spread, each opening its full table. */
 export function ivTablesHtml(tp: TargetPlan, rules: Rule[], i = 0): string {
   if (!tp.keepers.length) return '<p class="hint">None.</p>';
   return formsOf(tp, rules).map(({ name, tables, several }, fi) => `${several ? `<h4 class="ivt-form">${esc(name)}</h4>` : ''}${tables.map((t, ri) =>

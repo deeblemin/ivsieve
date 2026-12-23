@@ -10,7 +10,7 @@ beforeAll(async () => {
 describe('when the browser blocks storage', () => {
   it('still works, and says settings aren\'t being saved', async () => {
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('#opts').textContent).toMatch(/isn't saving settings/);
+    expect($('#setup-bar').textContent).toMatch(/isn't saving settings/);
     type($<HTMLInputElement>('[data-k="topN"]'), '30');
     await settle();
     expect(pieces().length).toBeGreaterThan(0);

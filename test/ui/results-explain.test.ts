@@ -11,8 +11,8 @@ beforeAll(async () => {
 
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
-    expect($('#result').textContent).toContain("These select, to transfer, the ones that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
-    expect($('#result').textContent).toContain('These stay: keepers, the ones left to check, and every Pokémon you protect (shiny, shadow, costume, Dynamax and 14 more).');
+    expect($('#result').textContent).toContain("Any that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
+    expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 14 more.');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
   it('warns when a default protection is off', async () => {
@@ -26,23 +26,49 @@ describe('above the strings', () => {
 
 describe('good raid Pokémon', () => {
   const extra = () => $<HTMLInputElement>('#o-extra');
-  it('warns that a strong species is judged for PvP only, and keeps 3 stars and better in one tap', async () => {
-    expect($('#raid').textContent).toContain('Do you raid with Salamence or Shelgon? Keepers are judged for Great League and Ultra League only');
-    $('#raid-keep').click();
+  const here = () => $<HTMLInputElement>('#before [data-stars]'), listed = () => $<HTMLInputElement>('#opts [data-stars]');
+  const kept = () => pieces().every((p) => p.includes('&!3*&!4*'));
+  it('says that only the leagues are judged, and keeps 3 stars or better in one tap, taken back in one', async () => {
+    expect($('#before').textContent).toContain('Keep 3 stars or better, for raids. Only Great League and Ultra League are judged here.');
+    tick(here(), true);
     await settle();
-    expect(extra().value).toBe('!3*&!4*');
-    expect(pieces().every((p) => p.includes('&!3*&!4*'))).toBe(true);
-    expect($('#raid')).toBeNull();
-    expect($('#result').textContent).toContain('Your own search terms (!3* and !4*) are added as you typed them, so check that they do what you want.');
+    expect(kept()).toBe(true);
+    expect([here().checked, listed().checked]).toEqual([true, true]);
+    expect(extra().value).toBe(''); // a choice of its own, not something the player typed
+    expect($('#result').textContent).not.toContain('Your own search terms');
+    expect($('#result .keeps').textContent).toContain('3 stars or better');
+    tick(listed(), false);
+    await settle();
+    expect(kept()).toBe(false);
+    expect([here().checked, listed().checked]).toEqual([false, false]);
+    expect($('#before').textContent).toContain('for raids'); // still said: it is never answered away for good
   });
-  it('asks once per species when only PvP matters', async () => {
-    type(extra(), '');
+  it('stays on, and out of the field, while other terms are typed', async () => {
+    tick(here(), true);
+    type(extra(), '!hatched');
     await settle();
-    $('#raid-ok').click();
-    expect($('#raid')).toBeNull();
-    type(extra(), '!traded');
+    expect(kept() && pieces().every((p) => p.includes('!hatched'))).toBe(true);
+    expect(extra().value).toBe('!hatched');
+    expect($('#result').textContent).toContain('Your own search terms (!hatched) are added as you typed them');
+    tick(here(), false);
     await settle();
-    expect($('#raid')).toBeNull();
+    expect(kept()).toBe(false);
+    expect(pieces().every((p) => p.includes('!hatched'))).toBe(true);
+    type(extra(), '!3*&!4*'); // typed by hand, as before the checkbox: the same setting
+    await settle();
+    expect(here().checked && kept()).toBe(true);
+    tick(here(), false);
+    await settle();
+    expect(extra().value).toBe('');
+    expect(kept()).toBe(false);
+  }, 60_000);
+  it('is not turned on, or shown as on, when there is no room for it', async () => {
+    type(extra(), `!${'a'.repeat(496)}`);
+    await settle();
+    tick(here(), true);
+    expect(here().checked).toBe(false);
+    await settle();
+    expect(kept()).toBe(false);
     type(extra(), '');
     await settle();
   });

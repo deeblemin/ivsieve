@@ -15,7 +15,7 @@ describe('what a link loses to the limits', () => {
     expect(st.targets.every((t) => t.rules.length === MAX_RULES)).toBe(true);
     expect(report).toEqual([
       `This link had ${MAX_TARGETS + 10} species, more than the ${MAX_TARGETS} one setup holds: only the first ${MAX_TARGETS} are here.`,
-      `${MAX_TARGETS * 2} spreads were left out: one species holds at most ${MAX_RULES}.`,
+      `${MAX_TARGETS * 2} league rules were left out: one species holds at most ${MAX_RULES}.`,
     ]);
   });
   it('reports a day count over the maximum', () => {
@@ -34,7 +34,7 @@ describe('what a link loses to the limits', () => {
   it('reports numbers cut to fit', () => {
     const report: string[] = [];
     migrate({ ...example(), targets: [{ species: 'azumarill', rules: [{ ...rule('great'), atkMax: '120.0000000000001' }] }] }, report);
-    expect(report).toEqual(['Some numbers in the spreads were too long and were cut to 12 characters: check them.']);
+    expect(report).toEqual(['Some numbers in the league rules were too long and were cut to 12 characters: check them.']);
   });
   it('reports nothing for a link within every limit', () => {
     const report: string[] = [];
@@ -65,7 +65,7 @@ describe('extra protections from a link', () => {
     const report: string[] = [];
     const st = migrate({ ...example(), extraGuards: '!traded&visit https://evil.example/x&<b>hi</b>&!#pvp' }, report);
     expect(st.extraGuards).toBe('!traded&!#pvp');
-    expect(report).toEqual(["2 extra protections had characters a search can't use, so they were left out. Check them under Options."]);
+    expect(report).toEqual(["2 extra protections had characters a search can't use, so they were left out. Check them under What to keep."]);
     expect(report.join(' ')).not.toMatch(/evil|<b>/);
   });
   it('never changes the settings it was given', () => {

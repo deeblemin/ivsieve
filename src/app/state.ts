@@ -55,7 +55,6 @@ export function setShadows(st: State, to: Shadows) {
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;
 export const LEAGUES = Object.keys(CAPS) as League[];
-export const LEAGUE_NAMES: Record<League, string> = { little: 'Little Cup (500)', great: 'Great (1,500)', ultra: 'Ultra (2,500)', master: 'Master (no cap)' };
 export const SHORT: Record<League, string> = { little: 'Little', great: 'Great', ultra: 'Ultra', master: 'Master' };
 
 /** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
@@ -127,6 +126,12 @@ export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((
 export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t));
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
 export const KEEP_STARS = ['!3*', '!4*'];
+/** Whether both are among the player's terms, where they are kept (so links and setups from before the checkbox work with it). */
+export const keepsStars = (typed: string) => KEEP_STARS.every((t) => extraTerms(typed).includes(t));
+/** The terms the player typed, without those two while their checkbox stands for them. */
+export const typedTerms = (typed: string): string => (keepsStars(typed) ? extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)).join('&') : typed);
+/** The player's terms with those two switched on or off. */
+export const withStars = (typed: string, on: boolean): string => { const rest = extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)); return (on ? [...rest, ...KEEP_STARS] : rest).join('&'); };
 /** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
 export const leftOut = (term: string): string | null => {
   const parts = term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
@@ -160,8 +165,8 @@ export function migrate(input: unknown, report: string[] = []): State {
       }
       return { ...base, rules: [cleanRule(old, 'stats', () => { cut = true; })] }; // one league per target, from before spreads
     });
-    if (extraRules) report.push(`${extraRules === 1 ? 'A spread was' : `${extraRules} spreads were`} left out: one species holds at most ${MAX_RULES}.`);
-    if (cut) report.push('Some numbers in the spreads were too long and were cut to 12 characters: check them.');
+    if (extraRules) report.push(`${extraRules === 1 ? 'A league rule was' : `${extraRules} league rules were`} left out: one species holds at most ${MAX_RULES}.`);
+    if (cut) report.push('Some numbers in the league rules were too long and were cut to 12 characters: check them.');
     if (!st.targets.length) st.targets = [blankTarget()];
   }
   st.maxLen = clampLen(Number(raw.maxLen));
@@ -172,11 +177,11 @@ export function migrate(input: unknown, report: string[] = []): State {
   if (typeof raw.extraGuards === 'string') {
     const terms = raw.extraGuards.split('&'), kept = terms.filter((t) => EXTRA_OK.test(t)), dropped = terms.length - kept.length;
     // The terms themselves aren't repeated: a link must not get to put its own words on the page.
-    if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under Options.`);
+    if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under What to keep.`);
     const ok = kept.join('&');
     // Cut only between terms: half a term could protect something else, or nothing.
     st.extraGuards = ok.length <= MAX_EXTRA ? ok : ok.slice(0, ok.lastIndexOf('&', MAX_EXTRA) + 1).replace(/&$/, '');
-    if (st.extraGuards !== ok) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under Options.`);
+    if (st.extraGuards !== ok) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under What to keep.`);
   }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';

@@ -11,7 +11,7 @@ import { WORDS_KEY } from '../../src/app/wordCheck';
 let clip: string[];
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
-const RESULT_COPIES = '[data-copy],[data-xcopy],[data-canary]';
+const RESULT_COPIES = '[data-copy],[data-xcopy]';
 const guard = (t: string) => $<HTMLInputElement>(`[data-guard="${t}"]`);
 /** Click every result copy button now; returns how many texts reached the clipboard. */
 async function copyAll() {
@@ -109,9 +109,9 @@ describe('every copy button for results goes through the up-to-date check', () =
   it('has no copy button kind beyond the guarded ones and the word-check samples', () => {
     const src = readdirSync('src', { recursive: true }).filter((f) => String(f).endsWith('.ts')).map((f) => readFileSync(`src/${f}`, 'utf8')).join('\n');
     const kinds = new Set([...src.matchAll(/data-([a-z]*(?:copy|canary))\b/g)].map((m) => m[1]));
-    // ccopy and wcopy copy a sample word for the word check, not strings that select Pokémon.
+    // ccopy and wcopy copy a sample word for the word check, not strings that select Pokémon; the paste test (canary) depends only on the length and language beside it.
     expect([...kinds].sort()).toEqual(['canary', 'ccopy', 'copy', 'wcopy', 'xcopy']);
     const main = readFileSync('src/main.ts', 'utf8');
-    expect(main).toMatch(/\(b\.dataset\.copy \|\| b\.dataset\.xcopy \|\| b\.dataset\.canary\) && !upToDate\(\)/);
+    expect(main).toMatch(/\(b\.dataset\.copy \|\| b\.dataset\.xcopy\) && !upToDate\(\)/);
   });
 });

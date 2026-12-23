@@ -3,7 +3,7 @@
  * nothing of later changes here: this tells whether the setup still keeps what it did when they were copied, and which protections
  * have been added since. Only short digests are kept. Pure apart from its two storage slots, so it is unit tested.
  */
-import { GUARD_LABELS, type State } from './state';
+import { GUARD_LABELS, ONLY_SHADOW, type State } from './state';
 
 const COPIED_KEY = 'ivsieve-copied';
 const KNOWN_KEY = 'ivsieve-guards-known';
@@ -17,8 +17,9 @@ const MAX_KEPT = 60;
 export interface Kept { species: string[]; keeps: string; guards: string[] }
 export function keptBy(st: State): Kept {
   const guards = GUARD_LABELS.map(([g]) => g).filter((g) => !st.guardsOff.includes(g) && g !== '!shadow'); // which Shadow ones to sort is about the catches
+  const on = st.guardsOn.filter((g) => g !== ONLY_SHADOW); // absent when none, as in digests from before they counted
   const targets = st.targets.map((t) => JSON.stringify([t.species, t.family, t.rules])).sort();
-  return { species: [...new Set(st.targets.map((t) => digest(t.species)))], keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, st.extraGuards, guards])), guards };
+  return { species: [...new Set(st.targets.map((t) => digest(t.species)))], keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, st.extraGuards, guards, ...(on.length ? [on] : [])])), guards };
 }
 /** texts: when each was copied. */
 export interface CopyRecord extends Kept { at: number; texts: Record<string, number> }

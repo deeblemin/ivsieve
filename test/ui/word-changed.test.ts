@@ -22,7 +22,7 @@ describe('a built-in word that changed since the player checked', () => {
     expect(pieces()).toEqual([]);
     const text = $('#result').textContent ?? '';
     expect(text).toContain(`shiny was "brillo", now "${now}"`);
-    expect(text).toMatch(/Check the new word under Options/);
+    expect(text).toMatch(/Check the new word under This device/);
   });
   it('asks about that word alone (answers from the old check carried over)', () => {
     expect($('#words-status').textContent).toMatch(/^1 of \d+ words left/);

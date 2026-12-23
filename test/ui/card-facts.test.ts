@@ -23,7 +23,7 @@ describe('adding a species from the evolution note', () => {
     $<HTMLButtonElement>('[data-evo-add="0|shelgon"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
-    expect(spreads(1)).toEqual(['Great League spread']);
+    expect(spreads(1)).toEqual(['Great League']);
     expect(announced).toContain("Ultra League left off for Shelgon: it can't reach the cap.");
   });
 });
