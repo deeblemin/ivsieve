@@ -1190,13 +1190,24 @@ let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakd
 function dispatch(job: Job) {
   current = job;
   // Without background workers, the builder is downloaded only now, and runs on the page.
-  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { reloadIfStale('page'); }); return; }
+  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { if (!reloadIfStale('page')) builderFailed(job); }); return; }
   solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
     if (r.id !== jobId) return;
     compares.set(r.id, r.compare ?? null);
     const box = document.getElementById('upsell');
     if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(r.compare ?? null, shownFor.left, shownFor.pieces);
   });
+}
+/** The builder's files didn't arrive: say so and offer another try. A reload, because browsers may remember a failed import. */
+function builderFailed(job: Job) {
+  if (job.id !== jobId) return; // the settings changed since, and that build speaks for itself
+  shownPieces = []; modelPieces = []; extraCopies = [];
+  const out = $('#result');
+  out.classList.remove('busy');
+  out.innerHTML = `<h2 id="result-h">Your search strings</h2>
+    <p class="warn" role="alert">Couldn't load the part of IV Sieve that builds strings. Check your connection, then try again. Your settings are kept.</p>
+    <button type="button" class="ghost" id="try-again">Try again</button>`;
+  bar(null);
 }
 // A link opened in this same tab changes only the part after "#", which doesn't reload the page by itself.
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { flushRename(); location.reload(); } });
@@ -1301,6 +1312,7 @@ function compute() {
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
+  else out.innerHTML = '<h2 id="result-h">Your search strings</h2><p class="meta" id="status" role="status">Finding the best strings…</p>';
   compares.clear();
   dispatch({ id: ++jobId, input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
 }
@@ -1821,6 +1833,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
   if (b.id === 'add') { if (!room()) return; pinCards(); state.targets.push(blankTarget()); return refresh(true); }
+  if (b.id === 'try-again') { flushRename(); return location.reload(); }
   if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {

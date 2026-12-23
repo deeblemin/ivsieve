@@ -10,7 +10,8 @@
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#ececE8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
-<script>try{var t=localStorage.getItem('ivsieve-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('ivsieve-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+addEventListener('error',function(e){if(e.target.type!=='module')return;function show(){var b=document.getElementById('load-failed');if(b){b.hidden=false;b.querySelector('button').onclick=function(){location.reload()}}}if(document.readyState==='loading')addEventListener('DOMContentLoaded',show);else show()},true)</script>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
@@ -87,6 +88,7 @@
   <section class="result" id="result" tabindex="-1" aria-labelledby="result-h">
     <h2 id="result-h">Your search strings</h2>
     <noscript><p class="warn">IV Sieve needs JavaScript to build and check your strings.</p></noscript>
+    <div id="load-failed" hidden><p class="warn" role="alert">IV Sieve couldn't load fully. Check your connection, then try again.</p><button type="button" class="ghost">Try again</button></div>
   </section>
   <section class="opts" id="opts" aria-label="Options"></section>
 </div>
