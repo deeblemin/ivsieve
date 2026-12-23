@@ -955,7 +955,7 @@ function renderSession(fresh = false) {
     <label>Shadow Pokémon<select id="o-shadows">${opt('none', 'Leave out (protected)', shadowsOf(state))}${opt('both', 'Sort them with the others', shadowsOf(state))}${opt('only', 'Only Shadow Pokémon', shadowsOf(state))}</select></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
-  ${askFresh ? `<p class="warn" id="ask-fresh">${FRESH_ASK}</p>` : ''}
+  ${askFresh && state.catchDays ? `<p class="warn" id="ask-fresh">${FRESH_ASK}</p>` : ''}
   ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
   <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`, fresh);
 }
@@ -1330,6 +1330,7 @@ function dispatch(job: Job) {
 }
 /** Draws the strings section. */
 function drawResult(html: string) {
+  clearTimeout(slowTimer);
   $('#status')?.replaceChildren(); // "Finding the best strings…" was put there over what was drawn, so paint() wouldn't clear it
   paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`);
 }
@@ -1776,7 +1777,7 @@ function show(res: JobResult) {
     ${clashHtml()}${raidHtml()}
     ${twoMegasHtml(input.entries, dexes, tr)}
     ${branchHtml()}${changedCopyHtml(texts)}
-    ${askFresh ? `<div class="note-ask" id="ask-fresh-here"><p>${FRESH_ASK} Until then, these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
+    ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${FRESH_ASK} Until then, these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
     ${beforeHtml()}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">
@@ -2192,10 +2193,8 @@ document.addEventListener('click', (e) => {
   if (b.dataset.only) {
     const t = state.targets[+b.dataset.only];
     if (!t) return;
-    state.targets = [t];
-    refresh(true);
-    focusQuietly(document.getElementById('card-h-0'));
-    return announce(`Now sorting only ${displayName(byId.get(t.species)!)}.`);
+    shintOf(document.getElementById(`sp-${b.dataset.only}`) as HTMLInputElement).textContent = '';
+    return withUndo(`Now sorting only ${displayName(byId.get(t.species)!)}.`, () => { state.targets = [t]; });
   }
   if (b.dataset.useLang) { const lang = usableLang(b.dataset.useLang); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; setWords(lang, confirmedWords(lang)); refresh(true); return announce(`Game language: ${langName(lang)}. Type the name again.`); }
   if (b.dataset.evoAll) {
@@ -2249,7 +2248,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'guards-seen') { knowGuards(); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; saidFor = null; if (onScreen()) sayFresh(openId, true); return refresh(true); }
   if (b.dataset.days) { state.catchDays = +b.dataset.days; refresh(true); return announce(`Only Pokémon caught in the last ${daysText()} now. Change it above, under Which catches are you sorting?`); }
-  if (b.dataset.turnOn) { state.guardsOn = [...state.guardsOn, b.dataset.turnOn]; refresh(true); return announce('Those stay now. Change it under Options, Never transfer Pokémon that are….'); }
+  if (b.dataset.turnOn) { state.guardsOn = [...new Set([...state.guardsOn, b.dataset.turnOn])]; refresh(true); return announce('Those stay now. Change it under Options, Never transfer Pokémon that are….'); }
   if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.dataset.onlyOut) {
     const out = leftOut(b.dataset.onlyOut);

@@ -25,8 +25,8 @@ describe('spread fields', () => {
     const st = example();
     st.targets[0].rules = [{ ...rule('great'), topN: '1.5' }, { ...rule('great'), topAtkMin: '103,5' }];
     expect(ruleProblems(st, name).map((p) => [p.ri, p.key, p.where])).toEqual([
-      [0, 'topN', 'Azumarill, Great #1 League: How many (N)'],
-      [1, 'topAtkMin', 'Azumarill, Great #2 League: Min Attack'],
+      [0, 'topN', 'Azumarill, Great League #1: How many (N)'],
+      [1, 'topAtkMin', 'Azumarill, Great League #2: Min Attack'],
     ]);
   });
   it('checks only the fields the spread uses', () => {

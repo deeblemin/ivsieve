@@ -211,7 +211,7 @@ describe('plan', () => {
     expect(tags).toContain('Great #2 top 50 bulk');
     expect(tags).toContain('Ultra top 100');
     st.targets[0].rules = [{ ...rule('great'), mode: 'stats', defMin: '9999' }, { ...rule('great'), mode: 'stats', defMin: '9999' }];
-    expect(settingProblems(st).map((x) => x.where)).toEqual(['Azumarill, Great #1 League: Defense at least', 'Azumarill, Great #2 League: Defense at least']);
+    expect(settingProblems(st).map((x) => x.where)).toEqual(['Azumarill, Great League #1: Defense at least', 'Azumarill, Great League #2: Defense at least']);
   });
   it('treats a bad N as zero', () => {
     expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);

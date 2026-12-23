@@ -20,7 +20,8 @@ const budgets = [
   // 64 KB since 22 Dec 2026, for the fixes from exploratory testing (stale copies, limits, links); to come back down once they land.
   // 50 KB since 22 Dec 2026: the species table moved to its own file (below).
   // 51 KB since 22 Dec 2026: the Above level 40 protection, and costume forms told apart (Armored Mewtwo).
-  ['main script', pick(/^index-.*\.js$/), 51 * KB],
+  // 58 KB since 23 Dec 2026: the third round's fixes (per-form verdicts, notes on what strings take, changed copies). A pass over script size follows.
+  ['main script', pick(/^index-.*\.js$/), 58 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
@@ -34,7 +35,8 @@ const budgets = [
   ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
   // 40 KB since 21 Dec 2026, with the packed species table (was 50). 17 KB since 22 Dec 2026: the workers get the table
   // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
-  ['worker script', pick(/^worker(Entry)?-.*\.js$/), 17 * KB],
+  // 18 KB since 23 Dec 2026: each Pokémon judged by its own keepers, and forms told apart by type.
+  ['worker script', pick(/^worker(Entry)?-.*\.js$/), 18 * KB],
   ['styles', pick(/\.css$/), 6 * KB],
 ];
 let ok = true;
