@@ -6,6 +6,7 @@ import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
+import { ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
 /** Forms picked together (Giratina Altered and Origin): each one's own name and id find the shared entry. */
@@ -13,15 +14,25 @@ const ALIASES: [name: string, s: SpeciesRow][] = [];
 for (const s of PICKABLE) for (const f of pickedForms(s)) if (f.id !== s.id || f.name !== s.name) { if (!byId.has(f.id)) byId.set(f.id, s); ALIASES.push([f.name, s]); }
 export const byName = new Map([...PICKABLE.map((s) => [s.name.toLowerCase(), s] as const), ...ALIASES.map(([n, s]) => [n.toLowerCase(), s] as const)]);
 
+/** Full-width letters as plain ones, lower case, without accents. */
+const latin = (x: string) => x.normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const OTHER_LETTERS = /[^\P{L}a-z]/u;
+/** What players call some species, where the letters alone would lead elsewhere. */
+const NICKNAMES: Record<string, string> = { ttar: 'tyranitar', dnite: 'dragonite', mence: 'salamence', chomp: 'garchomp', ggross: 'metagross' };
+/** A name to search by: "all" in "Rotom (all 6 forms)" is the page's word, not part of a name. */
+const searchName = (name: string) => name.replace(/\ball \d+ forms\b/, '');
+
 /**
  * A forgiving key for species names: case, accents, punctuation and word order don't matter, and
  * common shorthands are understood ("galarian stunfisk", "farfetchd", "nidoran f", "Flabebe").
  */
 export function nameKey(name: string): string {
-  const words = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (OTHER_LETTERS.test(latin(name))) return '';
+  const words = latin(name)
     .replace(/♀/g, ' female ').replace(/♂/g, ' male ')
     .replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
-    .map((w) => ({ f: 'female', m: 'male', galar: 'galarian', alola: 'alolan', alolan: 'alolan', hisui: 'hisuian', paldea: 'paldean' } as Record<string, string>)[w] ?? w);
+    .map((w) => ({ f: 'female', m: 'male', hembra: 'female', macho: 'male', galar: 'galarian', alola: 'alolan', alolan: 'alolan', hisui: 'hisuian', paldea: 'paldean' } as Record<string, string>)[w] ?? w)
+    .filter((w, _, all) => !(/^(de|d|di|von)$/.test(w) && all.length > 2)); // "Slowbro de Galar"
   return words.sort().join(' ');
 }
 const byKey = new Map<string, SpeciesRow>();
@@ -37,13 +48,14 @@ export function findSpecies(typed: string): SpeciesRow | undefined {
   const t = typed.trim();
   if (!t) return undefined;
   const both = t.split(' · ');
-  return byName.get(t.toLowerCase()) ?? byKey.get(nameKey(t)) ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
+  return byName.get(t.normalize('NFKC').toLowerCase()) ?? byKey.get(nameKey(t) || '-') ?? byName.get(NICKNAMES[plain(t)] ?? '') ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
 }
 
-/** Lower-case, accent-free words, for matching what people type against species names. */
-const plain = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+/** Lower-case, accent-free words, for matching what people type against species names. Nothing for text with letters English
+ * names never have: what is left of ポリゴンZ without them is "z", which matches Zubat. */
+const plain = (x: string) => (OTHER_LETTERS.test(latin(x)) ? '' : latin(x))
   .replace(/♀/g, ' female ').replace(/♂/g, ' male ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const SEARCH = [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES].map(([name, s]) => { const n = plain(name); return { s, n, words: n.split(' '), key: nameKey(name) }; });
+const SEARCH = [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES].map(([name, s]) => { const n = plain(searchName(name)); return { s, n, words: n.split(' '), key: nameKey(name) }; });
 
 /** Edit distance with swaps counted as one edit, stopping early once it passes max. */
 function typoDistance(a: string, b: string, max: number): number {
@@ -75,7 +87,7 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
 export const CONFIDENT = 5;
 /** As searchSpecies, with each match's score (lower is closer; see CONFIDENT). */
 export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: number }[] {
-  const q = plain(typed);
+  const q = NICKNAMES[plain(typed)] ?? plain(typed);
   const scored: { s: SpeciesRow; score: number }[] = local?.search(typed) ?? [];
   if (!q) return finish(scored, limit);
   const qWords = q.split(' ');
@@ -91,7 +103,8 @@ export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: 
     else if (e.n.includes(q)) score = 3;
     else {
       const t = maxTypos ? Math.min(typoDistance(q, e.n.slice(0, q.length), maxTypos), typoDistance(q, e.n, maxTypos)) : maxTypos + 1;
-      score = t <= maxTypos ? 4 + t : q.length >= 3 && isSubsequence(q, e.n) && e.n[0] === q[0] ? 8 : Infinity;
+      score = t <= maxTypos ? (e.n[0] === q[0] ? 4 + t : CONFIDENT + 2) : // a wrong first letter is a guess, never what Enter picks
+        q.length >= 3 && isSubsequence(q, e.n) && e.n[0] === q[0] ? 8 : Infinity;
     }
     if (score < Infinity) scored.push({ s: e.s, score });
   }
@@ -155,10 +168,22 @@ function computeRangeHint(s: SpeciesRow, r: Rule): string {
   return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${Math.floor(Math.min(...bulk)).toLocaleString('en-US')} to ${Math.ceil(Math.max(...bulk)).toLocaleString('en-US')}.`;
 }
 
+/** Every spread field that needs fixing: one that can't be read, or that leaves the spread nothing to keep. */
+export function settingProblems(state: State): FieldProblem[] {
+  const row = (ti: number) => byId.get(state.targets[ti].species);
+  return ruleProblems(state, (id) => { const s = byId.get(id); return s && displayName(s); }, (ti, ri, blank) => {
+    const s = row(ti);
+    if (!s) return false;
+    const r = blank ? { ...state.targets[ti].rules[ri], [blank]: '' } : state.targets[ti].rules[ri];
+    return ![s, ...inseparableForms(storageForm(s))].some((f) => ruleKeepers(f, r).length);
+  });
+}
+
 export interface TargetPlan {
   species: SpeciesRow;
   keepers: IV[];
   why: Map<string, string[]>;   // "a/d/s" -> reasons it is kept
+  caps: Map<string, number>;    // "a/d/s" -> the highest level it is protected at (Infinity: any)
 }
 
 /**
@@ -202,7 +227,6 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
       const name = spreadName(t.rules, ri);
       const ks = all[ri];
       add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}${own}`, capsFor(s, r));
-      if (!ks.length) warnings.push(`${displayName(s)}, ${name} League: no IV combination meets these requirements.`);
       if (ks.length === 4096) warnings.push(`${displayName(s)}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
     // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
@@ -221,7 +245,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
     entries.push({ label: displayName(s), scope, formTerms: formTerms(stored, t.family ? lineDex(stored) : scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
     // Forms picked together are explained under the species box, so the results don't repeat it as a warning.
-    return { species: s, keepers: ks, why };
+    return { species: s, keepers: ks, why, caps };
   });
   return { entries, targets, warnings };
 }

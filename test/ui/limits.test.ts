@@ -72,6 +72,50 @@ describe('extra protections', () => {
   });
 });
 
+describe('terms that would select instead of exclude', () => {
+  const box = () => $<HTMLInputElement>('#o-extra');
+  it('asks before any string is written, and turns them around in one tap', async () => {
+    type(box(), '!shiny&#pvp');
+    await settle();
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toContain('You added #pvp to the terms to exclude, without a “!”.');
+    $('[data-only-out="#pvp"]').click();
+    await settle();
+    expect(box().value).toBe('!shiny&!#pvp');
+    expect(pieces().every((p) => p.includes('!#pvp'))).toBe(true);
+  });
+  it('sorts only those when asked to, and asks once', async () => {
+    type(box(), 'hatched');
+    await settle();
+    $('[data-only-ok="hatched"]').click();
+    await settle();
+    expect(pieces().every((p) => /(^|&)hatched(&|$)/.test(p))).toBe(true);
+    type(box(), '');
+    await settle();
+    type(box(), 'hatched');
+    await settle();
+    expect(pieces().length).toBeGreaterThan(0);
+    type(box(), '');
+    await settle();
+  });
+});
+
+describe('a full-width keyboard', () => {
+  it('its digits are read as digits, once the word is finished', async () => {
+    const n = $<HTMLInputElement>('[data-k="topN"]');
+    n.value = '５０';
+    n.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    expect(n.value).toBe('５０'); // never rewritten mid-word
+    n.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    await settle();
+    expect(n.value).toBe('50');
+    expect(n.getAttribute('aria-invalid')).not.toBe('true');
+    expect(pieces().length).toBeGreaterThan(0);
+    type(n, '100');
+    await settle();
+  });
+});
+
 describe('caps', () => {
   it('spreads: the add and duplicate buttons turn off at the cap, and nothing gets past it', async () => {
     for (let i = 0; i < MAX_RULES + 3; i++) $$<HTMLButtonElement>('[data-addrule="0"]')[i % 2]?.click();

@@ -92,6 +92,19 @@ function cleanRule(input: unknown, mode?: Rule['mode'], cut?: () => void): Rule 
  * What extra protections may hold: what a search can use (letters in any script, digits, spaces, ! & | , ; : - + # @ * . ').
  * Anything else can't be part of a search term, and keeps a link from carrying a web address or other text to show.
  */
+export const MAX_EXTRA = 500;
+/** The terms typed there, one per "&" or "|". */
+export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((g) => g.trim()).filter(Boolean);
+/**
+ * Terms typed as something to leave out that would do the opposite: with no "!" anywhere, "traded" makes a string select
+ * only traded Pokémon. buddy0 and mega0 are the game's own way to say "never a buddy" and "never Mega Evolved".
+ */
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0)$/i.test(t));
+/** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
+export const leftOut = (term: string): string | null => {
+  const parts = term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
+  return parts.some((x) => /^\d(-\d)?(attack|defense|hp)$|^mega\d/i.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
+};
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
 
 /**
@@ -134,8 +147,8 @@ export function migrate(input: unknown, report: string[] = []): State {
     if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under Options.`);
     const ok = kept.join('&');
     // Cut only between terms: half a term could protect something else, or nothing.
-    st.extraGuards = ok.length <= 500 ? ok : ok.slice(0, ok.lastIndexOf('&', 500) + 1).replace(/&$/, '');
-    if (st.extraGuards !== ok) report.push('The extra protections were longer than 500 characters: only the first ones are kept. Check them under Options.');
+    st.extraGuards = ok.length <= MAX_EXTRA ? ok : ok.slice(0, ok.lastIndexOf('&', MAX_EXTRA) + 1).replace(/&$/, '');
+    if (st.extraGuards !== ok) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under Options.`);
   }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
@@ -282,7 +295,7 @@ export function linkValue(text: string): string | null {
 export function guardsFor(st: State): string[] {
   return [
     ...GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t)),
-    ...st.extraGuards.split(/[&|]/).map((g) => g.trim()).filter(Boolean),
+    ...extraTerms(st.extraGuards),
   ];
 }
 

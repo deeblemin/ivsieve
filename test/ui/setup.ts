@@ -19,6 +19,21 @@ export async function boot(search = '') {
   return { clip };
 }
 
+/** What the page listens to on the document and window, so that opening it again leaves no trace of the last time. */
+let listening: (() => void)[] = [];
+/** Opens the page anew, as a reload or another visit does: what the device keeps stays, everything else starts over. */
+export async function reopen(search = '') {
+  listening.forEach((stop) => stop());
+  listening = [];
+  vi.resetModules();
+  const add = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (this: EventTarget, ...args: Parameters<typeof add>) {
+    add.apply(this, args);
+    if (!(this instanceof Element)) listening.push(() => this.removeEventListener(args[0], args[1], args[2]));
+  };
+  try { await boot(search); } finally { EventTarget.prototype.addEventListener = add; }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Wait for debounced input and the background computation to finish. */
