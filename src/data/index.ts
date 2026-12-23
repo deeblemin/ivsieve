@@ -1,6 +1,6 @@
 import raw from './species.json';
 import type { DexInfo } from '../engine/levels';
-import { formPasses } from '../engine/forms';
+import { formPasses, type Form } from '../engine/forms';
 
 export interface SpeciesRow {
   id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;
@@ -10,6 +10,8 @@ export interface SpeciesRow {
   from?: number; // Pokedex number it evolves from
   /** Size classes this form comes in, where the forms of its number differ (Pumpkaboo's pumpkin sizes; from the game's size settings). */
   sizes?: string[];
+  /** Counts as a costume in the game's search, and has stats of its own (Armored Mewtwo; from the game's data). */
+  costume?: true;
   /** The gender needed to evolve into this species, where only one can (only female Snorunt become Froslass). */
   needs?: 'male' | 'female';
   /** The forms that evolve into this one, where only some of those of the number it evolves from do (Plant Cloak Burmy to Plant Cloak Wormadam). */
@@ -87,6 +89,18 @@ export function genderOf(s: SpeciesRow): 'male' | 'female' | undefined {
   return twins.some(female) ? 'male' : undefined;
 }
 
+/** "costume" for a costume form with its own stats, "plain" for the others of its number and region, else undefined (nothing to tell apart). */
+export function costumeOf(s: SpeciesRow): 'costume' | 'plain' | undefined {
+  if (s.costume) return 'costume';
+  return (byDex.get(s.dex) ?? []).some((x) => x.costume && variantRegion(x) === variantRegion(s)) ? 'plain' : undefined;
+}
+
+/** What the search can tell about this row's Pokemon: one form for each size class it comes in. The one place a row becomes a form. */
+export function rowForms(s: SpeciesRow): Form[] {
+  const gender = genderOf(s), costume = costumeOf(s);
+  return (sizesOf(s) ?? [undefined]).map((size) => ({ region: regionOf(s), ...(gender ? { gender } : {}), ...(size ? { size } : {}), ...(costume ? { costume } : {}) }));
+}
+
 /**
  * Base stats used to simulate a Pokedex number. When forms differ, any form's stats work for
  * appraisal-only strings (they never look at CP or HP); verification checks every form anyway.
@@ -97,15 +111,17 @@ export function dexInfo(dex: number): DexInfo {
   const rows = SPECIES.filter((x) => x.dex === dex);
   const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
   const megas = MEGAS.filter((x) => x.dex === dex).map((x) => regionOf(storageForm(x)));
-  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, ...(megas.length ? { megas } : {}), forms: rows.flatMap((x) => (sizesOf(x) ?? [undefined]).map((size) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), ...(size ? { size } : {}), base: x.base }))) };
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, ...(megas.length ? { megas } : {}), forms: rows.flatMap((x) => rowForms(x).map((f) => ({ ...f, base: x.base }))) };
 }
 
-/** Whether a form of this region passes the form terms; "!105,!kanto" applies to dex 105 only. */
+/** The Megas of this dex number that a Pokemon these form terms let through can become (none for Armored Mewtwo's). */
+export const megasOf = (dex: number, terms: readonly string[]): SpeciesRow[] =>
+  MEGAS.filter((m) => m.dex === dex && rowForms(storageForm(m)).some((f) => formPasses(dex, f, terms)));
 
 /** Base stats of every form of this dex number that the form terms let through. */
 export function formBases(dex: number, terms: string[]): { atk: number; def: number; hp: number }[] {
   const seen = new Set<string>();
-  return SPECIES.filter((x) => x.dex === dex && (sizesOf(x) ?? [undefined]).some((size) => formPasses(dex, { region: regionOf(x), gender: genderOf(x), size }, terms)))
+  return SPECIES.filter((x) => x.dex === dex && rowForms(x).some((f) => formPasses(dex, f, terms)))
     .map((x) => x.base)
     .filter((b) => { const k = `${b.atk},${b.def},${b.hp}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
@@ -135,8 +151,8 @@ export const regionOf = (s: SpeciesRow): Region => variantRegion(s) ?? nativeReg
 export function formTerms(s: SpeciesRow, scope: number[]): string[] {
   // Gender stays the same through evolution: a female Espurr becomes a female Meowstic.
   // So does pumpkin size: a Large Pumpkaboo becomes a Large Gourgeist.
-  const gender = genderOf(s), sizes = sizesOf(s);
-  return [...regionTerms(s, scope), ...(gender ? [gender] : []), ...(sizes ? sizeTerms(sizes) : [])];
+  const gender = genderOf(s), sizes = sizesOf(s), costume = costumeOf(s);
+  return [...regionTerms(s, scope), ...(gender ? [gender] : []), ...(sizes ? sizeTerms(sizes) : []), ...(costume ? [costume === 'costume' ? 'costume' : '!costume'] : [])];
 }
 
 function regionTerms(s: SpeciesRow, scope: number[]): string[] {
@@ -154,16 +170,16 @@ function regionTerms(s: SpeciesRow, scope: number[]): string[] {
 /** Forms in scope that differ in stats and that the form terms can't separate (e.g. Deoxys formes). */
 export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
   const own = variantRegion(s);
-  // gender and size terms separate the others
-  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s) && !sizesOf(x));
+  // gender, size and costume terms separate the others
+  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s) && costumeOf(x) === costumeOf(s) && !sizesOf(x));
 }
 
-/** The forms a search can't tell apart from this one: same Pokedex number, region, gender and size classes (Giratina Altered and Origin). */
+/** The forms a search can't tell apart from this one: same Pokedex number, region, gender, size classes and costume (Giratina Altered and Origin). */
 export function formGroup(s: SpeciesRow): SpeciesRow[] {
   if (s.mega) return [s];
   return (groups ??= groupForms()).get(groupKey(s)) ?? [s];
 }
-const groupKey = (x: SpeciesRow) => `${x.dex}|${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}`;
+const groupKey = (x: SpeciesRow) => `${x.dex}|${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
 let groups: Map<string, SpeciesRow[]> | undefined;
 function groupForms() {
   const m = new Map<string, SpeciesRow[]>();

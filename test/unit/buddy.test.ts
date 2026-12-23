@@ -56,7 +56,7 @@ describe('Mega Evolved protection', () => {
   const taken = (texts: string[], dex: number, region: string, mega: number | number[] | undefined, flags: string[] = []) => {
     const info = dexInfo(dex), preds = texts.map((t) => compile(t));
     return ALL_IVS.some((iv) => [20, 35, 50].some((L) => {
-      const { mega: _, ...m } = plain(dex, info, iv, L, region);
+      const { mega: _, ...m } = plain(dex, info, iv, L, { region });
       return preds.some((p) => p({ ...m, flags: new Set(flags), ...(mega === undefined ? {} : { mega: [mega].flat() }) }));
     }));
   };

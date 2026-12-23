@@ -3,7 +3,7 @@ import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
@@ -1013,8 +1013,8 @@ const langNow = () => usableLang(state.lang);
 const formWords = () => {
   const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
   // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
-  const mega = !state.guardsOff.includes('mega0') && state.targets.some((t) => { const s = byId.get(t.species); return !!s && (t.family ? coveredLine(storageForm(s)) : [s.dex]).some((d) => dexInfo(d).megas); });
-  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
+  const mega = !state.guardsOff.includes('mega0') && state.targets.some((t) => { const s = byId.get(t.species); if (!s) return false; const st = storageForm(s), line = t.family ? lineDex(st) : [st.dex], terms = formTerms(st, line); return line.some((d) => megasOf(d, terms).length); });
+  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : []), ...(rows.some((s) => costumeOf(storageForm(s))) ? ['costume'] : [])];
 };
 const askNow = () => wordsToAsk(state, formWords());
 /** The site's words this setup doesn't use. */
@@ -1464,7 +1464,7 @@ function levelRuns(ls: number[]): string {
   return runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0];
 }
 /** Levels, out of these, at which the strings shown now select a Pokémon with these IVs. Forms picked together: as any of them. */
-const levelsHit = (s: SpeciesRow, iv: IV, levels: readonly number[]) => [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), levels as number[], shownUserTerms, genderOf(st), sizesOf(st)?.[0])))].sort((a, b) => a - b);
+const levelsHit = (s: SpeciesRow, iv: IV, levels: readonly number[]) => [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, rowForms(st)[0], levels, shownUserTerms)))].sort((a, b) => a - b);
 /** How far the strings protect a keeper: at any level, or only while it is under its league's cap. */
 function keptText(s: SpeciesRow, iv: IV, cap: number): string {
   if (state.catchDays && state.fresh) return 'The strings never select it at a level it can be caught at.';
@@ -1494,7 +1494,7 @@ function blindText(label: string, input: OptimizeInput): string {
   const e = input.entries.find((x) => x.label === label);
   const hit = e?.formTerms?.map((t) => GUARD_LABELS.find(([g]) => g.split('&').includes(`!${t}`) && input.guards.includes(g))).find(Boolean);
   return hit
-    ? `These strings can't select any ${label}: every one is ${hit[1]}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under Protections (it applies to every species).`
+    ? `These strings can't select any ${label}: every one ${hit[0] === '!costume' ? 'counts as a costume in the game' : `is ${hit[1]}`}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under Protections (it applies to every species).`
     : `These strings can't select any ${label}, so every one stays. Check your protections and extra excludes under Options.`;
 }
 
@@ -1590,8 +1590,8 @@ function raidHtml(): string {
  * Species with two Megas (Charizard, Raichu, Mewtwo): "mega0" still finds one that has done only one of them, and "!" doesn't
  * work on Mega Levels, so no string can leave those out. Says so, with a search that finds them so they can be protected by hand.
  */
-function twoMegasHtml(dexes: number[], tr: (t: string) => string): string {
-  const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => (dexInfo(d).megas?.length ?? 0) > 1);
+function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[], tr: (t: string) => string): string {
+  const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => entries.some((e) => e.scope.includes(d) && megasOf(d, e.formTerms ?? []).length > 1));
   if (!two.length) return '';
   const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
   extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
@@ -1673,7 +1673,7 @@ function show(res: JobResult) {
     ${coverHtml()}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     ${clashHtml()}${raidHtml()}
-    ${twoMegasHtml(dexes, tr)}
+    ${twoMegasHtml(input.entries, dexes, tr)}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${copied.has(texts[i]) ? ' done' : ''}" data-key="${i}" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${copied.has(texts[i]) ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>

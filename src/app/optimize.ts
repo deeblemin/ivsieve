@@ -1,5 +1,5 @@
 import { blindEntries, buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
-import { dexInfo, formBases } from '../data';
+import { dexInfo, formBases, megasOf, regionOf, storageForm } from '../data';
 import { formsOf } from '../engine/forms';
 import { keepTokens, translateWith } from './translate';
 import { configsFor, outcomeOf, pickNext, type Candidate, type Config, type Outcome, type Prefer } from './strategy';
@@ -27,7 +27,13 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
 }
 
 const forms = (dex: number) => formsOf(dexInfo(dex), false);
-const megas = (dex: number) => dexInfo(dex).megas ?? [];
+const megaRegions = new Map<string, string[]>(); // asked again for every way of packing species together
+const megas = (dex: number, terms: readonly string[]) => {
+  const k = `${dex} ${terms.join('&')}`;
+  let v = megaRegions.get(k);
+  if (!v) megaRegions.set(k, v = megasOf(dex, terms).map((m) => regionOf(storageForm(m))));
+  return v;
+};
 
 /** One build with a given strategy, not yet checked. Strings are built in English, and measured as they will be pasted. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {

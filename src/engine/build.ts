@@ -34,8 +34,8 @@ export interface BuildOptions {
   formBases?: (dex: number, formTerms: string[]) => BaseStats[];
   /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
   forms?: (dex: number) => Form[];
-  /** Regions whose form of a Pokedex number can Mega Evolve. Without it, no string carries the Mega Evolved protection. */
-  megas?: (dex: number) => readonly string[];
+  /** Regions whose form of a Pokedex number can Mega Evolve, among the forms these terms let through. Without it, no string carries the Mega Evolved protection. */
+  megas?: (dex: number, formTerms: readonly string[]) => readonly string[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: KeeperLevels;
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
@@ -200,26 +200,28 @@ function describe(r: readonly Range[]): string {
 
 /**
  * The protection terms for one paste. "mega0" (never Mega Evolved) also leaves out every Pokemon that can't Mega Evolve,
- * so it is written per Pokedex number that has a Mega ("!6,mega0"), letting its other regional forms through, and
- * Shadow ones when the player sorts those: neither can Mega Evolve.
+ * so it is written per Pokedex number with a Mega the string can reach ("!6,mega0"), letting its other regional forms through, and
+ * Shadow ones and a costume form with its own stats (Armored Mewtwo) when the player sorts those: none can Mega Evolve.
  */
-function guardTail(scope: readonly number[], o: BuildOptions): string[] {
+function guardTail(entries: readonly Entry[], o: BuildOptions): string[] {
+  const scope = [...new Set(entries.flatMap((e) => e.scope))];
   const shadows = o.guards.includes('!shadow') ? [] : ['shadow'];
+  const costumes = o.guards.includes('!costume') ? [] : ['costume'];
   return o.guards.flatMap((g) => {
     if (g !== 'mega0') return [g];
     return scope.flatMap((dex) => {
-      const can = o.megas?.(dex) ?? [];
+      const can = entries.flatMap((e) => (e.scope.includes(dex) ? o.megas?.(dex, e.formTerms ?? []) ?? [] : []));
       if (!can.length) return [];
       const others = [...new Set((o.forms?.(dex) ?? []).map((f) => f.region))].filter((r) => !can.includes(r));
-      return [[`!${dex}`, 'mega0', ...others, ...shadows].join(',')];
+      return [[`!${dex}`, 'mega0', ...others, ...((o.forms?.(dex) ?? []).some((f) => f.costume) ? costumes : []), ...shadows].join(',')];
     });
   });
 }
 
 /** Build one entry's pieces, splitting the IV space until each piece fits maxLen. */
 function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[], state: { refined: boolean }): Piece[] {
-  const scope = [e.scope.join(','), ...(e.formTerms ?? [])].join('&');
-  const tail = [...o.extraTerms, ...guardTail(e.scope, o)];
+  const tail = [...o.extraTerms, ...guardTail([e], o)];
+  const scope = [e.scope.join(','), ...(e.formTerms ?? []).filter((t) => !tail.includes(t))].join('&'); // a protection may say it already: "!costume"
   const out: Piece[] = [];
   const rec = (r: Range[]) => {
     const bg = boxGroups(boxes, r);
@@ -284,9 +286,10 @@ export function mergeOverlapping(entries: Entry[], forms?: (dex: number) => Form
   return groups;
 }
 
-/** The search words that pick out one form attribute ("galar", "female", "xl"); size "m" has no word of its own. */
+/** Terms (to be OR-ed) for "not this form attribute" ("!galar", "!female", "!xl"). Two have no word of their own: size "m"
+ * (any size label instead) and "plain" (a costume instead). */
 const SIZE_WORDS = SIZES.filter((x) => x !== 'm');
-const wordsFor = (attr: string) => (attr === 'm' ? null : attr);
+const notAttr = (attr: string): string => (attr === 'm' ? SIZE_WORDS.join(',') : attr === 'plain' ? 'costume' : `!${attr}`);
 
 /**
  * Form terms for two merged entries: exactly the forms either covers. Meowth (!alola, !galar) with
@@ -316,19 +319,18 @@ function mergedFormTerms(a: Entry, b: Entry, formsAt0?: (dex: number) => Form[])
   const out = global.map((r) => `!${r}`);
   for (const dex of scope) {
     let rest = left.get(dex)!.filter((f) => !global.includes(f.region));
-    // one attribute (a region, a gender or a size) whose forms are all left out at this dex: one term for it
-    for (const key of ['region', 'gender', 'size'] as const) {
+    // one attribute (a region, a gender, a size or a costume) whose forms are all left out at this dex: one term for it
+    for (const key of ['region', 'gender', 'size', 'costume'] as const) {
       for (const v of [...new Set(rest.map((f) => f[key]).filter((x): x is string => !!x))]) {
         if (!gone(dex, (f) => f[key] === v)) continue;
-        const w = wordsFor(v);
-        out.push(w ? `!${dex},!${w}` : `!${dex},${SIZE_WORDS.join(',')}`);
+        out.push(`!${dex},${notAttr(v)}`);
         rest = rest.filter((f) => f[key] !== v);
       }
     }
     // the rest one form at a time: "not this dex, or not all of its words" (only for forms whose words say them exactly)
     for (const f of rest) {
       if (f.size === 'm') return shared;
-      out.push(`!${dex},${[f.region, f.gender, f.size].filter(Boolean).map((w) => `!${w}`).join(',')}`);
+      out.push(`!${dex},${[f.region, f.gender, f.size, f.costume].filter((w) => w !== undefined).map(notAttr).join(',')}`);
     }
   }
   return out;
@@ -338,18 +340,18 @@ function mergedFormTerms(a: Entry, b: Entry, formsAt0?: (dex: number) => Form[])
 function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
   const groups: Group[] = [];
   const fixed: string[] = [];
+  const dexes = [...new Set(es.flatMap(({ e }) => e.scope))];
+  const tail = [...o.extraTerms, ...guardTail(es.map((x) => x.e), o)];
   for (const { e, box } of es) {
     const bg = boxGroups(box, fullRestriction(o));
     if (bg === null) return null;
     for (const dex of e.scope) {
       // "not this dex, or the right form": keeps other forms of a shared Pokedex number out
-      for (const t of e.formTerms ?? []) fixed.push(`!${dex},${t}`);
+      for (const t of e.formTerms ?? []) if (!tail.includes(t)) fixed.push(`!${dex},${t}`);
       for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] });
     }
   }
-  const dexes = [...new Set(es.flatMap(({ e }) => e.scope))];
   const scope = dexes.join(',');
-  const tail = [...o.extraTerms, ...guardTail(dexes, o)];
   const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...tail].join('&');
   return { groups, assemble };
 }

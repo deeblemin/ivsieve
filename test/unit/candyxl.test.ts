@@ -33,9 +33,9 @@ describe('above level 40 protection', () => {
   it('is in every string, and keeps out what is above level 40 whatever its IVs', () => {
     const { texts } = run(), info = dexInfo(184), high = ALL_LEVELS.filter((L) => L > 41);
     for (const t of texts) expect(t.split('&')).toContain('!candyxl');
-    for (const iv of ALL_IVS) expect(selectedLevels(texts, 184, info, iv, info.base, info.native, high)).toEqual([]);
+    for (const iv of ALL_IVS) expect(selectedLevels(texts, 184, info, iv, info.base, { region: info.native }, high)).toEqual([]);
     const off = run(['!candyxl']).texts;
-    expect(ALL_IVS.some((iv) => selectedLevels(off, 184, info, iv, info.base, info.native, high).length > 0), 'the test can tell').toBe(true);
+    expect(ALL_IVS.some((iv) => selectedLevels(off, 184, info, iv, info.base, { region: info.native }, high).length > 0), 'the test can tell').toBe(true);
   });
   it('does not count on it at 40.5 and 41, which a level 39.5 or 40 best buddy shows', () => {
     const q = compile('!candyxl');

@@ -2,7 +2,7 @@
    at all. A player who types Charcadet for Great League most likely means its evolutions. */
 import { cpOf } from '../engine/stats';
 import { formPasses } from '../engine/forms';
-import { MEGAS, PICKABLE, SPECIES, earlierDex, formGroup, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, variantRegion, type SpeciesRow } from '../data';
+import { MEGAS, PICKABLE, SPECIES, earlierDex, formGroup, formTerms, genderOf, lineDex, pickedForms, regionOf, rowForms, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, type League, type Rule } from './state';
 
 /** The entry a player picks for this form: for forms the search sorts together, the one for all of them. */
@@ -20,7 +20,7 @@ export const laterForms = perSpecies((s): SpeciesRow[] => {
   const own = storageForm(s);
   if (s.mega) return [];
   // The terms a string for the evolution uses also say which of this species' forms it evolves from.
-  const mine = (sizesOf(own) ?? [undefined]).map((size) => ({ region: regionOf(own), gender: genderOf(own), size }));
+  const mine = rowForms(own);
   return SPECIES
     .filter((x) => !x.mega && earlierDex(x).includes(own.dex)) // what evolves into what: the game's own data, one source
     .filter((x) => { const terms = formTerms(x, lineDex(x)); return mine.some((f) => formPasses(own.dex, f, terms)); })
