@@ -29,7 +29,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
-  ['!candyxl', 'Above level 40'], // candyxl: past level 40, where power-ups take Candy XL (a best buddy's extra level doesn't count)
+  ['!candyxl', 'Above level 40'], // candyxl: past level 40, where power-ups take Candy XL (a best buddy's extra level doesn't count), Mighty Pokémon caught there included (device test, Dec 2026)
   ['mega0', 'Ever Mega Evolved'], // mega0: never Mega Evolved (device test, Dec 2026); the builder writes it only for species with a Mega
 ];
 

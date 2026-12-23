@@ -70,7 +70,8 @@ function term(t: string): Pred {
   if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.ageDays >= lo && m.ageDays <= hi, 'fixed'); }
   // buddy0 (never a buddy) to buddy5 (best buddies), per Pokémon GO's help on searching (Dec 2026)
   if ((x = /^buddy([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => (m.buddy ?? 0) >= lo && (m.buddy ?? 0) <= hi, 'fixed'); }
-  // candyxl: powered up or caught above level 40, not counting a current best buddy's extra level. So a level shown as 40.5
+  // candyxl: powered up or caught above level 40, not counting a current best buddy's extra level (device test,
+  // Dec 2026: finds Mighty Pokemon caught above 40 and never powered up, not ones at exactly 40, and "!" works on it). So a level shown as 40.5
   // or 41 may still be found without it; only from 41.5 on is it certain. A Pokemon whose level isn't given counts as not found.
   if (t === 'candyxl') return kind((m) => (m.level ?? 0) > 41, 'fixed');
   // mega0: has a Mega it has never done. It leaves out Pokemon that can't Mega Evolve, Shadow ones too, but still finds
