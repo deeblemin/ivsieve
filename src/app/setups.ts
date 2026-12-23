@@ -108,20 +108,30 @@ export function reconcile(saved: Setup, mine: { key: string; rev: number; unsave
 
 export const byId = (store: Store, id: string) => store.setups.find((s) => s.id === id);
 
+/** A name that fits, cut after a whole word with "…" when it has to be. */
+function shorten(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const cut = name.slice(0, max - 1), at = cut.lastIndexOf(' ');
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s,(&]+$/, '')}…`;
+}
+/** Whether a setup's name is this one, as given by the page: whole, or cut to fit (by this release or an earlier one, which left out the "…"). */
+const isGiven = (bare: string, whole: string) => bare === whole || (bare.length > MAX_NAME / 2 - 1 && whole.length > MAX_NAME - 6 && whole.startsWith(bare.replace(/…$/, '')));
+
 /** "Azumarill", "Azumarill (2)", ...: a name not already taken. */
 export function uniqueName(name: string, taken: Iterable<string>): string {
   const used = new Set([...taken].map((t) => t.toLowerCase()));
+  name = shorten(name, MAX_NAME);
   if (!used.has(name.toLowerCase())) return name;
   for (let i = 2; ; i++) {
     const suffix = ` (${i})`;
-    const cand = name.slice(0, MAX_NAME - suffix.length).trim() + suffix;
+    const cand = shorten(name, MAX_NAME - suffix.length) + suffix;
     if (!used.has(cand.toLowerCase())) return cand;
   }
 }
 
 /** A name from the species in a setup: "Azumarill, Medicham", "Azumarill, Medicham, Registeel +2". */
 export function autoName(st: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, prefix = ''): string {
-  return uniqueName(cleanName(prefix + autoBase(st, speciesName)), taken);
+  return uniqueName(prefix + autoBase(st, speciesName), taken);
 }
 /** A setup's name from its species, before it is made unique ("Medicham, Registeel"; "New setup" with none). */
 function autoBase(st: State, speciesName: (id: string) => string | undefined): string {
@@ -139,11 +149,11 @@ export function followName(name: string, prev: State, next: State, speciesName: 
   const was = autoBase(prev, speciesName), now = autoBase(next, speciesName), wasEn = englishName ? autoBase(prev, englishName) : was;
   for (const prefix of ['', 'Shared: ']) {
     const placeholder = !prefix && (bare === 'My setup' || bare === 'New setup');
-    const given = bare === cleanName(prefix + was) || bare === cleanName(prefix + wasEn);
+    const given = isGiven(bare, prefix + was) || isGiven(bare, prefix + wasEn);
     if (!placeholder && !given) continue;
     // Nothing left to name it after (its species removed): back to the placeholder, which follows the next one picked.
     if (now === 'New setup') return placeholder ? name : uniqueName('New setup', taken);
-    if (!placeholder && bare !== cleanName(prefix + was)) return autoName(next, speciesName, taken, prefix);
+    if (!placeholder && !isGiven(bare, prefix + was)) return autoName(next, speciesName, taken, prefix);
     if (!placeholder && now === was) return name; // no change
     return autoName(next, speciesName, taken, prefix);
   }
@@ -158,7 +168,7 @@ export function relabelName(name: string, st: State, from: (id: string) => strin
   const bare = name.replace(/ \(\d+\)$/, '');
   const was = autoBase(st, from);
   if (was === 'New setup') return name;
-  for (const prefix of ['', 'Shared: ']) if (bare === cleanName(prefix + was)) return autoName(st, to, taken, prefix);
+  for (const prefix of ['', 'Shared: ']) if (isGiven(bare, prefix + was)) return autoName(st, to, taken, prefix);
   return name;
 }
 

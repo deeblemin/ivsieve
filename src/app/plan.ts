@@ -4,8 +4,9 @@ import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, spreadName, type Rule, type State } from './state';
+import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
+import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
+import { laterForms, topCp } from './evolve';
 import { ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -179,6 +180,33 @@ export function settingProblems(state: State): FieldProblem[] {
   });
 }
 
+/**
+ * Setups that sort the same Pokémon by rules this one doesn't have (Umbreon for Ultra League there, only for Great League
+ * here): these strings select their keepers. For each, its name and the species it sorts.
+ */
+export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow }[] {
+  const lines = (st: State) => st.targets.flatMap((t) => {
+    const s = byId.get(t.species);
+    if (!s) return [];
+    const own = storageForm(s);
+    return [{ s, dexes: t.family ? coveredLine(own) : [own.dex], region: variantRegion(own), rules: t.rules.map((r) => `${s.id} ${JSON.stringify(r)}`) }];
+  });
+  const here = lines(state), rules = new Set(here.flatMap((x) => x.rules));
+  return others.flatMap(({ name, state: st }) => {
+    const hit = lines(st).find((x) => x.rules.some((r) => !rules.has(r)) && here.some((h) => h.region === x.region && h.dexes.some((d) => x.dexes.includes(d))));
+    return hit ? [{ name, species: hit.s }] : [];
+  });
+}
+
+/** A Pokémon at or above this CP at its best is strong enough that players keep good ones for raids. */
+const RAID_CP = 3000;
+/** Species that are strong in raids (themselves or once evolved) and aren't sorted for Master League: their good ones can be selected. */
+export const strongElsewhere = (state: State): SpeciesRow[] => state.targets.flatMap((t) => {
+  const s = byId.get(t.species);
+  if (!s || t.rules.some((r) => r.league === 'master')) return [];
+  return [s, ...laterForms(s)].some((x) => topCp(x, rule('master')) >= RAID_CP) ? [s] : [];
+});
+
 export interface TargetPlan {
   species: SpeciesRow;
   keepers: IV[];
@@ -227,7 +255,7 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
       const name = spreadName(t.rules, ri);
       const ks = all[ri];
       add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}${own}`, capsFor(s, r));
-      if (ks.length === 4096) warnings.push(`${displayName(s)}, ${name} League: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
+      if (ks.length === 4096) warnings.push(`${displayName(s)}, ${inLeague(name)}: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
     });
     // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
     t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });

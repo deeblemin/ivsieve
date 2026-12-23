@@ -62,7 +62,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   shadow: { group: 'Protections', samples: ['shadow'], finds: 'Your Shadow Pokémon (purple flames)' },
   purified: { group: 'Protections', samples: ['purified'], finds: 'Pokémon you purified from Shadow' },
   special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
-  buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy: your buddy, and any Pokémon that was one before, should be missing' },
+  buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy. Your buddy, and any Pokémon that was one before, should not appear' },
   mega: { group: 'Protections', samples: ['mega0'], finds: 'Pokémon that could Mega Evolve but never have. Any you have Mega Evolved should not appear' },
   favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
   costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },

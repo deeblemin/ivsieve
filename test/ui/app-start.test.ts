@@ -92,7 +92,7 @@ describe('copying', () => {
   });
   it('offers a tag, review, then transfer path with the right searches', async () => {
     expect($('.review summary').textContent).toMatch(/Tag, review, then transfer/);
-    expect($$('.review code.mini').map((c) => c.textContent)).toEqual(['183,184,298&!#sieve', '#sieve']);
+    expect($$('.review code.mini').map((c) => c.textContent)).toEqual(['#sieve', '183,184,298&!#sieve']);
     $<HTMLButtonElement>('[data-xcopy="0"]').click();
     await Promise.resolve();
     expect(clip.at(-1)).toBe('183,184,298&!#sieve');

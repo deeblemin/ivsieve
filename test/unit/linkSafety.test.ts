@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { adjustForNewcomer, list } from '../../src/app/linkSafety';
+import { adjustForNewcomer, list, offNote } from '../../src/app/linkSafety';
 import { ANDROID_SAFE, example } from '../../src/app/state';
 
 describe('settings from someone else\'s link', () => {
   it('leaves default settings alone and says nothing', () => {
-    expect(adjustForNewcomer(example())).toEqual({ state: example(), changed: [], carried: [] });
+    expect(adjustForNewcomer(example())).toEqual({ state: example(), changed: [], carried: [], off: [] });
   });
   it('turns "never powered up" off: it describes the sharer\'s catches', () => {
     const st = { ...example(), catchDays: 7, fresh: true };
@@ -23,7 +23,7 @@ describe('settings from someone else\'s link', () => {
     const r = adjustForNewcomer(st);
     expect(r.state).toEqual(st);
     expect(r.changed).toEqual([]);
-    expect(r.carried[0]).toContain('turns off protection for Shiny, Knows a special move and Hundos');
+    expect(offNote(r.off, r.state)[0]).toContain('turns off protection for Shiny, Knows a special move and Hundos');
   });
   it('can switch protections back on instead', () => {
     const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false, extraGuards: '!traded' };
@@ -36,7 +36,13 @@ describe('settings from someone else\'s link', () => {
   it('lists a single switched-off protection', () => {
     const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky'] }, undefined, false);
     expect(r.state.guardsOff).toEqual(['!lucky']);
-    expect(r.carried[0]).toMatch(/^This link turns off protection for Lucky\./);
+    expect(offNote(r.off, r.state)[0]).toMatch(/^This link turns off protection for Lucky\./);
+  });
+  it('drops each protection from the note once it is back on', () => {
+    const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky', '!shiny'] });
+    expect(offNote(r.off, { ...r.state, guardsOff: ['!lucky'] })[0]).toMatch(/protection for Lucky\./);
+    expect(offNote(r.off, { ...r.state, guardsOff: [] })).toEqual([]);
+    expect(offNote(r.off, { ...r.state, guardsOff: ['!shadow'] })).toEqual([]); // turned off here, not by the link
   });
   it('mentions a game language, which needs confirming on each device', () => {
     expect(adjustForNewcomer({ ...example(), lang: 'spanish' }).carried[0]).toMatch(/Español.*this device/);
@@ -69,6 +75,13 @@ describe("a link in another game language than the player's own", () => {
     const r = adjustForNewcomer(linked, { lang: 'spanish', words: { shiny: 'brillante' } });
     expect(r.lang).toBeUndefined();
     expect(r.state.lang).toBe('spanish');
+  });
+  it("offers someone new their phone's language, starting with the link's", () => {
+    const r = adjustForNewcomer(linked, undefined, undefined, undefined, 'latinamericanspanish');
+    expect(r.state.lang).toBe('spanish');
+    expect(r.lang).toMatchObject({ own: { lang: 'latinamericanspanish', words: {} }, using: 'link', guess: true });
+    expect(adjustForNewcomer(linked, undefined, undefined, undefined, 'spanish').lang).toBeUndefined();
+    expect(adjustForNewcomer(example(), undefined, undefined, undefined, 'japanese').lang).toBeUndefined();
   });
   it('asks nothing with no language stored, and keeps the link\'s', () => {
     expect(adjustForNewcomer(linked).state.lang).toBe('spanish');

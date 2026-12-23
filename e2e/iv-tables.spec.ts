@@ -10,10 +10,10 @@ test('each spread opens its whole table in a panel that fits a phone', async ({ 
   await page.locator('summary', { hasText: 'Matching IVs' }).first().click();
   const spreads = page.locator('[data-klist="0"] .ivt-open');
   await expect(spreads).toHaveCount(2);
-  await expect(spreads.nth(1)).toContainText('Little League · ');
+  await expect(spreads.nth(1)).toContainText('Little Cup · ');
   await spreads.nth(1).click();
   const panel = page.locator('dialog.iv-panel');
-  await expect(panel.locator('h2')).toHaveText('Azumarill: Little League');
+  await expect(panel.locator('h2')).toHaveText('Azumarill: Little Cup');
   // Every row is there, and all seven columns fit without scrolling sideways.
   expect(await panel.locator('tbody tr').count()).toBeGreaterThanOrEqual(100);
   const over = await panel.locator('.ivt-scroll').evaluate((e) => e.scrollWidth - e.clientWidth);

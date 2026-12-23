@@ -2,7 +2,7 @@
  * Numbers typed into the page. A value the page can't read must never quietly become "no limit" or "keep none":
  * the field says what's wrong and the strings wait until it's fixed. Pure, so it is unit tested.
  */
-import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, spreadName, type Rule, type State } from './state';
+import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, spreadName, type Rule, type State } from './state';
 
 type RuleField = keyof Rule & string;
 /** Whole numbers only. */
@@ -67,7 +67,7 @@ export function ruleProblems(state: State, speciesName: (id: string) => string |
   const out: FieldProblem[] = [];
   state.targets.forEach((t, ti) => t.rules.forEach((r, ri) => {
     const before = out.length;
-    const where = (key: RuleField) => `${speciesName(t.species) ?? 'A species'}, ${spreadName(t.rules, ri) || SHORT[r.league]} League: ${LABELS[key] ?? key}`;
+    const where = (key: RuleField) => `${speciesName(t.species) ?? 'A species'}, ${inLeague(spreadName(t.rules, ri) || SHORT[r.league])}: ${LABELS[key] ?? key}`;
     for (const key of USED[r.mode]) {
       if (key === 'cpMin' && r.league === 'master') continue; // not shown for Master League
       const value = String(r[key] ?? '');

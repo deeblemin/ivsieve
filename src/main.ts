@@ -9,10 +9,10 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, MAX_EXTRA, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
-import { CONFIDENT, byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored, settingProblems } from './app/plan';
+import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
 import type { Job, JobResult } from './app/worker';
@@ -26,7 +26,7 @@ import { startAnalytics } from './app/analytics';
 import {
   KEYS, addressOf, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
 } from './app/setupStore';
-import { adjustForNewcomer, langLine, wordDiff, type Adjusted } from './app/linkSafety';
+import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, phoneLang, translateWith, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordProblem, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
@@ -153,7 +153,7 @@ function boot(): State {
   langSeen = langKey(dev);
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
   const mine = dev.chosen ? { lang: dev.lang, words: dev.words } : undefined;
-  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen()); a.changed.unshift(...trimmed); return a; };
+  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen(), sharedPending ? undefined : /^en\b/i.test(navigator.language || 'en') ? 'english' : phoneLang(navigator.language)); a.changed.unshift(...trimmed); return a; };
   if (store && isUntouchedExample(store) && linked) {
     // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
     openId = store.setups[0].id;
@@ -428,7 +428,7 @@ function setupActionsHtml(): string {
   return `<div class="setup-actions">
     ${nameField}
     <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per league or event, and switch between them at the top of the page.'}`}</p></div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per event or cup, and switch between them at the top of the page. Leagues you play with the same species belong in one setup: its strings select the keepers of any league it doesn\'t list.'}`}</p></div>
     <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
       <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
@@ -460,9 +460,9 @@ function renderSetupBar() {
       ? `${fixesOnly ? (linkDefaults ? 'Using the default words, for every setup on this device.' : "Using this link's word fixes, for every setup on this device.") : `Your game language is now ${esc(langName(choice.link.lang))}, for every setup on this device.`} ${esc(langLine(choice.link))}`
       : fixesOnly ? (linkDefaults ? `This link uses the default words for ${esc(langName(choice.link.lang))}. You're still using your own word fixes.` : `This link ${esc(wordDiff(choice.link, choice.own))}.`)
       : `This link is set up for ${esc(langName(choice.link.lang))}. You're still using your game language, ${esc(langName(choice.own.lang))}.`}</p>
-      ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `Switch back to ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
+      ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `${choice.guess ? 'My game is in' : 'Switch back to'} ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
       ${usingLink || fixesOnly ? '' : '<p class="meta">This changes it for every setup on this device.</p>'}</div>` : '';
-  const items = linkNote ? [...linkNote.changed, ...linkNote.carried] : [];
+  const items = linkNote ? [...linkNote.changed, ...offNote(linkNote.off, state), ...linkNote.carried] : [];
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
@@ -567,8 +567,8 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const statRow = (label: string, a: string, b: string | null, mode: string) => `<span>${label}</span>
     <input inputmode="${mode}" ${k(a)} value="${esc((r as unknown as Record<string, string>)[a])}" aria-label="${label} at least">
     ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
-  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${name} League spread">
-    <p class="rhead">${name} League spread</p>
+  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)} spread">
+    <p class="rhead">${inLeague(name)} spread</p>
     <div class="grid">
       <label>League<select ${k('league')}>${LEAGUES.map((l) => opt(l, LEAGUE_NAMES[l], r.league)).join('')}</select></label>
       <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
@@ -649,13 +649,13 @@ function renderTargets(fresh = false) {
       </div>
       <div class="hint evo${bare(evo)}" data-key="evo" data-evo="${i}" id="evo-${i}">${evo}</div>
       <div ${part}>
-      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
+      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example">Got it</button></p>` : ''}
       ${s && coveredLine(s.mega ? byId.get(s.mega) ?? s : s).length === 1 ? '' : check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       </div>
       <p class="hint fam${bare(fam)}" data-key="fam" data-fam="${i}">${fam}</p>
       <div ${part}>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
-      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${SHORT[l]} League</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
+      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${inLeague(SHORT[l])}</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
       <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
@@ -758,14 +758,14 @@ function capFacts(s: SpeciesRow, rules: Rule[]): string {
   // One sentence per best CP: "under the Great and Ultra League caps" rather than the same sentence twice.
   const byTop = new Map<string, League[]>();
   for (const [r, top] of short) { const k = `${n0(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
-  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${SHORT[ls[0]]} League's ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => SHORT[l]))} League caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
 }
-/** The spreads to copy onto an added species: those whose cap it can reach (Little League always), or all if none. */
+/** The spreads to copy onto an added species: those whose cap it can reach (Little Cup always), or all if none. */
 function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
   const fit = rules.filter((r) => r.league === 'little' || shortOfCap(x, r) === null);
   const keep = fit.length ? fit : rules;
-  const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => SHORT[r.league]))];
-  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} League left off for ${displayName(x)}: it can't reach the cap.` : '' };
+  const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => inLeague(SHORT[r.league])))];
+  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 /** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
 function stagesText(s: SpeciesRow, later: SpeciesRow[]): string {
@@ -792,6 +792,8 @@ function answered(key: string) {
 const underCap = answered('ivsieve-under-cap-ok');
 /** Extra search terms meant to select only what they find. */
 const onlyThese = answered('ivsieve-only-ok');
+/** Species whose good raid Pokémon the player doesn't mind transferring. */
+const raidOk = answered('ivsieve-raid-ok');
 /** Extra terms without a "!", which select only what they find: asked about before any string is written with them. */
 const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
 function onlyHtml(asks: string[]): string {
@@ -816,7 +818,7 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
     const name = esc(prose(s)), later = evoChoices(s);
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
-      .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
+      .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
     const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
     return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
       <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
@@ -1146,24 +1148,27 @@ const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.
  * remember what the player was doing there (`where`), to take them back to it. Returns false when it didn't reload. */
 const STALE_KEY = 'ivsieve-stale-reload';
 type StaleWhere = 'lang' | 'words' | 'page';
+/** This page's release, by its main script's name. */
+const buildId = () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? '';
 function reloadIfStale(where: StaleWhere): boolean {
   if (!navigator.onLine) return false;
   try {
     const last = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null') as { t?: number } | null;
     if (Date.now() - +(last?.t ?? 0) < 60_000) return false;
-    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY) }));
+    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY), build: buildId() }));
   } catch { return false; }
   location.reload();
   return true;
 }
 /** After such a reload: back to where the player was, with a note saying why the page reloaded. */
 function returnAfterReload() {
-  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean } | null = null;
+  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean; build?: string } | null = null;
   try { r = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null'); } catch { /* ignore */ }
   if (!r || r.back || Date.now() - +(r.t ?? 0) > 60_000) return;
   try { sessionStorage.setItem(STALE_KEY, JSON.stringify({ ...r, back: true })); } catch { /* ignore */ }
+  const note = r.build === buildId() ? 'The page was loaded again: part of it had not arrived.' : 'Updated to the latest version.';
   if (r.where === 'lang') {
-    langNote = 'Updated to the latest version.';
+    langNote = note;
     renderOpts();
     const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
     if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
@@ -1171,7 +1176,7 @@ function returnAfterReload() {
     window.scrollTo(0, +(r.y ?? 0));
     if (r.where === 'words') openWordPanel();
   }
-  announce('Updated to the latest version.');
+  announce(note);
 }
 /** A note under the game language picker: why the page just reloaded, or that names wait for a connection. */
 let langNote = '';
@@ -1509,14 +1514,40 @@ const copied = new Set<string>();
  * A default protection that is off here is a warning, since the player may expect it.
  */
 function coverHtml(): string {
-  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}`}`;
+  const least = (label: string, v: string) => (v.trim() ? `, ${label} ${n(Number(v))}+` : '');
+  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', r.topAtkMin)}`}${r.league === 'master' ? '' : least('CP', r.cpMin)}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
-  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${[...new Set(t.rules.map(spread))].join(', ')})`);
+  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${[...new Set(t.rules.map(spread))].join('; ')})`);
   const more = ts.length > 4 ? `${ts.length - 4} more` : '';
-  const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => l.replace(/ \(.*\)$/, '').toLowerCase());
+  const short = (l: string) => l.replace(/ \(.*\)$/, '');
+  const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => (/^Dynamax/.test(l) ? short(l) : short(l).toLowerCase()));
+  // Named first: the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
+  const first = ['shiny', 'costume', 'Dynamax'].filter((l) => on.includes(l));
+  const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => l);
-  return `<p class="hint">Keeps the best for ${listNames(more ? [...named, more] : named)}. Everything else stays: keepers, the ones left to check${on.length ? `, and every Pokémon you protect (${esc(listNames(on.length > 3 ? [...on.slice(0, 3), `${on.length - 3} more`] : on))})` : ''}.</p>${
+  const own = shownUserTerms.length ? ` Your own search terms (<span translate="no">${esc(listNames(shownUserTerms))}</span>) keep more, which the percentage doesn't count.` : '';
+  return `<p class="hint">Selects the ones that aren't among the best for ${listNames(more ? [...named, more] : named)}. These stay: keepers, the ones left to check${state.catchDays ? ', older catches' : ''}${names.length ? `, and every Pokémon you protect (${esc(listNames(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names))})` : ''}.${own}</p>${
     off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`;
+}
+
+/** Another setup here sorts the same Pokémon by other rules: these strings select its keepers. */
+function clashHtml(): string {
+  const others = (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
+  const hit = clashingSetups(state, others);
+  if (!hit.length) return '';
+  const names = hit.slice(0, 3).map((x) => `“${esc(x.name)}” (${esc(displayName(x.species))})`);
+  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the spreads in one setup.</p>`;
+}
+
+/** Good raid Pokémon are not PvP keepers: says so for strong species, with one tap to keep every 3-star or better. */
+function raidHtml(): string {
+  if (KEEP_STARS.every((t) => shownUserTerms.includes(t)) || state.extraGuards.length > MAX_EXTRA - 8) return '';
+  const strong = strongElsewhere(state).filter((s) => !raidOk.read().has(s.id));
+  if (!strong.length) return '';
+  const leagues = [...new Set(state.targets.flatMap((t) => t.rules.map((r) => inLeague(SHORT[r.league]))))];
+  const names = strong.slice(0, 3).map((s) => esc(displayName(s)));
+  return `<div class="note-ask" id="raid"><p><b>Do you raid with ${listNames(strong.length > 3 ? [...names, `${strong.length - 3} more`] : names)}?</b> Keepers are judged for ${listNames(leagues)} only, so these strings also select strong ones for raids, even with 3 stars.</p>
+      <div class="row"><button type="button" class="ghost small" id="raid-keep">Keep 3 stars and better</button><button type="button" class="ghost small" id="raid-ok">Only PvP matters</button></div></div>`;
 }
 
 /**
@@ -1605,6 +1636,7 @@ function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${coverHtml()}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${clashHtml()}${raidHtml()}
     ${twoMegasHtml(dexes, tr)}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${copied.has(texts[i]) ? ' done' : ''}" data-key="${i}" id="piece-${i}">
@@ -1617,13 +1649,14 @@ function show(res: JobResult) {
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
-        <li>Paste this to see everything that will stay${state.catchDays ? ` from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
-          <code translate="no" class="mini">${esc(reviewText)}</code>
-          <button type="button" class="ghost" data-xcopy="0">Copy review search</button></li>
-        <li>Paste this, tap Select All, then transfer.
+        <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${REVIEW_TAG} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
+        <li>Happy with what's left? Paste #${REVIEW_TAG} again, tap Select All, then transfer.</li>
       </ol>
+      <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
+      <code translate="no" class="mini">${esc(reviewText)}</code>
+      <button type="button" class="ghost" data-xcopy="0">Copy review search</button>
       <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
     <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
@@ -1632,6 +1665,7 @@ function show(res: JobResult) {
         <li>Check that the search box ends with the text shown under the string. If it doesn't, the paste was cut off: don't transfer.</li>
         <li>Long-press any result, tap Select All, then transfer.</li>
         <li>Repeat for each paste if there is more than one.</li>
+        <li>Legendary or Mythical Pokémon? The game selects them in bulk only once you allow it in its settings, and a few, such as Mew, can't be transferred at all.</li>
         <li>What remains could still be a keeper. Find its exact IVs (an IV calculator app; the appraisal bars only rule out obvious ones), check them with “Check one … IVs” on its card, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
       </ol>
       <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
@@ -1962,7 +1996,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.delrule) {
     const [ti, ri] = b.dataset.delrule.split('-').map(Number);
     const name = spreadName(state.targets[ti].rules, ri);
-    return withUndo(`Removed the ${name} League spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
+    return withUndo(`Removed the ${inLeague(name)} spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
   }
   if ((b.dataset.copy || b.dataset.xcopy || b.dataset.canary) && !upToDate()) {
     // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
@@ -2043,6 +2077,12 @@ document.addEventListener('click', (e) => {
     $('#result').focus(); // the strings come into this section
     return;
   }
+  if (b.id === 'raid-keep') {
+    state.extraGuards = [...extraTerms(state.extraGuards), ...KEEP_STARS].join('&');
+    announce('Every Pokémon with 3 stars or better stays. You can change it under Options, other search terms to exclude.');
+    return refresh(true);
+  }
+  if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.dataset.onlyOut) {
     const out = leftOut(b.dataset.onlyOut);
     if (out) state.extraGuards = extraTerms(state.extraGuards).map((t) => (t === b.dataset.onlyOut ? out : t)).join('&');

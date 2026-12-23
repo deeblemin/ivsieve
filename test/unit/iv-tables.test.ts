@@ -31,7 +31,7 @@ describe('IV tables', () => {
   it('give each spread its own CPs and levels', () => {
     const [great, little] = spreadTables(sp('azumarill'), [rule('great'), rule('little')]);
     expect(great.name).toBe('Great League');
-    expect(little.name).toBe('Little League');
+    expect(little.name).toBe('Little Cup');
     expect(Math.max(...little.rows.map((x) => x.stats.cp))).toBeLessThanOrEqual(500);
     expect(Math.max(...great.rows.map((x) => x.stats.cp))).toBeGreaterThan(500);
     for (const x of great.rows) expect(x.stats.level).toBeLessThanOrEqual(50);
@@ -85,7 +85,7 @@ describe('IV tables', () => {
     const st = { ...example(), targets: [{ species: 'azumarill', family: false, rules }] };
     const html = ivTablesHtml(plan(st).targets[0]!, rules, 3);
     expect(html).toMatch(/<button type="button" class="ivt-open" data-ivt="3-0-0"><b>Great League · 100 IVs<\/b><span class="meta">top 100, up to level 50<\/span><span class="ivt-go">Show IVs/);
-    expect(html).toMatch(/data-ivt="3-0-1" disabled><b>Little League · 0 IVs<\/b>/);
+    expect(html).toMatch(/data-ivt="3-0-1" disabled><b>Little Cup · 0 IVs<\/b>/);
     expect(tableHtml(spreadTables(sp('azumarill'), rules)[1])).toBe('<p class="hint">None.</p>');
   });
   it('give forms with the same stats one set of tables, named for all of them', () => {
