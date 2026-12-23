@@ -1,3 +1,7 @@
+/* optional: a font that arrives late waits for the next visit, so text never moves under a finger. Preloaded in index.html. */
+@font-face{font-family:"Hanken Grotesk";font-weight:400;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:500;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:700;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2") format("woff2")}
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5a5a57;--plane:#ececE8;--line:#d2d2cd;--acc:#ffe600;--bad:#b3261e;--good:#1d6b35;--check:#111}
 [hidden]{display:none!important} /* the hidden attribute wins over any display a class sets (.bar, .setup-bar) */
 /* dark tokens: from the device setting unless the user picked light, or when the user picked dark */
@@ -5,7 +9,7 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#1a1a19;--ink:#ededea;--mute:#a9a9a4;--plane:#262624;--line:#3b3b38;--bad:#ff8a80;--good:#7fd99a;--check:#ffe600}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;overflow-wrap:break-word} /* break-word: at 200% zoom a long word is wider than its column in some system fonts */
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
 a{color:inherit}
 .skip{position:absolute;left:-999px;top:0;background:var(--acc);color:#111;padding:8px 12px;z-index:10}
@@ -100,7 +104,7 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .faq summary{font-weight:500}
 .faq p{margin:4px 0 10px 22px;color:var(--mute)}
 .bar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--ink);font-size:15px;font-weight:500}
-.bar button{flex:none}
+.bar button{flex:0 1 auto}
 /* At 200% zoom, or with large text, the button goes under the text instead of over it. */
 .bar{flex-wrap:wrap}#bar-text{flex:1 1 8em}
 /* Tabbing to a field never leaves it behind the bar. */

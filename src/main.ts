@@ -1,6 +1,3 @@
-import '@fontsource/hanken-grotesk/latin-400.css';
-import '@fontsource/hanken-grotesk/latin-500.css';
-import '@fontsource/hanken-grotesk/latin-700.css';
 import './style.css';
 import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
@@ -612,7 +609,7 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
     ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, N counts only IVs that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
-    ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${r.maxLevel + 1})`)}
+    ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${esc(String(r.maxLevel + 1))})`)}
     </details>
     ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
       <div class="stats">
@@ -933,7 +930,7 @@ const daysHint = () => state.catchDays
 function renderSession(fresh = false) {
   paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
-    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${state.catchDays || ''}"></label>
+    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
   ${askFresh ? '<p class="warn" id="ask-fresh">This setup was saved for catches that had never been powered up. If that is true of the ones you are sorting now, tick it again.</p>' : ''}
@@ -967,7 +964,7 @@ function renderOpts(fresh = false) {
     <label>Characters per paste<select id="o-len">
       ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
-    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${state.maxLen}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
+    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
   <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit. The limit applies to every setup in this browser on this device.</p>
   <div class="grid">
@@ -1556,7 +1553,7 @@ function coverHtml(): string {
   const least = (label: string, v: string) => (v.trim() ? `, ${label} ${n(Number(v))}+` : '');
   const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', r.topAtkMin)}`}${r.league === 'master' ? '' : least('CP', r.cpMin)}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
-  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${[...new Set(t.rules.map(spread))].join('; ')})`);
+  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const more = ts.length > 4 ? `${ts.length - 4} more` : '';
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
   const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => (/^Dynamax/.test(l) ? short(l) : short(l).toLowerCase()));

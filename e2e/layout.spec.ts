@@ -1,7 +1,15 @@
 // The page holds still while it loads, and nothing the player tabs to hides behind the bottom bar, at any zoom.
 import { expect, test } from '@playwright/test';
 
-test('the first load barely moves anything', async ({ page }) => {
+for (const late of [false, true]) test(`the first load barely moves anything${late ? ', nor do fonts that arrive late' : ''}`, async ({ page }) => {
+  if (late) {
+    await page.route('**/*.woff2', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+    // A device whose own font is much wider than the page's: swapping them would move everything.
+    await page.route('**/*.css', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: `${(await res.text()).replaceAll('system-ui', 'wide-one')}@font-face{font-family:wide-one;src:local("DejaVu Sans"),local("Verdana"),local("Liberation Sans")}` });
+    });
+  }
   await page.addInitScript(() => {
     const w = window as unknown as { shift: number };
     w.shift = 0;
@@ -9,7 +17,7 @@ test('the first load barely moves anything', async ({ page }) => {
   });
   await page.goto('/');
   await page.waitForSelector('[data-copy]');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(late ? 2000 : 300);
   expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1); // it was 0.54
   await expect(page.locator('#add')).toBeEnabled();
   await expect(page.locator('#theme')).toBeEnabled();
@@ -28,15 +36,21 @@ for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%',
     expect(bar.overlap).toBe(false);
     expect(bar.wide).toBe(false);
     expect(bar.share).toBeLessThan(0.34);
+    // Whatever font the device has: with much wider letters, words wrap rather than widen the page.
+    const wide = await page.addStyleTag({ content: '*{letter-spacing:.12em!important}' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await wide.evaluate((x) => (x as Element).remove());
     const hidden: string[] = [];
     for (let i = 0; i < 45; i++) {
       await page.keyboard.press('Tab');
-      const at = await page.evaluate(() => {
+      const covered = () => page.evaluate(() => {
         const e = document.activeElement!, b = document.querySelector('#bar')!;
         if (e === document.body || b.contains(e)) return null;
         const a = e.getBoundingClientRect(), c = b.getBoundingClientRect();
         return Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > a.height / 2 ? e.id || e.textContent!.trim().slice(0, 30) : null;
       });
+      let at = await covered();
+      for (let k = 0; at && k < 10; k++) { await page.waitForTimeout(50); at = await covered(); } // Safari scrolls to it a moment later
       if (at) hidden.push(at);
     }
     expect(hidden).toEqual([]);

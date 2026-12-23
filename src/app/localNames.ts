@@ -3,7 +3,7 @@
 import { PICKABLE, pickedForms, displayName, setNames, type Names, type SpeciesRow } from '../data';
 import { setLocalSearch } from './plan';
 
-const FILES = import.meta.glob<Names>('../data/names/names-*.json', { import: 'default' });
+const FILES = new Map(Object.entries(import.meta.glob<Names>('../data/names/names-*.json', { import: 'default' })));
 
 /**
  * A search key: compatibility forms folded (full-width letters), lower case, hiragana as katakana, and accents
@@ -29,8 +29,8 @@ let loaded = '';
 /** Use this game language's names (English, or a language without a names file, clears them). Resolves once set. */
 export async function loadNames(lang: string): Promise<void> {
   if (lang === loaded) return;
-  const file = FILES[`../data/names/names-${lang}.json`];
-  const names = file ? await file() : null;
+  const file = FILES.get(`../data/names/names-${lang}.json`);
+  const names = typeof file === 'function' ? await file() : null; // English and unknown languages have none
   loaded = lang;
   setNames(names);
   if (!names) { setLocalSearch(null); return; }
