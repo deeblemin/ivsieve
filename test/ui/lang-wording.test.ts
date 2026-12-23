@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/app/i18n', async (orig) => ({ ...(await orig<typeof import('../../src/app/i18n')>()), ADDED_SINCE: {} }));
 import { $, $$, boot, pieces, settle, type } from './setup';
 import { LANGUAGES, WORD_LIST } from '../../src/app/i18n';
-import { keywordOf } from '../../src/app/translate';
+import { keywordsOf } from '../../src/app/translate';
 import { answer, type WordStore } from '../../src/app/wordCheck';
 
 const label = (c: string) => $$<HTMLOptionElement>('#o-lang option').find((o) => o.value === c)!.textContent;
@@ -84,7 +84,7 @@ describe('terms shown in the page', () => {
     expect(pieces().join(',')).toContain(`${es.age}0-2`);
     // The class: no code shown outside the word check (whose English column is meant to be English) uses an English
     // site word that Spanish writes differently.
-    const english = (t: string) => { const w = keywordOf(t.replace(/^!/, '')); return w !== null && es[w] !== undefined && es[w] !== w; };
+    const english = (t: string) => { return keywordsOf(t.replace(/^!/, '')).some((w) => es[w] !== undefined && es[w] !== w); };
     for (const c of $$('code').filter((x) => !x.closest('#word-panel'))) {
       for (const tok of c.textContent!.split(/[&|,:;]/)) expect(english(tok), `${tok} in ${c.parentElement?.id || c.parentElement?.className}`).toBe(false);
     }

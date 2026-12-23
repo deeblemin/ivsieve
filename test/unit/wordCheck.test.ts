@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, langSig, wordsFor } from '../../src/app/i18n';
 import { example } from '../../src/app/state';
+import { TYPES } from '../../src/app/translate';
 import { answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordsToAsk, type WordStore } from '../../src/app/wordCheck';
 
 const es = LANGUAGES.spanish.terms;
@@ -23,7 +24,12 @@ describe('which words are asked about', () => {
     const used = usedWords(texts);
     for (const w of used) expect(wordsToAsk(example())).toContain(w);
     expect(used).toEqual(new Set(['shiny', 'special', 'alola', 'cp', 'hp', 'attack', 'defense', 'age']));
-    expect(usedWords(['!Traded&!#pvp&!hatched&@3move'])).toEqual(new Set(['traded']));
+    expect(usedWords(['!Traded&!#pvp&!hatched'])).toEqual(new Set(['traded']));
+  });
+  it('asks about every attack type for "no second charged attack", which is written with them', () => {
+    expect(usedWords(['!shiny&@3move'])).toEqual(new Set(['shiny', ...TYPES]));
+    for (const t of TYPES) expect(wordsToAsk({ ...example() })).toContain(t);
+    expect(wordsToAsk({ ...example(), guardsOff: ['@3move'] })).not.toContain('normal');
   });
 });
 

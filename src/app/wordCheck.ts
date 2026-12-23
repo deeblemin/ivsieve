@@ -6,7 +6,7 @@
  */
 import { LANGUAGES, WORD_INFO, WORD_LIST, wordsFor } from './i18n';
 import { GUARD_LABELS, isGameWord, ownTerms, type State } from './state';
-import { keywordOf } from './translate';
+import { keywordsOf } from './translate';
 
 export type Answer = 'ok' | 'none' | 'wrong';
 
@@ -132,8 +132,8 @@ export function usedWords(texts: readonly string[]): Set<string> {
   const out = new Set<string>();
   for (const t of texts) for (const tok of t.split(/[&|,:;]/)) {
     const body = tok.trim().toLowerCase().replace(/^!/, '');
-    const w = body.startsWith('#') ? null : keywordOf(body);
-    if (w && WORD_LIST.some(([k]) => k === w)) out.add(w);
+    if (body.startsWith('#')) continue; // tags are the player's own words
+    for (const w of keywordsOf(body)) if (WORD_LIST.some(([k]) => k === w)) out.add(w);
   }
   return out;
 }

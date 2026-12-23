@@ -28,13 +28,16 @@ const budgets = [
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
   // The word check panel, loaded the first time it opens.
-  ['word check', pick(/^wordPanel-.*\.js$/), 4 * KB],
+  // 5 KB since 23 Dec 2026: the attack types, checked with one search.
+  ['word check', pick(/^wordPanel-.*\.js$/), 5 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.
   ...pick(/^names-.*\.js$/).map((f) => [f.replace(/^assets\/names-(\w+)-.*$/, '$1 names'), [f], 12 * KB]),
   ['name search', pick(/^localNames-.*\.js$/), 2 * KB],
-  ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
+  // 11 KB since 23 Dec 2026: all 18 types in every language, to leave out second charged attacks, and 1.4 KB of shared code
+  // about forms that the bundler moved here from the main script.
+  ['word tables', pick(/^i18n-.*\.js$/), 11 * KB],
   // 40 KB since 21 Dec 2026, with the packed species table (was 50). 17 KB since 22 Dec 2026: the workers get the table
   // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
   // 18 KB since 23 Dec 2026: each Pokémon judged by its own keepers, and forms told apart by type.

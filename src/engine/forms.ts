@@ -16,6 +16,8 @@ export interface Form { region: string; gender?: string; size?: string; costume?
 export const GENDERS = ['male', 'female'] as const;
 /** Size classes; "m" (no label) is what the game shows for most Pokemon, and has no search word. */
 export const SIZES = ['xxs', 'xs', 'm', 'xl', 'xxl'] as const;
+/** Every type, as the game's own text names it in each language. */
+export const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy'];
 /** The types that tell forms apart, as search words (TYPE_WORDS in scripts/data-lib.mjs). */
 export const TYPE_WORDS = ['steel', 'ghost', 'flying'] as const;
 const ALL_REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'] as const;

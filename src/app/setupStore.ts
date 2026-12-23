@@ -79,3 +79,12 @@ export function sayFresh(setup: string, on: boolean, now = Date.now()) {
   const times = Object.fromEntries(on ? [...live, [setup, now]] : live);
   unsaved = set(KEYS.fresh, JSON.stringify(times)) ? null : times;
 }
+/** The same catches are sorted under another setup now, or under a copy of it: what was said about them holds as long as it
+ * would have, never longer. `move`: nothing is sorted under the old name anymore. */
+export function carryFresh(from: string, to: string, move = false) {
+  const times = freshTimes(), said = times[from];
+  if (from === to || typeof said !== 'number') return;
+  const next = { ...times, [to]: said };
+  if (move) delete next[from];
+  unsaved = set(KEYS.fresh, JSON.stringify(next)) ? null : next;
+}

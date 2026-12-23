@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECOND_ATTACK, compile } from '../../src/engine';
+import { compile } from '../../src/engine';
 import { mon } from '../helpers';
 
 describe('search bar model', () => {
@@ -55,7 +55,7 @@ describe('search bar model', () => {
   });
   it('reads @3move as "no second charged attack", and types', () => {
     expect(compile('@3move')(mon([0, 0, 0]))).toBe(true);
-    expect(compile('@3move')(mon([0, 0, 0], { flags: new Set([SECOND_ATTACK]) }))).toBe(false);
+    expect(compile('@3move')(mon([0, 0, 0], { secondAttack: 'fire' }))).toBe(false);
     expect(compile('steel')(mon([0, 0, 0], { types: ['steel'] }))).toBe(true);
     expect(compile('!413,steel')(mon([0, 0, 0], { dex: 413, types: [] }))).toBe(false);
   });

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES, dexInfo } from '../../src/data';
 import { judge } from '../../src/engine';
 import { eventBranches, eventOnly, askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
-import { clashingSetups, plan, ruleKeepers, strongElsewhere } from '../../src/app/plan';
-import { example, rule, type Rule } from '../../src/app/state';
+import { clashingSetups, hasMega, keeperTotals, plan, ruleKeepers, strongElsewhere } from '../../src/app/plan';
+import { example, rule, setShadows, type Rule, type Shadows, type State } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
 const ids = (id: string) => laterForms(sp(id)).map((x) => x.id);
@@ -100,6 +100,43 @@ describe('keepers these strings would select', () => {
     expect(hit(st('medicham', rule('ultra')))).toEqual([]);
     expect(clashingSetups(st('stunfisk', rule('great')), [{ name: 'x', state: st('stunfisk_galarian', rule('great')) }])).toEqual([]);
     expect(clashingSetups(st('umbreon', rule('great'), rule('ultra')), [{ name: 'x', state: st('umbreon', rule('ultra')) }])).toEqual([]);
+  });
+  it('goes by what each setup keeps, not by how its numbers are written', () => {
+    const top = (topN: string, over = {}) => ({ ...rule('great'), topN, ...over });
+    const clash = (a: State, b: State) => clashingSetups(a, [{ name: 'x', state: b }]).length > 0;
+    expect(clash(st('medicham', top('500')), st('medicham', top('100')))).toBe(false); // keeps all of the other's, and more
+    expect(clash(st('medicham', top('100')), st('medicham', top('500')))).toBe(true);
+    expect(clash(st('medicham', top('100')), st('medicham', top('100', { defMin: '140' })))).toBe(false); // a limit not in use
+    expect(clash({ ...st('medicham', top('100')), keepNundo: false }, { ...st('medicham', top('100')), keepNundo: true })).toBe(true);
+    expect(clash({ ...st('medicham', top('100')), keepNundo: true }, { ...st('medicham', top('100')), keepNundo: false })).toBe(false);
+    const shadows = (s: State, to: Shadows) => { const x = structuredClone(s); setShadows(x, to); return x; };
+    const [a, b] = [st('medicham', rule('great')), st('medicham', rule('ultra'))];
+    expect(clash(shadows(a, 'only'), shadows(b, 'none'))).toBe(false); // no Pokémon is in both
+    expect(clash(shadows(a, 'none'), shadows(b, 'only'))).toBe(false);
+    expect(clash(shadows(a, 'both'), shadows(b, 'only'))).toBe(true);
+    expect(clash({ ...a, targets: [{ ...a.targets[0], family: false }] }, { ...st('meditite', rule('great')), targets: [{ species: 'meditite', family: false, rules: [rule('great')] }] })).toBe(false); // each its own stage
+  });
+  it('is never said of a setup whose keepers are all kept here', () => {
+    for (const [id, l] of [['umbreon', 'great'], ['swampert', 'ultra'], ['giratina', 'master'], ['pumpkaboo_super', 'great'], ['indeedee_female', 'great'], ['raichu_alolan', 'great']] as const) {
+      const s = st(id, rule(l));
+      expect(clashingSetups(s, [{ name: 'x', state: structuredClone(s) }]), id).toEqual([]);
+      expect(clashingSetups({ ...s, targets: [...s.targets, ...st(id, rule(l === 'great' ? 'ultra' : 'great')).targets] }, [{ name: 'x', state: s }]), id).toEqual([]);
+    }
+  });
+  it('counts each IV of a species once, however many cards it has', () => {
+    const one = plan(st('medicham', rule('great'))), t = st('medicham', rule('great')).targets[0];
+    const twice = plan({ ...example(), targets: [t, structuredClone(t)] }), total = keeperTotals(one.targets).total;
+    expect(total).toBe(one.targets[0]!.keepers.length);
+    expect(keeperTotals(twice.targets).total).toBe(total);
+    const two = keeperTotals(plan({ ...example(), targets: [t, st('azumarill', rule('great')).targets[0]] }).targets);
+    expect(two.total).toBe(two.breakdown.reduce((a, b) => a + b.count, 0));
+    expect(two.total).toBeGreaterThan(total);
+  });
+  it('knows the species with a Mega from the settings alone', () => {
+    expect(hasMega(st('swampert', rule('great')))).toBe(true);
+    expect(hasMega(st('medicham', rule('great')))).toBe(true);
+    expect(hasMega(st('azumarill', rule('great')))).toBe(false);
+    expect(hasMega(st('', rule('great')))).toBe(false);
   });
   it('names strong raid species not sorted for Master League', () => {
     const strong = (s: string, ...r: ReturnType<typeof rule>[]) => strongElsewhere(st(s, ...r)).map((x) => x.id);

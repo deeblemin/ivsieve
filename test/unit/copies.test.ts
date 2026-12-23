@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, newGuards, noteCopy } from '../../src/app/copies';
+import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
 import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
 
 beforeEach(() => localStorage.clear());
@@ -46,13 +46,41 @@ describe('what was copied', () => {
     const same: Partial<State>[] = [{ catchDays: 3 }, { catchDays: 3, fresh: true }, { maxLen: 9000 }, { prefer: 'left' }, { lang: 'german' }, { guardsOff: ['!shadow'], guardsOn: ['shadow'] }];
     for (const over of same) expect(changedSinceCopy('a', keptBy(st(over))), JSON.stringify(over)).toBeNull();
   });
+  it('is as good as before however the same choices were made, and whatever was typed in fields not in use', () => {
+    const two = (over = {}): State => st({ targets: [{ ...target('medicham'), rules: [rule('great'), { ...rule('ultra'), ...over }] }] });
+    noteCopy('a', '1', ['1'], keptBy({ ...two(), extraGuards: '!hatched&!kanto' }));
+    const other = two({ atkMin: '120', defMin: '140', bulkMin: '3' }); // limits only "stats" spreads use
+    other.targets[0].rules.reverse();
+    other.targets.push({ species: '', family: true, rules: [rule('great')] }, two().targets[0]); // a card without a species, and one said twice
+    expect(changedSinceCopy('a', keptBy({ ...other, extraGuards: '!kanto&!hatched' }))).toBeNull();
+    expect(changedSinceCopy('a', keptBy({ ...two({ topAtkMin: '120' }), extraGuards: '!hatched&!kanto' }))).not.toBeNull(); // this one is in use
+  });
+  it('still knows what was copied before the page was updated', () => {
+    const was: [State, string][] = [ // as written by the version of 23 Dec 2026
+      [st(), '21md0981axv'],
+      [st({ targets: [{ species: 'umbreon', family: true, rules: [rule('great'), { ...rule('ultra'), topN: '37' }] }, { species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats', cpMin: '1400', atkMin: '', defMin: '140' }] }] }), '2b0yy225mrj'],
+      [st({ guardsOff: ['!shiny'], guardsOn: ['!traded'], extraGuards: '!hatched' }), '17dehvjngil'],
+    ];
+    for (const [s, keeps] of was) expect(keptBy(s).keeps).toBe(keeps);
+  });
+  it('goes along when the settings get another name', () => {
+    noteCopy('link:x', '1', ['1'], A);
+    moveCopies('link:x', 'b');
+    const after = keptBy(st({ targets: [{ ...target('azumarill', '60') }] }));
+    noteCopy('c', '1', ['1'], keptBy(st({ targets: [target('azumarill')] })));
+    expect(changedSinceCopy('link:x', after)).toBeNull();
+    expect(changedSinceCopy('c', after)).not.toBeNull();
+    expect(copiedLately(['1'])).toEqual([true]);
+    moveCopies('nothing', 'c'); // nothing to move: what is there stays
+    expect(changedSinceCopy('c', after)).not.toBeNull();
+  });
   it('is another job, not a change, when the species copied are no longer all sorted', () => {
     noteCopy('a', '1', ['1'], keptBy(st({ targets: [target('vaporeon')] })));
     expect(changedSinceCopy('a', keptBy(st({ targets: [target('lanturn')] })))).toBeNull();
     expect(changedSinceCopy('a', keptBy(st({ targets: [target('vaporeon'), target('jolteon')] })))).not.toBeNull(); // the old string would transfer Jolteon's
   });
   it('keeps digests only, and survives junk in storage', () => {
-    noteCopy('a', '184&!shiny', ['184&!shiny'], A);
+    noteCopy('a', '184&!shiny', ['184&!shiny'], A, 1000); // a fixed time: today's can have a 184 in it
     expect(localStorage.getItem('ivsieve-copied')).not.toContain('184');
     expect(localStorage.getItem('ivsieve-copied')).not.toContain('azumarill');
     expect(digest('ab')).not.toBe(digest('ba'));

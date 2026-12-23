@@ -1,5 +1,5 @@
 import TERMS from '../data/terms.json';
-import { translateWith } from './translate';
+import { TYPES, translateWith } from './translate';
 export { translateOwn, translatePiece, translateWith } from './translate';
 
 export interface Language { name: string; terms: Record<string, string>; notes: string[]; fromRegionName?: string[]; blocked?: boolean }
@@ -10,15 +10,14 @@ export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purif
 
 /** Rewrites an English search string into one of the game's languages, using the built-in word table. */
 export function translate(text: string, lang: string): string {
-  const l = LANGUAGES[lang];
-  if (!l) throw new Error(`unknown language ${lang}`);
-  try { return translateWith(text, l.terms); } catch (e) { throw new Error(`${lang}: ${(e as Error).message}`); }
+  if (!LANGUAGES[lang]) throw new Error(`unknown language ${lang}`);
+  try { return translateWith(text, wordsFor(lang)); } catch (e) { throw new Error(`${lang}: ${(e as Error).message}`); }
 }
 
 /** Languages confirmed on a device with the language check, and when. */
 export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 'December 2026' };
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
-export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega', 'steel', 'ghost', 'flying'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026) candyxl (22 Dec 2026) and traded (23 Dec 2026): checked on a device
+export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026), candyxl (22 Dec 2026), traded and the 18 types (23 Dec 2026): checked on a device
 
 /**
  * A language trusted without a check that shares its name with another (Español for Spain and for Latin America): the word to
@@ -41,6 +40,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
   ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'], ['male', 'male'], ['female', 'female'],
   ['xs', 'XS'], ['xl', 'XL'], ['mega', 'Mega Level (before a level, 0 to 4)'], ['candyxl', 'above level 40 (needs Candy XL)'],
   ['steel', 'Steel type'], ['ghost', 'Ghost type'], ['flying', 'Flying type'], ['traded', 'traded'],
+  ...TYPES.filter((t) => !['steel', 'ghost', 'flying'].includes(t)).map((t): [string, string] => [t, `${t[0].toUpperCase()}${t.slice(1)} type`]), // new words go last: old answers are read by position
 ];
 
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
@@ -101,10 +101,11 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   female: { group: 'Genders and sizes', samples: ['female'], finds: 'Female Pokémon (♀ on their page)' },
   xs: { group: 'Genders and sizes', samples: ['xs'], finds: 'Pokémon of size XS (not XXS)' },
   xl: { group: 'Genders and sizes', samples: ['xl'], finds: 'Pokémon of size XL (not XXL)' },
-  steel: { group: 'Types', samples: ['steel'], finds: 'Steel-type Pokémon (like Magnemite)' },
-  ghost: { group: 'Types', samples: ['ghost'], finds: 'Ghost-type Pokémon (like Gastly)' },
-  flying: { group: 'Types', samples: ['flying'], finds: 'Flying-type Pokémon (like Pidgey)' },
+  ...Object.fromEntries(TYPES.map((t) => { const name = t[0].toUpperCase() + t.slice(1); return [t, { group: 'Types', samples: [t, `@1${t}`], finds: `First: ${name}-type Pokémon. Second: Pokémon whose fast attack is ${name} type` }]; })),
 };
+
+/** Finds nothing when every type's word is right, as each fast attack has one of the types: 18 words checked at once. */
+export const TYPES_AT_ONCE = TYPES.map((t) => `!@1${t}`).join('&');
 
 /** The English searches that check a word. A word written with a hyphen or a space also gets a range ("0-1…"), as the
  * strings use ranges and the game could read the word differently next to one. */

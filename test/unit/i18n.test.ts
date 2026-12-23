@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_GUARDS, LANGUAGES, WORD_LIST, langSig, translate, translateOwn, translatePiece, translateWith, usableLang, wordsFor } from '../../src/app/i18n';
+import { TYPES } from '../../src/app/translate';
 import { attempt, canary, optimize, type OptimizeInput } from '../../src/app/optimize';
 import { DEFAULT_GUARDS } from '../../src/engine';
 import { GUARD_LABELS, example, guardsFor, migrate, rule } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
-import { buildTransfer, type Entry } from '../../src/engine';
+import { mon } from '../helpers';
+import { buildTransfer, compile, type Entry } from '../../src/engine';
 import { dexInfo } from '../../src/data';
 
 describe('search word translation', () => {
@@ -21,9 +23,25 @@ describe('search word translation', () => {
     expect(translate(s, 'english')).toBe(s);
   });
   it('translates words, keeping symbols, numbers, stars and tags', () => {
-    expect(translate('!shiny&!@special&@3move&0-1attack,4hp&3*,4*&184&cp-1500&age0-6&!galar&!#sieve', 'german'))
-      .toBe('!schillernd&!@spezial&@3move&0-1angriffs-wert,4kp&3*,4*&184&wp-1500&alter0-6&!galar&!#sieve');
+    expect(translate('!shiny&!@special&0-1attack,4hp&3*,4*&184&cp-1500&age0-6&!galar&!#sieve', 'german'))
+      .toBe('!schillernd&!@spezial&0-1angriffs-wert,4kp&3*,4*&184&wp-1500&alter0-6&!galar&!#sieve');
     expect(translate('!shadow&hp10-20&2-4defense', 'japanese')).toBe('!しゃどう&hp10-20&2-4ぼうぎょ');
+  });
+  it('says "no second charged attack" with the attack types, in every language, as only English has another way, and by accident', () => {
+    for (const lang of Object.keys(LANGUAGES).filter((l) => !LANGUAGES[l].blocked)) {
+      const w = wordsFor(lang), each = TYPES.map((t) => w[t]);
+      expect(new Set(each).size, lang).toBe(18);
+      expect(translate('!shiny&@3move&!lucky', lang), lang).toBe([`!${w.shiny}`, ...each.map((t) => `!@3${t}`), `!${w.lucky}`].join('&'));
+      expect(translate('!@3move', lang), lang).toBe(each.map((t) => `@3${t}`).join(',')); // only those with one: any of the types
+    }
+    const types = Object.fromEntries(TYPES.map((t) => [t, compile(translate('@3move', 'english'))(mon([0, 0, 0], { secondAttack: t }))]));
+    expect(types).toEqual(Object.fromEntries(TYPES.map((t) => [t, false]))); // the same as "@3move", for a second attack of any type
+    expect(compile(translate('@3move', 'english'))(mon([0, 0, 0]))).toBe(true);
+  });
+  it('never writes it among terms where that would change what is selected', () => {
+    expect(() => translate('@3move,4*', 'spanish')).toThrow(); // "none of these types" can't be one of several choices
+    expect(translateOwn('@3move,4*', wordsFor('spanish'))).toBe('@3move,4*'); // the player's own stays as typed
+    expect(translateOwn('!@3move,4*', wordsFor('spanish'))).toMatch(/^@3normal,.*,4\*$/);
   });
   it('refuses words it has no translation for', () => {
     expect(() => translate('!sparkly', 'german')).toThrow(/sparkly/);
@@ -74,7 +92,7 @@ describe('strings in another game language', () => {
   });
   it("writes the player's own terms in the game's words where IV Sieve knows them, and leaves the rest as typed", () => {
     const es = wordsFor('spanish');
-    expect(translateOwn('!traded&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3move', es)).toBe('!intercambiados&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3move');
+    expect(translateOwn('!traded&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3water', es)).toBe('!intercambiados&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3agua');
     expect(() => translateWith('!hatched', es)).toThrow(/hatched/); // a string's own part never has a word left in English
   });
   it('measures a paste with the player\'s own terms, so it still fits', () => {

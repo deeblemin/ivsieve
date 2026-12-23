@@ -24,7 +24,7 @@ describe('the league switches', () => {
     await settle();
     expect(leagues()).toEqual(['great 100', 'ultra 37']);
   });
-  it('the last one on stays on', async () => {
+  it('the last one on stays on, and one turned on again has its own numbers', async () => {
     league('ultra').click();
     await settle();
     expect(league('great').disabled).toBe(true);
@@ -33,7 +33,7 @@ describe('the league switches', () => {
     expect(leagues()).toEqual(['great 100']);
     league('ultra').click();
     await settle();
-    expect(leagues()).toEqual(['great 100', 'ultra 100']);
+    expect(leagues()).toEqual(['great 100', 'ultra 37']);
   });
 });
 
