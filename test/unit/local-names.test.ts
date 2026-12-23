@@ -2,8 +2,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import raw from '../../src/data/species.json';
-import { SPECIES, bothNames, displayName, sameStatsName, type Names } from '../../src/data';
-import { loadNames, fold, regionFirst } from '../../src/app/localNames';
+import { PICKABLE, SPECIES, bothNames, displayName, sameStatsName, type Names } from '../../src/data';
+import { loadNames, fold, regionFirst, withMegas } from '../../src/app/localNames';
 import { byId, findSpecies, plan, searchSpecies } from '../../src/app/plan';
 import { example, rule } from '../../src/app/state';
 
@@ -28,6 +28,30 @@ describe('the names files', () => {
   });
 });
 
+const MEGAS = PICKABLE.filter((x) => x.mega);
+describe('Megas in the game language', () => {
+  it('there are some', () => expect(MEGAS.length).toBeGreaterThan(60));
+  const langs = readdirSync(dir).map((f) => /^names-(\w+)\.json$/.exec(f)![1]);
+  it.each(langs)('every one has a name with its own species name in it, and is found by it: %s', async (lang) => {
+    await loadNames(lang);
+    const file = JSON.parse(readFileSync(new URL(`names-${lang}.json`, dir), 'utf8')) as Names;
+    for (const s of MEGAS) {
+      const name = displayName(s);
+      expect(name, s.id).not.toBe(s.name);
+      if (file.w[s.id]) expect(name).toBe(file.w[s.id]); // the game's own name always wins
+      else expect(name, s.id).toContain(file.b[s.dex]);
+      expect(findSpecies(name)?.id, name).toBe(s.id);
+      expect(findSpecies(s.name)?.id).toBe(s.id);
+    }
+  });
+  it('makes the names the game already has, when they are left out', () => {
+    const file = JSON.parse(readFileSync(new URL('names-german.json', dir), 'utf8')) as Names;
+    const { charizard_mega_x: x, venusaur_mega: v, ...w } = file.w;
+    expect(withMegas({ ...file, w }).w).toMatchObject({ charizard_mega_x: x, venusaur_mega: v });
+    expect(withMegas({ ...file, w: {} }).w).toEqual({}); // nothing to learn from: English
+  });
+});
+
 describe('names in the game language', () => {
   it('shows French names, forms named together included, and keeps English where the game has none', async () => {
     await loadNames('french');
@@ -36,8 +60,8 @@ describe('names in the game language', () => {
     expect(displayName(sp('wormadam_plant'))).toBe('Cheniselle (Cape Plante, Cape Sable & Cape Déchet)');
     expect(sameStatsName(SPECIES.find((s) => s.id === 'wormadam_plant')!, sp('wormadam_plant'))).toBe('Cheniselle (Cape Plante & Cape Sable)');
     expect(bothNames(sp('medicham'))).toBe('Charmina · Medicham');
-    expect(displayName(sp('clefable_mega'))).toBe('Clefable (Mega)'); // not in the game text yet: English
-    expect(bothNames(sp('clefable_mega'))).toBe('Clefable (Mega)');
+    expect(displayName(sp('clefable_mega'))).toBe('Méga-Mélodelfe'); // named like the others, whether or not the game text has it yet
+    expect(bothNames(sp('clefable_mega'))).toBe('Méga-Mélodelfe · Clefable (Mega)');
   });
   it('finds species by either name, or both as shown', () => {
     expect(findSpecies('Charmina')).toBe(sp('medicham'));

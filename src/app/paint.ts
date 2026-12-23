@@ -38,7 +38,7 @@ function patch(old: Node, now: Node) {
   }
   patchChildren(el, [...old.childNodes], [...now.childNodes]);
   // Choices always show the settings.
-  if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = now.hasAttribute('checked');
+  if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) el.checked = now.hasAttribute('checked');
   if (el instanceof HTMLSelectElement) {
     const chosen = now.querySelector('option[selected]')?.getAttribute('value');
     if (chosen != null && el.value !== chosen) el.value = chosen;

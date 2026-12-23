@@ -123,9 +123,15 @@ export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((
 /**
  * Terms typed as something to leave out that would do the opposite: with no "!" anywhere, "traded" makes a string select
  * only traded Pokémon. buddy0, mega0 and @3move (or @move) are the game's own way to say "never a buddy",
- * "never Mega Evolved" and "no second charged attack": with "!" they would say the opposite.
+ * "never Mega Evolved" and "no second charged attack": with "!" they say the opposite (see turnedAround).
  */
-export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t));
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => turnedAround(t) !== null || (!t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t)));
+/**
+ * "!buddy0" and "!@3move" (or "!@move") as a whole term, which select only what their protection keeps: that protection, else null.
+ * Only these two, as this page itself writes them: any other term with a "!" is the player's own, in any language, and is
+ * never second-guessed. ("!mega0" does no harm: the game ignores "!" on Mega terms.)
+ */
+export const turnedAround = (term: string): 'buddy0' | '@3move' | null => (/^!buddy0$/i.test(term) ? 'buddy0' : /^!@3?move$/i.test(term) ? '@3move' : null);
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
 export const KEEP_STARS = ['!3*', '!4*'];
 /** Whether both are among the player's terms, where they are kept (so links and setups from before the checkbox work with it). */
@@ -136,6 +142,8 @@ export const typedTerms = (typed: string): string => (keepsStars(typed) ? extraT
 export const withStars = (typed: string, on: boolean): string => { const rest = extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)); return (on ? [...rest, ...KEEP_STARS] : rest).join('&'); };
 /** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
 export const leftOut = (term: string): string | null => {
+  const meant = turnedAround(term);
+  if (meant) return meant;
   const parts = term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
   return parts.some((x) => /^\d(-\d)?(attack|defense|hp)$|^mega\d/i.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
 };
