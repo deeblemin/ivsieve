@@ -8,9 +8,15 @@ import { CAPS, type League, type Rule } from './state';
 /** The entry a player picks for this form: for forms the search sorts together, the one for all of them. */
 const picked = (x: SpeciesRow) => { const id = formGroup(x)[0].id; return PICKABLE.find((p) => p.id === id) ?? x; };
 
+/** An answer about a species that comes from the species table alone, worked out once: the page asks on every redraw. */
+function perSpecies<T>(work: (s: SpeciesRow) => readonly T[]): (s: SpeciesRow) => readonly T[] {
+  const known = new WeakMap<SpeciesRow, readonly T[]>();
+  return (s) => { let v = known.get(s); if (!v) known.set(s, v = work(s)); return v; };
+}
+
 /** The forms this species can evolve into (never a Mega), the final evolution first. A regional form only leads to its
  * own region's evolutions: Galarian Zigzagoon to Obstagoon, the original Zigzagoon to Linoone only. */
-export function laterForms(s: SpeciesRow): SpeciesRow[] {
+export const laterForms = perSpecies((s): SpeciesRow[] => {
   const own = storageForm(s);
   if (s.mega) return [];
   // The terms a string for the evolution uses also say which of this species' forms it evolves from.
@@ -22,10 +28,10 @@ export function laterForms(s: SpeciesRow): SpeciesRow[] {
     .map(picked) // forms the search sorts together are one choice (Pikachu's costumes)
     .filter((x, k, xs) => xs.indexOf(x) === k)
     .sort((a, b) => earlierDex(b).length - earlierDex(a).length || a.dex - b.dex);
-}
+});
 
 /** Later forms by stage: those it evolves into directly, then the rest ([[Shelgon], [Salamence]]; [[Gardevoir, Gallade]]). */
-export function evolutionStages(s: SpeciesRow, later = laterForms(s)): SpeciesRow[][] {
+export function evolutionStages(s: SpeciesRow, later = laterForms(s)): (readonly SpeciesRow[])[] {
   const own = storageForm(s).dex;
   const next = later.filter((x) => earlierDex(x)[0] === own), rest = later.filter((x) => !next.includes(x));
   return next.length && rest.length ? [next, rest] : [later];
@@ -67,7 +73,7 @@ export function eventBranches(s: SpeciesRow): SpeciesRow[] {
 
 /** Other species what this one evolves from can become instead (Snorunt: Glalie, for Froslass), never this one's own
  * earlier or later evolutions. */
-export function otherBranches(s: SpeciesRow): SpeciesRow[] {
+export const otherBranches = perSpecies((s): SpeciesRow[] => {
   const own = storageForm(s);
   const line = lineDex(own);
   const out = new Map<string, SpeciesRow>();
@@ -76,17 +82,17 @@ export function otherBranches(s: SpeciesRow): SpeciesRow[] {
   }
   for (const x of own.from ? eventBranches(own) : []) out.set(x.id, x);
   return [...out.values()];
-}
+});
 
 /** The forms this one evolves from, nearest first (Salamence: Shelgon, Bagon). Each form that evolves into it, as one
  * choice per group the search sorts together: Mothim comes from all three cloaks of Burmy. */
-export function earlierStages(s: SpeciesRow): SpeciesRow[] {
+export const earlierStages = perSpecies((s): SpeciesRow[] => {
   const own = storageForm(s);
   return earlierDex(own).flatMap((d) => SPECIES.filter((x) => x.dex === d && laterForms(x).some((y) => y.id === own.id)))
     .map(picked).filter((x, k, xs) => xs.indexOf(x) === k);
-}
+});
 
 /** These species, each followed by its Megas (Charizard: Charizard, Mega X, Mega Y). */
-export function withMegas(xs: SpeciesRow[]): SpeciesRow[] {
+export function withMegas(xs: readonly SpeciesRow[]): SpeciesRow[] {
   return xs.flatMap((x) => [x, ...MEGAS.filter((m) => m.mega === x.id)]);
 }

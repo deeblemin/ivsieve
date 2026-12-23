@@ -741,13 +741,13 @@ const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
 /** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
 const sortedAsEvolutions = new Set<string>();
 /** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
-function pickButtons(i: number, choices: SpeciesRow[], label: string, cls: string): string {
+function pickButtons(i: number, choices: readonly SpeciesRow[], label: string, cls: string): string {
   const regular = choices.filter((x) => !x.mega);
   const shown = choices.length <= PICK_BUTTONS ? choices : regular.length <= EVO_BUTTONS ? regular : [];
   return shown.map((x) => `<button type="button" class="${cls}" data-evo-to="${i}|${x.id}">${label} ${esc(displayName(x))}</button>`).join('');
 }
 /** "Sort for all N", which replaces the card with one per choice: only when they all fit. */
-function sortAllButton(i: number, choices: SpeciesRow[], cls: string): string {
+function sortAllButton(i: number, choices: readonly SpeciesRow[], cls: string): string {
   if (choices.length < 2) return '';
   const label = `Sort for all ${choices.length}${choices.some((x) => x.mega) ? ', with Megas' : ''}`;
   return choices.length - 1 <= room()
@@ -797,7 +797,7 @@ function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string 
   return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 /** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
-function stagesText(s: SpeciesRow, later: SpeciesRow[]): string {
+function stagesText(s: SpeciesRow, later: readonly SpeciesRow[]): string {
   return evolutionStages(s, later).map((xs) => orList(xs.map((x) => esc(prose(x))))).join(', then ');
 }
 /** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.
@@ -807,7 +807,7 @@ function evoChoices(s: SpeciesRow): SpeciesRow[] {
   return withMegas(laterForms(s)).filter((x) => !ids.has(x.id));
 }
 /** Of these species, those not on the list yet (as stored: a Mega counts as its regular form). */
-function notListed(xs: SpeciesRow[]): SpeciesRow[] {
+function notListed(xs: readonly SpeciesRow[]): SpeciesRow[] {
   const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
   return xs.filter((x) => !on.has(x.id));
 }
@@ -906,7 +906,7 @@ function notFrom(s: SpeciesRow): string {
 }
 /** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
  * of Add buttons for them and for the other evolutions named before. */
-function addsHtml(i: number, s: SpeciesRow, stages: SpeciesRow[], others: SpeciesRow[], more = ''): string {
+function addsHtml(i: number, s: SpeciesRow, stages: readonly SpeciesRow[], others: readonly SpeciesRow[], more = ''): string {
   const one = stages.length === 1;
   const text = stages.length ? ` ${esc(listNames(stages.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : '';
   const all = [...stages, ...others];
