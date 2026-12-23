@@ -3,15 +3,18 @@
  * What a card says about its own spreads depends only on its species and spreads, never on how it was added or what
  * else is listed; and adding a species from an evolution note copies only the spreads it can use.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { $, $$, boot, settle } from './setup';
 import { encodeState, example, rule } from '../../src/app/state';
 
 let announced = '';
+let watch: MutationObserver;
 beforeAll(async () => {
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'salamence', family: true, rules: [rule('great'), rule('ultra')] }] })}`);
-  new MutationObserver(() => { const t = document.getElementById('announce')?.textContent; if (t) announced = t; }).observe(document.getElementById('announce')!, { childList: true, characterData: true, subtree: true });
+  watch = new MutationObserver(() => { const t = document.getElementById('announce')?.textContent; if (t) announced = t; });
+  watch.observe(document.getElementById('announce')!, { childList: true, characterData: true, subtree: true });
 }, 60_000);
+afterAll(() => watch.disconnect()); // the page is gone after this
 
 const spreads = (i: number) => $$(`.card[data-i="${i}"] .rhead`).map((h) => h.textContent);
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_IVS, DEFAULT_GUARDS, buildTransfer, compile, judge, keepers, topKeepers, verify, type Entry } from '../../src/engine';
 import { dexInfo, familyDex, formTerms } from '../../src/data';
 import { get } from '../helpers';
+import { cpuMs } from '../timing';
 
 const base = { infoOf: dexInfo, refine: false, useStars: false, guards: [] as string[], extraTerms: [] as string[], maxLen: 4999 };
 const azu = get('azumarill');
@@ -251,8 +252,7 @@ describe('a species whose every IV is kept', () => {
     expect(verify([all('X', [184], caps)], r.pieces, dexInfo).ok).toBe(true);
   });
   it('is merged with another card of its line in no time', () => {
-    const t = performance.now();
-    buildTransfer([all('Mega Swampert', [258, 259, 260]), all('Swampert', [258, 259, 260])], { ...base, useStars: true, refine: true });
-    expect(performance.now() - t).toBeLessThan(1500); // took 3 seconds, times 12 in another language, when each keeper was looked up in a list
+    const ms = cpuMs(() => { buildTransfer([all('Mega Swampert', [258, 259, 260]), all('Swampert', [258, 259, 260])], { ...base, useStars: true, refine: true }); });
+    expect(ms).toBeLessThan(1500); // took 3 seconds, times 12 in another language, when each keeper was looked up in a list
   });
 });

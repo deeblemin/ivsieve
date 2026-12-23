@@ -4,6 +4,7 @@ import { SPECIES } from '../../src/data';
 import { ivReport, plan, rangeHint, ruleKeepers } from '../../src/app/plan';
 import { example, rule } from '../../src/app/state';
 import { get, prng } from '../helpers';
+import { cpuMs } from '../timing';
 
 /** The original straightforward version: walk up the levels until the cap is exceeded. */
 function linearBest(b: BaseStats, iv: IV, cap: number | null, maxLevel: number) {
@@ -44,17 +45,15 @@ describe('caching keeps repeat work cheap', () => {
   it('re-planning an unchanged page is fast', () => {
     const st = example();
     plan(st); // warm
-    const t = performance.now();
-    for (let i = 0; i < 20; i++) plan(st);
-    expect((performance.now() - t) / 20).toBeLessThan(25);
+    const ms = cpuMs(() => { for (let i = 0; i < 20; i++) plan(st); });
+    expect(ms / 20).toBeLessThan(25);
   });
   it('checking one IV is fast once its species is loaded', () => {
     const s = get('azumarill');
     const rules = [rule('great'), rule('ultra')];
     ivReport(s, rules, [0, 15, 15]); // warm
-    const t = performance.now();
-    for (let i = 0; i < 50; i++) ivReport(s, rules, [i % 16, 15, 14] as IV);
-    expect((performance.now() - t) / 50).toBeLessThan(10);
+    const ms = cpuMs(() => { for (let i = 0; i < 50; i++) ivReport(s, rules, [i % 16, 15, 14] as IV); });
+    expect(ms / 50).toBeLessThan(10);
   });
   it('ranks agree with a full count', () => {
     const s = get('medicham');
