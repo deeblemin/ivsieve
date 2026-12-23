@@ -1,9 +1,10 @@
 // The faster code paths must give exactly what the straightforward versions they replaced gave.
 import { describe, expect, it } from 'vitest';
-import { ALL_IVS, ALL_LEVELS, CPMS, buildTransfer, cellsOfBox, compile, coverCells, cpOf, hpOf, ivIndex, leftoverShare, stage, statTable, type Box, type Cell, type Entry, type Piece } from '../../src/engine';
+import { ALL_IVS, ALL_LEVELS, CPMS, bestStats, buildTransfer, cellsOfBox, compile, coverCells, cpOf, cpsOf, hpOf, ivIndex, leftoverShare, stage, statTable, topKeepers, type Box, type Cell, type Entry, type Piece } from '../../src/engine';
 import { attempt, better, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
-import { plan } from '../../src/app/plan';
-import { example, guardsFor, rule, type League, type State } from '../../src/app/state';
+import { levelCapFor, plan } from '../../src/app/plan';
+import { n } from '../../src/app/num';
+import { CAPS, example, guardsFor, rule, type League, type State } from '../../src/app/state';
 import { SPECIES, dexInfo } from '../../src/data';
 import { mon, prng } from '../helpers';
 
@@ -83,6 +84,31 @@ describe('fast paths match the originals', () => {
         expect(tab.hp[ivIndex(iv) * CPMS.length + li]).toBe(hpOf(b, iv, L));
       }
     }
+  });
+  it('top lists (ranked by numbers alone, ties and minimums included)', () => {
+    const { rand, pick } = prng(17);
+    for (let t = 0; t < 40; t++) {
+      const b = pick(SPECIES).base, cap = pick([500, 1500, 2500, null]), max = pick([40, 50]), buddy = rand() < 0.5, by = pick(['product', 'bulk'] as const);
+      const count = pick([0, 1, 5, 100, 5000]), minCp = pick([0, 0, 1400]), minAtk = pick([0, 0, 110]);
+      const keep = new Set<string>();
+      for (const L of buddy ? [max, max + 1] : [max]) {
+        const scored = ALL_IVS.flatMap((iv) => { const s = bestStats(b, iv, cap, L); return s && Math.round(s.atk * 10) / 10 >= minAtk && s.cp >= minCp ? [{ iv, v: by === 'product' ? s.product : s.def * s.hp }] : []; }).sort((x, y) => y.v - x.v);
+        if (count) for (const x of scored) if (x.v >= scored[Math.min(count, scored.length) - 1].v - 1e-9) keep.add(x.iv.join());
+      }
+      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(ALL_IVS.filter((iv) => keep.has(iv.join())));
+    }
+  });
+  it('the last level a keeper is protected at', () => {
+    const { pick } = prng(23);
+    for (let t = 0; t < 3000; t++) {
+      const s = pick(SPECIES.filter((x) => !x.mega)), iv = pick(ALL_IVS), league = pick(['little', 'great', 'ultra'] as const);
+      let want = 0;
+      for (const L of ALL_LEVELS) { if (Math.min(...cpsOf(s.base, iv, L)) <= CAPS[league]!) want = L; else break; }
+      expect(levelCapFor(s, rule(league), iv), `${s.id} ${iv} ${league}`).toBe(want);
+    }
+  });
+  it('numbers with commas', () => {
+    for (const x of [0, 7, 999, 1000, 4096, 12345, 999999, 1000000, 123456789, -1234, 1e15, 1234.5, 0.25, 1234.5678, NaN]) expect(n(x)).toBe(x.toLocaleString('en-US'));
   });
   it('optimizer: checking the best first picks what checking every strategy picked', () => {
     const { rand, pick } = prng(3);

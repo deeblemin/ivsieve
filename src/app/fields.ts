@@ -2,6 +2,7 @@
  * Numbers typed into the page. A value the page can't read must never quietly become "no limit" or "keep none":
  * the field says what's wrong and the strings wait until it's fixed. Pure, so it is unit tested.
  */
+import { n as num } from './num';
 import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, spreadName, type Rule, type State } from './state';
 
 type RuleField = keyof Rule & string;
@@ -29,7 +30,6 @@ export const BOUNDS = {
   catchDays: { label: 'Caught within (days)', min: 1, max: MAX_DAYS, blank: 'Leave it blank for any age.' },
   maxLen: { label: 'Characters per paste', min: MIN_LEN, max: MAX_LEN, blank: null },
 } satisfies Record<string, Bound>;
-const num = (x: number) => x.toLocaleString('en-US');
 /** What's wrong with a typed value for a field with a range, or null if it's fine. */
 export function boundProblem(value: string, b: Bound): string | null {
   const v = value.trim();

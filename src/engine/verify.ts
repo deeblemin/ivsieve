@@ -4,7 +4,7 @@ import { levelsFor, plain, type DexInfo, type KeeperLevels } from './levels';
 import { basesOf, capOf, judgedBy, usesGender, type Entry, type InfoOf } from './judge';
 
 export { selectedLevels, type DexInfo } from './levels';
-import { ALL_IVS, cpsOf, hpsOf, ivIndex, statTable } from './stats';
+import { ALL_IVS, cpsOf, hpsOf, ivIndex, ivSet, statTable } from './stats';
 import type { IV } from './types';
 import { coreOf, type Piece } from './piece';
 import { cellKey, formKey, formPasses, formsOf, type Form } from './forms';
@@ -51,8 +51,8 @@ export function blindEntries(entries: Entry[], pieces: Piece[], infoOf: InfoOf):
   const own = pieces.map((p) => p.text.slice(coreOf(p).length).split('&').filter(Boolean));
   const labels = [...new Set(entries.map((e) => e.label))];
   const blind = new Set(entries.filter((e) => {
-    const keep = new Set(e.keepers.map((k) => k.join(',')));
-    if (keep.size >= ALL_IVS.length) return false; // every IV is kept: nothing to select
+    const keep = ivSet(e.keepers);
+    if (!keep.includes(0)) return false; // every IV is kept: nothing to select
     for (const d of e.scope) {
       const info = infoOf(d);
       for (const f of formsFor(e, d, info, genders).covered) {
@@ -61,7 +61,7 @@ export function blindEntries(entries: Entry[], pieces: Piece[], infoOf: InfoOf):
           if (!staged.length) continue;
           const t = statTable(base);
           for (const iv of ALL_IVS) {
-            if (keep.has(iv.join(','))) continue;
+            if (keep[ivIndex(iv)]) continue;
             const tests = staged.map((s) => s(iv));
             if (tests.some((x) => x === true)) return false;
             const row = ivIndex(iv) * CPMS.length;
@@ -97,17 +97,19 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, k
       const info = infoOf(dex);
       const protectedForms = left.filter((form) => !coveredSomewhere.has(cellKey({ dex, form })));
       const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
-      for (const f of covered) for (const base of basesOf(info, f)) for (const [ki, iv] of e.keepers.entries()) for (const L of levelsOf(iv)) {
-        if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
-        const m = plain(dex, info, iv, L, f, base);
-        let hit = -1;
-        // Every CP and HP the game could show for it: near a whole number, either side.
-        for (const cp of usesLevel ? cpsOf(base, iv, L) : [m.cp]) for (const hp of usesLevel ? hpsOf(base, iv, L) : [m.hp]) {
-          if (hit < 0) { m.cp = cp; m.hp = hp; hit = preds.findIndex((p) => p(m)); }
-        }
-        if (hit >= 0) {
-          failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${formKey(f)}) ${iv.join('/')} at level ${L}`);
-          if (failures.length > 20) return { failures, stopped: true };
+      for (const f of covered) for (const base of basesOf(info, f)) for (const [ki, iv] of e.keepers.entries()) {
+        const m = plain(dex, info, iv, 20, f, base); // one Pokemon, shown at each level's CP and HP in turn
+        for (const L of levelsOf(iv)) {
+          if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
+          let hit = -1;
+          // Every CP and HP the game could show for it: near a whole number, either side.
+          for (const cp of usesLevel ? cpsOf(base, iv, L) : [m.cp]) for (const hp of usesLevel ? hpsOf(base, iv, L) : [m.hp]) {
+            if (hit < 0) { m.cp = cp; m.hp = hp; hit = preds.findIndex((p) => p(m)); }
+          }
+          if (hit >= 0) {
+            failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${formKey(f)}) ${iv.join('/')} at level ${L}`);
+            if (failures.length > 20) return { failures, stopped: true };
+          }
         }
       }
       // forms no entry covers must never be selected, whatever their IVs
@@ -131,7 +133,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, k
 export function leftover(entries: Entry[], pieces: Piece[], infoOf: InfoOf, guards: readonly string[] = []): Leftover {
   const n = CPMS.length;
   const shields = guards.filter((g) => g !== 'mega0').map((g) => compile(g));
-  const unions = new Map<string, Set<string>>();
+  const unions = new Map<string, Uint8Array>();
   const byDex = new Map<number, { left: number; total: number; for: number[] }[]>();
   let hidden = false;
   for (const { cell: { dex, form }, by, also } of judgedBy(entries, infoOf, gendered(entries, pieces))) {
@@ -139,7 +141,7 @@ export function leftover(entries: Entry[], pieces: Piece[], infoOf: InfoOf, guar
     if (!by.length) continue;
     if (!shields.every((p) => p(plain(dex, info, [0, 0, 0], 1, form)))) { hidden = true; continue; }
     const key = [...by, ...also].join();
-    if (!unions.has(key)) unions.set(key, new Set([...by, ...also].flatMap((i) => entries[i].keepers.map((k) => k.join(',')))));
+    if (!unions.has(key)) unions.set(key, ivSet([...by, ...also].flatMap((i) => entries[i].keepers)));
     const keep = unions.get(key)!;
     // Forms the search can't tell apart each show their own CP: the share is the average over them.
     for (const base of basesOf(info, form)) {
@@ -148,7 +150,7 @@ export function leftover(entries: Entry[], pieces: Piece[], infoOf: InfoOf, guar
       const t = statTable(base);
       let missed = 0, judged = 0;
       for (const iv of ALL_IVS) {
-        if (keep.has(iv.join(','))) continue;
+        if (keep[ivIndex(iv)]) continue;
         judged += WILD.length;
         const tests = staged.map((s) => s(iv));
         if (tests.some((x) => x === true)) continue;

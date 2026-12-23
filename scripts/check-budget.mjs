@@ -20,7 +20,8 @@ const budgets = [
   // 64 KB since 22 Dec 2026, for the fixes from exploratory testing (stale copies, limits, links); to come back down once they land.
   // 50 KB since 22 Dec 2026: the species table moved to its own file (below).
   // 51 KB since 22 Dec 2026: the Above level 40 protection, and costume forms told apart (Armored Mewtwo).
-  // 58 KB since 23 Dec 2026: the third round's fixes (per-form verdicts, notes on what strings take, changed copies). A pass over script size follows.
+  // 58 KB since 23 Dec 2026: the third round's fixes (per-form verdicts, notes on what strings take, changed copies).
+  // Looked at the same day: nearly all of it is the page itself, in use from the first draw, and the 6 KB cost about 40 ms on slow 4G.
   ['main script', pick(/^index-.*\.js$/), 58 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.

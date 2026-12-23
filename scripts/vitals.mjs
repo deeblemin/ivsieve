@@ -1,5 +1,5 @@
 // Measures Core Web Vitals in headless Chrome on a phone-sized, CPU-throttled page:
-// LCP and CLS on load, and interaction latency (the basis of INP) for typical taps and typing.
+// LCP and CLS on load (and when the first strings appear, for comparing versions), and interaction latency (the basis of INP) for typical taps and typing.
 // Usage: node scripts/vitals.mjs http://localhost:4173/ [cpuSlowdown=4]   (exits 1 when over budget)
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -22,9 +22,10 @@ await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // headless
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await send('Emulation.setCPUThrottlingRate', { rate: +rate });
 await send('Network.enable');
-await send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8 * 1024 / 1000 * 1000, uploadThroughput: 750e3 / 8 });
+await send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 }); // slow 4G, in bytes a second (the preview server doesn't compress, so this is harsher than the real site)
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
-  window.__v = { lcp: 0, cls: 0, long: [], events: [] };
+  window.__v = { lcp: 0, cls: 0, strings: 0, long: [], events: [] };
+  new MutationObserver((_, o) => { if (document.querySelector('[data-copy]')) { __v.strings = Math.round(performance.now()); o.disconnect(); } }).observe(document, { childList: true, subtree: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) __v.lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) __v.cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) __v.long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true });
@@ -33,7 +34,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 const t0 = Date.now();
 await send('Page.navigate', { url });
 await sleep(9000);
-const load = await ev('({lcp: Math.round(__v.lcp), cls: +__v.cls.toFixed(4), long: __v.long, fcp: Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime)})');
+const load = await ev('({lcp: Math.round(__v.lcp), cls: +__v.cls.toFixed(4), strings: __v.strings, long: __v.long, fcp: Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime)})');
 console.log('load', JSON.stringify(load));
 await ev('__v.long = []; 1');
 const center = async (sel) => { const at = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'center'}); const r = el.getBoundingClientRect(); if (!r.width) throw new Error('not visible: ' + ${JSON.stringify(sel)}); return [r.x + r.width/2, r.y + r.height/2]; })()`); if (!at) throw new Error(`can't tap ${sel}: not on screen`); return at; };
