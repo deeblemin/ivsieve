@@ -82,6 +82,7 @@ jobs:
           npm run vitals -- http://localhost:4173/ 4
 
   browsers:
+    name: browsers (${{ matrix.engine }})
     # Real-browser tests, one machine per engine: Chromium (desktop and Android), Firefox, and WebKit (desktop Safari and iPhone).
     runs-on: ubuntu-latest
     timeout-minutes: 20
