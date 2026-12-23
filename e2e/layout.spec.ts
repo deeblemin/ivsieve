@@ -64,7 +64,19 @@ for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '15
   await page.addStyleTag({ content: `label{font-size:calc(14px * ${parseInt(text) / 100})!important}` });
   const off = await page.evaluate(() => [...document.querySelectorAll('.grid')].flatMap((g) => {
     const boxes = [...g.querySelectorAll(':scope > label:not(.check)')].map((l) => ({ row: l.getBoundingClientRect(), box: l.querySelector('input,select')!.getBoundingClientRect(), name: l.firstChild!.textContent }));
-    return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.height && b.row.top < a.row.bottom && a.row.top < b.row.bottom && Math.abs(a.box.top - b.box.top) > 1).map((b) => `${a.name} / ${b.name}`));
+    return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.height && b.row.top < a.row.bottom && a.row.top < b.row.bottom && Math.abs(a.box.top - b.box.top) > 1).map((b) => `${a.name} / ${b.name}: ${a.box.top}+${a.box.height}, ${b.box.top}+${b.box.height}`));
   }));
   expect(off).toEqual([]);
+});
+
+test('a button in the note under the species box works by touch or mouse, though pressing it leaves the box', async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
+  await page.goto('./');
+  await expect(page.locator('.piece').first()).toBeVisible();
+  await page.locator('#sp-0').fill('Impergator');
+  await page.locator('[data-use-lang]').click();
+  await expect(page.locator('#o-lang')).toHaveValue('german');
+  await expect(page.locator('#sp-0')).toHaveValue(/^Impergator/);
+  await expect(page.locator('#card-h-0')).toHaveText(/^Impergator/);
+  await expect(page.locator('#shint-0')).toHaveText('');
 });

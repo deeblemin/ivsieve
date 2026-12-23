@@ -25,7 +25,7 @@ describe('beside the strings', () => {
   const keep = (term: string) => $<HTMLInputElement>(`#before [data-guard-on^="${term}"]`);
   const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
   it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
-    const offered = () => $$('#before li').length;
+    const offered = () => $$('#before :is(input, [data-days])').length;
     const all = offered();
     expect($('#before').textContent).toContain('Pokémon of any age');
     await days();
@@ -64,16 +64,34 @@ describe('Shadow Pokémon', () => {
     expect(has('!shadow')).toBe(true);
     expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
   }, 60_000);
-  it('are found by the species typed after "shadow"', () => {
-    type($<HTMLInputElement>('#sp-0'), 'shadow feral');
-    expect($('#sp-0').closest('.card')!.querySelector('[data-shint]')!.textContent).toContain('Which catches are you sorting?');
-    expect($('[data-pick]').textContent).toContain('Feraligatr');
-    type($<HTMLInputElement>('#sp-0'), 'Vaporeon');
-  });
+  it('typed with the species: finds it, and offers to sort them right there, also after leaving the box', async () => {
+    const box = () => $<HTMLInputElement>('#sp-0'), hint = () => $('#shadow-0'), chosen = () => $$('#shadow-0 [aria-pressed=true]').map((b) => b.textContent);
+    for (const typed of ['Shadow Azumarill', 'shadow azum']) {
+      type(box(), typed);
+      if (typed === 'shadow azum') $('[data-pick]').click();
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+      expect(box().value).toBe('Azumarill');
+      expect($('#shint-0').textContent).toBe(''); // no "isn't a species name"
+      expect(chosen()).toEqual(['Leave out']);
+    }
+    hint().querySelector<HTMLButtonElement>('[data-shadows="only"]')!.click();
+    await settle();
+    expect(pieces().every((p) => p.split('&').includes('shadow'))).toBe(true);
+    expect($<HTMLSelectElement>('#o-shadows').value).toBe('only');
+    expect(chosen()).toEqual(['Only these']);
+    expect($('#bar-text').textContent).toMatch(/^Shadow only · /);
+    hint().querySelector<HTMLButtonElement>('[data-shadows="none"]')!.click(); // taken back where it was made
+    await settle();
+    expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
+    type(box(), 'Vaporeon');
+    await settle();
+    expect(hint()).toBeNull();
+  }, 60_000);
 });
 
 describe('strings copied earlier', () => {
-  it('says when they have changed since', async () => {
+  it('says when what they keep has changed since, and only then', async () => {
     await settle();
     $<HTMLButtonElement>('[data-copy]').click();
     await new Promise((r) => setTimeout(r, 50));
@@ -81,7 +99,13 @@ describe('strings copied earlier', () => {
     expect($('#changed-copy')?.textContent).toBeUndefined();
     type($<HTMLInputElement>('#o-days'), '5');
     await settle();
-    expect($('#changed-copy').textContent).toContain('These strings changed since you copied them');
+    expect($('#changed-copy')).toBeNull();
+    type($<HTMLInputElement>('[data-k="topN"]'), '60');
+    await settle();
+    expect($('#changed-copy').textContent).toContain('You changed what these strings keep since you copied them');
+    $('#changes-seen').click();
+    await settle();
+    expect($('#changed-copy')).toBeNull();
   }, 60_000);
   it('are not marked as copied for good', async () => {
     $<HTMLButtonElement>('[data-copy]').click();

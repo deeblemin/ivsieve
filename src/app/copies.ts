@@ -1,9 +1,9 @@
 /**
  * What the player copied, remembered on this device per setup. A string pasted into the game, and often saved there, knows
- * nothing of later changes here: this tells whether the strings on screen are still the ones copied, and which protections
+ * nothing of later changes here: this tells whether the setup still keeps what it did when they were copied, and which protections
  * have been added since. Only short digests are kept. Pure apart from its two storage slots, so it is unit tested.
  */
-import { GUARD_LABELS } from './state';
+import { GUARD_LABELS, type State } from './state';
 
 const COPIED_KEY = 'ivsieve-copied';
 const KNOWN_KEY = 'ivsieve-guards-known';
@@ -12,7 +12,16 @@ export const MARK_MS = 12 * 60 * 60 * 1000;
 /** Setups remembered, the last copied from first. */
 const MAX_KEPT = 60;
 
-export interface CopyRecord { at: number; texts: string[]; guards: string[] }
+/** What a setup's strings stand for: a string saved in the game is out of date only when this changes. How far back to look,
+ * the paste length and other settings give other strings too, but leave the saved ones as good as they were. */
+export interface Kept { species: string[]; keeps: string; guards: string[] }
+export function keptBy(st: State): Kept {
+  const guards = GUARD_LABELS.map(([g]) => g).filter((g) => !st.guardsOff.includes(g) && g !== '!shadow'); // which Shadow ones to sort is about the catches
+  const targets = st.targets.map((t) => JSON.stringify([t.species, t.family, t.rules])).sort();
+  return { species: [...new Set(st.targets.map((t) => digest(t.species)))], keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, st.extraGuards, guards])), guards };
+}
+/** texts: when each was copied. */
+export interface CopyRecord extends Kept { at: number; texts: Record<string, number> }
 type Records = Record<string, CopyRecord>;
 
 /** A short digest of a string (53 bits; cyrb53). */
@@ -33,7 +42,8 @@ function read(): Records {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
     return Object.fromEntries(Object.entries(v).slice(0, MAX_KEPT).flatMap(([id, x]) => {
       const r = x as Partial<CopyRecord> | null;
-      return r && typeof r.at === 'number' ? [[id, { at: r.at, texts: strings(r.texts), guards: strings(r.guards) }]] : [];
+      if (!r || typeof r.at !== 'number' || typeof r.keeps !== 'string' || !r.texts || typeof r.texts !== 'object' || Array.isArray(r.texts)) return [];
+      return [[id, { at: r.at, keeps: r.keeps, species: strings(r.species), guards: strings(r.guards), texts: Object.fromEntries(Object.entries(r.texts).filter(([, at]) => typeof at === 'number').slice(0, 200)) }]];
     }));
   } catch { return {}; }
 }
@@ -41,22 +51,31 @@ function write(r: Records) {
   try { localStorage.setItem(COPIED_KEY, JSON.stringify(r)); session = null; } catch { session = r; }
 }
 
-/** Notes that this string was copied from a setup whose strings are now `all`, with these protections on. */
-export function noteCopy(setup: string, text: string, all: readonly string[], guards: readonly string[], now = Date.now()) {
-  const { [setup]: was, ...rest } = read(), current = new Set(all.map(digest)), d = digest(text);
-  const recent = was && now - was.at < MARK_MS ? was.texts.filter((x) => x !== d && current.has(x)) : [];
-  write(Object.fromEntries([[setup, { at: now, texts: [...recent, d], guards: [...guards] }], ...Object.entries(rest).slice(0, MAX_KEPT - 1)]));
+/** Whether these settings still sort everything the copied strings did: other species are another job, not a change to it. */
+const sameJob = (was: CopyRecord, now: Kept) => was.species.every((x) => now.species.includes(x));
+/** Notes that this string was copied from a setup whose strings are now `all`. Those copied before count as out of date until
+ * each of the present ones has been copied. */
+export function noteCopy(setup: string, text: string, all: readonly string[], kept: Kept, now = Date.now()) {
+  const { [setup]: old, ...rest } = read(), was = old && sameJob(old, kept) ? old : undefined, current = all.map(digest);
+  const texts = { ...Object.fromEntries(Object.entries(was?.texts ?? {}).filter(([x]) => current.includes(x))), [digest(text)]: now };
+  const done = !was || was.keeps === kept.keeps || current.every((x) => x in texts);
+  write(Object.fromEntries([[setup, { ...(done ? kept : { species: was.species, keeps: was.keeps, guards: was.guards }), at: now, texts }], ...Object.entries(rest).slice(0, MAX_KEPT - 1)]));
 }
 /** Which of these strings were copied lately, whatever the setup: the same string is the same paste. */
 export function copiedLately(texts: readonly string[], now = Date.now()): boolean[] {
-  const done = new Set(Object.values(read()).filter((r) => now - r.at < MARK_MS).flatMap((r) => r.texts));
+  const done = new Set(Object.values(read()).flatMap((r) => Object.entries(r.texts).filter(([, at]) => now - at < MARK_MS).map(([x]) => x)));
   return texts.map((t) => done.has(digest(t)));
 }
-/** Whether a setup's strings have changed since they were copied, and the protections (terms) added meanwhile. Null if not. */
-export function changedSinceCopy(setup: string, texts: readonly string[], guards: readonly string[]): { added: string[] } | null {
-  const was = read()[setup], now = new Set(texts.map(digest));
-  if (!was || was.texts.every((x) => now.has(x))) return null;
-  return { added: guards.filter((g) => !was.guards.includes(g)) };
+/** Whether what a setup keeps has changed since its strings were copied, and the protections (terms) added meanwhile. Null if not. */
+export function changedSinceCopy(setup: string, kept: Kept): { added: string[] } | null {
+  const was = read()[setup];
+  if (!was || was.keeps === kept.keeps || !sameJob(was, kept)) return null;
+  return { added: kept.guards.filter((g) => !was.guards.includes(g)) };
+}
+/** The player has been told, and has no need to be told again. */
+export function acceptChange(setup: string, kept: Kept) {
+  const all = read();
+  if (all[setup]) write({ ...all, [setup]: { ...all[setup], ...kept } });
 }
 
 /** Protections added after the first releases, which strings saved before then lack. */

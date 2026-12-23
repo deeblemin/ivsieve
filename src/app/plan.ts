@@ -46,9 +46,22 @@ export interface LocalSearch { find(typed: string): SpeciesRow | undefined; sear
 let local: LocalSearch | null = null;
 export const setLocalSearch = (l: LocalSearch | null) => { local = l; };
 
+let shadowWords = ['shadow'];
+/** The game language's own word for Shadow, understood as well as the English one ("Crypto Impergator"). */
+export const setShadowWord = (w?: string) => { shadowWords = [...new Set(['shadow', ...(w ? [w.toLowerCase()] : [])])]; };
+/** A typed name without "Shadow" before or after it, and whether it had one: Shadow Pokémon are the same species, and which
+ * ones to sort is a choice about the catches. Every reading of a typed name goes through this. */
+export function splitShadow(typed: string): { name: string; shadow: boolean } {
+  const parts = typed.trim().split(/[\s()-]+/).filter(Boolean), is = (w?: string) => !!w && shadowWords.includes(w.toLowerCase());
+  if (parts.length < 2 || !(is(parts[0]) || is(parts[parts.length - 1]))) return { name: typed, shadow: false };
+  const at = is(parts[0]) ? parts[0] : parts[parts.length - 1], t = typed.trim();
+  const name = at === parts[0] ? t.slice(t.indexOf(at) + at.length).replace(/^[\s)-]+/, '') : t.slice(0, t.lastIndexOf(at)).replace(/[\s(-]+$/, '');
+  return { name, shadow: true };
+}
+
 /** Find a species by what someone typed (either name, or both as shown: "Cheniselle · Wormadam"), or undefined. */
 export function findSpecies(typed: string): SpeciesRow | undefined {
-  const t = typed.trim();
+  const t = splitShadow(typed).name.trim();
   if (!t) return undefined;
   const both = t.split(' · ');
   return byName.get(t.normalize('NFKC').toLowerCase()) ?? byKey.get(nameKey(t) || '-') ?? byName.get(NICKNAMES[plain(t)] ?? '') ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
@@ -90,6 +103,7 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
 export const CONFIDENT = 5;
 /** As searchSpecies, with each match's score (lower is closer; see CONFIDENT). */
 export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: number }[] {
+  typed = splitShadow(typed).name;
   const q = NICKNAMES[plain(typed)] ?? plain(typed);
   const scored: { s: SpeciesRow; score: number }[] = local?.search(typed) ?? [];
   if (!q) return finish(scored, limit);
