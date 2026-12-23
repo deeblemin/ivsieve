@@ -1,33 +1,61 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MARK_MS, changedSinceCopy, copiedLately, digest, knowGuards, newGuards, noteCopy } from '../../src/app/copies';
-import { GUARD_LABELS } from '../../src/app/state';
+import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, newGuards, noteCopy } from '../../src/app/copies';
+import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
 
 beforeEach(() => localStorage.clear());
 
+const st = (over: Partial<State> = {}): State => ({ ...example(), ...over });
+const target = (species: string, topN = '100') => ({ species, family: true, rules: [{ ...rule('great'), topN }] });
+const A = keptBy(st());
+
 describe('what was copied', () => {
   it('marks a paste as copied through a reload, for one round of transfers', () => {
-    noteCopy('a', 'one', ['one', 'two'], [], 1000);
-    noteCopy('a', 'two', ['one', 'two'], [], 2000);
+    noteCopy('a', 'one', ['one', 'two'], A, 1000);
+    noteCopy('a', 'two', ['one', 'two'], A, 2000);
     expect(copiedLately(['one', 'two', 'three'], 3000)).toEqual([true, true, false]);
     expect(copiedLately(['one', 'two'], 2000 + MARK_MS)).toEqual([false, false]);
-    noteCopy('a', 'one', ['one', 'two'], [], 5000 + MARK_MS); // the next round starts over
+    noteCopy('a', 'one', ['one', 'two'], A, 5000 + MARK_MS); // the next round starts over
     expect(copiedLately(['one', 'two'], 5001 + MARK_MS)).toEqual([true, false]);
   });
-  it("says when a setup's strings are no longer the ones copied, however long ago, and what they protect since", () => {
-    expect(changedSinceCopy('a', ['one'], ['!shiny'])).toBeNull(); // never copied
-    noteCopy('a', 'one', ['one', 'two'], ['!shiny'], 0);
-    expect(changedSinceCopy('a', ['one', 'two'], ['!shiny'])).toBeNull();
-    expect(changedSinceCopy('a', ['uno', 'two'], ['!shiny', '@3move'])).toEqual({ added: ['@3move'] });
-    expect(changedSinceCopy('b', ['uno'], ['!shiny'])).toBeNull(); // another setup
-    noteCopy('a', 'uno', ['uno', 'two'], ['!shiny', '@3move']);
-    expect(changedSinceCopy('a', ['uno', 'two'], ['!shiny', '@3move'])).toBeNull();
+  it('is out of date once the setup keeps something else, until every string that changed is copied', () => {
+    const five = (first: string) => [first, '2', '3', '4', '5'], before = keptBy(st({ targets: [target('azumarill'), target('medicham')] }));
+    const after = keptBy(st({ targets: [target('azumarill', '60'), target('medicham')] }));
+    expect(changedSinceCopy('a', before)).toBeNull(); // never copied
+    for (const x of five('1')) noteCopy('a', x, five('1'), before);
+    expect(changedSinceCopy('a', before)).toBeNull();
+    expect(changedSinceCopy('a', after)).toEqual({ added: [] });
+    expect(changedSinceCopy('b', after)).toBeNull(); // another setup
+    noteCopy('a', '3', five('one'), after); // this one didn't change
+    expect(changedSinceCopy('a', after)).not.toBeNull();
+    noteCopy('a', 'one', five('one'), after);
+    expect(changedSinceCopy('a', after)).toBeNull();
+  });
+  it('names the protections turned on since, and is not said again once seen', () => {
+    noteCopy('a', '1', ['1'], keptBy(st({ guardsOff: ['!shiny'] })));
+    expect(changedSinceCopy('a', A)).toEqual({ added: ['!shiny'] });
+    acceptChange('a', A);
+    expect(changedSinceCopy('a', A)).toBeNull();
+  });
+  it('is as good as before when only which catches to sort, or how strings are written, changed', () => {
+    noteCopy('a', '1', ['1'], A);
+    const same: Partial<State>[] = [{ catchDays: 3 }, { catchDays: 3, fresh: true }, { maxLen: 9000 }, { prefer: 'left' }, { lang: 'german' }, { guardsOn: ['!traded'] }, { guardsOff: ['!shadow'], guardsOn: ['shadow'] }];
+    for (const over of same) expect(changedSinceCopy('a', keptBy(st(over))), JSON.stringify(over)).toBeNull();
+  });
+  it('is another job, not a change, when the species copied are no longer all sorted', () => {
+    noteCopy('a', '1', ['1'], keptBy(st({ targets: [target('vaporeon')] })));
+    expect(changedSinceCopy('a', keptBy(st({ targets: [target('lanturn')] })))).toBeNull();
+    expect(changedSinceCopy('a', keptBy(st({ targets: [target('vaporeon'), target('jolteon')] })))).not.toBeNull(); // the old string would transfer Jolteon's
   });
   it('keeps digests only, and survives junk in storage', () => {
-    noteCopy('a', '184&!shiny', ['184&!shiny'], []);
+    noteCopy('a', '184&!shiny', ['184&!shiny'], A);
     expect(localStorage.getItem('ivsieve-copied')).not.toContain('184');
+    expect(localStorage.getItem('ivsieve-copied')).not.toContain('azumarill');
     expect(digest('ab')).not.toBe(digest('ba'));
-    for (const junk of ['[]', '{"a":1}', 'x', '{"a":{"at":1,"texts":[5]}}']) { localStorage.setItem('ivsieve-copied', junk); expect(() => copiedLately(['x'])).not.toThrow(); }
+    for (const junk of ['[]', '{"a":1}', 'x', '{"a":{"at":1,"texts":[5]}}', '{"a":{"at":1,"keeps":"x","texts":{"b":"c"}}}']) {
+      localStorage.setItem('ivsieve-copied', junk);
+      expect(() => { copiedLately(['x']); changedSinceCopy('a', A); }).not.toThrow();
+    }
   });
 });
 

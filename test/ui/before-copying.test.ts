@@ -22,20 +22,29 @@ describe('beside the strings', () => {
     expect($('#result .each summary').textContent).toMatch(/^Left to check, by species: /);
     expect($$('#result .each li').length).toBeGreaterThan(5);
   }, 60_000);
-  it('says old and traded ones are included, and limits the days or keeps traded ones in a tap', async () => {
-    expect($('#before').textContent).toContain('Pokémon of any age, traded ones too');
-    $<HTMLButtonElement>('#before [data-turn-on="!traded"]').click();
-    await settle();
-    expect(pieces().every((p) => p.includes('!traded'))).toBe(true);
-    expect($<HTMLInputElement>('[data-guard-on="!traded"]').checked).toBe(true);
-    $<HTMLButtonElement>('#before [data-days]').click();
-    await settle();
+  const keep = (term: string) => $<HTMLInputElement>(`#before [data-guard-on^="${term}"]`);
+  const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
+  it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
+    const offered = () => $$('#before :is(input, [data-days])').length;
+    const all = offered();
+    expect($('#before').textContent).toContain('Pokémon of any age');
+    await days();
     expect(pieces().every((p) => p.includes('age0-2'))).toBe(true);
-  }, 60_000);
-  it('keeps ones already built for a league', async () => {
-    $$<HTMLButtonElement>('#before [data-turn-on]').find((b) => b.dataset.turnOn!.startsWith('cp'))!.click();
+    expect(offered()).toBe(all);
+    for (const term of ['!traded', 'cp']) {
+      tick(keep(term), true);
+      await settle();
+      expect(offered()).toBe(all);
+      expect(keep(term).checked).toBe(true);
+      expect($<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`).checked).toBe(true);
+    }
+    expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-') && p.includes('age0-2'))).toBe(true);
+    await days();
+    expect(pieces().some((p) => p.includes('age'))).toBe(false);
+    expect(keep('!traded').checked).toBe(true);
+    tick(keep('!traded'), false);
     await settle();
-    expect(pieces().every((p) => p.includes('cp-1449,cp1501-2449,cp2501-'))).toBe(true);
+    expect(pieces().some((p) => p.includes('!traded'))).toBe(false);
   }, 60_000);
 });
 
@@ -55,16 +64,34 @@ describe('Shadow Pokémon', () => {
     expect(has('!shadow')).toBe(true);
     expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
   }, 60_000);
-  it('are found by the species typed after "shadow"', () => {
-    type($<HTMLInputElement>('#sp-0'), 'shadow feral');
-    expect($('#sp-0').closest('.card')!.querySelector('[data-shint]')!.textContent).toContain('Which catches are you sorting?');
-    expect($('[data-pick]').textContent).toContain('Feraligatr');
-    type($<HTMLInputElement>('#sp-0'), 'Vaporeon');
-  });
+  it('typed with the species: finds it, and offers to sort them right there, also after leaving the box', async () => {
+    const box = () => $<HTMLInputElement>('#sp-0'), hint = () => $('#shadow-0'), chosen = () => $$('#shadow-0 [aria-pressed=true]').map((b) => b.textContent);
+    for (const typed of ['Shadow Azumarill', 'shadow azum']) {
+      type(box(), typed);
+      if (typed === 'shadow azum') $('[data-pick]').click();
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+      expect(box().value).toBe('Azumarill');
+      expect($('#shint-0').textContent).toBe(''); // no "isn't a species name"
+      expect(chosen()).toEqual(['Leave out']);
+    }
+    hint().querySelector<HTMLButtonElement>('[data-shadows="only"]')!.click();
+    await settle();
+    expect(pieces().every((p) => p.split('&').includes('shadow'))).toBe(true);
+    expect($<HTMLSelectElement>('#o-shadows').value).toBe('only');
+    expect(chosen()).toEqual(['Only these']);
+    expect($('#bar-text').textContent).toMatch(/^Shadow only · /);
+    hint().querySelector<HTMLButtonElement>('[data-shadows="none"]')!.click(); // taken back where it was made
+    await settle();
+    expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
+    type(box(), 'Vaporeon');
+    await settle();
+    expect(hint()).toBeNull();
+  }, 60_000);
 });
 
 describe('strings copied earlier', () => {
-  it('says when they have changed since', async () => {
+  it('says when what they keep has changed since, and only then', async () => {
     await settle();
     $<HTMLButtonElement>('[data-copy]').click();
     await new Promise((r) => setTimeout(r, 50));
@@ -72,7 +99,13 @@ describe('strings copied earlier', () => {
     expect($('#changed-copy')?.textContent).toBeUndefined();
     type($<HTMLInputElement>('#o-days'), '5');
     await settle();
-    expect($('#changed-copy').textContent).toContain('These strings changed since you copied them');
+    expect($('#changed-copy')).toBeNull();
+    type($<HTMLInputElement>('[data-k="topN"]'), '60');
+    await settle();
+    expect($('#changed-copy').textContent).toContain('You changed what these strings keep since you copied them');
+    $('#changes-seen').click();
+    await settle();
+    expect($('#changed-copy')).toBeNull();
   }, 60_000);
   it('are not marked as copied for good', async () => {
     $<HTMLButtonElement>('[data-copy]').click();
