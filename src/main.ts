@@ -952,7 +952,7 @@ function renderSession(fresh = false) {
   paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
     <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
-    <label>Shadow Pokémon<select id="o-shadows">${opt('none', 'Leave out (protected)', shadowsOf(state))}${opt('both', 'Sort them with the others', shadowsOf(state))}${opt('only', 'Only Shadow Pokémon', shadowsOf(state))}</select></label>
+    <label>Shadow Pokémon<select id="o-shadows">${opt('none', 'Leave out', shadowsOf(state))}${opt('both', 'Include', shadowsOf(state))}${opt('only', 'Only these', shadowsOf(state))}</select></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
   ${askFresh && state.catchDays ? `<p class="warn" id="ask-fresh">${FRESH_ASK}</p>` : ''}
@@ -1604,7 +1604,7 @@ function coverHtml(): string {
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const named = each.length > 4 ? [...each.slice(0, 4), `${each.length - 4} more`] : each;
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
-  const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => (/^Dynamax/.test(l) || g === BUILT ? l : short(l).toLowerCase()));
+  const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => (g === BUILT ? l : lowerFirst(short(l))));
   // Named first: the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
   const first = ['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l));
   const names = [...first, ...on.filter((l) => !first.includes(l))];
@@ -1620,6 +1620,9 @@ function coverHtml(): string {
       <li>Not protected unless you favorite or tag them, or turn it on under Options: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></details>${
     off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`;
 }
+
+/** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
+const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? l : l[0].toLowerCase() + l.slice(1));
 
 /** What the strings can take that a player may not expect, right where they copy them, each with a tap to change it. */
 function beforeHtml(): string {
@@ -1648,7 +1651,7 @@ function changedCopyHtml(texts: string[]): string {
   const changed = changedSinceCopy(openId, texts, guardsFor(state));
   const inUse = (g: string) => !state.guardsOff.includes(g) && (g !== 'mega0' || modelPieces.some((p) => p.includes('mega0')));
   const late = newGuards(returning).filter(inUse);
-  const added = GUARD_LABELS.filter(([g]) => late.includes(g) || (changed?.added.includes(g) && inUse(g))).map(([, l]) => l.replace(/ \(.*\)$/, '').toLowerCase());
+  const added = GUARD_LABELS.filter(([g]) => late.includes(g) || (changed?.added.includes(g) && inUse(g))).map(([, l]) => lowerFirst(l.replace(/ \(.*\)$/, '')));
   if (!changed && !added.length) return '';
   return `<div class="note-ask" id="changed-copy"><p>${changed ? '<b>These strings changed since you copied them.</b> The ones you already used were fine for what you were sorting then.' : ''}${added.length ? ` ${changed ? 'They' : '<b>Strings</b>'} now also protect Pokémon that match: ${esc(listNames(added))}.` : ''} If you saved ${changed ? 'the old ones' : 'any'} in the game, replace them with these.</p>${late.length ? '<div class="row"><button type="button" class="ghost small" id="guards-seen">Got it</button></div>' : ''}</div>`;
 }
