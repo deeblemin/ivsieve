@@ -2,7 +2,7 @@
    at all. A player who types Charcadet for Great League most likely means its evolutions. */
 import { cpOf } from '../engine/stats';
 import { formPasses } from '../engine/forms';
-import { MEGAS, PICKABLE, SPECIES, earlierDex, formGroup, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, type SpeciesRow } from '../data';
+import { MEGAS, PICKABLE, SPECIES, earlierDex, formGroup, formTerms, genderOf, lineDex, pickedForms, regionOf, sizesOf, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, type League, type Rule } from './state';
 
 /** The entry a player picks for this form: for forms the search sorts together, the one for all of them. */
@@ -55,6 +55,16 @@ export function askLeagues(s: SpeciesRow, rules: Rule[]): League[] {
   return [...new Set(rules.filter((r) => r.league !== 'little' && shortOfCap(s, r) !== null).map((r) => r.league))];
 }
 
+/** Evolutions the game allows only during some events, which its data files don't list. Kept by hand: at GO Tour: Alola
+ * (February 2027), these three evolve into their Alolan forms. */
+const EVENT_ONLY: [from: string, to: string][] = [['pikachu', 'raichu_alolan'], ['exeggcute', 'exeggutor_alolan'], ['cubone', 'marowak_alolan']];
+export const eventOnly = (x: SpeciesRow) => EVENT_ONLY.some(([, to]) => to === x.id);
+/** What this species' earlier evolutions, or itself, can become during some events, beside its own line. */
+export function eventBranches(s: SpeciesRow): SpeciesRow[] {
+  const line = lineDex(s);
+  return EVENT_ONLY.flatMap(([from, to]) => (to !== s.id && !variantRegion(s) && line.includes(SPECIES.find((x) => x.id === from)?.dex ?? -1) ? SPECIES.filter((x) => x.id === to) : []));
+}
+
 /** Other species what this one evolves from can become instead (Snorunt: Glalie, for Froslass), never this one's own
  * earlier or later evolutions. */
 export function otherBranches(s: SpeciesRow): SpeciesRow[] {
@@ -64,6 +74,7 @@ export function otherBranches(s: SpeciesRow): SpeciesRow[] {
   for (const pre of SPECIES.filter((r) => r.dex !== own.dex && line.includes(r.dex) && laterForms(r).some((x) => x.id === own.id))) {
     for (const x of laterForms(pre)) if (x.id !== own.id && !line.includes(x.dex) && !earlierDex(x).includes(own.dex)) out.set(x.id, x);
   }
+  for (const x of own.from ? eventBranches(own) : []) out.set(x.id, x);
   return [...out.values()];
 }
 

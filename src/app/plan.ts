@@ -1,12 +1,12 @@
 // Direct imports, not the engine's index: the page loads this, and the string builder stays out of its script.
-import { atShown, bestStats, cpOf, ALL_IVS } from '../engine/stats';
+import { atShown, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import type { Entry } from '../engine/build';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
-import { laterForms, topCp } from './evolve';
+import { eventBranches, laterForms, topCp } from './evolve';
 import { ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -223,7 +223,7 @@ export function levelCapFor(s: SpeciesRow, r: Rule, iv: IV): number {
   const cap = CAPS[r.league];
   if (cap === null || s.mega) return Infinity;
   let last = 0;
-  for (const L of ALL_LEVELS) { if (cpOf(s.base, iv, L) <= cap) last = L; else break; }
+  for (const L of ALL_LEVELS) { if (Math.min(...cpsOf(s.base, iv, L)) <= cap) last = L; else break; }
   return last;
 }
 
@@ -261,6 +261,10 @@ export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | n
     t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
     // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
     t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${sameStatsName(o, s)})`, capsFor(o, r)); });
+    // Pikachu on a Raichu card, with Raichu (Alolan) on the list too: during some events it can become that instead.
+    if (t.family) for (const to of eventBranches(stored)) for (const x of state.targets) if (x.species === to.id && x.family) {
+      x.rules.forEach((r, ri) => add(ruleKeepers(to, r), `${displayName(to)}, ${spreadName(x.rules, ri)}`, capsFor(to, r)));
+    }
     if (state.keepHundo) add([HUNDO], 'Hundo');
     if (state.keepFunctional) {
       const fh = [s, stored, ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);

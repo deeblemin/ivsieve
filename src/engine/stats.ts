@@ -1,15 +1,27 @@
 import { ALL_LEVELS, CPMS, cpmAt } from './cpm';
 import type { BaseStats, BestStats, IV } from './types';
 
-export function cpOf(b: BaseStats, iv: IV, level: number): number {
-  const c = cpmAt(level);
-  const v = Math.floor(((b.atk + iv[0]) * Math.sqrt(b.def + iv[1]) * Math.sqrt(b.hp + iv[2]) * c * c) / 10);
-  return Math.max(10, v);
-}
+const rawCp = (b: BaseStats, iv: IV, level: number) => { const c = cpmAt(level); return ((b.atk + iv[0]) * Math.sqrt(b.def + iv[1]) * Math.sqrt(b.hp + iv[2]) * c * c) / 10; };
+const rawHp = (b: BaseStats, iv: IV, level: number) => (b.hp + iv[2]) * cpmAt(level);
+const shown = (v: number) => Math.max(10, Math.floor(v));
 
-export function hpOf(b: BaseStats, iv: IV, level: number): number {
-  return Math.max(10, Math.floor((b.hp + iv[2]) * cpmAt(level)));
+export const cpOf = (b: BaseStats, iv: IV, level: number): number => shown(rawCp(b, iv, level));
+export const hpOf = (b: BaseStats, iv: IV, level: number): number => shown(rawHp(b, iv, level));
+
+/**
+ * The game rounds CP and HP down from its own arithmetic, whose last digits we don't know: at 605.99999 it may show 605
+ * or 606. Within this share of a whole number, a keeper counts as showing either.
+ */
+const NEAR = 1e-6;
+/** The other value the game could show for this unrounded one, or 0 when there is only one. */
+function otherShown(v: number): number {
+  const up = Math.floor(v * (1 + NEAR)), down = Math.floor(v * (1 - NEAR));
+  return up === down || up <= 10 ? 0 : shown(v) === up ? Math.max(10, down) : up;
 }
+const both = (v: number): number[] => { const o = otherShown(v); return o ? [shown(v), o] : [shown(v)]; };
+/** Every CP, and every HP, the game could show for this Pokemon. */
+export const cpsOf = (b: BaseStats, iv: IV, level: number): number[] => both(rawCp(b, iv, level));
+export const hpsOf = (b: BaseStats, iv: IV, level: number): number[] => both(rawHp(b, iv, level));
 
 /** Stats at the highest level <= maxLevel whose CP is within the cap. Null if even level 1 exceeds it. */
 export function bestStats(b: BaseStats, iv: IV, cap: number | null, maxLevel: number): BestStats | null {
@@ -41,22 +53,30 @@ export const ALL_IVS: readonly IV[] = (() => {
 /** Position of an IV in a stat table: attack, defense and stamina as base-16 digits. */
 export const ivIndex = (iv: IV) => iv[0] * 256 + iv[1] * 16 + iv[2];
 
-const tables = new Map<string, { cp: Uint16Array; hp: Uint16Array }>();
+export interface StatTable {
+  cp: Uint16Array; hp: Uint16Array;
+  /** For the few entries where the game could show either of two values, the other one (see cpsOf). */
+  otherCp: Map<number, number>; otherHp: Map<number, number>;
+}
+const tables = new Map<string, StatTable>();
 
 /**
  * CP and HP of every IV at every level (1 to 55 in half steps), worked out once per set of base stats.
  * Entry ivIndex(iv) * CPMS.length + (level - 1) * 2 holds exactly cpOf / hpOf at that level.
  */
-export function statTable(b: BaseStats): { cp: Uint16Array; hp: Uint16Array } {
+export function statTable(b: BaseStats): StatTable {
   const key = `${b.atk},${b.def},${b.hp}`;
   let t = tables.get(key);
   if (!t) {
     const n = CPMS.length;
-    t = { cp: new Uint16Array(4096 * n), hp: new Uint16Array(4096 * n) };
+    t = { cp: new Uint16Array(4096 * n), hp: new Uint16Array(4096 * n), otherCp: new Map(), otherHp: new Map() };
     for (const iv of ALL_IVS) for (let li = 0; li < n; li++) {
-      const L = 1 + li / 2;
-      t.cp[ivIndex(iv) * n + li] = cpOf(b, iv, L);
-      t.hp[ivIndex(iv) * n + li] = hpOf(b, iv, L);
+      const L = 1 + li / 2, at = ivIndex(iv) * n + li, cp = rawCp(b, iv, L), hp = rawHp(b, iv, L);
+      t.cp[at] = shown(cp);
+      t.hp[at] = shown(hp);
+      const cp2 = otherShown(cp), hp2 = otherShown(hp);
+      if (cp2) t.otherCp.set(at, cp2);
+      if (hp2) t.otherHp.set(at, hp2);
     }
     if (tables.size >= 64) tables.clear(); // bounded: about 1 MB per entry
     tables.set(key, t);

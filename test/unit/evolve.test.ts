@@ -1,8 +1,8 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES } from '../../src/data';
-import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
-import { clashingSetups, strongElsewhere } from '../../src/app/plan';
+import { eventBranches, eventOnly, askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
+import { clashingSetups, plan, ruleKeepers, strongElsewhere } from '../../src/app/plan';
 import { example, rule, type Rule } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
@@ -106,5 +106,26 @@ describe('keepers these strings would select', () => {
     expect(strong('machop', rule('great'))).toEqual(['machop']); // Machamp
     expect(strong('mewtwo', rule('great'), rule('master'))).toEqual([]);
     expect(strong('azumarill', rule('great'))).toEqual([]);
+  });
+});
+
+describe('evolutions possible only during some events', () => {
+  const card = (species: string) => ({ species, family: true, rules: [rule('great')] });
+  const alolan = SPECIES.find((x) => x.id === 'raichu_alolan')!;
+  it('are named where they matter, and only there', () => {
+    const at = (id: string) => eventBranches(SPECIES.find((x) => x.id === id)!).map((x) => x.id);
+    expect([at('raichu'), at('pikachu'), at('exeggutor'), at('marowak')]).toEqual([['raichu_alolan'], ['raichu_alolan'], ['exeggutor_alolan'], ['marowak_alolan']]);
+    expect([at('raichu_alolan'), at('azumarill')]).toEqual([[], []]);
+    expect(otherBranches(SPECIES.find((x) => x.id === 'raichu')!).map((x) => x.id)).toContain('raichu_alolan');
+    expect(eventOnly(alolan)).toBe(true);
+    expect(earlierStages(alolan)).toEqual([]); // its own strings leave Pikachu alone
+  });
+  it('protect the earlier Pokémon once both are on the list', () => {
+    const raichu = (list: string[]) => plan({ ...example(), targets: list.map(card) }).entries[0];
+    const good = ruleKeepers(alolan, rule('great')).map((iv) => iv.join());
+    const kept = (e: { keepers: readonly (readonly number[])[] }) => { const k = new Set(e.keepers.map((iv) => iv.join())); return good.filter((iv) => k.has(iv)).length; };
+    expect(kept(raichu(['raichu']))).toBeLessThan(good.length);
+    expect(kept(raichu(['raichu', 'raichu_alolan']))).toBe(good.length);
+    expect(raichu(['raichu', 'raichu_alolan']).scope).toContain(25);
   });
 });

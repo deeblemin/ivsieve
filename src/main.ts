@@ -11,7 +11,7 @@ import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, MAX_EXTRA, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
-import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
+import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
@@ -838,7 +838,7 @@ function famBody(i: number): string {
   const stored = s && (mega ?? s);
   const forms = stored ? pickedForms(stored) : [];
   const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
-  const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
+  const groupNote = new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
@@ -861,11 +861,19 @@ function famBody(i: number): string {
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
   const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
-  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => esc(prose(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
+  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
   const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
   const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);
-  return megaNote + groupNote + (earlier.length ? covers + adds : `${esc(prose(stored))} doesn't evolve from anything.${adds}`);
+  return megaNote + groupNote + (earlier.length ? covers + adds : `${notFrom(stored)}${adds}`);
+}
+/** For a species whose strings cover nothing it evolves from: why. A regional form's data can name an ordinary Pokémon that
+ * can't become it in normal play (Koffing for Weezing (Galarian)). */
+function notFrom(s: SpeciesRow): string {
+  const from = SPECIES.find((x) => x.dex === s.from);
+  if (!from) return `${esc(prose(s))} doesn't evolve from anything.`;
+  const name = esc(prose(from).replace(/ \(.*\)$/, ''));
+  return `${name} can evolve into ${esc(prose(s))} only during some events, if at all, so these strings leave ${name} alone.`;
 }
 /** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
  * of Add buttons for them and for the other evolutions named before. */
@@ -2168,7 +2176,7 @@ function showSuggestions(el: HTMLInputElement) {
   if (!typed || !list.length) {
     closeSuggestions(el);
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
-    hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. Names follow your game language, under Options.` : '';
+    hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under Options.` : '';
     return;
   }
   // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.

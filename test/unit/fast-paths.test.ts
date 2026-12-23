@@ -131,13 +131,13 @@ describe('staged search (the leftover estimate)', () => {
       if (!p.entries.length) continue;
       for (const c of configsFor(p.entries)) {
         const r = buildTransfer(p.entries, { useStars: c.useStars, perDex: c.perDex, guards: guardsFor(st), extraTerms: [], maxLen: 5000, formBases });
-        expect(leftoverShare(p.entries, r.pieces, dexInfo, [])).toBe(referenceLeftover(p.entries, r.pieces));
+        expect(leftoverShare(p.entries, r.pieces, dexInfo, [])).toBeCloseTo(referenceLeftover(p.entries, r.pieces), 12);
       }
     }
   }, 120_000);
 });
 
-/** The original estimate: every non-keeper IV at 8 wild levels, through the full simulator. */
+/** The original estimate: every non-keeper IV at 8 wild levels, through the full simulator, averaged over forms the search can't tell apart. */
 function referenceLeftover(entries: Entry[], pieces: Piece[]): number {
   const preds = pieces.map((p) => compile(p.text));
   const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
@@ -154,13 +154,13 @@ function referenceLeftover(entries: Entry[], pieces: Piece[]): number {
   for (const [dex, k] of keep) {
     const info = dexInfo(dex), region = regionOf.get(dex)!;
     const fs = info.forms.filter((f) => f.region === region).map((f) => f.base);
-    const base = (fs.length ? fs : [info.base])[0];
-    for (const iv of ALL_IVS) {
+    const bases = [...new Map((fs.length ? fs : [info.base]).map((b) => [JSON.stringify(b), b])).values()];
+    for (const base of bases) for (const iv of ALL_IVS) {
       if (k.has(iv.join(','))) continue;
       for (const L of WILD) {
-        total++;
+        total += 1 / bases.length;
         const m = { dex, family: info.family, iv, cp: cpOf(base, iv, L), hp: hpOf(base, iv, L), flags: new Set<string>(), tags: new Set<string>(), ageDays: 0, region };
-        if (!preds.some((p) => p(m))) left++;
+        if (!preds.some((p) => p(m))) left += 1 / bases.length;
       }
     }
   }

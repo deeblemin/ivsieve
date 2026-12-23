@@ -3,7 +3,7 @@ import { compile, stage } from './simulate';
 import { levelsFor, plain, type DexInfo, type KeeperLevels } from './levels';
 
 export { selectedLevels, type DexInfo } from './levels';
-import { ALL_IVS, ivIndex, statTable } from './stats';
+import { ALL_IVS, cpsOf, hpsOf, ivIndex, statTable } from './stats';
 import type { BaseStats, IV } from './types';
 import { capOf, type Entry, type Piece } from './build';
 import { formKey, formPasses, formsOf, mentionsGender, type Form } from './forms';
@@ -96,7 +96,11 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], dexInfo: (dex: nu
       for (const f of covered) for (const base of basesIn(info, f)) for (const [ki, iv] of e.keepers.entries()) for (const L of levelsOf(iv)) {
         if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
         const m = plain(dex, info, iv, L, f.region, base, f.gender, f.size);
-        const hit = preds.findIndex((p) => p(m));
+        let hit = -1;
+        // Every CP and HP the game could show for it: near a whole number, either side.
+        for (const cp of usesLevel ? cpsOf(base, iv, L) : [m.cp]) for (const hp of usesLevel ? hpsOf(base, iv, L) : [m.hp]) {
+          if (hit < 0) { m.cp = cp; m.hp = hp; hit = preds.findIndex((p) => p(m)); }
+        }
         if (hit >= 0) {
           failures.push(`${e.label}: piece ${hit + 1} would transfer #${dex} (${formKey(f)}) ${iv.join('/')} at level ${L}`);
           if (failures.length > 20) return { failures, stopped: true };
@@ -133,19 +137,25 @@ export function leftoverShare(entries: Entry[], pieces: Piece[], dexInfo: (dex: 
     const info = dexInfo(dex);
     const f = formFor.get(dex);
     if (!f) continue;
-    const base = basesIn(info, f)[0];
-    // Each piece worked out ahead for this Pokemon (same answers as the full simulator, see stage()).
-    const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, f.region, base, f.gender, f.size)));
-    const t = statTable(base);
-    for (const iv of ALL_IVS) {
-      if (keep.has(iv.join(','))) continue;
-      total += WILD.length;
-      const tests = staged.map((s) => s(iv));
-      if (tests.some((x) => x === true)) continue;
-      const atLevel = tests.filter((x): x is (cp: number, hp: number) => boolean => typeof x === 'function');
-      if (!atLevel.length) { left += WILD.length; continue; }
-      const row = ivIndex(iv) * n;
-      for (const L of WILD) { const li = (L - 1) * 2; if (!atLevel.some((f) => f(t.cp[row + li], t.hp[row + li]))) left++; }
+    // Forms the search can't tell apart (Necrozma's) each show their own CP: the share is the average over them.
+    const bases = basesIn(info, f), each = 1 / bases.length;
+    for (const base of bases) {
+      // Each piece worked out ahead for this Pokemon (same answers as the full simulator, see stage()).
+      const staged = pieces.map((p) => stage(p.text, assumeTrue, plain(dex, info, [0, 0, 0], 1, f.region, base, f.gender, f.size)));
+      const t = statTable(base);
+      let missed = 0, judged = 0;
+      for (const iv of ALL_IVS) {
+        if (keep.has(iv.join(','))) continue;
+        judged += WILD.length;
+        const tests = staged.map((s) => s(iv));
+        if (tests.some((x) => x === true)) continue;
+        const atLevel = tests.filter((x): x is (cp: number, hp: number) => boolean => typeof x === 'function');
+        if (!atLevel.length) { missed += WILD.length; continue; }
+        const row = ivIndex(iv) * n;
+        for (const L of WILD) { const li = (L - 1) * 2; if (!atLevel.some((f) => f(t.cp[row + li], t.hp[row + li]))) missed++; }
+      }
+      left += missed * each;
+      total += judged * each;
     }
   }
   return total ? left / total : 0;

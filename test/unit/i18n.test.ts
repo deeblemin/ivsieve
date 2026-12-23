@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CHECK_GUARDS, LANGUAGES, WORD_LIST, keepTokens, langSig, translate, translateWith, usableLang, wordsFor } from '../../src/app/i18n';
 import { attempt, canary, optimize, type OptimizeInput } from '../../src/app/optimize';
 import { DEFAULT_GUARDS } from '../../src/engine';
-import { GUARD_LABELS, migrate } from '../../src/app/state';
+import { GUARD_LABELS, example, guardsFor, migrate, rule } from '../../src/app/state';
+import { plan } from '../../src/app/plan';
 import { buildTransfer, type Entry } from '../../src/engine';
 
 describe('search word translation', () => {
@@ -48,11 +49,27 @@ describe('strings in another game language', () => {
   it('still builds the English strings unchanged without words', () => {
     expect(optimize(base)!.result.pieces.map((p) => p.text)).toEqual(optimize({ ...base, words: undefined })!.result.pieces.map((p) => p.text));
   });
-  it('warns when a translated paste cannot fit at all', () => {
-    const en = attempt({ ...base, maxLen: 230 }, { useStars: true, perDex: false });
-    expect(en.result.warnings).toEqual([]);
-    const o = attempt({ ...base, maxLen: 230, words: wordsFor('spanish') }, { useStars: true, perDex: false });
-    expect(o.result.warnings.join(' ')).toMatch(/over the 230-character limit/);
+  it('never offers a paste over the limit: one that cannot fit is left out, with a warning', () => {
+    const words = wordsFor('spanish');
+    const fits = translateWith([...DEFAULT_GUARDS].join('&'), words).length;
+    for (const maxLen of [230, fits]) {
+      const o = attempt({ ...base, maxLen, words }, { useStars: true, perDex: false });
+      for (const p of o.result.pieces) expect(translateWith(p.text, words).length).toBeLessThanOrEqual(maxLen);
+      if (maxLen === fits) expect(o.result.warnings.join(' ')).toMatch(/even after splitting/);
+    }
+  });
+  it('fills a translated paste right up to the limit in one build, and measures it exactly', () => {
+    const st = { ...example(), targets: [{ species: 'swampert_mega', family: true, rules: [rule('great'), { ...rule('master'), mode: 'stats' as const }] }, { species: 'marill', family: true, rules: [rule('great')] }] };
+    const words = wordsFor('spanish');
+    for (const maxLen of [3000, 5000, 10000]) {
+      const inp: OptimizeInput = { entries: plan(st).entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen, words };
+      const o = optimize(inp)!;
+      expect(o.check.ok).toBe(true);
+      for (const p of o.result.pieces) expect(translateWith(p.text, words).length).toBeLessThanOrEqual(maxLen);
+    }
+    // what lets the builder add sizes up: a string's size is that of its parts
+    const [a, b] = ['cp10-200,!184', 'hp33&0-1attack'], size = (t: string) => translateWith(t, words).length;
+    expect(size(`${a},${b}`)).toBe(size(a) + 1 + size(b));
   });
   it('keeps terms the player typed exactly as typed', () => {
     const keep = keepTokens(['!traded', '!#pvp']);

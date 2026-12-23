@@ -244,3 +244,13 @@ export function applySizes(species, sizes) {
 }
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
+
+/** Days the copy of the game's own data may go unchanged before someone should look: it normally changes every week or two. */
+export const GAME_DATA_DAYS = 45;
+/** A sentence about how old PokeMiners' copy of the game's data is (its timestamp file, in milliseconds), or null while it's recent. */
+export function staleGameData(timestamp, now = Date.now()) {
+  const t = Number(String(timestamp).trim());
+  if (!(t > 0)) return "PokeMiners' timestamp couldn't be read, so the age of the game data is unknown.";
+  const days = Math.floor((now - t) / 86_400_000);
+  return days <= GAME_DATA_DAYS ? null : `PokeMiners' copy of the game's data is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). New evolutions, gender rules, sizes and search words since then are missing here.`;
+}
