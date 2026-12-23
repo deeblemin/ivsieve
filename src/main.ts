@@ -1650,7 +1650,7 @@ const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? 
 function beforeHtml(): string {
   const leagues = new Set(state.targets.flatMap((t) => t.rules.map((r) => r.league)));
   const keep = (term: string, label: string) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), label);
-  return `<div class="before" id="before"><div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}.` : 'Pokémon of any age, traded or not.'}</p>
+  return `<div class="before" id="before"><div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}` : 'Pokémon of any age'}${state.guardsOn.includes(TRADED) ? ', except traded ones' : ', traded or not'}.</p>
     <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : 3}">${state.catchDays ? 'Any age' : 'Only the last 3 days'}</button></div>
     <details id="keep-more"${OPTIONAL_GUARDS.some(([g]) => state.guardsOn.includes(g)) ? ' open' : ''}><summary>Keep more: traded, or built for a league</summary>
     ${keep(TRADED, 'Keep traded Pokémon')}

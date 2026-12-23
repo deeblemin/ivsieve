@@ -27,14 +27,22 @@ describe('beside the strings', () => {
   it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
     const offered = () => $$('#before :is(input, [data-days])').length;
     const all = offered();
+    // The line above the choices says what the strings now take, whichever were made and in whatever order.
+    const agrees = () => {
+      const says = $('#before .age p').textContent!, has = (t: string) => pieces().every((p) => p.includes(t));
+      expect(says).toBe(`${has('age0-2') ? 'Only Pokémon caught in the last 3 days' : 'Pokémon of any age'}${has('!traded') ? ', except traded ones' : ', traded or not'}.`);
+    };
+    agrees();
     expect($('#before').textContent).toContain('Pokémon of any age');
     await days();
     expect(pieces().every((p) => p.includes('age0-2'))).toBe(true);
+    agrees();
     expect(offered()).toBe(all);
     for (const term of ['!traded', 'cp']) {
       tick(keep(term), true);
       await settle();
       expect(offered()).toBe(all);
+      agrees();
       expect(keep(term).checked).toBe(true);
       expect($<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`).checked).toBe(true);
     }
@@ -42,9 +50,11 @@ describe('beside the strings', () => {
     await days();
     expect(pieces().some((p) => p.includes('age'))).toBe(false);
     expect(keep('!traded').checked).toBe(true);
+    agrees();
     tick(keep('!traded'), false);
     await settle();
     expect(pieces().some((p) => p.includes('!traded'))).toBe(false);
+    agrees();
   }, 60_000);
 });
 
