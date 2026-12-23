@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
 import { $, boot, settle, tick, type } from './setup';
+import { cpuMs } from '../timing';
 
 beforeAll(async () => { await boot(); }, 60_000);
 
-/** Time the synchronous part of an input handler: what runs before the browser can paint. */
-function timed(fn: () => void): number {
-  const t = performance.now();
-  fn();
-  return performance.now() - t;
-}
-
+// Each time is the synchronous part of an input handler: what runs before the browser can paint.
 describe('input responsiveness (INP)', () => {
   it('a checkbox responds without waiting for the strings', async () => {
-    const ms = timed(() => tick($('input[data-k="bestBuddy"]'), false));
+    const ms = cpuMs(() => tick($('input[data-k="bestBuddy"]'), false));
     expect($('#result').classList.contains('busy')).toBe(false); // heavy work has not started yet
     expect(ms).toBeLessThan(100);
     await settle();
@@ -21,31 +16,31 @@ describe('input responsiveness (INP)', () => {
     await settle();
   });
   it('typing a number responds immediately', async () => {
-    const ms = timed(() => type($('input[data-k="topN"]'), '99'));
+    const ms = cpuMs(() => type($('input[data-k="topN"]'), '99'));
     expect(ms).toBeLessThan(50);
     await settle();
     type($('input[data-k="topN"]'), '100');
     await settle();
   });
   it('adding a league re-renders quickly and defers the strings', async () => {
-    const ms = timed(() => $<HTMLButtonElement>('[data-addrule="0"][data-league="little"]').click());
+    const ms = cpuMs(() => $<HTMLButtonElement>('[data-addrule="0"][data-league="little"]').click());
     expect(ms).toBeLessThan(150);
     await settle();
     $<HTMLButtonElement>('[data-delrule="0-1"]').click();
     await settle();
   });
   it('saving and switching setups re-render quickly and defer the strings', async () => {
-    const save = timed(() => $<HTMLButtonElement>('#setup-save').click());
+    const save = cpuMs(() => $<HTMLButtonElement>('#setup-save').click());
     expect(save).toBeLessThan(150);
     await settle();
     const pick = $<HTMLSelectElement>('#setup-pick');
-    const ms = timed(() => type(pick, pick.options[0].value));
+    const ms = cpuMs(() => type(pick, pick.options[0].value));
     expect(ms).toBeLessThan(150);
     expect($('#result').classList.contains('busy')).toBe(false);
     await settle();
   });
   it('the IV checker defers its work past the keystroke', async () => {
-    const ms = timed(() => type($('[data-iv="0-0"]'), '15'));
+    const ms = cpuMs(() => type($('[data-iv="0-0"]'), '15'));
     expect(ms).toBeLessThan(20);
     await settle();
   });
