@@ -5,10 +5,10 @@ import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, KEEP_STARS, OPTIONAL_GUARDS, TRADED, ownTerms, setShadows, shadowsOf, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, KEEP_STARS, OPTIONAL_GUARDS, TRADED, ownTerms, setShadows, shadowsOf, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, keptForOthers, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
@@ -27,7 +27,7 @@ import {
 } from './app/setupStore';
 import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
-import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, usableLang, wordsFor } from './app/i18n';
+import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, twinWord, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordProblem, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -38,6 +38,9 @@ const n = (x: number) => x.toLocaleString('en-US');
 
 /** This tab's view of the saved setups (null: nothing saved on this device yet). */
 let store: Store | null = readStore();
+/** Someone (as the page opened) who used this before today, whose strings saved in the game may lack later protections. */
+const returning = !!store && !isUntouchedExample(store);
+if (!returning) newGuards(false); // knows them all from the start
 /** The setup this tab has open. */
 let openId = '';
 /** A shared link whose settings match none of the saved setups: shown, but saved only once the player keeps or edits it. */
@@ -747,6 +750,8 @@ const focusQuietly = (el: HTMLElement | null) => el?.focus({ preventScroll: true
 const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
 /** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
 const sortedAsEvolutions = new Set<string>();
+/** Cards made by one tap on "Sort for all": typing another species in one leaves the rest, which is said there. */
+const madeTogether = new WeakSet<Target>();
 /** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
 function pickButtons(i: number, choices: readonly SpeciesRow[], label: string, cls: string): string {
   const regular = choices.filter((x) => !x.mega);
@@ -874,7 +879,9 @@ function famBody(i: number): string {
   const stored = s && (mega ?? s);
   const forms = stored ? pickedForms(stored) : [];
   const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
-  const groupNote = new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
+  const kinds = stored ? kindsOf(stored) : [];
+  const apart = kinds.length > 1 && new Set(kinds.map((k) => listNames([...new Set(k.map(displayName))]))).size > 1;
+  const groupNote = apart ? `The strings tell ${esc(listNames(kinds.map((k) => k.map(displayName)).flat().filter((x, j, a) => a.indexOf(x) === j)))} apart by type, and judge each by its own stats. ` : new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
@@ -884,7 +891,8 @@ function famBody(i: number): string {
   // This one's own Megas are ranked with their own stats: their best IVs need their own card.
   const ownMegas = !stored || s?.mega ? [] : withMegas([stored]).filter((x) => x.mega && !listedIds.has(x.id));
   const megaText = stored && ownMegas.length ? ` ${esc(prose(stored))}'s best IVs as ${orList(ownMegas.map((x) => esc(displayName(x))))} aren't protected unless you add ${ownMegas.length === 1 ? 'it' : 'them'}.` : '';
-  if (!stored || !s || !t.family) return megaNote + groupNote + (s ? addsHtml(i, s, regular, ownMegas, megaText) : '');
+  const stays = stored?.stays ? `The game never lets you transfer ${esc(prose(stored))}, so use these strings to find which to keep, not to clear space. ` : '';
+  if (!stored || !s || !t.family) return stays + megaNote + groupNote + (s ? addsHtml(i, s, regular, ownMegas, megaText) : '');
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
   const nearest = [...earlier].reverse(); // as the Add buttons: Shelgon, then Bagon
   const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
@@ -901,15 +909,15 @@ function famBody(i: number): string {
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
   const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
   const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);
-  return megaNote + groupNote + (earlier.length ? covers + adds : `${notFrom(stored)}${adds}`);
+  return stays + megaNote + groupNote + (earlier.length ? covers + adds : `${notFrom(stored)}${adds}`);
 }
 /** For a species whose strings cover nothing it evolves from: why. A regional form's data can name an ordinary Pokémon that
  * can't become it in normal play (Koffing for Weezing (Galarian)). */
 function notFrom(s: SpeciesRow): string {
   const from = SPECIES.find((x) => x.dex === s.from);
-  if (!from) return `${esc(prose(s))} doesn't evolve from anything.`;
+  if (!from) return `Covers only ${esc(prose(s))}: the game's data lists nothing that evolves into it.`;
   const name = esc(prose(from).replace(/ \(.*\)$/, ''));
-  return `${name} can evolve into ${esc(prose(s))} only during some events, if at all, so these strings leave ${name} alone.`;
+  return `${name} can evolve into ${esc(prose(s))} only during some events, if at all, so this card leaves ${name} alone.`;
 }
 /** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
  * of Add buttons for them and for the other evolutions named before. */
@@ -944,9 +952,10 @@ function renderSession(fresh = false) {
   paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
     <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
+    <label>Shadow Pokémon<select id="o-shadows">${opt('none', 'Leave out (protected)', shadowsOf(state))}${opt('both', 'Sort them with the others', shadowsOf(state))}${opt('only', 'Only Shadow Pokémon', shadowsOf(state))}</select></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
-  ${askFresh ? '<p class="warn" id="ask-fresh">${FRESH_ASK}</p>' : ''}
+  ${askFresh ? `<p class="warn" id="ask-fresh">${FRESH_ASK}</p>` : ''}
   ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
   <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`, fresh);
 }
@@ -968,9 +977,10 @@ function renderOpts(fresh = false) {
   </div>
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
   <details class="guards-box"${guardsOn < GUARD_LABELS.length || state.extraGuards ? ' open' : ''}><summary><span>Never transfer Pokémon that are… <span class="meta nowrap" id="g-count">${guardsOn} of ${GUARD_LABELS.length} on</span></span></summary>
-    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}</div>
+    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}</div>
+    ${modelPieces.some((p) => p.includes('mega0')) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
-    <label>Other search terms to exclude, separated by &amp; (for example !traded&amp;!#pvp)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Other search terms to exclude, separated by &amp; (for example !3*&amp;!4*)<input id="o-extra" value="${esc(state.extraGuards)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
   <h3>Paste length</h3>
   <div class="grid">
@@ -1056,12 +1066,16 @@ const canTrust = (lang: string) => lang !== 'english' && !!VERIFIED[lang];
 const isTrusted = (lang: string) => canTrust(lang) && !checkHere().includes(lang);
 /** A word changed from the default (the player's or a link's fix): it is always checked on this device. */
 const isFix = (lang: string, w: string) => !!state.words[w] && state.words[w] !== LANGUAGES[lang]?.terms[w];
+/** A trusted language with a regional twin (Español for Spain) needs one word checked, unless the phone is set to exactly that one. */
+const twinCheck = (lang: string): string | undefined =>
+  isTrusted(lang) && !(/-/.test(navigator.language ?? '') && phoneLang(navigator.language) === lang) ? twinWord(lang, gateWords())?.word : undefined;
 /** What holds the strings back (in English, only changed words; in a language used without checking, only fixes and words marked wrong). */
 const langStanding = () => {
   const lang = langNow(), st = standing(readWords(), lang, state.words, gateWords());
   if (!isTrusted(lang)) return { ...st, unchecked: [] as string[] };
   const changed = new Set(changedSince(readWords(), lang, state.words, gateWords()).map((c) => c.w));
-  const mustAsk = (w: string) => isFix(lang, w) || changed.has(w) || !!ADDED_SINCE[lang]?.includes(w);
+  const twin = twinCheck(lang);
+  const mustAsk = (w: string) => w === twin || isFix(lang, w) || changed.has(w) || !!ADDED_SINCE[lang]?.includes(w);
   const unchecked = st.open.filter((w) => !mustAsk(w));
   const open = st.open.filter(mustAsk);
   return { ...st, open, unchecked, ready: !open.length && !st.wrong.length };
@@ -1095,7 +1109,9 @@ const leftText = () => {
   if (isTrusted(langNow())) {
     const g = langStanding(), n = g.open.length + g.wrong.length;
     const added = g.open.filter((w) => ADDED_SINCE[langNow()]?.includes(w) && !isFix(langNow(), w)).length;
-    const kind = !added ? 'changed' : added === n ? 'new' : 'new or changed';
+    const twin = twinCheck(langNow());
+    if (twin && g.open.includes(twin) && n === 1) return `One word needs checking, to tell ${langName(langNow())} from the game's other version: ${wordNames(langNow(), [twin])}`;
+    const kind = twin && g.open.includes(twin) ? 'new or changed' : !added ? 'changed' : added === n ? 'new' : 'new or changed';
     if (n) return `${n === 1 ? `A ${kind} word needs` : `${n} ${kind} words need`} checking: ${wordNames(langNow(), [...g.open, ...g.wrong])}`;
     const done = askNow().length - g.unchecked.length;
     return done ? `${done} of ${askNow().length} words checked (optional, as in English)` : 'No words checked on this device yet (optional)';
@@ -1241,7 +1257,7 @@ function withPanel(f: (m: Panel) => void) {
   import('./app/wordPanel').then((m) => {
     m.init({
       words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, extraNow, readWords, wordIn, meaningOf, wordNames, isFix,
-      ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
+      needed: () => [...langStanding().open, ...langStanding().wrong], ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
       canTrust, isTrusted, refreshWordsMeta, closed: closedWordPanel,
     });
     panel = m;
@@ -1576,9 +1592,6 @@ function markStale() {
 let extraCopies: string[] = [];
 /** What each paste sorts, for the message once it is copied: two setups' strings can end the same. */
 let shownNames: string[] = [];
-/** Someone who used this before today, whose strings saved in the game may lack later protections. */
-const returning = !!store && !isUntouchedExample(store);
-if (!returning) newGuards(false); // knows them all from the start
 /**
  * What the strings keep, and what else stays, said once above them: "Keeps the best for Salamence (Great, Ultra)".
  * A default protection that is off here is a warning, since the player may expect it.
@@ -1596,7 +1609,7 @@ function coverHtml(): string {
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && !(g === '!shadow' && shadowsOf(state) === 'only')).map(([, l]) => l);
   const typed = extraTerms(state.extraGuards).filter((t) => shownUserTerms.includes(t));
-  const own = typed.length ? `<p class="hint">Your own search terms are at the end of each string: <code translate="no">${esc(shownOwn(typed.join('&')))}</code>. Check that they do what you want. The percentage doesn't count them.</p>` : '';
+  const own = typed.length ? `<p class="hint">Your own search terms (<span translate="no">${esc(listNames(typed.map(shownOwn)))}</span>) are added as you typed them, so check that they do what you want. The percentage doesn't count them.</p>` : '';
   const arrive = !state.guardsOff.includes('mega0') && modelPieces.some((p) => p.includes('mega0'));
   return `<p class="hint">${shadowsOf(state) === 'only' ? 'Only Shadow Pokémon: these select' : 'These select'}, to transfer, the ones that aren't among the best for ${listNames(named)}. These stay: keepers, the ones left to check${state.catchDays ? ', older catches' : ''}${names.length ? `, and every Pokémon you protect (${esc(listNames(names.length > 5 ? [...names.slice(0, 4), `${names.length - 4} more`] : names))})` : ''}.</p>${own}
     <details class="keeps"><summary>Everything that stays</summary><ul class="tight">
@@ -1825,14 +1838,13 @@ function upsellHtml(compare: Outcome | null, left: number, pieces: number): stri
 }
 const ivChecks: (() => void)[] = [];
 
-/** Scrolls the strings into view and marks them, falling back to an instant jump where smooth scrolling is ignored (some embedded web views). */
+/** Brings the strings into view and marks them (scrollIntoView for embedded web views that ignore scrollTo). */
 function jumpToStrings() {
   const r = $('#result');
   const top = Math.max(0, r.getBoundingClientRect().top + window.scrollY - 8);
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const from = window.scrollY;
-  window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
-  setTimeout(() => { if (Math.abs(window.scrollY - from) < 2 && Math.abs(top - from) > 2) { window.scrollTo(0, top); r.scrollIntoView(); } }, 400);
+  window.scrollTo(0, top); // at once: a glide past thirty cards takes seconds, and a tap meanwhile lands elsewhere
+  if (Math.abs(window.scrollY - from) < 2 && Math.abs(top - from) > 2) r.scrollIntoView();
   r.focus({ preventScroll: true });
   r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
 }
@@ -1950,7 +1962,8 @@ document.addEventListener('input', (e) => {
   }
   if (el.dataset.guard) {
     const g = el.dataset.guard;
-    state.guardsOff = el.checked ? state.guardsOff.filter((x) => x !== g) : [...state.guardsOff, g];
+    if (g === '!shadow') setShadows(state, el.checked ? 'none' : 'both');
+    else state.guardsOff = el.checked ? state.guardsOff.filter((x) => x !== g) : [...state.guardsOff, g];
     return refresh();
   }
   if (el.id === 'o-extra') {
@@ -1983,6 +1996,12 @@ document.addEventListener('input', (e) => {
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
     panel?.refreshWordRow(w);
     return later();
+  }
+  if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(); }
+  if (el.dataset.guardOn) {
+    const g = el.dataset.guardOn;
+    state.guardsOn = el.checked ? [...state.guardsOn, g] : state.guardsOn.filter((x) => x !== g);
+    return refresh();
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
@@ -2170,6 +2189,15 @@ document.addEventListener('click', (e) => {
     focusQuietly(document.getElementById(`card-h-${i}`)); // the species box would select its text and list suggestions
     return announce(`Now sorting for ${displayName(to)}.`);
   }
+  if (b.dataset.only) {
+    const t = state.targets[+b.dataset.only];
+    if (!t) return;
+    state.targets = [t];
+    refresh(true);
+    focusQuietly(document.getElementById('card-h-0'));
+    return announce(`Now sorting only ${displayName(byId.get(t.species)!)}.`);
+  }
+  if (b.dataset.useLang) { const lang = usableLang(b.dataset.useLang); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; setWords(lang, confirmedWords(lang)); refresh(true); return announce(`Game language: ${langName(lang)}. Type the name again.`); }
   if (b.dataset.evoAll) {
     // One card per evolution, each with these spreads and covering this species (it keeps its IVs when it evolves).
     const i = +b.dataset.evoAll, t = state.targets[i], s = t && byId.get(t.species);
@@ -2180,7 +2208,7 @@ document.addEventListener('click', (e) => {
     pinCards();
     const fits = add.map((x) => spreadsFor(x, t.rules));
     const cards = add.map((x, k) => ({ species: x.id, family: true, rules: fits[k].rules }));
-    cards.forEach((c, k) => cardOpen.set(c, k === 0 && isOpen(t))); // the first takes this card's place; the rest start closed
+    cards.forEach((c, k) => { madeTogether.add(c); cardOpen.set(c, k === 0 && isOpen(t)); }); // the first takes this card's place; the rest start closed
     state.targets.splice(i, 1, ...cards);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
@@ -2261,7 +2289,7 @@ document.addEventListener('click', (e) => {
     return refresh(true);
   }
   if (b.hasAttribute('data-wall-no')) { const g = wallAsk; wallAsk = null; openWordPanel(false); (document.querySelector(`[data-wall="${g}"]`) as HTMLElement | null)?.focus(); return; }
-  if (b.dataset.wall && !VERIFIED[langNow()]) { wallAsk = b.dataset.wall; openWordPanel(false); (document.querySelector('[data-wall-yes]') as HTMLElement | null)?.focus(); return; }
+  if (b.dataset.wall && (!VERIFIED[langNow()] || langStanding().open.some((w) => (WORD_INFO[w]?.group ?? 'Other') === b.dataset.wall))) { wallAsk = b.dataset.wall; openWordPanel(false); (document.querySelector('[data-wall-yes]') as HTMLElement | null)?.focus(); return; }
   if (b.dataset.wall || b.dataset.wallYes) {
     wallAsk = null;
     const lang = langNow(), g = (b.dataset.wall || b.dataset.wallYes)!;
@@ -2304,16 +2332,20 @@ function showSuggestions(el: HTMLInputElement) {
   const hint = shintOf(el);
   hint.classList.remove('warn');
   const typed = el.value.trim();
-  const scored = searchScored(typed), list = scored.map((x) => x.s);
+  // "Shadow Feraligatr" is Feraligatr: which ones are Shadow is a choice about the catches.
+  const shadow = /^shadow\s+(?=\S)/i.exec(typed)?.[0] ?? '';
+  const scored = searchScored(typed.slice(shadow.length)), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
     hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under Options.` : '';
+    const phone = phoneLang(navigator.language ?? '');
+    if (!several && typed.length >= 2 && langNow() === 'english' && phone) hint.insertAdjacentHTML('beforeend', ` <button type="button" class="ghost small" data-use-lang="${phone}">My game is in ${esc(langName(phone))}</button>`);
     return;
   }
   // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
   const sure = scored[0].score <= CONFIDENT;
-  hint.textContent = sure ? '' : `No close match for "${typed}". Tap a suggestion, or keep typing.`;
+  hint.textContent = sure ? (shadow ? 'Pick the species here, then choose Shadow Pokémon under “Which catches are you sorting?”.' : '') : `No close match for "${typed}". Tap a suggestion, or keep typing.`;
   const ul = listOf(el);
   const exact = findSpecies(typed);
   // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
@@ -2326,7 +2358,7 @@ function showSuggestions(el: HTMLInputElement) {
 
 /** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
 let justPicked: HTMLInputElement | null = null;
-document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { justPicked.select(); showSuggestions(justPicked); } justPicked = null; });
+document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { const el = justPicked; setTimeout(() => el.select()); showSuggestions(el); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
 function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   const i = +el.dataset.t!;
   const t = state.targets[i];
@@ -2334,6 +2366,11 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   firstVisit = false;
   t.species = s.id;
+  const rest = state.targets.filter((x) => x !== t && madeTogether.has(x)).length;
+  if (fromList && madeTogether.has(t) && rest) {
+    madeTogether.delete(t);
+    shintOf(el).innerHTML = `You're still sorting ${rest} other species. <button type="button" class="ghost small" data-only="${i}">Sort only ${esc(displayName(s))}</button>`;
+  }
 }
 
 function choose(el: HTMLInputElement, j: number) {

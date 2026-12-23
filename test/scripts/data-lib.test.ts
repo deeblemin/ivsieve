@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyCostumes, applyEvolutions, applyFamilies, applyOverrides, applySizes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
+import { applyCostumes, applyEvolutions, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -10,7 +10,7 @@ describe('pvpoke import', () => {
   it('reads species, marks Mega and Primal forms and the ones PvP rankings leave out, and drops shadow entries', () => {
     const p = (speciesId: string, extra = {}) => ({ speciesId, speciesName: speciesId, dex: 1, baseStats: { atk: 1, def: 2, hp: 3 }, family: { id: 'F' }, ...extra });
     const gm = { pokemon: [p('bulbasaur'), p('venusaur_mega'), p('charizard_mega_x'), p('kyogre_primal'), p('bulbasaur_shadow'), p('mew', { released: false }), { speciesId: 'nostats' }] };
-    const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', ...extra });
+    const row = (id: string, extra = {}) => ({ id, name: id, dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: 'F', types: [], ...extra });
     expect(fromPvpokeJson(gm)).toEqual([row('bulbasaur'), row('venusaur_mega', { mega: 'venusaur' }), row('charizard_mega_x', { mega: 'charizard' }), row('kyogre_primal', { mega: 'kyogre' }), row('mew', { unranked: true })]);
   });
 });
@@ -107,8 +107,8 @@ describe('PokeMiners megas', () => {
     const gm = [{ templateId: 'V0003_POKEMON_VENUSAUR', data: { pokemonSettings: { stats: { baseAttack: 198, baseDefense: 189, baseStamina: 190 }, familyId: 'FAMILY_BULBASAUR',
       tempEvoOverrides: [{ tempEvoId: 'TEMP_EVOLUTION_MEGA', stats: { baseAttack: 241, baseDefense: 246, baseStamina: 190 } }, { tempEvoId: 'TEMP_EVOLUTION_GIGANTAMAX' }] } } }];
     expect(fromPokeminersJson(gm)).toEqual([
-      { id: 'venusaur', name: 'Venusaur', dex: 3, base: { atk: 198, def: 189, hp: 190 }, family: 'FAMILY_BULBASAUR' },
-      { id: 'venusaur_mega', name: 'Venusaur (Mega)', dex: 3, base: { atk: 241, def: 246, hp: 190 }, family: 'FAMILY_BULBASAUR', mega: 'venusaur' },
+      { id: 'venusaur', name: 'Venusaur', dex: 3, base: { atk: 198, def: 189, hp: 190 }, family: 'FAMILY_BULBASAUR', types: [] },
+      { id: 'venusaur_mega', name: 'Venusaur (Mega)', dex: 3, base: { atk: 241, def: 246, hp: 190 }, family: 'FAMILY_BULBASAUR', types: [], mega: 'venusaur' },
     ]);
   });
 });
@@ -145,5 +145,30 @@ describe('the age of the game data', () => {
   });
   it('says so when the timestamp can not be read', () => {
     for (const x of ['', 'Not Found', '0']) expect(staleGameData(x, now)).toMatch(/couldn't be read/);
+  });
+});
+
+describe('forms only a type tells apart', () => {
+  const r = (id: string, dex: number, atk: number, types: string[]) => ({ id, name: id, dex, base: { atk, def: 1, hp: 1 }, family: null, types });
+  const typesOf = (xs: { id: string; types?: string[] }[]) => Object.fromEntries(xs.map((s) => [s.id, s.types]));
+  it('keeps the types where the stats differ, and only words the strings can write', () => {
+    const { species, problems } = applyTypes([r('a', 1, 5, ['fairy']), r('a_crowned', 1, 9, ['fairy', 'steel']), r('b', 2, 5, ['steel']), r('b_hat', 2, 5, ['fire'])]);
+    expect(typesOf(species)).toEqual({ a: [], a_crowned: ['steel'], b: undefined, b_hat: undefined });
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('species that can never be transferred', () => {
+  const t = (dex: number, name: string, isTransferable?: boolean) => ({ templateId: `V${String(dex).padStart(4, '0')}_POKEMON_${name}`, data: { pokemonSettings: { stats: { baseAttack: 9 }, isTransferable } } });
+  const many = Array.from({ length: 20 }, (_, i) => row(`x${i}`, i + 10));
+  it('marks a number only when none of its forms can be', () => {
+    const { species, problems } = applyStays([row('mew', 1), row('kyurem', 2), ...many], gameStays([t(1, 'MEW'), t(2, 'KYUREM', true), t(2, 'KYUREM_BLACK')]));
+    expect(species.filter((s: { stays?: true }) => s.stays).map((s: Row) => s.id)).toEqual(['mew']);
+    expect(problems).toEqual([]);
+  });
+  it('marks none, and says so, when the data stops saying which can be', () => {
+    const { species, problems } = applyStays(many, gameStays(many.map((s: Row & { dex?: number }, i: number) => t(i + 10, `X${i}`))));
+    expect(species).toEqual(many);
+    expect(problems).toHaveLength(1);
   });
 });

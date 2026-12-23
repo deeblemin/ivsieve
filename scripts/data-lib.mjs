@@ -265,6 +265,22 @@ export function applyCostumes(species, costumes) {
   return species.map(({ costume: _c, ...s }) => (is(s) && species.some((x) => x.dex === s.dex && !x.mega && !is(x)) ? { ...s, costume: true } : s));
 }
 
+/** Pokedex numbers the game never lets a player transfer, in any form (Mew, Zygarde). */
+export function gameStays(gm) {
+  const any = new Map();
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings, m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.stats?.baseAttack && m) any.set(+m[1], !!any.get(+m[1]) || !!s.isTransferable);
+  }
+  return new Set([...any].filter(([, yes]) => !yes).map(([dex]) => dex));
+}
+/** Marks those rows. All of them at once means the game's data changed, not its rules: then none are, and it is reported. */
+export function applyStays(species, stays) {
+  const rows = species.map(({ stays: _s, ...s }) => (stays.has(s.dex) && !s.mega ? { ...s, stays: true } : s));
+  const many = rows.filter((s) => s.stays).length > species.length / 10;
+  return { species: many ? species.map(({ stays: _s, ...s }) => s) : rows, problems: many ? ['Most species look untransferable: isTransferable changed in the game data'] : [] };
+}
+
 /** The types the strings can write, as search words (each needs its word in src/data/terms.json, and a check in src/app/i18n.ts). */
 export const TYPE_WORDS = ['steel', 'ghost', 'flying'];
 /** What the search can tell apart about a row without its type: number, region, gender, sizes, costume. */

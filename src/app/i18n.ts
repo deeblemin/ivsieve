@@ -20,6 +20,17 @@ export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
 export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega', 'steel', 'ghost', 'flying'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026) candyxl (22 Dec 2026) and traded (23 Dec 2026): checked on a device
 
+/**
+ * A language trusted without a check that shares its name with another (Español for Spain and for Latin America): the word to
+ * confirm once in the game before relying on it, since one's protections mean nothing to the other. Null when there is no twin.
+ */
+export function twinWord(lang: string, ask: readonly string[]): { twin: string; word: string } | null {
+  const base = (c: string) => (LANGUAGES[c]?.name ?? c).replace(/\s*\(.*$/, '');
+  const twin = Object.keys(LANGUAGES).find((c) => c !== lang && !LANGUAGES[c].blocked && base(c) === base(lang));
+  const word = twin && WORD_LIST.find(([w]) => ask.includes(w) && LANGUAGES[twin].terms[w] && LANGUAGES[twin].terms[w] !== LANGUAGES[lang].terms[w])?.[0];
+  return twin && word ? { twin, word } : null;
+}
+
 /** The words a player can correct, in the order shown, with what each means in English. */
 export const WORD_LIST: [word: string, meaning: string][] = [
   ['shiny', 'shiny'], ['lucky', 'lucky'], ['favorite', 'favorite'], ['shadow', 'shadow'], ['purified', 'purified'], ['costume', 'costume'],
@@ -65,7 +76,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
   buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy. Your buddy, and any Pokémon that was one before, should not appear' },
   mega: { group: 'Protections', samples: ['mega0'], finds: 'Pokémon that could Mega Evolve but never have. Any you have Mega Evolved should not appear' },
-  candyxl: { group: 'Protections', samples: ['candyxl'], finds: 'Pokémon above level 40, where power-ups take Candy XL' },
+  candyxl: { group: 'Protections', samples: ['candyxl'], finds: 'Pokémon above level 40, where power-ups take Candy XL. None yet? Check again when you power one up past 40' },
   traded: { group: 'Protections', samples: ['traded'], finds: 'Pokémon you got in a trade' },
   favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
   costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },
@@ -76,7 +87,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   locationbackground: { group: 'Protections', samples: ['locationbackground'], finds: 'Pokémon with a location background (a place name on their page)' },
   dynamax: { group: 'Protections', samples: ['dynamax'], finds: 'Pokémon that can Dynamax (not Gigantamax ones: they have their own word)' },
   gigantamax: { group: 'Protections', samples: ['gigantamax'], finds: 'Pokémon that can Gigantamax (G-Max)' },
-  hypertraining: { group: 'Protections', samples: ['hypertraining'], finds: 'Pokémon being hyper trained right now' },
+  hypertraining: { group: 'Protections', samples: ['hypertraining'], finds: 'Pokémon being hyper trained right now. None yet? Check again when you start one' },
   alola: { group: 'Regional forms', samples: ['alola'], finds: 'Alolan forms (like Alolan Vulpix) and Pokémon first found in Alola (like Rowlet)' },
   galar: { group: 'Regional forms', samples: ['galar'], finds: 'Galarian forms (like Galarian Ponyta) and Pokémon first found in Galar (like Grookey)' },
   hisui: { group: 'Regional forms', samples: ['hisui'], finds: 'Hisuian forms (like Hisuian Growlithe) and Pokémon first found in Hisui (like Wyrdeer)' },
@@ -99,7 +110,8 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
  * strings use ranges and the game could read the word differently next to one. */
 export function samplesFor(w: string, inUse = ''): string[] {
   const base = WORD_INFO[w]?.samples ?? [w];
-  if (!/[- ]/.test(inUse)) return base;
+  // Only for words the strings use in ranges: "buddy0" and "mega0" stand alone.
+  if (!/[- ]/.test(inUse) || w === 'buddy' || w === 'mega') return base;
   const range = base.map((t) => t.replace(/^\d+([a-z]+)$/, '0-1$1').replace(/^([a-z]+)\d+$/, '$10-1')).filter((t, i) => t !== base[i] && !base.includes(t));
   return [...base, ...range];
 }

@@ -15,6 +15,8 @@ export interface SpeciesRow {
   /** Which of its types tell it apart ("steel", "ghost", "flying", or none), on forms with different stats that nothing else
    * tells apart in a search (Rotom's, Zacian's; from pvpoke's types). */
   types?: string[];
+  /** Set on species the game never lets a player transfer (Mew). */
+  stays?: true;
   /** The gender needed to evolve into this species, where only one can (only female Snorunt become Froslass). */
   needs?: 'male' | 'female';
   /** The forms that evolve into this one, where only some of those of the number it evolves from do (Plant Cloak Burmy to Plant Cloak Wormadam). */

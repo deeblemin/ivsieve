@@ -6,7 +6,7 @@
  * the page lists what changed, which protections the link switches off (the owner chose to carry those over), and
  * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
-import { LANGUAGES, WORD_LIST, langName, langSig, wordsFor } from './i18n';
+import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, wordsFor } from './i18n';
 import { ANDROID_SAFE, GUARD_LABELS, example, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
@@ -40,7 +40,7 @@ export function langLine({ lang, words }: Lang): string {
   const base = LANGUAGES[lang]?.terms ?? {};
   const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
   if (lang === 'english') return fixes.length ? `Strings are in English, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}. They are used once you check them under Options on this device.` : 'Strings are in English.';
-  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. They appear once you check its words under Options on this device.`;
+  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. ${VERIFIED[lang] && !fixes.length ? "Use them only if that is your game's language." : 'They appear once you check its words under Options on this device.'}`;
 }
 
 /** How the link's words differ from the player's own, same language: "HP as “ps” (you use “puntos de salud”)",
@@ -64,6 +64,8 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     changed.push('"Never powered up" is off. Turn it on only if it is true of your own catches.');
   }
   st.maxLen = len; // the device's own: a link never changes it
+  // Whatever the sharer typed is in their game's words, or in English: only the player can tell whether it works in theirs.
+  if (st.extraGuards.trim() && (own?.lang ?? phone ?? st.lang) !== st.lang) changed.push('This link has custom exclusions that may need translating for your game. Please review them under Options.');
   const off = unprotected(st);
   if (off.length && resetProtections) {
     const def = example();

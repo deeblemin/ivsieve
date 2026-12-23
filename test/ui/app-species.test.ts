@@ -113,7 +113,7 @@ describe('species and rules', () => {
   it('adds a second spread for a league that already has one, and duplicates a spread', async () => {
     $<HTMLButtonElement>('[data-addrule="0"][data-league="great"]').click();
     await settle();
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great #1 League spread', 'Great #2 League spread']);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League #1 spread', 'Great League #2 spread']);
     type($('select[data-t="0"][data-r="1"][data-k="rankBy"]'), 'bulk');
     await settle();
     $<HTMLButtonElement>('[data-duprule="0-0"]').click();

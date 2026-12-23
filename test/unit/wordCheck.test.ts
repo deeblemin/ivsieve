@@ -12,7 +12,7 @@ describe('which words are asked about', () => {
     expect(ask).not.toContain('kanto');
   });
   it('leaves out a protection that is switched off, and adds site words in the player\'s own exclusions', () => {
-    const ask = wordsToAsk({ guardsOff: ['!shiny'], extraGuards: '!kanto&!traded&!hatched' });
+    const ask = wordsToAsk({ guardsOn: [], guardsOff: ['!shiny'], extraGuards: '!kanto&!traded&!hatched' });
     expect(ask).not.toContain('shiny');
     expect(ask).toContain('kanto');
     expect(ask).toContain('traded');

@@ -26,7 +26,7 @@ describe('the word check, for words written with a hyphen or space', () => {
     await openWords();
     const row = $('[data-wrow="hp"]');
     expect(row.querySelectorAll('.w-samples [data-wcopy]').length).toBe(3); // hp100-, 4hp, and 0-1hp for "puntos de salud"
-    expect(row.querySelector('.w-range')!.textContent).toMatch(/Also search 0-1puntos de salud: it should find the same as 0-1hp in English/);
+    expect(row.querySelector('.w-range')!.textContent).toMatch(/Also search 0-1puntos de salud: it should find Pokémon with 0 or 1 of what the first search asks for/);
   });
   it('drops the range search for a word without one, and brings it back', async () => {
     type($<HTMLInputElement>('[data-word="hp"]'), 'ps');

@@ -11,6 +11,7 @@ import { wordsFor } from '../../src/app/i18n';
 const mine: State = { ...example(), lang: 'spanish', words: { cp: 'pcx' } };
 
 beforeAll(async () => {
+  Object.defineProperty(navigator, 'language', { configurable: true, value: 'es-ES' }); // so nothing to tell apart: twin-language.test.ts has the rest
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   await boot();
 }, 60_000);

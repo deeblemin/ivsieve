@@ -4,7 +4,7 @@ import type { SpeciesRow } from './index';
 export interface PackedSpecies {
   name: string[]; id: Record<number, string>; dex: number[]; base: [number, number, number][];
   family: number[]; mega: Record<number, string>; from: Record<number, number>; sizes: Record<number, string[]>;
-  needs: Record<number, 'male' | 'female'>; fromForms: Record<number, string[]>; costume: Record<number, true>; types: Record<number, string[]>;
+  needs: Record<number, 'male' | 'female'>; fromForms: Record<number, string[]>; costume: Record<number, true>; types: Record<number, string[]>; stays: Record<number, true>;
 }
 
 /** The id a name gives: "Mr. Mime (Galarian)" gives "mr_mime_galarian". Must match idFromName in scripts/pack-species.mjs. */
@@ -19,6 +19,7 @@ export function unpack(p: PackedSpecies): SpeciesRow[] {
     if (p.sizes[i] !== undefined) r.sizes = p.sizes[i];
     if (p.costume[i]) r.costume = true;
     if (p.types[i] !== undefined) r.types = p.types[i];
+    if (p.stays[i]) r.stays = true;
     if (p.needs[i] !== undefined) r.needs = p.needs[i];
     if (p.fromForms[i] !== undefined) r.fromForms = p.fromForms[i];
     return r;

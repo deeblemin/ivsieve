@@ -62,7 +62,7 @@ export function sweep(shard: number, of: number): string[] {
  * keep anything that would be a keeper as any of the forms (safe, but the player may expect only the form picked).
  * A new one is worth a look: maybe the game's search can separate it, as it does genders and pumpkin sizes.
  */
-export const KNOWN_INSEPARABLE = [386, 413, 479, 483, 484, 487, 492, 641, 642, 645, 646, 718, 720, 745, 800, 888, 889, 905];
+export const KNOWN_INSEPARABLE = [386, 483, 484, 487, 641, 642, 645, 646, 718, 745, 905];
 
 /** Things in the species data worth a person's look (none of them unsafe); writes them to sweep-report/review.txt. */
 export function review(): string[] {
