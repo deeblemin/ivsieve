@@ -981,7 +981,7 @@ function shownTerm(t: string): string {
 }
 /** The player's own terms as the strings write them. */
 const shownOwn = (t: string) => (langNow() === 'english' && !englishFixes().length ? t : translateOwn(t, wordsFor(langNow(), state.words)));
-const daysText = () => (state.catchDays === 1 ? '24 hours' : `${n(state.catchDays)} days`);
+const daysText = () => (state.catchDays === 1 ? '24 hours' : `${esc(n(state.catchDays))} days`);
 const daysHint = () => state.catchDays
   ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
   : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
