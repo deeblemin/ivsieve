@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, wordsFor } from '../../src/app/i18n';
 import { adjustForNewcomer } from '../../src/app/linkSafety';
-import { keepTokens, translateWith } from '../../src/app/translate';
-import { example, guardsFor, isGameWord, migrate } from '../../src/app/state';
+import { translateOwn, translatePiece, translateWith } from '../../src/app/translate';
+import { example, extraTerms, isGameWord, migrate } from '../../src/app/state';
 
 describe('corrected game words', () => {
   it("accept every word in the game's own text files", () => {
@@ -41,14 +41,14 @@ describe('corrected game words', () => {
 
 describe('extra exclusion terms', () => {
   it("can't keep the strings' own form exclusions in English (where they would match everything)", () => {
-    const keep = keepTokens(['!alola', '!traded']);
-    const out = translateWith('25,26&!alola&!traded&!shiny', wordsFor('spanish'), keep);
-    expect(out).toBe(`25,26&!${LANGUAGES.spanish.terms.alola}&!traded&!${LANGUAGES.spanish.terms.shiny}`);
-    expect(translateWith('cp1500-&@special', wordsFor('spanish'), keepTokens(['cp1500-', '@special']))).not.toMatch(/^cp1500-|@special$/);
+    const es = LANGUAGES.spanish.terms, words = wordsFor('spanish');
+    const p = { core: '25,26&!alola&!shiny', text: '25,26&!alola&!shiny&!alola&!hatched&!shiny', note: '' };
+    expect(translatePiece(p, words)).toBe(`25,26&!${es.alola}&!${es.shiny}&!${es.alola}&!hatched&!${es.shiny}`);
+    expect(translateOwn('cp1500-&@special', words)).not.toMatch(/^cp1500-|@special$/);
   });
   it('are only ever AND-ed on, so they can narrow what a string selects but never widen it', () => {
     const st = migrate({ extraGuards: '4*,shiny&!traded|lucky:0' });
     // Each piece becomes its own AND-ed term; commas inside a piece are an OR inside that one term.
-    expect(guardsFor(st).slice(-3)).toEqual(['4*,shiny', '!traded', 'lucky:0']);
+    expect(extraTerms(st.extraGuards)).toEqual(['4*,shiny', '!traded', 'lucky:0']);
   });
 });

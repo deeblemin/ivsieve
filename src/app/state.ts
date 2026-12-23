@@ -30,6 +30,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
   ['!candyxl', 'Above level 40'], // candyxl: past level 40, where power-ups take Candy XL (a best buddy's extra level doesn't count), Mighty Pokémon caught there included (device test, Dec 2026)
+  ['@3move', 'Has a second charged attack'], // @3move: a third move is still missing, so "!" would find the opposite (device test, Dec 2026)
   ['mega0', 'Ever Mega Evolved'], // mega0: never Mega Evolved (device test, Dec 2026); the builder writes it only for species with a Mega
 ];
 
@@ -101,9 +102,10 @@ export const MAX_EXTRA = 500;
 export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((g) => g.trim()).filter(Boolean);
 /**
  * Terms typed as something to leave out that would do the opposite: with no "!" anywhere, "traded" makes a string select
- * only traded Pokémon. buddy0 and mega0 are the game's own way to say "never a buddy" and "never Mega Evolved".
+ * only traded Pokémon. buddy0, mega0 and @3move (or @move) are the game's own way to say "never a buddy",
+ * "never Mega Evolved" and "no second charged attack": with "!" they would say the opposite.
  */
-export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0)$/i.test(t));
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t));
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
 export const KEEP_STARS = ['!3*', '!4*'];
 /** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
@@ -297,13 +299,8 @@ export function linkValue(text: string): string | null {
   try { decodeState(m[1]); return m[1]; } catch { return null; }
 }
 
-/** Terms AND-ed onto every string to protect Pokemon the user never wants transferred. */
-export function guardsFor(st: State): string[] {
-  return [
-    ...GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t)),
-    ...extraTerms(st.extraGuards),
-  ];
-}
+/** Terms AND-ed onto every string to protect Pokemon the user never wants transferred; the player's own come after these. */
+export const guardsFor = (st: State): string[] => GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t));
 
 /** Whole levels a wild catch, raid, egg or research reward can arrive at. */
 /** Levels a catch that was never powered up can show: whole levels 1 to 35, and, for a possible Mighty Pokémon (IVs of

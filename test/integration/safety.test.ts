@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransfer, compile, DEFAULT_GUARDS, keepers, topKeepers, functionalHundos, bestStats, ALL_IVS, verify, cpOf, type Entry, type KeeperSpec, type Mon } from '../../src/engine';
-import { SPECIES, dexInfo, lineDex, formTerms, formBases } from '../../src/data';
+import { SPECIES, dexInfo, lineDex, formTerms } from '../../src/data';
 import { SLOW, randomTools } from './random';
 
 const mon = (iv: [number, number, number], extra: Partial<Mon> = {}): Mon => ({
@@ -75,7 +75,7 @@ describe('zero false negatives (property test)', () => {
       const family = rand() < 0.5;
       const scope = family ? lineDex(s) : [s.dex];
       const entry: Entry = { label: s.id, scope, formTerms: formTerms(s, scope), keepers: keepers(s.base, spec) };
-      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999, 20000]), formBases: rand() < 0.7 ? formBases : undefined };
+      const opts = { useStars: rand() < 0.5, guards: rand() < 0.5 ? DEFAULT_GUARDS : [], extraTerms: [], maxLen: pick([60, 150, 400, 4999, 20000]), infoOf: dexInfo, refine: rand() < 0.7 };
       const res = buildTransfer([entry], opts);
       for (const p of res.pieces) {
         expect(p.text.length).toBeLessThanOrEqual(opts.maxLen);
@@ -96,7 +96,7 @@ describe('zero false negatives (property test)', () => {
     const spec = { cap: 1500, maxLevel: 50 as const, bestBuddy: true, def: { min: 150 } };
     for (const [s, other] of [[g, r], [r, g]]) {
       const entry: Entry = { label: s.id, scope: [618], formTerms: formTerms(s, [618]), keepers: keepers(s.base, spec) };
-      const res = buildTransfer([entry], { useStars: false, guards: [], extraTerms: [], maxLen: 4999 });
+      const res = buildTransfer([entry], { useStars: false, guards: [], extraTerms: [], maxLen: 4999, infoOf: dexInfo, refine: false });
       expect(res.pieces[0].text).toContain(s === g ? '618&galar' : '618&!galar');
       expect(verify([entry], res.pieces, dexInfo).failures).toEqual([]);
       // the other form is never selected
@@ -109,7 +109,7 @@ describe('zero false negatives (property test)', () => {
   it('the verifier catches an unsafe string (dropping a group)', () => {
     const s = SPECIES.find((x) => x.id === 'azumarill')!;
     const entry: Entry = { label: 'azu', scope: [184], keepers: keepers(s.base, { cap: 1500, maxLevel: 50, bestBuddy: false, def: { min: 133 }, hp: { min: 190 } }) };
-    const res = buildTransfer([entry], { useStars: false, guards: [], extraTerms: [], maxLen: 4500 });
+    const res = buildTransfer([entry], { useStars: false, guards: [], extraTerms: [], maxLen: 4500, infoOf: dexInfo, refine: false });
     expect(verify([entry], res.pieces, dexInfo).ok).toBe(true);
     const broken = res.pieces[0].text.split('&').slice(0, -1).join('&');
     expect(verify([entry], [{ text: broken, note: '' }], dexInfo).ok).toBe(false);

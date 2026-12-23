@@ -1,44 +1,37 @@
-import { cellOf, type Cell } from './appraisal';
+import { cellOf, type Cell as BarCell } from './appraisal';
 import { coverCells, type Box, type Range } from './cover';
 import { ALL_LEVELS, CPMS } from './cpm';
+import { tellApart, dexTerms, type Cell } from './forms';
+import { basesOf, capOf, judge, type Case, type Entry, type Group, type InfoOf } from './judge';
+import { levelsFor, megaCount, type KeeperLevels } from './levels';
 import { ALL_IVS, ivIndex, statTable } from './stats';
+import { coreOf, type Piece } from './piece';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
-import type { BaseStats, IV } from './types';
-import { GENDERS, SIZES, formKey, formPasses, mentionsGender, type Form } from './forms';
-import { levelsFor, type KeeperLevels } from './levels';
 
-export interface Entry {
-  label: string;          // for messages, e.g. "Azumarill"
-  scope: number[];        // Pokedex numbers the string applies to (target, or whole family)
-  formTerms?: string[];   // AND-ed terms that pin the form, e.g. ["galar"] or ["!galar", "!alola"], or for one dex only, "!105,!kanto"
-  keepers: IV[];
-  /**
-   * Highest level each keeper ("a,d,s") needs protecting at. A Pokemon past its league's CP cap
-   * can't be used there, so it stops being a keeper. Keepers not listed are protected at every level.
-   */
-  levelCaps?: Record<string, number>;
-}
-
-/** Highest level this keeper must be protected at (Infinity when it has no cap). */
-export const capOf = (caps: Record<string, number> | undefined, iv: IV): number => caps?.[iv.join(',')] ?? Infinity;
+export type { Entry } from './judge';
+export { coreOf, type Piece };
 
 export interface BuildOptions {
+  /** What the game's data says about each Pokedex number: its forms, their stats and Megas. */
+  infoOf: InfoOf;
   useStars: boolean;
+  /** Protection terms, AND-ed at the end of every string. */
   guards: string[];
+  /** Terms the player typed, added after those as they are. They can only narrow a search, and nothing here relies on what
+   * they say: the string without them (its core) is what is built, checked and measured. */
+  own?: readonly string[];
   extraTerms: string[];   // e.g. ["age0"]
   maxLen: number;
   /** Characters a string takes once it is written for the player, where that differs from its English length. It must add
    * up: the size of "a,b" is that of "a", one for the comma, and that of "b". */
   size?: (text: string) => number;
-  /** Base stats of every form a dex number can be under these form terms. Enables CP refinement. */
-  formBases?: (dex: number, formTerms: string[]) => BaseStats[];
-  /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
-  forms?: (dex: number) => Form[];
-  /** Regions whose form of a Pokedex number can Mega Evolve, among the forms these terms let through. Without it, no string carries the Mega Evolved protection. */
-  megas?: (dex: number, formTerms: readonly string[]) => readonly string[];
+  /** Characters the player's own terms take, where that differs from their length as typed. */
+  ownSize?: number;
+  /** Spend spare characters on CP and HP terms (default: yes). */
+  refine?: boolean;
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: KeeperLevels;
-  /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
+  /** Give each Pokedex number its own terms (more precise CP and HP terms, longer) rather than writing them once for all judged alike. */
   perDex?: boolean;
   /**
    * How full to pack several species into one paste before refining, as a share of maxLen.
@@ -47,8 +40,6 @@ export interface BuildOptions {
   pack?: number;
 }
 
-export interface Piece { text: string; note: string }
-
 export interface BuildResult {
   pieces: Piece[];
   warnings: string[];
@@ -56,35 +47,27 @@ export interface BuildResult {
 }
 
 const sizeOf = (o: BuildOptions, text: string) => (o.size ? o.size(text) : text.length);
+/** Room for a string's core: the player's own terms take the rest. */
+const coreMax = (o: BuildOptions) => (o.own?.length ? o.maxLen - 1 - (o.ownSize ?? o.own.join('&').length) : o.maxLen);
 const dimsOf = (o: BuildOptions) => (o.useStars ? 4 : 3);
-const fullRestriction = (o: BuildOptions): Range[] => Array.from({ length: dimsOf(o) }, () => FULL);
 
 /** Levels used to estimate how often a non-keeper shows a given CP: whole levels of wild catches. */
 const WILD_LEVELS = Array.from({ length: 35 }, (_, i) => i + 1);
 
-interface Group extends BoxGroup {
-  prefix: string[];       // e.g. ["!183"] in a multi-species string
-  dexes: number[];        // dex numbers whose CPs this group must respect
-  formTerms: string[];
-  keepers: IV[];
-  levelCaps?: Record<string, number>;
-  extra: string[];        // CP terms added by refinement
+/** "Outside this keeper box", for the Pokemon it applies to; every other one passes by one of the words. */
+interface Clause extends BoxGroup {
+  words: string[];
+  cells: Cell[];          // the numbers and forms whose CPs and HPs this clause must respect
+  judged: Case;
+  extra: string[];        // CP and HP terms added by refinement
 }
 
-const groupText = (g: Group) => [...g.prefix, ...g.lits, ...g.extra].join(',');
+const clauseText = (g: Clause) => [...g.words, ...g.lits, ...g.extra].join(',');
 
-function inBox(c: Cell, b: Box) {
+function inBox(c: BarCell, b: Box) {
   return c.every((v, i) => b[i][0] <= v && v <= b[i][1]);
 }
 
-/**
- * Spend spare characters on CP and HP terms that let a group select more non-keepers.
- * A group says "this Pokemon is outside keeper box B". Adding "cpX-Y" or "hpX-Y" (OR) also lets it
- * say "inside B, but at a CP (or HP) no keeper in B can have" -- safe because those sets include
- * every keeper IV in B, at every level it could be at, for every form the string covers.
- * Candidates are the gaps between keeper values; a greedy pass picks the most newly selected
- * non-keepers per character, re-scoring as it goes so CP and HP terms don't double count.
- */
 /** Indexes 0..n-1 ordered by value (ties by index), by counting: values are CPs and HPs, small whole numbers. */
 function countingOrder(vals: readonly number[]): Int32Array {
   let max = 0;
@@ -97,41 +80,47 @@ function countingOrder(vals: readonly number[]): Int32Array {
   return order;
 }
 
-function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
-  if (!o.formBases || budget <= 4) return false;
+/**
+ * Spend spare characters on CP and HP terms that let a clause select more non-keepers.
+ * A clause says "this Pokemon is outside keeper box B". Adding "cpX-Y" or "hpX-Y" (OR) also lets it
+ * say "inside B, but at a CP (or HP) no keeper in B can have" -- safe because those sets include
+ * every keeper IV in B, at every level it could be at, for every form the clause covers.
+ * Candidates are the gaps between keeper values; a greedy pass picks the most newly selected
+ * non-keepers per character, re-scoring as it goes so CP and HP terms don't double count.
+ */
+function refine(groups: Clause[], budget: number, o: BuildOptions): boolean {
+  if (o.refine === false || budget <= 4) return false;
   const levels = o.keeperLevels ?? ALL_LEVELS;
   interface Cand { g: number; text: string; items: Int32Array; cost: number; gain: number }
   const cands: Cand[] = [];
   const covered: Uint8Array[] = [];
-  const cells = ALL_IVS.map((iv) => cellOf(iv, o.useStars));
+  const barCells = ALL_IVS.map((iv) => cellOf(iv, o.useStars));
+  const keepSets = new Map<Case, Set<string>>();
   groups.forEach((g, gi) => {
-    const keepSet = new Set(g.keepers.map((k) => k.join(',')));
-    const ks = g.keepers.filter((iv) => inBox(cellOf(iv, o.useStars), g.box));
+    let keepSet = keepSets.get(g.judged);
+    if (!keepSet) keepSets.set(g.judged, keepSet = new Set(g.judged.keepers.map((k) => k.join(','))));
+    const ks = g.judged.keepers.filter((iv) => inBox(cellOf(iv, o.useStars), g.box));
+    const caps = ks.map((iv) => capOf(g.judged.levelCaps, iv));
     const Kcp = new Set<number>(), Khp = new Set<number>();
     const itemCp: number[] = [], itemHp: number[] = [];
     const n = CPMS.length;
-    for (const dex of g.dexes) {
-      const bases = o.formBases!(dex, g.formTerms);
-      for (const iv of ks) {
-        const cap = capOf(g.levelCaps, iv);
-        for (const b of bases) {
-          const t = statTable(b), row = ivIndex(iv) * n;
-          for (const L of levelsFor(levels, iv)) if (L <= cap) {
-            const at = row + Math.round((L - 1) * 2), cp2 = t.otherCp.get(at), hp2 = t.otherHp.get(at);
-            Kcp.add(t.cp[at]); Khp.add(t.hp[at]);
-            if (cp2) Kcp.add(cp2);
-            if (hp2) Khp.add(hp2);
-          }
+    const stats = new Map(g.cells.flatMap((c) => basesOf(o.infoOf(c.dex), c.form).map((b) => [`${c.dex} ${b.atk},${b.def},${b.hp}`, b] as const)));
+    for (const b of stats.values()) {
+      const t = statTable(b);
+      ks.forEach((iv, k) => {
+        const row = ivIndex(iv) * n;
+        for (const L of levelsFor(levels, iv)) if (L <= caps[k]) {
+          const at = row + Math.round((L - 1) * 2), cp2 = t.otherCp.get(at), hp2 = t.otherHp.get(at);
+          Kcp.add(t.cp[at]); Khp.add(t.hp[at]);
+          if (cp2) Kcp.add(cp2);
+          if (hp2) Khp.add(hp2);
         }
-      }
-      const b0 = bases[0];
-      if (!b0) continue;
-      const t0 = statTable(b0);
+      });
       for (let i = 0; i < ALL_IVS.length; i++) {
         const iv = ALL_IVS[i];
-        if (keepSet.has(iv.join(',')) || !inBox(cells[i], g.box)) continue;
+        if (!inBox(barCells[i], g.box) || keepSet.has(iv.join(','))) continue;
         const row = ivIndex(iv) * n;
-        for (const L of WILD_LEVELS) { itemCp.push(t0.cp[row + (L - 1) * 2]); itemHp.push(t0.hp[row + (L - 1) * 2]); }
+        for (const L of WILD_LEVELS) { itemCp.push(t.cp[row + (L - 1) * 2]); itemHp.push(t.hp[row + (L - 1) * 2]); }
       }
     }
     const count = itemCp.length;
@@ -193,205 +182,116 @@ function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
   return any;
 }
 
-function describe(r: readonly Range[]): string {
-  const t = restrictionTerms(r);
-  return t.length ? `only Pokemon matching ${t.join(' & ')}` : 'all';
-}
+/** Everything one paste says, before it is put together. */
+interface Draft { scope: string; fixed: string[]; limits: string[]; clauses: Clause[]; tail: string[] }
+const textOf = (d: Draft) => [d.scope, ...d.fixed, ...d.limits, ...d.clauses.map(clauseText), ...d.tail].join('&');
 
 /**
  * The protection terms for one paste. "mega0" (never Mega Evolved) also leaves out every Pokemon that can't Mega Evolve,
- * so it is written per Pokedex number with a Mega the string can reach ("!6,mega0"), letting its other regional forms through, and
- * Shadow ones and a costume form with its own stats (Armored Mewtwo) when the player sorts those: none can Mega Evolve.
+ * so it is written for those with a Mega only ("!6,mega0"), letting other numbers and regional forms through, and
+ * Shadow ones when the player sorts those: none can Mega Evolve.
  */
-function guardTail(entries: readonly Entry[], o: BuildOptions): string[] {
-  const scope = [...new Set(entries.flatMap((e) => e.scope))];
+function guardTail(sorted: readonly Cell[], o: BuildOptions): string[] {
   const shadows = o.guards.includes('!shadow') ? [] : ['shadow'];
-  const costumes = o.guards.includes('!costume') ? [] : ['costume'];
-  return o.guards.flatMap((g) => {
-    if (g !== 'mega0') return [g];
-    return scope.flatMap((dex) => {
-      const can = entries.flatMap((e) => (e.scope.includes(dex) ? o.megas?.(dex, e.formTerms ?? []) ?? [] : []));
-      if (!can.length) return [];
-      const others = [...new Set((o.forms?.(dex) ?? []).map((f) => f.region))].filter((r) => !can.includes(r));
-      return [[`!${dex}`, 'mega0', ...others, ...((o.forms?.(dex) ?? []).some((f) => f.costume) ? costumes : []), ...shadows].join(',')];
-    });
-  });
+  return o.guards.flatMap((g) => (g !== 'mega0' ? g.split('&') : tellApart(sorted.filter((c) => megaCount(o.infoOf(c.dex), c.form)), sorted).map((x) => [...x.words, 'mega0', ...shadows].join(','))));
 }
 
-/** Build one entry's pieces, splitting the IV space until each piece fits maxLen. */
-function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[], state: { refined: boolean }): Piece[] {
-  const tail = [...o.extraTerms, ...guardTail([e], o)];
-  const scope = [e.scope.join(','), ...(e.formTerms ?? []).filter((t) => !tail.includes(t))].join('&'); // a protection may say it already: "!costume"
-  const out: Piece[] = [];
-  const rec = (r: Range[]) => {
-    const bg = boxGroups(boxes, r);
-    if (bg === null) return; // every IV in this region could be a keeper: nothing to transfer here
-    const split = o.perDex && o.formBases && e.scope.length > 1;
-    const groups: Group[] = split
-      ? e.scope.flatMap((dex) => bg.map((g) => ({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] })))
-      : bg.map((g) => ({ ...g, prefix: [], dexes: e.scope, formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] }));
-    const assemble = () => [scope, ...restrictionTerms(r), ...groups.map(groupText), ...tail].join('&');
-    let text = assemble();
-    const size = sizeOf(o, text);
-    if (size <= o.maxLen) {
-      if (refine(groups, o.maxLen - size, o)) { state.refined = true; text = assemble(); }
-      out.push({ text, note: `${e.label}: transfers ${describe(r)} that cannot be keepers` });
-      return;
-    }
-    let dim = -1;
-    let width = 0;
+/** A builder for one set of options: remembers each case's boxes, which the packing asks for again and again. */
+function drafter(o: BuildOptions) {
+  const known = new Map<Case, Box[] | null>();
+  /** The keeper boxes of a case; null when every IV is a keeper at any level, so nothing can go. */
+  const boxesOf = (c: Case) => {
+    if (!known.has(c)) known.set(c, c.keepers.length >= ALL_IVS.length && !Object.values(c.levelCaps ?? {}).some(Number.isFinite) ? null : coverCells(c.keepers.map((iv) => cellOf(iv, o.useStars)), dimsOf(o)));
+    return known.get(c)!;
+  };
+  /** The keeper boxes within these bars; null when they could all hide a keeper. */
+  const within = (c: Case, r: readonly Range[]) => { const b = boxesOf(c); return b && boxGroups(b, r); };
+  const full: Range[] = Array.from({ length: dimsOf(o) }, () => FULL);
+  /** One paste for these groups, within these bars; null when it has nothing to select. */
+  const draft = (groups: readonly Group[], r: readonly Range[] = full): Draft | null => {
+    const sorts = groups.flatMap((g) => g.cases.flatMap((c) => { const boxes = within(c, r); return boxes ? [{ c, boxes }] : []; }));
+    if (!sorts.length) return null;
+    const sorted = sorts.flatMap((x) => x.c.cells), dexes = new Set(sorted.map((c) => c.dex));
+    const kept = groups.flatMap((g) => [...g.out, ...g.cases.filter((c) => !sorts.some((x) => x.c === c)).flatMap((c) => c.cells)]).filter((c) => dexes.has(c.dex));
+    const tail = [...o.extraTerms, ...guardTail(sorted, o)];
+    // The words that keep other forms out; a protection may say it already ("!costume").
+    const fixed = tellApart(kept, sorted).map((x) => x.words.join(',')).filter((t) => !tail.includes(t));
+    const clauses = sorts.flatMap(({ c, boxes }) => {
+      const parts = o.perDex ? [...new Set(c.cells.map((x) => x.dex))].flatMap((d) => tellApart(c.cells.filter((x) => x.dex === d), sorted)) : tellApart(c.cells, sorted);
+      return parts.flatMap(({ cells, words }) => boxes.map((b) => ({ ...b, words, cells, judged: c, extra: [] })));
+    });
+    return { scope: dexTerms(dexes).join(','), fixed, limits: restrictionTerms(r), clauses, tail };
+  };
+  return { draft, within, full };
+}
+
+export function buildTransfer(entries: Entry[], o: BuildOptions): BuildResult {
+  const warnings: string[] = [];
+  const groups = judge(entries, o.infoOf);
+  const { draft, within, full } = drafter(o);
+  const max = coreMax(o);
+  for (const e of entries) if (!e.keepers.length) warnings.push(`${e.label}: no IV combination meets these requirements, so every one of them would be transferred.`);
+  // Nothing to transfer: every bar combination could hide a keeper, or every IV is one at any level.
+  for (const g of groups) {
+    const stuck = g.cases.filter((c) => !within(c, full));
+    if (!stuck.length) continue;
+    const names = [...new Set(stuck.flatMap((c) => c.cells.map((x) => c.by.map((i) => entries[i].names?.[x.dex]).find(Boolean) ?? `#${x.dex}`)))];
+    warnings.push(stuck.length === g.cases.length ? `${g.label}: every appraisal combination could hide a keeper, so nothing can be transferred safely.`
+      : `${g.label}: every appraisal combination of ${names.join(', ')} could hide a keeper, so ${names.length === 1 ? 'it stays' : 'they stay'}.`);
+  }
+
+  let refined = false;
+  const finish = (d: Draft): Omit<Piece, 'note'> => {
+    if (refine(d.clauses, max - sizeOf(o, textOf(d)), o)) refined = true;
+    const core = textOf(d);
+    return o.own?.length ? { text: [core, ...o.own].join('&'), core } : { text: core };
+  };
+  /** One group's pastes, splitting the IV space until each fits. */
+  const split = (g: Group, r: Range[]): Draft[] => {
+    const d = draft([g], r);
+    if (!d) return []; // every IV in this region could be a keeper: nothing to transfer here
+    const size = sizeOf(o, textOf(d));
+    if (size <= max) return [d];
+    let dim = -1, width = 0;
     r.forEach(([lo, hi], i) => { if (hi - lo > width) { width = hi - lo; dim = i; } });
     if (dim < 0) {
-      warnings.push(`${e.label}: a piece is ${size} characters even after splitting; raise the length limit or turn off extra terms.`);
-      return;
+      warnings.push(`${g.label}: a piece is ${size + o.maxLen - max} characters even after splitting; raise the length limit or turn off extra terms.`);
+      return [];
     }
-    const [lo, hi] = r[dim];
-    const mid = Math.floor((lo + hi) / 2);
-    rec(r.map((x, i) => (i === dim ? [lo, mid] : x)) as Range[]);
-    rec(r.map((x, i) => (i === dim ? [mid + 1, hi] : x)) as Range[]);
+    const [lo, hi] = r[dim], mid = Math.floor((lo + hi) / 2);
+    return [[lo, mid], [mid + 1, hi]].flatMap((half) => split(g, r.map((x, i) => (i === dim ? half : x)) as Range[]));
   };
-  rec(fullRestriction(o));
-  return out;
-}
-
-/**
- * Entries that share a Pokedex number must be judged together: a Pokemon is safe to transfer
- * only if it is a keeper for none of them. Merge overlapping entries (union of scopes and of
- * keepers). Keeping the union for every dex in the merged scope only ever keeps more.
- */
-export function mergeOverlapping(entries: Entry[], forms?: (dex: number) => Form[]): Entry[] {
-  const groups: Entry[] = [];
-  for (const e of entries) {
-    let cur: Entry = { label: e.label, scope: [...e.scope], formTerms: [...(e.formTerms ?? [])], keepers: [...e.keepers], levelCaps: e.levelCaps };
-    for (let i = groups.length - 1; i >= 0; i--) {
-      if (groups[i].scope.some((d) => cur.scope.includes(d))) {
-        const g = groups.splice(i, 1)[0];
-        const seen = new Set(g.keepers.map((k) => k.join(','))), curSeen = new Set(cur.keepers.map((k) => k.join(',')));
-        const keepers = [...g.keepers, ...cur.keepers.filter((k) => !seen.has(k.join(',')))];
-        // a keeper of either entry is protected up to the higher of its two caps
-        const capIn = (x: Entry, has: Set<string>, k: IV) => (has.has(k.join(',')) ? capOf(x.levelCaps, k) : -Infinity);
-        const levelCaps: Record<string, number> = {};
-        for (const k of keepers) { const c = Math.max(capIn(g, seen, k), capIn(cur, curSeen, k)); if (Number.isFinite(c)) levelCaps[k.join(',')] = c; }
-        cur = {
-          label: `${g.label} + ${cur.label}`,
-          scope: [...new Set([...g.scope, ...cur.scope])],
-          formTerms: mergedFormTerms(g, cur, forms),
-          keepers,
-          levelCaps: Object.keys(levelCaps).length ? levelCaps : undefined,
-        };
-      }
+  const alone = (gs: readonly Group[]) => { const d = draft(gs); return d ? sizeOf(o, textOf(d)) : 0; };
+  /** Items packed into shared pastes: first fit, largest first, each up to `cap` before CP and HP terms. */
+  const packed = (items: readonly Group[], cap: number): Group[][] => {
+    const size = new Map(items.map((g) => [g, alone([g])]));
+    const bins: Group[][] = [];
+    for (const g of [...items].sort((a, b) => size.get(b)! - size.get(a)!)) {
+      const bin = size.get(g)! > cap ? undefined : bins.find((b) => size.get(b[0])! <= cap && alone([...b, g]) <= cap);
+      if (bin) bin.push(g); else bins.push([g]);
     }
-    groups.push(cur);
-  }
-  return groups;
-}
-
-/** Terms (to be OR-ed) for "not this form attribute" ("!galar", "!female", "!xl"). Two have no word of their own: size "m"
- * (any size label instead) and "plain" (a costume instead). */
-const SIZE_WORDS = SIZES.filter((x) => x !== 'm');
-const notAttr = (attr: string): string => (attr === 'm' ? SIZE_WORDS.join(',') : attr === 'plain' ? 'costume' : `!${attr}`);
-
-/**
- * Form terms for two merged entries: exactly the forms either covers. Meowth (!alola, !galar) with
- * Alolan Meowth (alola) gives !galar; Pikachu with Raichu (!alola) keeps !alola, as no Pikachu is Alolan.
- * Cubone with Alolan Marowak gives "!105,!kanto": keep Cubone, but only Alolan Marowak. With genders
- * (Indeedee): "!876,!male", or "!876,!galar,!male" when only some regions lose that gender; with sizes
- * (Pumpkaboo): "!710,!xl", or "!710,xxs,xs,xl,xxl" to leave out Average ones (no word of their own).
- * If the forms left out can't be said this way, keeps the terms both share; the safety check then refuses.
- */
-function mergedFormTerms(a: Entry, b: Entry, formsAt0?: (dex: number) => Form[]): string[] {
-  const shared = (a.formTerms ?? []).filter((t) => (b.formTerms ?? []).includes(t));
-  if (!formsAt0) return shared;
-  const genders = mentionsGender([...(a.formTerms ?? []), ...(b.formTerms ?? [])]);
-  const formsAt = (dex: number): Form[] => formsAt0(dex).flatMap((f) => (genders ? GENDERS.map((gender) => ({ ...f, gender })) : [f]));
-  const scope = [...new Set([...a.scope, ...b.scope])];
-  const left = new Map<number, Form[]>(); // per dex: forms neither entry covers
-  for (const dex of scope) {
-    const covers = (e: Entry, f: Form) => e.scope.includes(dex) && formPasses(dex, f, e.formTerms ?? []);
-    left.set(dex, formsAt(dex).filter((f) => !covers(a, f) && !covers(b, f)));
-  }
-  const isLeft = (dex: number, f: Form) => left.get(dex)!.some((x) => formKey(x) === formKey(f));
-  const gone = (dex: number, keep: (f: Form) => boolean) => formsAt(dex).filter(keep).every((f) => isLeft(dex, f));
-  const regionsAt = (dex: number) => [...new Set(formsAt(dex).map((f) => f.region))];
-  // "!r" for the whole string where no dex covers any form of region r
-  const allRegions = [...new Set(scope.flatMap(regionsAt))].sort();
-  const global = allRegions.filter((r) => scope.every((dex) => !regionsAt(dex).includes(r) || gone(dex, (f) => f.region === r)));
-  const out = global.map((r) => `!${r}`);
-  for (const dex of scope) {
-    let rest = left.get(dex)!.filter((f) => !global.includes(f.region));
-    // one attribute (a region, a gender, a size or a costume) whose forms are all left out at this dex: one term for it
-    for (const key of ['region', 'gender', 'size', 'costume'] as const) {
-      for (const v of [...new Set(rest.map((f) => f[key]).filter((x): x is string => !!x))]) {
-        if (!gone(dex, (f) => f[key] === v)) continue;
-        out.push(`!${dex},${notAttr(v)}`);
-        rest = rest.filter((f) => f[key] !== v);
-      }
-    }
-    // the rest one form at a time: "not this dex, or not all of its words" (only for forms whose words say them exactly)
-    for (const f of rest) {
-      if (f.size === 'm') return shared;
-      out.push(`!${dex},${[f.region, f.gender, f.size, f.costume].filter((w) => w !== undefined).map(notAttr).join(',')}`);
-    }
-  }
-  return out;
-}
-
-/** Groups and fixed terms for several entries sharing one paste, or null if one has nothing to transfer. */
-function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
-  const groups: Group[] = [];
-  const fixed: string[] = [];
-  const dexes = [...new Set(es.flatMap(({ e }) => e.scope))];
-  const tail = [...o.extraTerms, ...guardTail(es.map((x) => x.e), o)];
-  for (const { e, box } of es) {
-    const bg = boxGroups(box, fullRestriction(o));
-    if (bg === null) return null;
-    for (const dex of e.scope) {
-      // "not this dex, or the right form": keeps other forms of a shared Pokedex number out
-      for (const t of e.formTerms ?? []) if (!tail.includes(t)) fixed.push(`!${dex},${t}`);
-      for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] });
-    }
-  }
-  const scope = dexes.join(',');
-  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...tail].join('&');
-  return { groups, assemble };
-}
-
-export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
-  const warnings: string[] = [];
-  const entries = mergeOverlapping(input, o.forms);
-  const boxes = entries.map((e) => coverCells(e.keepers.map((iv) => cellOf(iv, o.useStars)), dimsOf(o)));
-  // Nothing to transfer: every bar combination could hide a keeper, or every IV is one at any level.
-  const allKept = entries.map((e, i) => boxGroups(boxes[i], fullRestriction(o)) === null
-    || (e.keepers.length >= ALL_IVS.length && !Object.values(e.levelCaps ?? {}).some(Number.isFinite)));
-  entries.forEach((e, i) => {
-    if (e.keepers.length === 0) warnings.push(`${e.label}: no IV combination meets these requirements, so every one of them would be transferred.`);
-    if (allKept[i])
-      warnings.push(`${e.label}: every appraisal combination could hide a keeper, so nothing can be transferred safely.`);
+    return bins;
+  };
+  // A family too long for one paste is divided by what its Pokemon can still become (Eevee apart from its evolutions).
+  const items = groups.filter((g) => alone([g])).flatMap((g): Group[] => {
+    if (alone([g]) <= max || g.cases.length < 2) return [g];
+    const parts = g.cases.filter((c) => within(c, full)).map((c): Group => ({ ...g, cases: [c], out: [...g.out, ...g.cases.filter((x) => x !== c).flatMap((x) => x.cells)].filter((x) => c.cells.some((y) => y.dex === x.dex)) }));
+    return packed(parts, max).map((bin) => joined(g, bin));
   });
-  const state = { refined: false };
-  const items = entries.map((e, i) => ({ e, box: boxes[i], i }));
-  const transferable = items.filter((x) => !allKept[x.i]);
+  const order = new Map(items.map((g, i) => [g, i]));
+  const bins = packed(items, Math.floor((o.pack ?? 1) * max)).map((b) => b.sort((x, y) => order.get(x)! - order.get(y)!)).sort((x, y) => order.get(x[0])! - order.get(y[0])!);
+  const drafts = bins.flatMap((bin) => (bin.length > 1 ? [{ labels: bin.map((g) => g.label), d: draft(bin)! }] : split(bin[0], full).map((d) => ({ labels: [bin[0].label], d }))));
+  const parts = (label: string) => drafts.filter((x) => x.labels.length === 1 && x.labels[0] === label);
+  const pieces = drafts.map((x) => {
+    const same = x.labels.length === 1 ? parts(x.labels[0]) : [];
+    const note = x.labels.length > 1 ? `${x.labels.join(', ')} in one string` : same.length > 1 ? `${x.labels[0]}, part ${same.indexOf(x) + 1} of ${same.length}` : `${x.labels[0]}: transfers only IVs that can't be keepers`;
+    return { ...finish(x.d), note };
+  });
+  return { pieces, warnings, refined };
+}
 
-  // Pack species into shared pastes: first fit, largest first, up to pack x maxLen before CP and HP terms.
-  const cap = Math.floor((o.pack ?? 1) * o.maxLen);
-  const sizeAlone = new Map(transferable.map((x) => [x, sizeOf(o, combined([x], o)!.assemble())]));
-  const bins: (typeof transferable)[] = [];
-  const alone: typeof transferable = [];
-  for (const x of [...transferable].sort((a, b) => sizeAlone.get(b)! - sizeAlone.get(a)!)) {
-    if (sizeAlone.get(x)! > Math.max(cap, 0) || cap <= 0) { alone.push(x); continue; }
-    const bin = bins.find((b) => sizeOf(o, combined([...b, x], o)!.assemble()) <= cap);
-    if (bin) bin.push(x); else bins.push([x]);
-  }
-  const out: { order: number; pieces: Piece[] }[] = [];
-  for (const bin of bins) {
-    if (bin.length === 1) { alone.push(bin[0]); continue; }
-    bin.sort((a, b) => a.i - b.i);
-    const c = combined(bin, o)!;
-    let text = c.assemble();
-    if (refine(c.groups, o.maxLen - sizeOf(o, text), o)) { state.refined = true; text = c.assemble(); }
-    out.push({ order: bin[0].i, pieces: [{ text, note: `${bin.map((x) => x.e.label).join(', ')} in one string` }] });
-  }
-  for (const x of alone) out.push({ order: x.i, pieces: buildEntry(x.e, x.box, o, warnings, state) });
-  out.sort((a, b) => a.order - b.order);
-  return { pieces: out.flatMap((x) => x.pieces), warnings, refined: state.refined };
+/** Parts of a divided group that share a paste: what one leaves out may be another's to sort. */
+function joined(g: Group, bin: readonly Group[]): Group {
+  const cases = bin.flatMap((b) => b.cases), mine = new Set(cases.flatMap((c) => c.cells));
+  return { ...g, cases, out: [...new Set(bin.flatMap((b) => b.out))].filter((x) => !mine.has(x)) };
 }

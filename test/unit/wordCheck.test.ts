@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGES, langSig, wordsFor } from '../../src/app/i18n';
 import { example } from '../../src/app/state';
 import { answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordsToAsk, type WordStore } from '../../src/app/wordCheck';
-import { keepTokens } from '../../src/app/translate';
 
 const es = LANGUAGES.spanish.terms;
 
@@ -13,17 +12,18 @@ describe('which words are asked about', () => {
     expect(ask).not.toContain('kanto');
   });
   it('leaves out a protection that is switched off, and adds site words in the player\'s own exclusions', () => {
-    const ask = wordsToAsk({ guardsOff: ['!shiny'], extraGuards: '!kanto&!traded' });
+    const ask = wordsToAsk({ guardsOff: ['!shiny'], extraGuards: '!kanto&!traded&!hatched' });
     expect(ask).not.toContain('shiny');
     expect(ask).toContain('kanto');
-    expect(ask).not.toContain('traded');
+    expect(ask).toContain('traded');
+    expect(ask).not.toContain('hatched');
   });
   it('covers every site word the strings can use', () => {
     const texts = ['25,26&!shiny&!@special&!alola&cp-1500,hp-100&0-1attack,4defense&age0-6'];
     const used = usedWords(texts);
     for (const w of used) expect(wordsToAsk(example())).toContain(w);
     expect(used).toEqual(new Set(['shiny', 'special', 'alola', 'cp', 'hp', 'attack', 'defense', 'age']));
-    expect(usedWords(['!traded&!#pvp'], keepTokens(['!traded']))).toEqual(new Set());
+    expect(usedWords(['!Traded&!#pvp&!hatched&@3move'])).toEqual(new Set(['traded']));
   });
 });
 

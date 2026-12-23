@@ -12,7 +12,7 @@ const get = (id: string) => byId.get(id)!;
 const run = (species: string[], guardsOff: string[] = []) => {
   const st = { ...example(), guardsOff, targets: species.map((s) => ({ species: s, family: true, rules: [rule('great')] })) };
   const { entries } = plan(st);
-  const out = optimize({ entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: 5000 })!;
+  const out = optimize({ entries, guards: guardsFor(st), extraTerms: [], maxLen: 5000 })!;
   expect(out.check.ok, out.check.failures.join()).toBe(true);
   return { entries, blind: out.check.blind, texts: out.result.pieces.map((p) => p.text) };
 };

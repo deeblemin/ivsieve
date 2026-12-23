@@ -32,7 +32,7 @@ export function configsFor(entries: Entry[], prefer: Prefer = 'pastes'): Config[
 }
 
 /** One strategy's strings and the share of non-keepers they leave, before the keeper check. */
-export interface Candidate { config: Config; result: BuildResult; left: number }
+export interface Candidate { config: Config; result: BuildResult; left: number; each?: Record<string, number | null> }
 
 /**
  * The candidate to check next: the best of those not yet failed, picked as checking every strategy

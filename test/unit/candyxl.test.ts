@@ -14,7 +14,7 @@ const at = (level?: number) => ({ ...plain(1, dexInfo(1), [0, 0, 0], level ?? 20
 const run = (guardsOff: string[] = []) => {
   const st = { ...example(), guardsOff, targets: [{ species: 'azumarill', family: false, rules: [rule('great')] }] };
   const { entries } = plan(st);
-  const out = optimize({ entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: 5000 })!;
+  const out = optimize({ entries, guards: guardsFor(st), extraTerms: [], maxLen: 5000 })!;
   return { out, entries, texts: out.result.pieces.map((p) => p.text) };
 };
 

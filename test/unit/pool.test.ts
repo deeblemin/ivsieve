@@ -26,7 +26,7 @@ function fakes(seed: number, opts: { breakOn?: Task['kind'] } = {}) {
 const inputFor = (species: string[], prefer: 'pastes' | 'left' = 'pastes'): OptimizeInput => {
   const ex = example();
   const st: State = { ...ex, prefer, targets: species.map((s) => ({ species: s, family: true, rules: [rule('great')] })) };
-  return { entries: plan(st).entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: 5000, prefer };
+  return { entries: plan(st).entries, guards: guardsFor(st), extraTerms: [], maxLen: 5000, prefer };
 };
 const solved = (pool: Pool, input: OptimizeInput, id = 1, compareLen?: number) => new Promise<{ r: JobResult; c?: JobResult }>((resolve) => {
   let r: JobResult | undefined, c: JobResult | undefined;

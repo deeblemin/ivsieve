@@ -4,7 +4,7 @@ import { ALL_IVS, ALL_LEVELS, CPMS, buildTransfer, cellsOfBox, compile, coverCel
 import { attempt, better, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { plan } from '../../src/app/plan';
 import { example, guardsFor, rule, type League, type State } from '../../src/app/state';
-import { SPECIES, dexInfo, formBases } from '../../src/data';
+import { SPECIES, dexInfo } from '../../src/data';
 import { mon, prng } from '../helpers';
 
 /** The original cover: text keys, every box tried, maximal boxes by pairwise containment. */
@@ -93,7 +93,7 @@ describe('fast paths match the originals', () => {
         targets: Array.from({ length: 1 + Math.floor(rand() * 3) }, () => ({ species: pick(SPECIES).id, family: rand() < 0.7, rules: [{ ...rule(pick(leagues)), topN: String(pick([20, 100])) }] })) };
       const p = plan(st);
       if (!p.entries.length) continue;
-      const inp: OptimizeInput = { entries: p.entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: st.maxLen, prefer: st.prefer };
+      const inp: OptimizeInput = { entries: p.entries, guards: guardsFor(st), extraTerms: [], maxLen: st.maxLen, prefer: st.prefer };
       const got = optimize(inp), want = referenceOptimize(inp);
       expect(got?.config).toEqual(want?.config);
       expect(got?.result.pieces).toEqual(want?.result.pieces);
@@ -114,10 +114,10 @@ describe('staged search (the leftover estimate)', () => {
         dex: pick([183, 184, 298, 25]), region: pick(['johto', 'galar', 'kanto']), ageDays: pick([0, 3, 10]),
         flags: new Set(rand() < 0.3 ? ['shiny'] : []), tags: new Set(rand() < 0.3 ? ['sieve'] : []),
       });
-      const full = compile(q), staged = stage(q, [], base);
+      const full = compile(q), staged = stage(q, base);
       for (let i = 0; i < 40; i++) {
         const iv = pick(ALL_IVS), cp = pick([10, 400, 500, 1500, 1501, 3000]), hp = pick([10, 90, 100, 119, 120, 200]);
-        const s = staged(iv);
+        const s = staged ? staged(iv) : false; // null: nothing of this kind can match
         const got = typeof s === 'function' ? s(cp, hp) : s;
         expect(got, `${q} / ${iv} ${cp} ${hp}`).toBe(full({ ...base, iv, cp, hp }));
       }
@@ -130,7 +130,7 @@ describe('staged search (the leftover estimate)', () => {
       const p = plan(st);
       if (!p.entries.length) continue;
       for (const c of configsFor(p.entries)) {
-        const r = buildTransfer(p.entries, { useStars: c.useStars, perDex: c.perDex, guards: guardsFor(st), extraTerms: [], maxLen: 5000, formBases });
+        const r = buildTransfer(p.entries, { useStars: c.useStars, perDex: c.perDex, guards: guardsFor(st), extraTerms: [], maxLen: 5000, infoOf: dexInfo });
         expect(leftoverShare(p.entries, r.pieces, dexInfo, [])).toBeCloseTo(referenceLeftover(p.entries, r.pieces), 12);
       }
     }

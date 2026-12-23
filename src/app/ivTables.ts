@@ -2,7 +2,7 @@
 // Loaded on demand (only once someone opens the list), so it stays out of the main script.
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
-import { SPECIES, inseparableForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { SPECIES, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, inLeague, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
@@ -93,9 +93,9 @@ function alsoKept(tp: TargetPlan): string {
   return parts.length ? `<p class="meta">Also kept: ${esc(parts.join(' · '))}</p>` : '';
 }
 
-/** Each form's tables: the picked form first, then forms the search can't tell apart from it. */
+/** Each form's tables: the picked form first, then the others picked with it. */
 function formsOf(tp: TargetPlan, rules: Rule[]) {
-  const others = inseparableForms(storageForm(tp.species));
+  const stored = storageForm(tp.species), others = pickedForms(stored).filter((f) => !sameStats(f, stored));
   const own = SPECIES.find((x) => x.id === tp.species.id) ?? tp.species;
   // Forms with the same stats share one set of tables, named for all of them: "Wormadam (Plant & Sandy)".
   return [{ s: tp.species, name: sameStatsName(own, tp.species) }, ...others.map((o) => ({ s: o, name: sameStatsName(o, tp.species) }))]

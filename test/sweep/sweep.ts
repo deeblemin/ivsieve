@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { run } from '../../src/app/worker';
 import { plan } from '../../src/app/plan';
 import { PICKABLE, SPECIES, inseparableForms, lineDex, sizesOf } from '../../src/data';
-import { FRESH_LEVELS, GUARD_LABELS, ageTerm, clampLen, example, guardsFor, rule, type League, type State } from '../../src/app/state';
+import { FRESH_LEVELS, ageTerm, clampLen, example, extraTerms, guardsFor, rule, type League, type State } from '../../src/app/state';
 
 type Setup = { name: string; state: State };
 
@@ -16,9 +16,8 @@ function check(s: Setup): string | null {
   if (!entries.length) return null;
   const st = s.state;
   const guards = guardsFor(st);
-  const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const r = run({ id: 1, input: {
-    entries, guards, userTerms, extraTerms: st.catchDays ? [ageTerm(st.catchDays)!] : [], maxLen: clampLen(st.maxLen),
+    entries, guards, own: extraTerms(st.extraGuards), extraTerms: st.catchDays ? [ageTerm(st.catchDays)!] : [], maxLen: clampLen(st.maxLen),
     keeperLevels: st.catchDays && st.fresh ? FRESH_LEVELS : undefined, prefer: st.prefer,
   } });
   if (r.error) return `${s.name}: ${r.error}`;

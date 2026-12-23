@@ -2,6 +2,7 @@ import './style.css';
 import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
+import { coreOf } from './engine/piece';
 import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
@@ -25,7 +26,7 @@ import {
 } from './app/setupStore';
 import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
-import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, phoneLang, translateWith, usableLang, wordsFor } from './app/i18n';
+import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordProblem, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -1014,7 +1015,8 @@ const formWords = () => {
   const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
   // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
   const mega = !state.guardsOff.includes('mega0') && state.targets.some((t) => { const s = byId.get(t.species); if (!s) return false; const st = storageForm(s), line = t.family ? lineDex(st) : [st.dex], terms = formTerms(st, line); return line.some((d) => megasOf(d, terms).length); });
-  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : []), ...(rows.some((s) => costumeOf(storageForm(s))) ? ['costume'] : [])];
+  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : []), ...(rows.some((s) => costumeOf(storageForm(s))) ? ['costume'] : []),
+    ...new Set(rows.flatMap((s) => (storageForm(s).types ? SPECIES.filter((x) => x.dex === storageForm(s).dex).flatMap((x) => x.types ?? []) : [])))];
 };
 const askNow = () => wordsToAsk(state, formWords());
 /** The site's words this setup doesn't use. */
@@ -1368,16 +1370,14 @@ function compute() {
       ${canTrust(lang) && !isTrusted(lang) && lst.open.some((w) => !isFix(lang, w)) ? `<p class="hint">${esc(langName(lang))}'s default words were checked word by word on a device by others (${esc(VERIFIED[lang])}).</p><button type="button" class="ghost" data-trust="on">Use without checking</button>` : ''}
       <button type="button" class="ghost" id="go-lang">Go to the word check</button>`, 'No strings yet: check the words for your game language.');
   }
-  const guards = guardsFor(state);
-  const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
   const input: OptimizeInput = {
-    entries, guards, userTerms, extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
+    entries, guards: guardsFor(state), own: extraTerms(state.extraGuards), extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
     keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined, prefer: state.prefer,
     words: lang === 'english' && !englishFixes().length ? undefined : wordsFor(lang, state.words),
   };
   const named = targets.filter(Boolean).length > 1;
   const breakdown = targets.flatMap((tp) => (tp ? keeperBreakdown(tp).map((b) => ({ ...b, reason: named ? `${displayName(tp.species)}: ${b.reason}` : b.reason })) : []));
-  lastInput = { input, total: entries.reduce((a, e) => a + e.keepers.length, 0), warnings, breakdown };
+  lastInput = { input, total: targets.reduce((a, tp) => a + (tp?.keepers.length ?? 0), 0), warnings, breakdown };
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
@@ -1464,7 +1464,7 @@ function levelRuns(ls: number[]): string {
   return runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0];
 }
 /** Levels, out of these, at which the strings shown now select a Pokémon with these IVs. Forms picked together: as any of them. */
-const levelsHit = (s: SpeciesRow, iv: IV, levels: readonly number[]) => [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, rowForms(st)[0], levels, shownUserTerms)))].sort((a, b) => a - b);
+const levelsHit = (s: SpeciesRow, iv: IV, levels: readonly number[]) => [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, rowForms(st)[0], levels)))].sort((a, b) => a - b);
 /** How far the strings protect a keeper: at any level, or only while it is under its league's cap. */
 function keptText(s: SpeciesRow, iv: IV, cap: number): string {
   if (state.catchDays && state.fresh) return 'The strings never select it at a level it can be caught at.';
@@ -1618,12 +1618,11 @@ function show(res: JobResult) {
   }
   const pieces = o.result.pieces;
   const words = input.words;
-  const keep = keepTokens(input.userTerms);
-  const tr = (t: string) => (words ? translateWith(t, words, keep) : t);
+  const tr = (t: string) => (words ? translateWith(t, words) : t);
   if (words) {
     // Belt and braces: every word these strings use must have been answered in the word check.
     const ln = langNow();
-    const used = [...usedWords(pieces.map((p) => p.text), keep)].filter((w) => (ln === 'english' ? gateWords().includes(w) : true));
+    const used = [...usedWords([...pieces.map(coreOf), ...(input.own ?? [])])].filter((w) => w in WORD_INFO).filter((w) => (ln === 'english' ? gateWords().includes(w) : true));
     const st0 = standing(readWords(), ln, state.words, used);
     const open = isTrusted(ln) ? st0.open.filter((w) => isFix(ln, w)) : st0.open; // a language used without checking: only its fixes must be answered
     const st = { ...st0, open, ready: !open.length && !st0.wrong.length };
@@ -1633,14 +1632,14 @@ function show(res: JobResult) {
     }
   }
   let texts: string[];
-  try { texts = pieces.map((p) => tr(p.text)); } catch (e) {
+  try { texts = pieces.map((p) => (words ? translatePiece(p, words) : p.text)); } catch (e) {
     return noStrings(`<p class="warn">These strings can't be written in ${esc(langName(langNow()))}: ${esc((e as Error).message)}. Check the words under Game language.</p>`, 'No strings: check the words for your game language.');
   }
-  modelPieces = pieces.map((p) => p.text);
+  modelPieces = pieces.map(coreOf);
   shownPieces = texts;
   canaryWords = words ? [words.cp, words.hp] : ['cp', 'hp'];
   const lang = words ? langNow() : 'english';
-  shownUserTerms = input.userTerms;
+  shownUserTerms = input.own ?? [];
   shownKey = jobKey;
   state.targets.forEach((_, i) => ivCheck(i)); // the IV checker reports what these strings do
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { optimize } from '../../src/app/optimize';
 import { plan } from '../../src/app/plan';
-import { example, rule, guardsFor, GUARD_LABELS, clampLen, type State, type League } from '../../src/app/state';
+import { example, rule, extraTerms, guardsFor, clampLen, type State, type League } from '../../src/app/state';
 import { verify } from '../../src/engine';
 import { dexInfo } from '../../src/data';
 
@@ -35,12 +35,11 @@ describe('related species targeted together', () => {
       const st: State = { ...example(), targets: ids.map((species, i) => ({ species, family, rules: [rule(leagues[i % 4])] })) };
       const { entries } = plan(st);
       const guards = guardsFor(st);
-      const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
-      const out = optimize({ entries, guards, userTerms, extraTerms: [], maxLen: clampLen(st.maxLen), prefer: st.prefer });
+      const out = optimize({ entries, guards, own: extraTerms(st.extraGuards), extraTerms: [], maxLen: clampLen(st.maxLen), prefer: st.prefer });
       expect(out, 'no strings').not.toBeNull();
       expect(out!.result.pieces.length).toBeGreaterThan(0);
       // an independent check, keeper by keeper, of each target on its own terms
-      expect(verify(entries, out!.result.pieces, dexInfo, undefined, userTerms).failures).toEqual([]);
+      expect(verify(entries, out!.result.pieces, dexInfo).failures).toEqual([]);
     }, 30_000);
   }
 });

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { optimize } from '../../src/app/optimize';
 import { plan } from '../../src/app/plan';
-import { example, rule, guardsFor, GUARD_LABELS, clampLen, FRESH_LEVELS, type State, type League } from '../../src/app/state';
+import { example, rule, extraTerms, guardsFor, clampLen, FRESH_LEVELS, type State, type League } from '../../src/app/state';
 import { cpOf, levelsFor, verify } from '../../src/engine';
 import { dexInfo } from '../../src/data';
 
@@ -33,10 +33,9 @@ describe('fresh catches and Mighty Pokémon', () => {
       const { entries } = plan(st);
       expect(entries.some((e) => e.keepers.some((iv) => iv.every((v) => v >= 13))), 'has Mighty-range keepers').toBe(true);
       const guards = guardsFor(st);
-      const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
-      const out = optimize({ entries, guards, userTerms, extraTerms: ['age0-7'], maxLen: clampLen(st.maxLen), keeperLevels: FRESH_LEVELS });
+      const out = optimize({ entries, guards, own: extraTerms(st.extraGuards), extraTerms: ['age0-7'], maxLen: clampLen(st.maxLen), keeperLevels: FRESH_LEVELS });
       expect(out, 'no strings').not.toBeNull();
-      expect(verify(entries, out!.result.pieces, dexInfo, MIGHTY_ONLY, userTerms).failures).toEqual([]);
+      expect(verify(entries, out!.result.pieces, dexInfo, MIGHTY_ONLY).failures).toEqual([]);
     }, 60_000);
   }
 });

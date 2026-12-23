@@ -21,6 +21,7 @@ export function packSpecies(rows) {
     from: sparse('from'),
     sizes: sparse('sizes'),
     costume: sparse('costume'),
+    types: sparse('types'),
     needs: sparse('needs'),
     fromForms: sparse('fromForms'),
   };

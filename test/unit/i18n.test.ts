@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CHECK_GUARDS, LANGUAGES, WORD_LIST, keepTokens, langSig, translate, translateWith, usableLang, wordsFor } from '../../src/app/i18n';
+import { CHECK_GUARDS, LANGUAGES, WORD_LIST, langSig, translate, translateOwn, translatePiece, translateWith, usableLang, wordsFor } from '../../src/app/i18n';
 import { attempt, canary, optimize, type OptimizeInput } from '../../src/app/optimize';
 import { DEFAULT_GUARDS } from '../../src/engine';
 import { GUARD_LABELS, example, guardsFor, migrate, rule } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
 import { buildTransfer, type Entry } from '../../src/engine';
+import { dexInfo } from '../../src/data';
 
 describe('search word translation', () => {
   it('has every word IV Sieve writes, in every language', () => {
-    const words = new Set([...DEFAULT_GUARDS, ...GUARD_LABELS.flatMap(([t]) => t.split('&'))].map((g) => g.replace(/^!/, '').replace(/^@/, '').replace(/\d+$/, '')).filter((g) => g !== '#'));
-    for (const w of ['age', 'cp', 'hp', 'attack', 'defense', 'kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']) words.add(w);
+    const words = new Set([...DEFAULT_GUARDS, ...GUARD_LABELS.flatMap(([t]) => t.split('&'))].map((g) => g.replace(/^!/, '').replace(/^@/, '').replace(/\d+$/, '')).filter((g) => g !== '#' && g !== '3move')); // tags are the player's words, and @3move reads a placeholder that is the same in every language
+    for (const w of ['age', 'cp', 'hp', 'attack', 'defense', 'kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea', 'steel', 'ghost', 'flying', 'traded', 'male', 'female', 'xs', 'xl']) words.add(w);
     for (const [code, l] of Object.entries(LANGUAGES)) for (const w of words) expect(l.terms[w], `${code} ${w}`).toBeTruthy();
   });
   it('checks the same protections IV Sieve writes', () => {
@@ -20,8 +21,8 @@ describe('search word translation', () => {
     expect(translate(s, 'english')).toBe(s);
   });
   it('translates words, keeping symbols, numbers, stars and tags', () => {
-    expect(translate('!shiny&!@special&0-1attack,4hp&3*,4*&184&cp-1500&age0-6&!galar&!#sieve', 'german'))
-      .toBe('!schillernd&!@spezial&0-1angriffs-wert,4kp&3*,4*&184&wp-1500&alter0-6&!galar&!#sieve');
+    expect(translate('!shiny&!@special&@3move&0-1attack,4hp&3*,4*&184&cp-1500&age0-6&!galar&!#sieve', 'german'))
+      .toBe('!schillernd&!@spezial&@3move&0-1angriffs-wert,4kp&3*,4*&184&wp-1500&alter0-6&!galar&!#sieve');
     expect(translate('!shadow&hp10-20&2-4defense', 'japanese')).toBe('!しゃどう&hp10-20&2-4ぼうぎょ');
   });
   it('refuses words it has no translation for', () => {
@@ -29,14 +30,14 @@ describe('search word translation', () => {
   });
   it('translates a real IV Sieve string without leaving English behind', () => {
     const e: Entry = { label: 'x', scope: [184], keepers: [[0, 15, 15], [1, 15, 14], [0, 14, 15]] };
-    const { pieces } = buildTransfer([e], { useStars: true, guards: DEFAULT_GUARDS, extraTerms: ['age0-6'], maxLen: 4999 });
+    const { pieces } = buildTransfer([e], { useStars: true, guards: DEFAULT_GUARDS, extraTerms: ['age0-6'], maxLen: 4999, infoOf: dexInfo });
     for (const code of Object.keys(LANGUAGES)) for (const p of pieces) expect(() => translate(p.text, code)).not.toThrow();
   });
 });
 
 describe('strings in another game language', () => {
   const e: Entry = { label: 'Azumarill', scope: [183, 184, 298], keepers: [[0, 15, 15], [1, 15, 14], [0, 14, 15], [2, 13, 15], [0, 15, 13]] };
-  const base: OptimizeInput = { entries: [e], guards: DEFAULT_GUARDS, userTerms: [], extraTerms: ['age0-6'], maxLen: 300 };
+  const base: OptimizeInput = { entries: [e], guards: DEFAULT_GUARDS, extraTerms: ['age0-6'], maxLen: 300 };
 
   it('sizes pastes by their translated length, so every translated paste fits', () => {
     for (const code of ['spanish', 'german', 'russian', 'brazilianportuguese']) {
@@ -62,7 +63,7 @@ describe('strings in another game language', () => {
     const st = { ...example(), targets: [{ species: 'swampert_mega', family: true, rules: [rule('great'), { ...rule('master'), mode: 'stats' as const }] }, { species: 'marill', family: true, rules: [rule('great')] }] };
     const words = wordsFor('spanish');
     for (const maxLen of [3000, 5000, 10000]) {
-      const inp: OptimizeInput = { entries: plan(st).entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen, words };
+      const inp: OptimizeInput = { entries: plan(st).entries, guards: guardsFor(st), extraTerms: [], maxLen, words };
       const o = optimize(inp)!;
       expect(o.check.ok).toBe(true);
       for (const p of o.result.pieces) expect(translateWith(p.text, words).length).toBeLessThanOrEqual(maxLen);
@@ -71,10 +72,17 @@ describe('strings in another game language', () => {
     const [a, b] = ['cp10-200,!184', 'hp33&0-1attack'], size = (t: string) => translateWith(t, words).length;
     expect(size(`${a},${b}`)).toBe(size(a) + 1 + size(b));
   });
-  it('keeps terms the player typed exactly as typed', () => {
-    const keep = keepTokens(['!traded', '!#pvp']);
-    expect(translateWith('!shiny&!traded&!#pvp', wordsFor('spanish'), keep)).toBe('!variocolor&!traded&!#pvp');
-    expect(() => translateWith('!traded', wordsFor('spanish'))).toThrow(/traded/);
+  it("writes the player's own terms in the game's words where IV Sieve knows them, and leaves the rest as typed", () => {
+    const es = wordsFor('spanish');
+    expect(translateOwn('!traded&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3move', es)).toBe('!intercambiados&!#pvp&!Hatched, !3*&!4*&!intercambiados&!@3move');
+    expect(() => translateWith('!hatched', es)).toThrow(/hatched/); // a string's own part never has a word left in English
+  });
+  it('measures a paste with the player\'s own terms, so it still fits', () => {
+    const words = wordsFor('spanish');
+    for (const p of optimize({ ...base, words, own: ['!traded', '!#pvp'], maxLen: 500 })!.result.pieces) {
+      expect(p.text.endsWith('&!traded&!#pvp')).toBe(true);
+      expect(translatePiece(p, words).length).toBeLessThanOrEqual(500);
+    }
   });
   it('applies the player\'s corrections, ignoring blanks and unknown words', () => {
     const w = wordsFor('spanish', { hp: ' PS ', shiny: '  ', sparkly: 'x' });

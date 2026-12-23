@@ -1,6 +1,7 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
-import { MEGAS, SPECIES } from '../../src/data';
+import { MEGAS, SPECIES, dexInfo } from '../../src/data';
+import { judge } from '../../src/engine';
 import { eventBranches, eventOnly, askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
 import { clashingSetups, plan, ruleKeepers, strongElsewhere } from '../../src/app/plan';
 import { example, rule, type Rule } from '../../src/app/state';
@@ -121,11 +122,16 @@ describe('evolutions possible only during some events', () => {
     expect(earlierStages(alolan)).toEqual([]); // its own strings leave Pikachu alone
   });
   it('protect the earlier Pokémon once both are on the list', () => {
-    const raichu = (list: string[]) => plan({ ...example(), targets: list.map(card) }).entries[0];
-    const good = ruleKeepers(alolan, rule('great')).map((iv) => iv.join());
-    const kept = (e: { keepers: readonly (readonly number[])[] }) => { const k = new Set(e.keepers.map((iv) => iv.join())); return good.filter((iv) => k.has(iv)).length; };
-    expect(kept(raichu(['raichu']))).toBeLessThan(good.length);
-    expect(kept(raichu(['raichu', 'raichu_alolan']))).toBe(good.length);
-    expect(raichu(['raichu', 'raichu_alolan']).scope).toContain(25);
+    // everything kept for Alolan Raichu, functional hundos included, is kept as a Pikachu or a Pichu too
+    const keptAs = (list: string[], dex: number) => judge(plan({ ...example(), targets: list.map(card) }).entries, dexInfo).flatMap((g) => g.cases).find((c) => c.cells.some((x) => x.dex === dex))!.keepers.map((iv) => iv.join());
+    const good = plan({ ...example(), targets: [card('raichu_alolan')] }).entries[0].keepers.map((iv) => iv.join());
+    expect(good.length).toBeGreaterThan(ruleKeepers(alolan, rule('great')).length);
+    for (const dex of [25, 172]) {
+      const missed = (list: string[]) => { const k = new Set(keptAs(list, dex)); return good.filter((iv) => !k.has(iv)).length; };
+      expect(missed(['raichu']), `#${dex}`).toBeGreaterThan(0);
+      for (const list of [['raichu', 'raichu_alolan'], ['raichu_alolan', 'raichu']]) expect(missed(list), `#${dex} ${list}`).toBe(0);
+    }
+    // Raichu itself never becomes the Alolan one, so it isn't held back for it
+    expect(keptAs(['raichu', 'raichu_alolan'], 26)).toEqual(keptAs(['raichu'], 26));
   });
 });

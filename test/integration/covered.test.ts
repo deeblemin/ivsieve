@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { optimize } from '../../src/app/optimize';
 import { plan } from '../../src/app/plan';
-import { example, rule, guardsFor, GUARD_LABELS, clampLen, type State } from '../../src/app/state';
+import { example, rule, extraTerms, guardsFor, clampLen, type State } from '../../src/app/state';
 import { PICKABLE, coveredLine, dexInfo, formBases, formTerms, lineDex } from '../../src/data';
 import { leftoverShare } from '../../src/engine';
 
@@ -14,8 +14,7 @@ const stateFor = (species: string, family = true, extra: Partial<State> = {}): S
 const run = (st: State) => {
   const { entries } = plan(st);
   const guards = guardsFor(st);
-  const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
-  return { entries, out: optimize({ entries, guards, userTerms, extraTerms: [], maxLen: clampLen(st.maxLen), prefer: st.prefer })! };
+  return { entries, out: optimize({ entries, guards, own: extraTerms(st.extraGuards), extraTerms: [], maxLen: clampLen(st.maxLen), prefer: st.prefer })! };
 };
 
 describe('scope', () => {

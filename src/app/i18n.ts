@@ -1,12 +1,12 @@
 import TERMS from '../data/terms.json';
 import { translateWith } from './translate';
-export { translateWith, keepTokens } from './translate';
+export { translateOwn, translatePiece, translateWith } from './translate';
 
 export interface Language { name: string; terms: Record<string, string>; notes: string[]; fromRegionName?: string[]; blocked?: boolean }
 export const LANGUAGES = TERMS.languages as Record<string, Language>;
 export const TERMS_BUILT = TERMS.built;
 /** The default protections (same as the engine's DEFAULT_GUARDS; a test keeps them in step), here so the check page stays small. */
-export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', '!candyxl', 'mega0'];
+export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', '!candyxl', '@3move', 'mega0'];
 
 /** Rewrites an English search string into one of the game's languages, using the built-in word table. */
 export function translate(text: string, lang: string): string {
@@ -18,7 +18,7 @@ export function translate(text: string, lang: string): string {
 /** Languages confirmed on a device with the language check, and when. */
 export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 'December 2026' };
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
-export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026) and candyxl (22 Dec 2026): checked on a device
+export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega', 'steel', 'ghost', 'flying'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026) candyxl (22 Dec 2026) and traded (23 Dec 2026): checked on a device
 
 /** The words a player can correct, in the order shown, with what each means in English. */
 export const WORD_LIST: [word: string, meaning: string][] = [
@@ -29,6 +29,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
   ['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn'], ['sinnoh', 'Sinnoh'], ['unova', 'Unova'], ['kalos', 'Kalos'],
   ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'], ['male', 'male'], ['female', 'female'],
   ['xs', 'XS'], ['xl', 'XL'], ['mega', 'Mega Level (before a level, 0 to 4)'], ['candyxl', 'above level 40 (needs Candy XL)'],
+  ['steel', 'Steel type'], ['ghost', 'Ghost type'], ['flying', 'Flying type'], ['traded', 'traded'],
 ];
 
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
@@ -54,7 +55,7 @@ export function phoneLang(tag: string): string | undefined {
 export const langName = (lang: string) => (lang === 'english' ? 'English' : LANGUAGES[lang]?.name ?? lang);
 
 /* The word-by-word check's texts live here, in the chunk shared with the language check page, to keep the main script small. */
-export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars' | 'Genders and sizes';
+export type Group = 'Protections' | 'Regional forms' | 'Numbers and bars' | 'Genders and sizes' | 'Types';
 /** Every word the check can ask about: its group, sample searches (English) and what they should find. */
 export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds: string }> = {
   shiny: { group: 'Protections', samples: ['shiny'], finds: 'Your shiny Pokémon (different colors, with a sparkle icon)' },
@@ -65,6 +66,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy. Your buddy, and any Pokémon that was one before, should not appear' },
   mega: { group: 'Protections', samples: ['mega0'], finds: 'Pokémon that could Mega Evolve but never have. Any you have Mega Evolved should not appear' },
   candyxl: { group: 'Protections', samples: ['candyxl'], finds: 'Pokémon above level 40, where power-ups take Candy XL' },
+  traded: { group: 'Protections', samples: ['traded'], finds: 'Pokémon you got in a trade' },
   favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
   costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },
   xxl: { group: 'Protections', samples: ['xxl'], finds: 'Pokémon of size XXL' },
@@ -88,6 +90,9 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   female: { group: 'Genders and sizes', samples: ['female'], finds: 'Female Pokémon (♀ on their page)' },
   xs: { group: 'Genders and sizes', samples: ['xs'], finds: 'Pokémon of size XS (not XXS)' },
   xl: { group: 'Genders and sizes', samples: ['xl'], finds: 'Pokémon of size XL (not XXL)' },
+  steel: { group: 'Types', samples: ['steel'], finds: 'Steel-type Pokémon (like Magnemite)' },
+  ghost: { group: 'Types', samples: ['ghost'], finds: 'Ghost-type Pokémon (like Gastly)' },
+  flying: { group: 'Types', samples: ['flying'], finds: 'Flying-type Pokémon (like Pidgey)' },
 };
 
 /** The English searches that check a word. A word written with a hyphen or a space also gets a range ("0-1…"), as the

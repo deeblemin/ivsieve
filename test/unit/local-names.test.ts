@@ -55,7 +55,8 @@ describe('names in the game language', () => {
     const en = plan(st).entries[0];
     expect(fr.label).toBe('Charmina');
     expect(en.label).toBe('Medicham');
-    expect({ ...fr, label: '' }).toEqual({ ...en, label: '' });
+    expect(fr.names![307]).toBe('Méditikka');
+    expect({ ...fr, label: '', names: {} }).toEqual({ ...en, label: '', names: {} });
   });
   it('searches Japanese in hiragana or katakana, and Korean as typed', async () => {
     await loadNames('japanese');
