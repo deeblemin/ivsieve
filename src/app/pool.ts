@@ -64,9 +64,9 @@ export class Pool {
 /**
  * Runs one job on the pool: every strategy at once, then the keeper check of the best candidate (the next best
  * only if it fails), picked by the same steps as optimize(). The strings go to done; the comparison at another
- * length, if asked for, goes to compared and never holds the strings up.
+ * length, if asked for, goes to compared and never holds the strings up. step: a strategy is done, so the workers are running.
  */
-export function solve(pool: Pool, job: Job, done: (r: JobResult) => void, compared: (r: JobResult) => void) {
+export function solve(pool: Pool, job: Job, done: (r: JobResult) => void, compared: (r: JobResult) => void, step: () => void = () => {}) {
   const gen = pool.next();
   const { input } = job;
   const configs = configsFor(input.entries, input.prefer);
@@ -79,13 +79,14 @@ export function solve(pool: Pool, job: Job, done: (r: JobResult) => void, compar
     if (i < 0) return stop({ id: job.id, outcome: cands.length ? outcomeOf(cands[0], failed.get(0)!, 1) : null });
     pool.add(gen, { kind: 'check', input, cand: cands[i] }, (r) => {
       if (r.error || !r.check) return stop({ id: job.id, outcome: null, error: r.error });
-      if (r.check.ok) return stop({ id: job.id, outcome: outcomeOf(cands[i], r.check, configs.length) });
+      if (r.check.ok) return stop({ id: job.id, outcome: outcomeOf(cands[i], r.check, configs.length, cands) });
       failed.set(i, r.check);
       checkNext();
     }, true);
   };
   if (!configs.length) stop({ id: job.id, outcome: null });
   configs.forEach((config, i) => pool.add(gen, { kind: 'cand', input, config }, (r) => {
+    step();
     if (r.error || !r.cand) return stop({ id: job.id, outcome: null, error: r.error });
     cands[i] = r.cand;
     if (++built === configs.length) checkNext();

@@ -63,7 +63,7 @@ export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.
   const failed = new Map<number, Verification>();
   for (let i = pickNext(cands, new Set(failed.keys()), inp.prefer); i >= 0; i = pickNext(cands, new Set(failed.keys()), inp.prefer)) {
     const check = checkCandidate(inp, cands[i]);
-    if (check.ok) return outcomeOf(cands[i], check, configs.length);
+    if (check.ok) return outcomeOf(cands[i], check, configs.length, cands);
     failed.set(i, check);
   }
   // Nothing passed: report the first strategy's failure, as before.

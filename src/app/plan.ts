@@ -2,9 +2,10 @@
 import { atShown, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
-import type { Entry } from '../engine/judge';
+import { usesGender, type Entry } from '../engine/judge';
+import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
 import { ruleProblems, type FieldProblem } from './fields';
@@ -282,8 +283,8 @@ function keepersOf(state: State, s: SpeciesRow, rules: Rule[], forms: SpeciesRow
  * Turn the user's choices into engine entries: one per chosen species, or one per kind of its forms a search can tell apart.
  * only: work out just that card. Always with the whole list, because other cards can add to its keepers.
  */
-export function plan(state: State, only?: number): { entries: Entry[]; targets: (TargetPlan | null)[]; warnings: string[] } {
-  const entries: Entry[] = [];
+export function plan(state: State, only?: number): { entries: Entry[]; targets: (TargetPlan | null)[]; owners: number[]; warnings: string[] } {
+  const entries: Entry[] = [], owners: number[] = []; // owners: which species on the list each entry is for
   const warnings: string[] = [];
   const targets = state.targets.map((t, ti) => {
     const s = byId.get(t.species);
@@ -300,6 +301,7 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
     const kinds = kindsOf(stored).map((forms) => {
       const kept = keepersOf(state, s, t.rules, forms);
       const levelCaps = Object.fromEntries([...kept.caps].filter(([, c]) => Number.isFinite(c)).map(([k, c]) => [k.replace(/\//g, ','), c]));
+      owners.push(ti);
       entries.push({ label: displayName(s), scope, formTerms: formTerms(forms[0], line), keepers: kept.keepers, names, ...(Object.keys(levelCaps).length ? { levelCaps } : {}), ...(also ? { also } : {}) });
       return { ...kept, forms };
     });
@@ -308,7 +310,7 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
     for (const k of kinds) for (const [key, tags] of k.why) for (const tag of tags) all.add([key.split('/').map(Number) as unknown as IV], tag, () => k.caps.get(key)!);
     return { species: s, keepers: all.keepers, why: all.why, caps: all.caps, kinds };
   });
-  return { entries, targets, warnings };
+  return { entries, targets, owners, warnings };
 }
 
 /** How many keepers each reason adds, counting every IV once under its first (most important) reason. */
@@ -321,7 +323,7 @@ export function keeperBreakdown(tp: TargetPlan): { reason: string; count: number
 export const guardTerms = GUARD_LABELS.map(([t]) => t);
 
 export interface RuleReport {
-  league: string; rank: number; of: number; cp: number; level: number;
+  league: string; by: 'product' | 'bulk'; rank: number; of: number; cp: number; level: number;
   /** Set when the spread ranks only IVs with at least this Attack and this IV falls short: its best Attack. */
   shortAtk?: { atk: number; min: number };
   /** Set when the rank is among only the IVs with at least this Attack. */
@@ -330,6 +332,10 @@ export interface RuleReport {
   shortCp?: { cp: number; min: number };
   /** Set when the rank is among only the IVs reaching this CP. */
   amongCp?: number;
+  /** Its rank among every IV by stat product, the one PvP sites show, where the spread's own ranking is another. */
+  plain?: number;
+  /** Where it stands as a best buddy, one level higher, when the spread allows for that and it gains a level. */
+  buddy?: { rank: number; cp: number; level: number };
 }
 
 /** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them. */
@@ -341,36 +347,55 @@ export function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'prod
   });
 }
 
-/** Where one IV stands under each rule: its rank by the rule's measure at the best level (rank 0: it can't fit the cap). */
+/** 1 + how many IVs score higher than this one. */
+function rankIn(sorted: Float64Array, score: number): number {
+  let lo = 0, hi = sorted.length; // binary search in the descending list
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > score + 1e-9) lo = mid + 1; else hi = mid; }
+  return lo + 1;
+}
+/** Where one IV stands under each rule at its best level: its rank by the rule's own measure (rank 0: it can't fit the cap, or
+ * falls short of a minimum). At the spread's level limit; as a best buddy, apart. */
 export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
   return rules.map((r) => {
-    const cap = CAPS[r.league];
-    const levels = r.bestBuddy ? [r.maxLevel, r.maxLevel + 1] : [r.maxLevel];
+    const cap = CAPS[r.league], league = SHORT[r.league];
     const by = r.mode === 'top' ? r.rankBy : 'product';
     const minAtk = r.mode === 'top' ? Number(r.topAtkMin) || 0 : 0;
     const minCp = r.mode === 'top' ? Number(r.cpMin) || 0 : 0;
-    let best: RuleReport | null = null;
-    let short: RuleReport | null = null;
-    for (const L of levels) {
+    const at = (L: number): RuleReport => {
       const me = bestStats(s.base, iv, cap, L);
-      if (!me) continue;
-      if (atShown(me.atk) < minAtk) {
-        if (!short || me.atk > short.shortAtk!.atk) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortAtk: { atk: me.atk, min: minAtk } };
-        continue;
-      }
-      if (me.cp < minCp) {
-        if (!short || (short.shortCp && me.cp > short.shortCp.cp)) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortCp: { cp: me.cp, min: minCp } };
-        continue;
-      }
-      const mine = by === 'bulk' ? me.def * me.hp : me.product;
+      if (!me) return { league, by, rank: 0, of: 0, cp: 0, level: 0 };
+      const facts = { league, by, cp: me.cp, level: me.level };
+      if (atShown(me.atk) < minAtk) return { ...facts, rank: 0, of: 0, shortAtk: { atk: me.atk, min: minAtk } };
+      if (me.cp < minCp) return { ...facts, rank: 0, of: 0, shortCp: { cp: me.cp, min: minCp } };
       const sorted = scoresAt(s, cap, L, by, minAtk, minCp);
-      // rank = 1 + number of IVs with a strictly higher score (binary search in the descending list)
-      let lo = 0, hi = sorted.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > mine + 1e-9) lo = mid + 1; else hi = mid; }
-      const rank = lo + 1;
-      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}) };
-    }
-    if (!best && short) return short;
-    return best ?? { league: SHORT[r.league], rank: 0, of: 0, cp: 0, level: 0 };
+      return { ...facts, rank: rankIn(sorted, by === 'bulk' ? me.def * me.hp : me.product), of: sorted.length, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}),
+        ...(by === 'bulk' || minAtk || minCp ? { plain: rankIn(scoresAt(s, cap, L, 'product'), me.product) } : {}) };
+    };
+    const own = at(r.maxLevel);
+    if (!r.bestBuddy) return own;
+    const bb = at(r.maxLevel + 1);
+    return bb.rank && bb.level > own.level ? { ...own, buddy: { rank: bb.rank, cp: bb.cp, level: bb.level } } : own;
   });
+}
+
+/** Pokemon a card's strings cover that keep this IV for another card, though the card itself doesn't: an Eevee, for Espeon on
+ * an Umbreon card. What they are, and what for ("Espeon, Great top 100"). */
+export function keptForOthers(state: State, i: number, iv: IV): { names: string[]; what: string }[] {
+  const { targets, entries, owners } = plan(state), k = iv.join('/');
+  const mine = entries.filter((_, j) => owners[j] === i), genders = usesGender(entries);
+  const covers = (x: { scope: number[]; formTerms?: string[] }, dex: number, f: Form) => x.scope.includes(dex) && formPasses(dex, f, x.formTerms ?? []);
+  const out = new Map<string, Set<string>>();
+  entries.forEach((e, j) => {
+    if (owners[j] === i || !e.keepers.some((x) => x.join('/') === k)) return;
+    for (const own of mine) {
+      if (own.keepers.some((x) => x.join('/') === k)) continue;
+      for (const dex of own.scope) for (const f of formsOf(dexInfo(dex), genders)) {
+        if (!covers(own, dex, f) || !(covers(e, dex, f) || (e.also && covers(e.also, dex, f)))) continue;
+        const kind = targets[owners[j]]!.kinds.find((x) => x.why.has(k));
+        const what = `${e.label}, ${kind?.why.get(k)?.[0] ?? ''}`;
+        out.set(what, (out.get(what) ?? new Set()).add(own.names?.[dex] ?? ''));
+      }
+    }
+  });
+  return [...out].map(([what, names]) => ({ what, names: [...names].reverse() }));
 }

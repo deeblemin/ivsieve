@@ -57,7 +57,7 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
     const extra = r.bestBuddy ? ruleKeepers(s, r).filter((iv) => !seen.has(iv.join('/'))) : [];
     const topN = Math.floor(Number(r.topN) || 0);
     return {
-      name: spreadName(rules, ri).replace(/^\w+/, inLeague),
+      name: spreadName(rules, ri).replace(/^.*$/, inLeague),
       rule: ruleText(r),
       rows: ranked(s, r, regular, r.maxLevel),
       buddy: ranked(s, r, extra, r.maxLevel + 1),
