@@ -1,4 +1,5 @@
 import type { RankBy } from '../engine';
+import { n } from './num';
 
 export type League = 'little' | 'great' | 'ultra' | 'master';
 export interface Rule {
@@ -144,7 +145,7 @@ export function migrate(input: unknown, report: string[] = []): State {
   const st = example();
   const bool = (k: keyof State) => { if (typeof raw[k] === 'boolean') (st as unknown as Record<string, unknown>)[k] = raw[k]; };
   st.catchDays = raw.catchDays === undefined && raw.age0 === true ? 1 : clampDays(Number(raw.catchDays)); // age0: the old "last 24 hours" checkbox
-  if (Number(raw.catchDays) > MAX_DAYS) report.push(`"Caught in the last … days" was ${String(raw.catchDays).slice(0, 12)}, more than the ${MAX_DAYS.toLocaleString('en-US')} this page goes up to, so it is ${MAX_DAYS.toLocaleString('en-US')}.`);
+  if (Number(raw.catchDays) > MAX_DAYS) report.push(`"Caught in the last … days" was ${String(raw.catchDays).slice(0, 12)}, more than the ${n(MAX_DAYS)} this page goes up to, so it is ${n(MAX_DAYS)}.`);
   if (Array.isArray(raw.targets)) {
     const all = raw.targets.filter((t) => t && typeof t === 'object');
     if (all.length > MAX_TARGETS) report.push(`This link had ${all.length} species, more than the ${MAX_TARGETS} one setup holds: only the first ${MAX_TARGETS} are here.`);

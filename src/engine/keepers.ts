@@ -25,18 +25,19 @@ export type RankBy = 'product' | 'bulk';
  * (so a minimum never leaves fewer than N when enough IVs reach it).
  */
 export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0, minAtk = 0): IV[] {
-  const keep = new Set<string>();
+  const keep = new Uint8Array(ALL_IVS.length); // by place in ALL_IVS
   const levels = bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel];
   for (const L of levels) {
-    const scored = ALL_IVS.map((iv) => {
+    const scores = Float64Array.from(ALL_IVS, (iv) => {
       const s = bestStats(base, iv, cap, L);
-      return { iv, v: s && atShown(s.atk) >= minAtk && s.cp >= minCp ? (by === 'product' ? s.product : s.def * s.hp) : -1 };
-    }).filter((x) => x.v >= 0).sort((a, b) => b.v - a.v);
-    if (!scored.length || n <= 0) continue;
-    const cut = scored[Math.min(n, scored.length) - 1].v;
-    for (const x of scored) if (x.v >= cut - 1e-9) keep.add(x.iv.join(','));
+      return s && atShown(s.atk) >= minAtk && s.cp >= minCp ? (by === 'product' ? s.product : s.def * s.hp) : -1;
+    });
+    const ranked = scores.filter((v) => v >= 0).sort(); // numbers alone, lowest first: far quicker than sorting the IVs
+    if (!ranked.length || n <= 0) continue;
+    const cut = ranked[ranked.length - Math.min(n, ranked.length)];
+    scores.forEach((v, i) => { if (v >= 0 && v >= cut - 1e-9) keep[i] = 1; });
   }
-  return ALL_IVS.filter((iv) => keep.has(iv.join(',')));
+  return ALL_IVS.filter((_, i) => keep[i]);
 }
 
 /** 15/15/x spreads with exactly the same stats as a hundo at this level (HP rounds down to the same value). */

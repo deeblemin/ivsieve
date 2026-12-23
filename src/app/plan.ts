@@ -8,6 +8,7 @@ import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
+import { n } from './num';
 import { ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -167,7 +168,7 @@ function computeRangeHint(s: SpeciesRow, r: Rule): string {
   if (!st.length) return 'No IV combination fits under this cap.';
   const f = (k: 'atk' | 'def' | 'hp') => { const v = st.map((x) => x[k]); return `${Math.min(...v).toFixed(k === 'hp' ? 0 : 1)} to ${Math.max(...v).toFixed(k === 'hp' ? 0 : 1)}`; };
   const bulk = st.map((x) => x.def * x.hp);
-  return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${Math.floor(Math.min(...bulk)).toLocaleString('en-US')} to ${Math.ceil(Math.max(...bulk)).toLocaleString('en-US')}.`;
+  return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${n(Math.floor(Math.min(...bulk)))} to ${n(Math.ceil(Math.max(...bulk)))}.`;
 }
 
 /** Every spread field that needs fixing: one that can't be read, or that leaves the spread nothing to keep. */
@@ -245,9 +246,10 @@ function keptList(): Kept & { add(ivs: readonly IV[], tag: string, capFor?: (iv:
 export function levelCapFor(s: SpeciesRow, r: Rule, iv: IV): number {
   const cap = CAPS[r.league];
   if (cap === null || s.mega) return Infinity;
-  let last = 0;
-  for (const L of ALL_LEVELS) { if (Math.min(...cpsOf(s.base, iv, L)) <= cap) last = L; else break; }
-  return last;
+  // CP never falls as level rises, so binary search for the last level within the cap (0: none)
+  let lo = -1, hi = ALL_LEVELS.length;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Math.min(...cpsOf(s.base, iv, ALL_LEVELS[mid])) <= cap) lo = mid; else hi = mid; }
+  return lo < 0 ? 0 : ALL_LEVELS[lo];
 }
 
 /**

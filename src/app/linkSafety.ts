@@ -7,6 +7,7 @@
  * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
 import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, wordsFor } from './i18n';
+import { n } from './num';
 import { ANDROID_SAFE, GUARD_LABELS, example, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
@@ -15,7 +16,6 @@ export const RESET_PROTECTIONS = false;
 const KEEPS: [key: 'keepHundo' | 'keepFunctional' | 'keepNundo', label: string][] = [
   ['keepHundo', 'Hundos'], ['keepFunctional', 'Functional hundos'], ['keepNundo', 'Nundos'],
 ];
-const n = (x: number) => x.toLocaleString('en-US');
 /** "A", "A and B", "A, B and C". */
 export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 

@@ -26,13 +26,13 @@ import {
   KEYS, addressOf, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
 } from './app/setupStore';
 import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
+import { n } from './app/num';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, twinWord, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordProblem, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const n = (x: number) => x.toLocaleString('en-US');
 
 /* ---------- settings and named setups ---------- */
 
@@ -731,7 +731,6 @@ function lineNames(s: SpeciesRow): { earlier: string[] } {
 const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 /* ---------- species that can still evolve ---------- */
-const n0 = (x: number) => x.toLocaleString('en-US');
 /** "level 51, best buddy" */
 const levelText = (r: Rule) => `level ${topLevel(r)}${r.bestBuddy ? ', best buddy' : ''}`;
 /** For each league in the spreads, the spread allowing the highest CP. */
@@ -798,8 +797,8 @@ function capFacts(s: SpeciesRow, rules: Rule[]): string {
   if (!short.length) return '';
   // One sentence per best CP: "under the Great and Ultra League caps" rather than the same sentence twice.
   const byTop = new Map<string, League[]>();
-  for (const [r, top] of short) { const k = `${n0(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
-  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+  for (const [r, top] of short) { const k = `${n(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
+  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
 }
 /** The spreads to copy onto an added species: those whose cap it can reach (Little Cup always), or all if none. */
 function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
@@ -859,7 +858,7 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
     const name = esc(prose(s)), later = evoChoices(s);
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
-      .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
+      .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n(CAPS[r.league]!)} cap: its best is CP ${n(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
     const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
     return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
       <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;

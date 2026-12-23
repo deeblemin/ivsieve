@@ -3,10 +3,10 @@
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
 import { SPECIES, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { n } from './num';
 import { CAPS, inLeague, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
-const n = (x: number) => x.toLocaleString('en-US');
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Rows shown per table; the rest are counted. */
 export const MAX_ROWS = 500;
