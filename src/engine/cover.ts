@@ -48,21 +48,20 @@ export function coverCells(keeperCells: Iterable<Cell>, dims: number): Box[] {
   const known = memo.get(key);
   if (known) return known.slice();
   // Candidate boxes, each range index counting up, the first dimension fastest: every cell a keeper cell.
-  const candidates: { box: Box; id: number; cells: number[] }[] = [];
+  // Worked out from the last dimension inwards: once its range is chosen, what is left is the cells that are keepers all
+  // along it, one dimension fewer. A range that leaves none is dropped with everything inside it.
+  const candidates: { box: Box; id: number }[] = [];
   const isCand = new Set<number>();
-  const idx = new Array(dims).fill(0);
-  for (let more = true; more; ) {
-    const box = idx.map((i) => RANGES[i]);
-    const cells = boxCells(box);
-    if (cells.every((k) => keep[k])) {
-      const id = idx.reduce((a, v, i) => a + v * 15 ** i, 0);
-      candidates.push({ box, id, cells });
-      isCand.add(id);
-    }
-    let d = 0;
-    while (d < dims && ++idx[d] === RANGES.length) idx[d++] = 0;
-    more = d < dims;
-  }
+  const walk = (d: number, left: Uint8Array, box: Box, id: number) => {
+    if (d < 0) { candidates.push({ box, id }); isCand.add(id); return; }
+    const step = 5 ** d;
+    RANGES.forEach(([lo, hi], i) => {
+      const all = left.slice(lo * step, (lo + 1) * step);
+      for (let v = lo + 1; v <= hi; v++) for (let k = 0; k < step; k++) all[k] &= left[v * step + k];
+      if (all.includes(1)) walk(d - 1, all, [RANGES[i], ...box], id + i * 15 ** d);
+    });
+  };
+  walk(dims - 1, keep, [], 0);
   // Keep only maximal boxes: candidates are closed under shrinking, so a box is maximal
   // exactly when no box one step wider in a single dimension is a candidate.
   const rangeIdx = (lo: number, hi: number) => RANGES.findIndex(([a, b]) => a === lo && b === hi);
@@ -73,7 +72,7 @@ export function coverCells(keeperCells: Iterable<Cell>, dims: number): Box[] {
       if (isCand.has(id + (rangeIdx(a, b) - here) * 15 ** d)) return false;
     }
     return true;
-  }));
+  })).map(({ box }) => ({ box, cells: boxCells(box) }));
   const uncovered = keep.slice();
   let left = size;
   const chosen: Box[] = [];

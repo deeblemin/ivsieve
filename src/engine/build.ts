@@ -4,7 +4,7 @@ import { ALL_LEVELS, CPMS } from './cpm';
 import { tellApart, dexTerms, type Cell } from './forms';
 import { basesOf, capOf, judge, type Case, type Entry, type Group, type InfoOf } from './judge';
 import { levelsFor, megaCount, type KeeperLevels } from './levels';
-import { ALL_IVS, ivIndex, statTable } from './stats';
+import { ALL_IVS, ivIndex, ivSet, statTable } from './stats';
 import { coreOf, type Piece } from './piece';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
 
@@ -51,8 +51,8 @@ const sizeOf = (o: BuildOptions, text: string) => (o.size ? o.size(text) : text.
 const coreMax = (o: BuildOptions) => (o.own?.length ? o.maxLen - 1 - (o.ownSize ?? o.own.join('&').length) : o.maxLen);
 const dimsOf = (o: BuildOptions) => (o.useStars ? 4 : 3);
 
-/** Levels used to estimate how often a non-keeper shows a given CP: whole levels of wild catches. */
-const WILD_LEVELS = Array.from({ length: 35 }, (_, i) => i + 1);
+/** Levels used to estimate how often a non-keeper shows a given CP: whole levels of wild catches, 1 to 35. */
+const WILD_LEVELS = 35;
 
 /** "Outside this keeper box", for the Pokemon it applies to; every other one passes by one of the words. */
 interface Clause extends BoxGroup {
@@ -69,7 +69,7 @@ function inBox(c: BarCell, b: Box) {
 }
 
 /** Indexes 0..n-1 ordered by value (ties by index), by counting: values are CPs and HPs, small whole numbers. */
-function countingOrder(vals: readonly number[]): Int32Array {
+function countingOrder(vals: Uint16Array): Int32Array {
   let max = 0;
   for (const v of vals) if (v > max) max = v;
   const start = new Int32Array(max + 2);
@@ -95,35 +95,36 @@ function refine(groups: Clause[], budget: number, o: BuildOptions): boolean {
   const cands: Cand[] = [];
   const covered: Uint8Array[] = [];
   const barCells = ALL_IVS.map((iv) => cellOf(iv, o.useStars));
-  const keepSets = new Map<Case, Set<string>>();
+  const keepSets = new Map<Case, Uint8Array>();
   groups.forEach((g, gi) => {
     let keepSet = keepSets.get(g.judged);
-    if (!keepSet) keepSets.set(g.judged, keepSet = new Set(g.judged.keepers.map((k) => k.join(','))));
+    if (!keepSet) keepSets.set(g.judged, keepSet = ivSet(g.judged.keepers));
     const ks = g.judged.keepers.filter((iv) => inBox(cellOf(iv, o.useStars), g.box));
     const caps = ks.map((iv) => capOf(g.judged.levelCaps, iv));
-    const Kcp = new Set<number>(), Khp = new Set<number>();
-    const itemCp: number[] = [], itemHp: number[] = [];
+    const Kcp = new Uint8Array(65536), Khp = new Uint8Array(65536); // 1 at each value a keeper could show
     const n = CPMS.length;
     const stats = new Map(g.cells.flatMap((c) => basesOf(o.infoOf(c.dex), c.form).map((b) => [`${c.dex} ${b.atk},${b.def},${b.hp}`, b] as const)));
+    // The non-keepers in the box, each at every level a wild one could be, for each set of stats.
+    const others = ALL_IVS.filter((iv, i) => !keepSet[ivIndex(iv)] && inBox(barCells[i], g.box));
+    const count = others.length * WILD_LEVELS * stats.size;
+    const itemCp = new Uint16Array(count), itemHp = new Uint16Array(count);
+    let item = 0;
     for (const b of stats.values()) {
       const t = statTable(b);
       ks.forEach((iv, k) => {
         const row = ivIndex(iv) * n;
         for (const L of levelsFor(levels, iv)) if (L <= caps[k]) {
           const at = row + Math.round((L - 1) * 2), cp2 = t.otherCp.get(at), hp2 = t.otherHp.get(at);
-          Kcp.add(t.cp[at]); Khp.add(t.hp[at]);
-          if (cp2) Kcp.add(cp2);
-          if (hp2) Khp.add(hp2);
+          Kcp[t.cp[at]] = 1; Khp[t.hp[at]] = 1;
+          if (cp2) Kcp[cp2] = 1;
+          if (hp2) Khp[hp2] = 1;
         }
       });
-      for (let i = 0; i < ALL_IVS.length; i++) {
-        const iv = ALL_IVS[i];
-        if (!inBox(barCells[i], g.box) || keepSet.has(iv.join(','))) continue;
+      for (const iv of others) {
         const row = ivIndex(iv) * n;
-        for (const L of WILD_LEVELS) { itemCp.push(t.cp[row + (L - 1) * 2]); itemHp.push(t.hp[row + (L - 1) * 2]); }
+        for (let li = 0; li < WILD_LEVELS * 2; li += 2) { itemCp[item] = t.cp[row + li]; itemHp[item++] = t.hp[row + li]; }
       }
     }
-    const count = itemCp.length;
     covered.push(new Uint8Array(count));
     if (!count) return;
     for (const [kind, K] of [['cp', Kcp], ['hp', Khp]] as const) {
@@ -135,13 +136,12 @@ function refine(groups: Clause[], budget: number, o: BuildOptions): boolean {
         while (lo < hi) { const m = (lo + hi) >> 1; if (vals[order[m]] < v) lo = m + 1; else hi = m; }
         return lo;
       };
-      const sorted = [...K].sort((a, b) => a - b);
       const gaps: [number, number][] = [];
       let prev = 9; // CP and HP are never below 10
-      for (const k of sorted) { if (k > prev + 1) gaps.push([prev + 1, k - 1]); prev = k; }
+      for (let k = K.indexOf(1); k >= 0; k = K.indexOf(1, k + 1)) { if (k > prev + 1) gaps.push([prev + 1, k - 1]); prev = k; }
       gaps.push([prev + 1, Infinity]);
       for (const [lo, hi] of gaps) {
-        const idx = order.slice(firstAtLeast(lo), hi === Infinity ? order.length : firstAtLeast(hi + 1));
+        const idx = order.subarray(firstAtLeast(lo), hi === Infinity ? order.length : firstAtLeast(hi + 1));
         if (!idx.length) continue;
         const text = hi === Infinity ? `${kind}${lo}-` : lo === hi ? `${kind}${lo}` : `${kind}${lo}-${hi}`;
         cands.push({ g: gi, text, items: idx, cost: sizeOf(o, text) + 1, gain: idx.length });

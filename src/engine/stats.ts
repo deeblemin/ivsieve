@@ -53,6 +53,13 @@ export const ALL_IVS: readonly IV[] = (() => {
 /** Position of an IV in a stat table: attack, defense and stamina as base-16 digits. */
 export const ivIndex = (iv: IV) => iv[0] * 256 + iv[1] * 16 + iv[2];
 
+/** Which IVs these are, as a table: 1 at the ivIndex of each. */
+export function ivSet(ivs: Iterable<IV>): Uint8Array {
+  const has = new Uint8Array(ALL_IVS.length);
+  for (const iv of ivs) has[ivIndex(iv)] = 1;
+  return has;
+}
+
 export interface StatTable {
   cp: Uint16Array; hp: Uint16Array;
   /** For the few entries where the game could show either of two values, the other one (see cpsOf). */
@@ -70,13 +77,17 @@ export function statTable(b: BaseStats): StatTable {
   if (!t) {
     const n = CPMS.length;
     t = { cp: new Uint16Array(4096 * n), hp: new Uint16Array(4096 * n), otherCp: new Map(), otherHp: new Map() };
-    for (const iv of ALL_IVS) for (let li = 0; li < n; li++) {
-      const L = 1 + li / 2, at = ivIndex(iv) * n + li, cp = rawCp(b, iv, L), hp = rawHp(b, iv, L);
-      t.cp[at] = shown(cp);
-      t.hp[at] = shown(hp);
-      const cp2 = otherShown(cp), hp2 = otherShown(hp);
-      if (cp2) t.otherCp.set(at, cp2);
-      if (hp2) t.otherHp.set(at, hp2);
+    for (const iv of ALL_IVS) {
+      // As rawCp and rawHp, multiplied in the same order so every digit agrees, with the part that has no level in it once.
+      const stats = (b.atk + iv[0]) * Math.sqrt(b.def + iv[1]) * Math.sqrt(b.hp + iv[2]), stamina = b.hp + iv[2], row = ivIndex(iv) * n;
+      for (let li = 0; li < n; li++) {
+        const c = CPMS[li], at = row + li, cp = (stats * c * c) / 10, hp = stamina * c;
+        t.cp[at] = shown(cp);
+        t.hp[at] = shown(hp);
+        const cp2 = otherShown(cp), hp2 = otherShown(hp);
+        if (cp2) t.otherCp.set(at, cp2);
+        if (hp2) t.otherHp.set(at, hp2);
+      }
     }
     if (tables.size >= 64) tables.clear(); // bounded: about 1 MB per entry
     tables.set(key, t);
