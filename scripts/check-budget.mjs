@@ -19,7 +19,8 @@ const budgets = [
   // 62 KB since 22 Dec 2026: cards that close to a summary, and spreads' More options.
   // 64 KB since 22 Dec 2026, for the fixes from exploratory testing (stale copies, limits, links); to come back down once they land.
   // 50 KB since 22 Dec 2026: the species table moved to its own file (below).
-  ['main script', pick(/^index-.*\.js$/), 50 * KB],
+  // 51 KB since 22 Dec 2026: the Above level 40 protection, and costume forms told apart (Armored Mewtwo).
+  ['main script', pick(/^index-.*\.js$/), 51 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],

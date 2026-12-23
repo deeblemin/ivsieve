@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyEvolutions, applyFamilies, applyOverrides, applySizes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
+import { applyCostumes, applyEvolutions, applyFamilies, applyOverrides, applySizes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -78,6 +78,27 @@ describe('sizes', () => {
     const { species, problems } = applySizes([row('a_small', 1), row('a_large', 1), row('a_odd', 1), row('b', 2)], z);
     expect(species).toEqual([{ ...row('a_small', 1), sizes: ['xs'] }, { ...row('a_large', 1), sizes: ['xl'] }, row('a_odd', 1), row('b', 2)]);
     expect(problems).toEqual(['a_odd: no size settings, though other forms of #1 have them']);
+  });
+});
+
+describe('costume forms', () => {
+  const p = (id: string, form: string | null, atk: number) => ({ templateId: `V0150_POKEMON_${id}`, data: { pokemonSettings: { ...(form ? { form } : {}), stats: { baseAttack: atk, baseDefense: 1, baseStamina: 1 } } } });
+  const forms = { templateId: 'FORMS', data: { formSettings: { forms: [{ form: 'A_NORMAL' }, { form: 'A_ARMOR', isCostume: true }, { form: 'A_HAT', isCostume: true }] } } };
+  const gm = [forms, p('A', null, 9), p('A_NORMAL', 'A_NORMAL', 9), p('A_ARMOR', 'A_ARMOR', 5), p('A_HAT', 'A_HAT', 9)];
+  const r = (id: string, atk: number, over = {}) => ({ id, name: id, dex: 150, base: { atk, def: 1, hp: 1 }, family: null, ...over });
+  it('marks only a costume with stats no ordinary form has, whatever the sources call it', () => {
+    expect([...gameCostumes(gm)]).toEqual(['150|5|1|1']);
+    const out = applyCostumes([r('a', 9), r('a_armored', 5), r('a_hat', 9), r('a_mega', 5, { mega: 'a' })], gameCostumes(gm));
+    expect(out.filter((s: { costume?: true }) => s.costume).map((s: { id: string }) => s.id)).toEqual(['a_armored']);
+  });
+  it('drops an old mark, and marks nothing without an ordinary form to tell it from', () => {
+    expect(applyCostumes([r('a', 9, { costume: true })], gameCostumes(gm))).toEqual([r('a', 9)]);
+    expect(applyCostumes([r('a_armored', 5)], gameCostumes(gm))).toEqual([r('a_armored', 5)]);
+  });
+  it('stops a refresh in which the marked forms change', () => {
+    const old = [r('a', 9), r('a_armored', 5, { costume: true })];
+    expect(costumeProblems(old, old)).toEqual([]);
+    expect(costumeProblems([r('a', 9), r('a_armored', 5)], old)).toHaveLength(1);
   });
 });
 

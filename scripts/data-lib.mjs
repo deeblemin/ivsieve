@@ -243,6 +243,34 @@ export function applySizes(species, sizes) {
   return { species: out.map((s) => (s.sizes && !keep.has(s.dex) ? (({ sizes: _x, ...r }) => r)(s) : s)), problems };
 }
 
+/**
+ * Forms the game's search finds with "costume", by Pokedex number and base stats, where no ordinary form of that number
+ * has the same stats: only Armored Mewtwo today (confirmed in the game, Dec 2026). Stats, not names, tie them to the
+ * rows, as the sources name forms differently. Costumes that keep the ordinary stats (Pikachu's) change nothing for IVs.
+ */
+export function gameCostumes(gm) {
+  const costume = new Set(gm.flatMap((t) => (t.data?.formSettings?.forms ?? []).filter((f) => f.isCostume).map((f) => f.form)));
+  const stats = { costume: new Set(), plain: new Set() };
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings, m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.stats && m) stats[costume.has(s.form) ? 'costume' : 'plain'].add(`${+m[1]}|${s.stats.baseAttack}|${s.stats.baseDefense}|${s.stats.baseStamina}`);
+  }
+  return new Set([...stats.costume].filter((k) => !stats.plain.has(k)));
+}
+
+/** Marks those rows, where another form of the number is an ordinary one to tell them from. */
+export function applyCostumes(species, costumes) {
+  const is = (s) => !s.mega && costumes.has(`${s.dex}|${s.base.atk}|${s.base.def}|${s.base.hp}`);
+  return species.map(({ costume: _c, ...s }) => (is(s) && species.some((x) => x.dex === s.dex && !x.mega && !is(x)) ? { ...s, costume: true } : s));
+}
+
+/** A change in which forms count as costumes: worth a look before it reaches the strings. */
+export function costumeProblems(species, old) {
+  if (!old?.some((s) => s.costume)) return [];
+  const key = (rows) => rows.filter((s) => s.costume).map((s) => s.id).sort().join(', ');
+  return key(species) === key(old) ? [] : [`costume forms with their own stats changed: was ${key(old)}; now ${key(species)}`];
+}
+
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
 
 /** Days the copy of the game's own data may go unchanged before someone should look: it normally changes every week or two. */

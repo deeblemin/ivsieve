@@ -211,7 +211,7 @@
 {"id":"dragonite","name":"Dragonite","dex":149,"base":{"atk":263,"def":198,"hp":209},"family":"FAMILY_DRATINI","from":148},
 {"id":"dragonite_mega","name":"Dragonite (Mega)","dex":149,"base":{"atk":299,"def":255,"hp":209},"family":"FAMILY_DRATINI","mega":"dragonite","from":148},
 {"id":"mewtwo","name":"Mewtwo","dex":150,"base":{"atk":300,"def":182,"hp":214},"family":"FAMILY_MEWTWO"},
-{"id":"mewtwo_armored","name":"Mewtwo (Armored)","dex":150,"base":{"atk":182,"def":278,"hp":214},"family":"FAMILY_MEWTWO"},
+{"id":"mewtwo_armored","name":"Mewtwo (Armored)","dex":150,"base":{"atk":182,"def":278,"hp":214},"family":"FAMILY_MEWTWO","costume":true},
 {"id":"mewtwo_mega_x","name":"Mewtwo (Mega X)","dex":150,"base":{"atk":399,"def":215,"hp":228},"family":"FAMILY_MEWTWO","mega":"mewtwo"},
 {"id":"mewtwo_mega_y","name":"Mewtwo (Mega Y)","dex":150,"base":{"atk":413,"def":223,"hp":228},"family":"FAMILY_MEWTWO","mega":"mewtwo"},
 {"id":"mew","name":"Mew","dex":151,"base":{"atk":210,"def":210,"hp":225},"family":"FAMILY_MEW"},
