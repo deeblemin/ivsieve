@@ -11,7 +11,7 @@ import {
   blankTarget, clampLen, extraTerms, inLeague, BUILT, KEEP_STARS, OPTIONAL_GUARDS, TRADED, ownTerms, setShadows, shadowsOf, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
-import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, keptForOthers, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
+import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
 import type { Job, JobResult } from './app/worker';
@@ -686,6 +686,7 @@ function renderTargets(fresh = false) {
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
+      ${shadowHint(t, i)}
       ${twin >= 0 ? `<p class="hint twin">${esc(displayName(s!))} is already on your list. <button type="button" class="ghost small" data-goto="${twin}">Go to it</button></p>` : ''}
       </div>
       <div class="hint evo${bare(evo)}" data-key="evo" data-evo="${i}" id="evo-${i}">${evo}</div>
@@ -2007,7 +2008,7 @@ document.addEventListener('input', (e) => {
     panel?.refreshWordRow(w);
     return later();
   }
-  if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(); }
+  if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(true); } // the protection under Options, and what cards say of it, follow
   if (el.dataset.guardOn) {
     const g = el.dataset.guardOn;
     state.guardsOn = [...state.guardsOn.filter((x) => x !== g), ...(el.checked ? [g] : [])];
@@ -2254,6 +2255,7 @@ document.addEventListener('click', (e) => {
     announce('Every Pokémon with 3 stars or better stays. You can change it under Options, other search terms to exclude.');
     return;
   }
+  if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce(b.dataset.shadows === 'only' ? 'Only Shadow Pokémon are sorted now.' : 'Shadow Pokémon are sorted along with the others now.'); }
   if (b.id === 'guards-seen') { knowGuards(); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; saidFor = null; if (onScreen()) sayFresh(openId, true); return refresh(true); }
   if (b.dataset.days) {
@@ -2344,9 +2346,7 @@ function showSuggestions(el: HTMLInputElement) {
   const hint = shintOf(el);
   hint.classList.remove('warn');
   const typed = el.value.trim();
-  // "Shadow Feraligatr" is Feraligatr: which ones are Shadow is a choice about the catches.
-  const shadow = /^shadow\s+(?=\S)/i.exec(typed)?.[0] ?? '';
-  const scored = searchScored(typed.slice(shadow.length)), list = scored.map((x) => x.s);
+  const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
@@ -2357,7 +2357,7 @@ function showSuggestions(el: HTMLInputElement) {
   }
   // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
   const sure = scored[0].score <= CONFIDENT;
-  hint.textContent = sure ? (shadow ? 'Pick the species here, then choose Shadow Pokémon under “Which catches are you sorting?”.' : '') : `No close match for "${typed}". Tap a suggestion, or keep typing.`;
+  hint.textContent = sure ? '' : `No close match for "${typed}". Tap a suggestion, or keep typing.`;
   const ul = listOf(el);
   const exact = findSpecies(typed);
   // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
@@ -2371,13 +2371,24 @@ function showSuggestions(el: HTMLInputElement) {
 /** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
 let justPicked: HTMLInputElement | null = null;
 document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { const el = justPicked; setTimeout(() => el.select()); showSuggestions(el); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
+/** Cards whose species was typed as "Shadow …": the choice that asks for is made elsewhere, so it is offered right there. */
+const typedShadow = new WeakSet<Target>();
+function shadowHint(t: Target, i: number): string {
+  if (!typedShadow.has(t)) return '';
+  const now = shadowsOf(state), where = 'under “Which catches are you sorting?”';
+  const note = (text: string, row = '') => `<div class="hint" data-key="shadow" id="shadow-${i}">${text}${row}</div>`;
+  if (now === 'only') return note(`Only Shadow Pokémon are sorted, for every species here. Change it ${where}.`);
+  if (now === 'both') return note(`Shadow Pokémon are sorted along with the others, for every species here. Change it ${where}.`);
+  return note('Shadow Pokémon are left out now. Sort them, for every species here?', '<div class="row"><button type="button" class="ghost small" data-shadows="only">Only Shadow ones</button><button type="button" class="ghost small" data-shadows="both">Shadow and normal ones</button></div>');
+}
 function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   const i = +el.dataset.t!;
   const t = state.targets[i];
+  if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
   if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.`); }
-  shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   firstVisit = false;
   t.species = s.id;
+  shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   const rest = state.targets.filter((x) => x !== t && madeTogether.has(x)).length;
   if (fromList && madeTogether.has(t) && rest) {
     madeTogether.delete(t);
@@ -2436,6 +2447,8 @@ document.addEventListener('focusout', (e) => {
     const hint = shintOf(el);
     hint.textContent = `Still sorting for ${displayName(s)}.${state.targets.length > 1 ? ' To drop it, use Remove this species.' : ''}`;
     hint.classList.remove('warn');
+  } else if (s && findSpecies(typed) === s && splitShadow(typed).shadow) {
+    el.value = displayName(s); // what is said about Shadow ones stays under the box
   } else if (typed && !findSpecies(typed)) {
     const hint = shintOf(el);
     hint.textContent = s ? `"${typed}" isn't a species name, so the tool is still using ${displayName(s)}. Pick a name from the list.` : `"${typed}" isn't a species name. Pick a name from the list.`;

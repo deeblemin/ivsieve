@@ -64,12 +64,28 @@ describe('Shadow Pokémon', () => {
     expect(has('!shadow')).toBe(true);
     expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
   }, 60_000);
-  it('are found by the species typed after "shadow"', () => {
-    type($<HTMLInputElement>('#sp-0'), 'shadow feral');
-    expect($('#sp-0').closest('.card')!.querySelector('[data-shint]')!.textContent).toContain('Which catches are you sorting?');
-    expect($('[data-pick]').textContent).toContain('Feraligatr');
-    type($<HTMLInputElement>('#sp-0'), 'Vaporeon');
-  });
+  it('typed with the species: finds it, and offers to sort them right there, also after leaving the box', async () => {
+    const box = () => $<HTMLInputElement>('#sp-0'), hint = () => $('#shadow-0');
+    for (const typed of ['Shadow Azumarill', 'shadow azum']) {
+      type(box(), typed);
+      if (typed === 'shadow azum') $('[data-pick]').click();
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+      expect(box().value).toBe('Azumarill');
+      expect($('#shint-0').textContent).toBe(''); // no "isn't a species name"
+      expect(hint().textContent).toMatch(/^Shadow Pokémon are left out now\. [^.]*\?Only Shadow onesShadow and normal ones$/); // once
+    }
+    hint().querySelector<HTMLButtonElement>('[data-shadows="only"]')!.click();
+    await settle();
+    expect(pieces().every((p) => p.split('&').includes('shadow'))).toBe(true);
+    expect($<HTMLSelectElement>('#o-shadows').value).toBe('only');
+    expect(hint().textContent).toMatch(/^Only Shadow Pokémon are sorted[^.]*\. Change it [^.]*\.$/);
+    type($<HTMLSelectElement>('#o-shadows'), 'none');
+    await settle();
+    type(box(), 'Vaporeon');
+    await settle();
+    expect(hint()).toBeNull();
+  }, 60_000);
 });
 
 describe('strings copied earlier', () => {
