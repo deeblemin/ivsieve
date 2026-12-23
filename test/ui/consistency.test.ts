@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+/** What the page says and keeps must follow from the settings as they are now: not from the order they were made in, from what
+ * was on screen before, or from which tab or link they came through. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { $, $$, openWords, pieces, reopen as open, settle, tick, type } from './setup';
+import { BUILT, TRADED, encodeState, example, rule, type State } from '../../src/app/state';
+import { addSetup, fresh, serialize, type Store } from '../../src/app/setups';
+import { wordsToAsk } from '../../src/app/wordCheck';
+import { LANGUAGES, TYPES_AT_ONCE, translate } from '../../src/app/i18n';
+import { TYPES } from '../../src/app/translate';
+
+const HOUR = 3600_000;
+const saved = (): Store => JSON.parse(localStorage.getItem('ivsieve-setups')!);
+const own = (st: State, name = 'Mine') => { const list = fresh(st, name); localStorage.setItem('ivsieve-setups', serialize(list)); return list; };
+/** What another tab saved, and coming back to this one. */
+const elsewhere = async (key: string, value: string) => { localStorage.setItem(key, value); window.dispatchEvent(new StorageEvent('storage', { key })); await settle(); };
+const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await settle(); };
+const set = async (s: string, v: string) => { type($<HTMLInputElement>(s), v); await settle(); };
+const card = (species: string, ...rules: State['targets'][0]['rules']) => ({ species, family: true, rules: rules.length ? rules : [rule('great')] });
+const medicham: State = { ...example(), targets: [card('medicham')] };
+const copy = async () => { $<HTMLButtonElement>('[data-copy="0"]').click(); await new Promise((r) => setTimeout(r, 50)); };
+const changed = () => !!$('#changed-copy')?.textContent.includes('You changed what these strings keep');
+const openCard = async () => { const t = $('[data-toggle="0"][aria-expanded="false"]'); if (t) { t.click(); await settle(); } };
+
+beforeEach(() => {
+  localStorage.clear(); sessionStorage.clear();
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+});
+
+describe('"never powered up"', () => {
+  const batch: State = { ...medicham, catchDays: 3, fresh: true };
+  it('lasts no longer in a copy of the setup', async () => {
+    const list = own(batch), said = Date.now() - 11 * HOUR;
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: said }));
+    await open();
+    await click('#setup-save');
+    const id = saved().setups.find((x) => x.id !== list.current)!.id;
+    expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
+    expect(JSON.parse(localStorage.getItem('ivsieve-fresh-ok')!)[id]).toBe(said);
+  }, 30_000);
+});
+
+describe('"You changed what to keep since you copied"', () => {
+  it('is not said after a reload, whatever the order things were switched on in', async () => {
+    own(medicham);
+    await open();
+    await click(`#result [data-guard-on="${BUILT}"]`);
+    await click(`#result [data-guard-on="${TRADED}"]`);
+    await copy();
+    const was = pieces();
+    expect($('.copied')).not.toBeNull();
+    await open();
+    expect(pieces()).toEqual(was);
+    expect(changed()).toBe(false);
+    expect($('.copied')).not.toBeNull();
+  }, 30_000);
+  it('is said after a first visit\'s copy, and kept apart for a link and the setup it is shown over', async () => {
+    await open();
+    await copy();
+    await set('[data-k="topN"]', '300'); // the first change makes the example a setup
+    expect(changed()).toBe(true);
+    await copy();
+    expect(changed()).toBe(false);
+    await open(`#s=${encodeState({ ...example(), targets: [{ ...example().targets[0], rules: [{ ...rule('great'), topN: '20' }] }] })}`);
+    expect($('.shared-note')).not.toBeNull();
+    expect(changed()).toBe(false);
+    await copy();
+    await click('#shared-back');
+    expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('300');
+    expect(changed()).toBe(false);
+  }, 30_000);
+});
+
+describe('what another tab did', () => {
+  it('shows at once in the warning about another setup, and goes when it no longer holds', async () => {
+    const list = own(medicham), two = addSetup(list, { ...example(), targets: [card('azumarill')] }, 'Two').store;
+    localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
+    await open();
+    expect($('#clash')).toBeNull();
+    const change = (over: object) => serialize({ ...two, current: list.current, setups: two.setups.map((x) => (x.id === list.current ? x : { ...x, state: { ...medicham, targets: [card('medicham', { ...rule('great'), ...over })] } })) });
+    await elsewhere('ivsieve-setups', change({ topN: '300' }));
+    expect($('#clash')).not.toBeNull();
+    await elsewhere('ivsieve-setups', change({ topN: '50' }));
+    expect($('#clash')).toBeNull();
+  }, 30_000);
+  it('gives the strings here once the words are checked there', async () => {
+    own({ ...medicham, lang: 'french' });
+    await open();
+    expect(pieces()).toEqual([]);
+    await elsewhere('ivsieve-words', JSON.stringify({ french: Object.fromEntries(Object.entries(LANGUAGES.french.terms).map(([w, as]) => [w, { as, s: 'ok' }])) }));
+    expect(pieces().length).toBeGreaterThan(0);
+    expect(pieces()[0]).toContain(translate('@3move', 'french'));
+    expect(pieces()[0]).not.toContain('@3move');
+  }, 30_000);
+  it('leaves a second first visit with a setup named after its species', async () => {
+    await open();
+    await elsewhere('ivsieve-setups', serialize(fresh({ ...example(), targets: [card('umbreon')] }, 'Umbreon')));
+    await set('[data-k="topN"]', '40');
+    expect(saved().setups.map((x) => x.name)).not.toContain('My setup');
+  }, 30_000);
+});
+
+describe('the IV checker', () => {
+  it('counts the stars the strings keep', async () => {
+    own(medicham);
+    await open();
+    const check = async () => { for (const [j, v] of ['15', '14', '13'].entries()) type($(`[data-iv="0-${j}"]`), v); await settle(); return $('[data-ivout="0"]').textContent; };
+    expect(await check()).toMatch(/The strings select it for transfer\./);
+    await click('#result [data-stars]');
+    expect(pieces()[0]).toContain('!3*');
+    expect(await check()).toMatch(/The strings don't select it/);
+  }, 30_000);
+});
+
+describe('the note under the species box', () => {
+  it('goes with the species it names', async () => {
+    own({ ...example(), targets: [card('ralts')] });
+    await open();
+    const box = $<HTMLInputElement>('#sp-0');
+    box.focus();
+    type(box, 'Foo');
+    box.blur();
+    await settle();
+    expect($('#shint-0').textContent).toContain('still using Ralts');
+    expect($('#shint-0').classList.contains('warn')).toBe(true);
+    await click('[data-evo-to^="0|gardevoir"]');
+    expect($('#shint-0').textContent).toBe('');
+    expect($('#shint-0').classList.contains('warn')).toBe(false);
+  }, 30_000);
+  it('counts the other species as they are now', async () => {
+    own({ ...example(), targets: [card('ralts')] });
+    await open();
+    await click('[data-evo-all="0"]');
+    await openCard();
+    type($<HTMLInputElement>('#sp-0'), 'Medicham');
+    $('[data-pick]').click();
+    await settle();
+    for (let left = $$('.card').length - 1; left > 0; left--) {
+      expect($('#shint-0').textContent).toContain(`still sorting ${left} other species`);
+      await click('[data-del="1"]');
+    }
+    expect($('#shint-0').textContent).toBe('');
+  }, 30_000);
+});
+
+describe('Undo', () => {
+  it('leaves what a card remembers of its other species', async () => {
+    own({ ...example(), targets: [card('medicham', rule('great'), { ...rule('ultra'), topAtkMin: '100' })] });
+    await open();
+    await set('#sp-0', 'Azumarill');
+    await click('[data-addrule="0"][data-league="great"]');
+    await click('#undo');
+    await set('#sp-0', 'Medicham');
+    expect($$<HTMLInputElement>('[data-k="topAtkMin"]').map((x) => x.value)).toContain('100');
+  }, 30_000);
+});
+
+describe('what depends on the species', () => {
+  it('is there from the first draw: the advice about Mega Evolved', async () => {
+    own({ ...example(), targets: [card('swampert')] });
+    await open();
+    expect($('.guards-box').textContent).toContain('Turn off Mega Evolved only if');
+    await set('#sp-0', 'Azumarill');
+    expect($('.guards-box').textContent).not.toContain('Turn off Mega Evolved only if');
+  }, 30_000);
+  it('is said of a link with a species this page does not know, without repeating what the link says', async () => {
+    await open(`#s=${encodeState({ ...example(), targets: [card('fakemon'), card('medicham')] })}`);
+    expect($('.shared-note').textContent).toContain("One species in this link isn't in our data, so its card is blank.");
+    expect($('.shared-note').textContent).not.toContain('fakemon');
+  }, 30_000);
+});
+
+describe('the attack types in another language', () => {
+  it('are checked with one search, and marked together after a yes', async () => {
+    own({ ...medicham, lang: 'german' });
+    await open();
+    await openWords();
+    const all = $('#word-panel .w-once');
+    expect(all.querySelector('code')!.textContent).toBe(translate(TYPES_AT_ONCE, 'german'));
+    let copied = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { copied = t; } } });
+    all.querySelector('button')!.click();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(copied).toBe(translate(TYPES_AT_ONCE, 'german'));
+    $('[data-wall="Types"]').click();
+    $('[data-wall-yes="Types"]').click();
+    await settle();
+    const words = JSON.parse(localStorage.getItem('ivsieve-words')!).german;
+    for (const t of TYPES) expect(words[t]?.s, t).toBe('ok');
+    expect(wordsToAsk({ ...medicham, lang: 'german' }).filter((w) => !words[w]).length).toBeGreaterThan(0); // the other words wait for their own check
+    expect(pieces()).toEqual([]);
+  }, 30_000);
+});

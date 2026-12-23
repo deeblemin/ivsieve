@@ -87,7 +87,7 @@ function term(t: string): Pred {
   if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
   if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
   // @3move: has no second charged attack (the empty third slot holds a placeholder the game's search reads as "move"); with
-  // "!", has one (device test, Dec 2026). The placeholder isn't translated, so the term is the same in every language.
+  // "!", has one (device test, Dec 2026). In other languages it is written with the attack types instead (app/translate.ts).
   if (t === '@3move') return kind((m) => !m.flags.has(SECOND_ATTACK), 'fixed');
   if (FLAGS.has(t)) return kind((m) => m.flags.has(t), 'fixed');
   if (REGIONS.has(t)) return kind((m) => m.region === t, 'fixed');
@@ -107,6 +107,11 @@ export function compile(query: string): Pred {
 function parse(query: string): Pred[][] {
   return query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter(Boolean)
     .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
+}
+
+/** Whether what this search finds follows from IVs, CP and HP alone. False for terms the model doesn't know. */
+export function byStatsAlone(query: string): boolean {
+  try { return parse(query).every((g) => g.every((p) => kinds.get(p) !== 'fixed')); } catch { return false; }
 }
 
 /** A search, worked out ahead for one kind of Pokemon: per IV, true, false, or a test of CP and HP. */

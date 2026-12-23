@@ -18,6 +18,7 @@ const SECONDS: Record<string, number> = {
   'ui/app-options': 38,
   'ui/before-copying': 36,
   'integration/safety-multi-2': 32,
+  'ui/consistency': 32,
   'integration/related-targets': 31,
   'unit/fast-paths': 28,
   'ui/link-session': 27,

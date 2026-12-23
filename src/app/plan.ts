@@ -2,14 +2,14 @@
 import { atShown, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
-import { usesGender, type Entry } from '../engine/judge';
+import { judgedBy, union, usesGender, type Entry } from '../engine/judge';
 import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
+import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, megasOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
+import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, shadowsOf, spreadName, type Rule, type State } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
 import { n } from './num';
-import { ruleProblems, type FieldProblem } from './fields';
+import { inUse, ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
 /** Forms picked together (Giratina Altered and Origin): each one's own name and id find the shared entry. */
@@ -158,10 +158,7 @@ const keeperMemo = memo<IV[]>();
 const hintMemo = memo<string>();
 const scoreMemo = memo<Float64Array>(100);
 
-const ruleKey = (s: SpeciesRow, r: Rule) => {
-  const base = `${s.id}|${s.base.atk},${s.base.def},${s.base.hp}|${r.league}|${r.maxLevel}|${r.bestBuddy}|${r.mode}|${r.cpMin}`;
-  return r.mode === 'top' ? `${base}|${r.rankBy}|${r.topN}|${r.topAtkMin}` : `${base}|${r.atkMin}|${r.atkMax}|${r.defMin}|${r.defMax}|${r.hpMin}|${r.hpMax}|${r.productMin}|${r.bulkMin}`;
-};
+const ruleKey = (s: SpeciesRow, r: Rule) => `${s.id}|${s.base.atk},${s.base.def},${s.base.hp}|${JSON.stringify(inUse(r))}`;
 
 /** IVs kept by one rule (cached: the same species and rule always give the same answer). */
 export function ruleKeepers(s: SpeciesRow, r: Rule): IV[] {
@@ -196,23 +193,41 @@ export function settingProblems(state: State): FieldProblem[] {
   });
 }
 
-/**
- * Setups that sort the same Pokémon by rules this one doesn't have (Umbreon for Ultra League there, only for Great League
- * here): these strings select their keepers. For each, its name and the species it sorts.
- */
-export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow }[] {
-  const lines = (st: State) => st.targets.flatMap((t) => {
-    const s = byId.get(t.species);
-    if (!s) return [];
-    const own = storageForm(s);
-    return [{ s, dexes: t.family ? coveredLine(own) : [own.dex], region: variantRegion(own), rules: t.rules.map((r) => `${s.id} ${JSON.stringify(r)}`) }];
-  });
-  const here = lines(state), rules = new Set(here.flatMap((x) => x.rules));
-  return others.flatMap(({ name, state: st }) => {
-    const hit = lines(st).find((x) => x.rules.some((r) => !rules.has(r)) && here.some((h) => h.region === x.region && h.dexes.some((d) => x.dexes.includes(d))));
-    return hit ? [{ name, species: hit.s }] : [];
+/** Whether strings for `mine` can select something that `other` keeps: a Pokémon both are about, with IVs these don't keep, or
+ * keep only up to a lower level. */
+function takesFrom(mine: Entry[], other: Entry): boolean {
+  const all = [...mine, other], upTo = (e: Pick<Entry, 'levelCaps'>, iv: IV) => e.levelCaps?.[String(iv)] ?? Infinity;
+  return judgedBy(all, dexInfo).some(({ by, also }) => {
+    if (by.length < 2 || !by.includes(mine.length)) return false;
+    const kept = union([...by, ...also].filter((i) => i < mine.length).map((i) => all[i])), ours = new Set(kept.keepers.map(String));
+    return other.keepers.some((iv) => !ours.has(String(iv)) || upTo(kept, iv) < upTo(other, iv));
   });
 }
+/**
+ * Setups with keepers these strings can select (Umbreon for Ultra League there, only for Great League here). For each, its name
+ * and the species. Judged by what each keeps, never by how its settings are written: other numbers can keep the same, or less.
+ */
+export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow }[] {
+  let mine: Entry[] | undefined; // worked out only if there is something to compare
+  const here = new Set(state.targets.flatMap((t) => { const s = byId.get(t.species); return s ? coveredLine(storageForm(s)) : []; })), sorts = shadowsOf(state);
+  return others.flatMap(({ name, state: st }) => {
+    const theirs = shadowsOf(st);
+    if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
+    const hit = st.targets.findIndex((t, i) => {
+      const s = byId.get(t.species);
+      return !!s && coveredLine(storageForm(s)).some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e));
+    });
+    return hit < 0 ? [] : [{ name, species: byId.get(st.targets[hit].species)! }];
+  });
+}
+
+/** Whether the Mega Evolved protection has anything to say about the species here: it is written only for those with a Mega. */
+export const hasMega = (state: State) => state.targets.some((t) => {
+  const s = byId.get(t.species);
+  if (!s) return false;
+  const stored = storageForm(s), line = t.family ? lineDex(stored) : [stored.dex], terms = formTerms(stored, line);
+  return line.some((d) => megasOf(d, terms).length > 0);
+});
 
 /** A Pokémon at or above this CP at its best is strong enough that players keep good ones for raids. */
 const RAID_CP = 3000;
@@ -329,11 +344,26 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
   return { entries, targets, owners, warnings };
 }
 
-/** How many keepers each reason adds, counting every IV once under its first (most important) reason. */
-export function keeperBreakdown(tp: TargetPlan): { reason: string; count: number }[] {
+/** How many keepers each reason adds, counting every IV once under its first (most important) reason. counted: IVs already
+ * counted, for a species with more than one card. */
+export function keeperBreakdown(tp: TargetPlan, counted = new Set<string>()): { reason: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const tags of tp.why.values()) counts.set(tags[0], (counts.get(tags[0]) ?? 0) + 1);
+  for (const [iv, tags] of tp.why) {
+    if (counted.has(iv)) continue;
+    counted.add(iv);
+    counts.set(tags[0], (counts.get(tags[0]) ?? 0) + 1);
+  }
   return [...counts].map(([reason, count]) => ({ reason, count }));
+}
+/** The keepers of all the cards, by reason and in all: each IV of a species once, however many cards it has. */
+export function keeperTotals(targets: readonly (TargetPlan | null)[]): { total: number; breakdown: { reason: string; count: number }[] } {
+  const tps = targets.filter((tp): tp is TargetPlan => !!tp), counted = new Map<string, Set<string>>();
+  const breakdown = tps.flatMap((tp) => {
+    const seen = counted.get(tp.species.id) ?? new Set<string>();
+    counted.set(tp.species.id, seen);
+    return keeperBreakdown(tp, seen).map((b) => ({ ...b, reason: tps.length > 1 ? `${displayName(tp.species)}: ${b.reason}` : b.reason }));
+  });
+  return { total: breakdown.reduce((a, b) => a + b.count, 0), breakdown };
 }
 
 export const guardTerms = GUARD_LABELS.map(([t]) => t);

@@ -3,7 +3,8 @@
  * nothing of later changes here: this tells whether the setup still keeps what it did when they were copied, and which protections
  * have been added since. Only short digests are kept. Pure apart from its two storage slots, so it is unit tested.
  */
-import { GUARD_LABELS, ONLY_SHADOW, type State } from './state';
+import { inUse } from './fields';
+import { GUARD_LABELS, ONLY_SHADOW, extraTerms, type State } from './state';
 
 const COPIED_KEY = 'ivsieve-copied';
 const KNOWN_KEY = 'ivsieve-guards-known';
@@ -13,13 +14,15 @@ export const MARK_MS = 12 * 60 * 60 * 1000;
 const MAX_KEPT = 60;
 
 /** What a setup's strings stand for: a string saved in the game is out of date only when this changes. How far back to look,
- * the paste length and other settings give other strings too, but leave the saved ones as good as they were. */
+ * the paste length and other settings give other strings too, but leave the saved ones as good as they were. The same choices give
+ * the same digest in whatever order they were made, and numbers typed in fields that aren't in use don't count. */
 export interface Kept { species: string[]; keeps: string; guards: string[] }
 export function keptBy(st: State): Kept {
   const guards = GUARD_LABELS.map(([g]) => g).filter((g) => !st.guardsOff.includes(g) && g !== '!shadow'); // which Shadow ones to sort is about the catches
   const on = st.guardsOn.filter((g) => g !== ONLY_SHADOW); // absent when none, as in digests from before they counted
-  const targets = st.targets.map((t) => JSON.stringify([t.species, t.family, t.rules])).sort();
-  return { species: [...new Set(st.targets.map((t) => digest(t.species)))], keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, st.extraGuards, guards, ...(on.length ? [on] : [])])), guards };
+  const picked = st.targets.filter((t) => t.species), once = (xs: string[]) => [...new Set(xs)].sort();
+  const targets = once(picked.map((t) => `[${JSON.stringify(t.species)},${t.family},[${once(t.rules.map((r) => JSON.stringify(inUse(r))))}]]`));
+  return { species: once(picked.map((t) => digest(t.species))), keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, once(extraTerms(st.extraGuards)).join('&'), guards, ...(on.length ? [on] : [])])), guards };
 }
 /** texts: when each was copied. */
 export interface CopyRecord extends Kept { at: number; texts: Record<string, number> }
@@ -61,6 +64,11 @@ export function noteCopy(setup: string, text: string, all: readonly string[], ke
   const texts = { ...Object.fromEntries(Object.entries(was?.texts ?? {}).filter(([x]) => current.includes(x))), [digest(text)]: now };
   const done = !was || was.keeps === kept.keeps || current.every((x) => x in texts);
   write(Object.fromEntries([[setup, { ...(done ? kept : { species: was.species, keeps: was.keeps, guards: was.guards }), at: now, texts }], ...Object.entries(rest).slice(0, MAX_KEPT - 1)]));
+}
+/** The settings copied from are kept under another name now (a link kept as a setup, the first change to the example). */
+export function moveCopies(from: string, to: string) {
+  const { [from]: r, ...rest } = read();
+  if (r && from !== to) write({ [to]: r, ...rest });
 }
 /** Which of these strings were copied lately, whatever the setup: the same string is the same paste. */
 export function copiedLately(texts: readonly string[], now = Date.now()): boolean[] {

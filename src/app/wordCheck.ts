@@ -6,7 +6,7 @@
  */
 import { LANGUAGES, WORD_INFO, WORD_LIST, wordsFor } from './i18n';
 import { GUARD_LABELS, isGameWord, ownTerms, type State } from './state';
-import { keywordOf } from './translate';
+import { NO_SECOND, keywordsOf } from './translate';
 
 export type Answer = 'ok' | 'none' | 'wrong';
 
@@ -34,12 +34,12 @@ const ALWAYS = ['alola', 'galar', 'hisui', 'paldea', 'cp', 'hp', 'attack', 'defe
 /** The words a setup's strings can use, in the order asked: switched-on protections, regional forms, numbers and
  * bars, genders and sizes for species told apart by them (Indeedee, Pumpkaboo), and any of the site's words in the player's own exclusions.
  * Fixed per setup, so a finished check stays finished. */
-export function wordsToAsk(st: Pick<State, 'guardsOff' | 'guardsOn' | 'extraGuards'>, formWords: readonly string[] = []): string[] {
+export function wordsToAsk(st: Pick<State, 'lang' | 'guardsOff' | 'guardsOn' | 'extraGuards'>, formWords: readonly string[] = []): string[] {
   const used = new Set<string>(formWords); // genders and sizes, for species whose entries are told apart by them
   // The Mega word is only written for species that have a Mega, so the caller adds it (formWords) for those alone.
-  for (const [t] of GUARD_LABELS) if (t !== 'mega0' && !st.guardsOff.includes(t)) for (const w of usedWords([t])) used.add(w);
+  for (const [t] of GUARD_LABELS) if (t !== 'mega0' && !st.guardsOff.includes(t)) for (const w of usedWords([t], st.lang)) used.add(w);
   for (const w of ALWAYS) used.add(w);
-  for (const w of usedWords(ownTerms(st))) used.add(w);
+  for (const w of usedWords(ownTerms(st), st.lang)) used.add(w);
   return Object.keys(WORD_INFO).filter((w) => used.has(w)).concat([...used].filter((w) => !(w in WORD_INFO)));
 }
 
@@ -128,12 +128,12 @@ export function fromOldConfirmations(sigs: string[], verified: Record<string, st
 }
 
 /** The site words these English strings, or terms the player typed, use (what translation will look up). */
-export function usedWords(texts: readonly string[]): Set<string> {
+export function usedWords(texts: readonly string[], lang: string): Set<string> {
   const out = new Set<string>();
   for (const t of texts) for (const tok of t.split(/[&|,:;]/)) {
     const body = tok.trim().toLowerCase().replace(/^!/, '');
-    const w = body.startsWith('#') ? null : keywordOf(body);
-    if (w && WORD_LIST.some(([k]) => k === w)) out.add(w);
+    if (body.startsWith('#') || (body === NO_SECOND && lang === 'english')) continue; // the player's own words; the one term English has
+    for (const w of keywordsOf(body)) if (WORD_LIST.some(([k]) => k === w)) out.add(w);
   }
   return out;
 }

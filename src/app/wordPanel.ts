@@ -1,6 +1,6 @@
 /* The word check panel: loaded the first time it opens, so the main script stays small. The page hands it what it
    needs to know about the player's words through init(). */
-import { LANGUAGES, VERIFIED, WORD_INFO, langName, samplesFor, translateWith, wordsFor } from './i18n';
+import { LANGUAGES, TYPES_AT_ONCE, VERIFIED, WORD_INFO, langName, samplesFor, translateWith, wordsFor } from './i18n';
 import { answerOf, type Answer, type WordStore } from './wordCheck';
 
 export interface PanelPage {
@@ -37,7 +37,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const ANSWERS: [Answer, string][] = [['ok', 'Finds what it says'], ['wrong', 'Finds nothing or the wrong ones'], ['none', "I don't own any"]];
 export const sampleIn = (lang: string, text: string) => { try { return translateWith(text, wordsFor(lang, p.words())); } catch (e) { return `(${(e as Error).message})`; } };
 /** The searches that check a word, each with a copy button; for a word with a hyphen or space, a note on its range search. */
-export const samplesOf = (lang: string, w: string) => samplesFor(w, p.wordIn(lang, w));
+export const samplesOf = (lang: string, w: string) => (w === ALL_TYPES ? [TYPES_AT_ONCE] : samplesFor(w, p.wordIn(lang, w)));
+/** Stands for every type's word together, in the copy button of the search that checks them all. */
+const ALL_TYPES = 'types';
 function samplesHtml(lang: string, w: string): string {
   const all = samplesOf(lang, w), base = WORD_INFO[w]?.samples ?? [w];
   const html = all.map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(p.meaningOf(w))}">Copy</button></span>`).join(' ');
@@ -104,23 +106,33 @@ function refreshCompareMarks(w: string) {
     if (box && document.activeElement !== box) box.value = compareCounts[compareKey(lang, w, i)] ?? '';
   });
 }
+/** A way to answer several words of one kind at once, after a yes. The types have one search that checks all of them. */
+function bulkHtml(lang: string, g: string, ws: string[]): string {
+  if (ws.length < 2) return `<h4>${esc(g)}</h4>`;
+  const types = g === 'Types', search = sampleIn(lang, TYPES_AT_ONCE);
+  const all = types ? `<div class="w-once"><p>Check them all at once: this search should find <b>nothing</b>, because every fast attack has one of these types.</p>
+    <code translate="no" class="mini">${esc(search)}</code><button type="button" class="ghost" data-wcopy="${ALL_TYPES}|0" aria-label="Copy the search for all types">Copy</button>
+    <p class="meta">If it finds any, look at the type of their fast attack: the word for that type is wrong. Fix it below.</p></div>` : '';
+  const ask = p.wallAsk() === g ? `<div class="wall-ask" role="group" aria-label="Mark these as working?"><p>${types ? 'Only if the search above found nothing in your game.' : `Only if you've searched each of these in your game and it found what it should: ${esc(p.wordNames(lang, ws))}.`}</p><div class="row"><button type="button" class="ghost" data-wall-yes="${esc(g)}">Yes, they all work</button><button type="button" class="ghost" data-wall-no>Cancel</button></div></div>` : '';
+  return `<div class="w-group"><h4>${esc(g)}</h4><button type="button" class="ghost" data-wall="${esc(g)}" aria-label="Mark ${ws.length} ${esc(g)} words as working">Mark ${ws.length} as working</button></div>${all}${ask}`;
+}
 function wordRowsHtml(lang: string): string {
-  const ask = p.askNow(), store = p.readWords(), wallAsk = p.wallAsk();
+  const ask = p.askNow(), store = p.readWords();
   const groups = [...new Set(ask.map((w) => WORD_INFO[w]?.group ?? 'Other'))];
   const isOpen = (w: string) => { const a = answerOf(store, lang, w, p.wordIn(lang, w)); return !a || a === 'wrong'; };
   const isDone = (w: string) => !isOpen(w);
   const need = p.needed(); // these hold the strings back: first, whatever their kind
   const open = ask.filter(isOpen), first = need.filter(isOpen).length < open.length ? need.filter(isOpen) : [];
+  const unanswered = (ws: string[]) => ws.filter((w) => !answerOf(store, lang, w, p.wordIn(lang, w)) && !p.isFix(lang, w));
+  const rows = (ws: string[]) => ws.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('');
+  const inGroup = (g: string, ws: string[]) => ws.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g);
   const section = (pick: (w: string) => boolean) => groups.map((g) => {
-    const ws = ask.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g && pick(w) && !first.includes(w));
-    const bulk = ws.filter((w) => !answerOf(store, lang, w, p.wordIn(lang, w)) && !p.isFix(lang, w));
-    const confirmAll = wallAsk === g && bulk.length > 1 && pick !== isDone
-      ? `<div class="wall-ask" role="group" aria-label="Mark these as working?"><p>Only if you've searched each of these in your game and it found what it should: ${esc(p.wordNames(lang, bulk))}.</p><div class="row"><button type="button" class="ghost" data-wall-yes="${esc(g)}">Yes, they all work</button><button type="button" class="ghost" data-wall-no>Cancel</button></div></div>` : '';
-    const head = bulk.length > 1 && pick !== isDone ? `<div class="w-group"><h4>${esc(g)}</h4><button type="button" class="ghost" data-wall="${esc(g)}" aria-label="Mark ${bulk.length} ${esc(g)} words as working">Mark ${bulk.length} as working</button></div>${confirmAll}` : `<h4>${esc(g)}</h4>`;
-    return ws.length ? `${head}${ws.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}` : '';
+    const ws = inGroup(g, ask).filter((w) => pick(w) && !first.includes(w));
+    return ws.length ? `${pick === isDone ? `<h4>${esc(g)}</h4>` : bulkHtml(lang, g, unanswered(ws))}${rows(ws)}` : '';
   }).join('');
   const done = ask.filter(isDone).length;
-  const lead = first.length ? `<h4>Needed for your strings</h4>${first.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}<h4>Optional</h4>` : '';
+  const types = inGroup('Types', first);
+  const lead = first.length ? `<h4>Needed for your strings</h4>${rows(first.filter((w) => !types.includes(w)))}${types.length ? bulkHtml(lang, 'Types', unanswered(types)) + rows(types) : ''}<h4>Optional</h4>` : '';
   return `${lead}${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}${extrasHtml(lang)}`;
 }
 /** The words this setup doesn't use, closed at the end: for players who'd like to check every word for others. */

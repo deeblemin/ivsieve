@@ -39,13 +39,13 @@ describe('game language (advanced)', () => {
     await openWords();
     expect($<HTMLDialogElement>('#word-panel').open).toBe(true);
     expect(document.documentElement.classList.contains('panel-open')).toBe(true); // the page behind doesn't scroll
-    // Switched-on protections, the regional forms, and numbers and bars, grouped; plain regions such as Kanto never.
+    // Switched-on protections, the regional forms, numbers and bars, and the attack types (for @3move), grouped; plain regions such as Kanto never.
     const rows = $$('#word-rows > [data-wrow]').map((r) => r.dataset.wrow); // the words this setup uses; the rest wait, closed, below
     expect(rows).toContain('shiny');
     expect(rows).toContain('alola');
     expect(rows).toContain('cp');
     expect(rows).not.toContain('kanto');
-    expect($$('#word-rows h4').filter((h) => !h.closest('#extra-words')).map((h) => h.textContent)).toEqual(['Protections', 'Regional forms', 'Numbers and bars']);
+    expect($$('#word-rows h4').filter((h) => !h.closest('#extra-words')).map((h) => h.textContent)).toEqual(['Protections', 'Regional forms', 'Numbers and bars', 'Types']);
     expect($('[data-wrow="hp"]').textContent).toContain('puntos de salud100-');
     expect($('#words-left').textContent).toBe(`${rows.length} of ${rows.length} words left to check`);
   });

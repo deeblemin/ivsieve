@@ -23,18 +23,21 @@ const budgets = [
   // 58 KB since 23 Dec 2026: the third round's fixes (per-form verdicts, notes on what strings take, changed copies).
   // Looked at the same day: nearly all of it is the page itself, in use from the first draw, and the 6 KB cost about 40 ms on slow 4G.
   // 59 KB since 23 Dec 2026: stat limits that stay with the species they were set for (0.1 KB over after the UX review's changes).
-  ['main script', pick(/^index-.*\.js$/), 59 * KB],
+  // 60 KB since 23 Dec 2026: the fourth round's fixes (0.1 KB over; what cards remember moved to its own module).
+  ['main script', pick(/^index-.*\.js$/), 60 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
   // The word check panel, loaded the first time it opens.
-  ['word check', pick(/^wordPanel-.*\.js$/), 4 * KB],
+  // 5 KB since 23 Dec 2026: the attack types, checked with one search.
+  ['word check', pick(/^wordPanel-.*\.js$/), 5 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.
   ...pick(/^names-.*\.js$/).map((f) => [f.replace(/^assets\/names-(\w+)-.*$/, '$1 names'), [f], 12 * KB]),
   ['name search', pick(/^localNames-.*\.js$/), 2 * KB],
-  ['word tables', pick(/^i18n-.*\.js$/), 8 * KB],
+  // 10 KB since 23 Dec 2026: all 18 types in every language, to leave out second charged attacks outside English.
+  ['word tables', pick(/^i18n-.*\.js$/), 10 * KB],
   // 40 KB since 21 Dec 2026, with the packed species table (was 50). 17 KB since 22 Dec 2026: the workers get the table
   // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
   // 18 KB since 23 Dec 2026: each Pokémon judged by its own keepers, and forms told apart by type.

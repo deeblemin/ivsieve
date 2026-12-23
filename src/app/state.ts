@@ -42,15 +42,17 @@ export const TRADED = '!traded';
 /** Close under a league's cap, where a Pokémon was most likely powered up for that league. */
 export const BUILT = 'cp-1449,cp1501-2449,cp2501-';
 export const ONLY_SHADOW = 'shadow';
-export const OPTIONAL_GUARDS: [term: string, label: string][] = [[TRADED, 'Traded'], [BUILT, 'CP 1,450–1,500 or 2,450–2,500 (built for a league)']];
+export const OPTIONAL_GUARDS: [term: string, label: string][] = [[TRADED, 'Traded'], [BUILT, 'CP 1,450–1,500 or 2,450–2,500 (built for Great or Ultra League)']];
 const ON_TERMS = [...OPTIONAL_GUARDS.map(([t]) => t), ONLY_SHADOW];
+/** The one way an optional term is switched, always in the same order: the same choices give the same strings, however they were made. */
+export function setOptional(st: Pick<State, 'guardsOn'>, term: string, on: boolean) { st.guardsOn = ON_TERMS.filter((t) => (t === term ? on : st.guardsOn.includes(t))); }
 
 /** Which Shadow Pokémon are sorted: none (protected), as well as normal ones, or nothing else. */
 export type Shadows = 'none' | 'both' | 'only';
 export const shadowsOf = (st: Pick<State, 'guardsOff' | 'guardsOn'>): Shadows => (!st.guardsOff.includes('!shadow') ? 'none' : st.guardsOn.includes(ONLY_SHADOW) ? 'only' : 'both');
 export function setShadows(st: State, to: Shadows) {
   st.guardsOff = [...st.guardsOff.filter((x) => x !== '!shadow'), ...(to === 'none' ? [] : ['!shadow'])];
-  st.guardsOn = [...st.guardsOn.filter((x) => x !== ONLY_SHADOW), ...(to === 'only' ? [ONLY_SHADOW] : [])];
+  setOptional(st, ONLY_SHADOW, to === 'only');
 }
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;

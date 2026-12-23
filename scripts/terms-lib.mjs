@@ -67,10 +67,26 @@ export const TERM_KEYS = {
   // sizes: only for Pumpkaboo and Gourgeist, whose pumpkin sizes each come in their own size classes
   xs: ['general_xs'],
   xl: ['general_xl'],
-  // types: only for numbers whose forms have different stats and differ in type (Rotom, Zacian): TYPE_WORDS in data-lib.mjs
-  steel: ['pokemon_type_steel'],
-  ghost: ['pokemon_type_ghost'],
+  // types: they stand for "has a second charged attack" outside English (see translate.ts), and tell apart forms with different
+  // stats that share a number (Rotom, Zacian): TYPE_WORDS in data-lib.mjs
+  normal: ['pokemon_type_normal'],
+  fighting: ['pokemon_type_fighting'],
   flying: ['pokemon_type_flying'],
+  poison: ['pokemon_type_poison'],
+  ground: ['pokemon_type_ground'],
+  rock: ['pokemon_type_rock'],
+  bug: ['pokemon_type_bug'],
+  ghost: ['pokemon_type_ghost'],
+  steel: ['pokemon_type_steel'],
+  fire: ['pokemon_type_fire'],
+  water: ['pokemon_type_water'],
+  grass: ['pokemon_type_grass'],
+  electric: ['pokemon_type_electric'],
+  psychic: ['pokemon_type_psychic'],
+  ice: ['pokemon_type_ice'],
+  dragon: ['pokemon_type_dragon'],
+  dark: ['pokemon_type_dark'],
+  fairy: ['pokemon_type_fairy'],
   // optional protections
   traded: ['filter_key_traded'],
 };

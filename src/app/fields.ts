@@ -3,7 +3,7 @@
  * the field says what's wrong and the strings wait until it's fixed. Pure, so it is unit tested.
  */
 import { n as num } from './num';
-import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, spreadName, type Rule, type State } from './state';
+import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
 
 type RuleField = keyof Rule & string;
 /** Whole numbers only. */
@@ -18,6 +18,14 @@ const USED: Record<Rule['mode'], RuleField[]> = {
   top: ['topN', 'topAtkMin', 'cpMin'],
   stats: ['cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin'],
 };
+
+/** A spread with only the fields it uses: the others keep what was typed there for later, and change nothing. Whatever asks
+ * whether two spreads keep the same compares these. */
+export function inUse(r: Rule): Rule {
+  const out = { ...rule(r.league), maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, mode: r.mode, ...(r.mode === 'top' ? { rankBy: r.rankBy } : {}) };
+  for (const k of USED[r.mode]) if (k !== 'cpMin' || r.league !== 'master') (out as Record<string, unknown>)[k] = r[k];
+  return out;
+}
 
 /**
  * Whole-number fields with a range: the one place their limits live, so the check, its message and the
