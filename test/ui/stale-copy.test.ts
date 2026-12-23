@@ -102,7 +102,7 @@ describe('every control on the page', () => {
     }
     expect(tested.length).toBeGreaterThan(15); // the guards alone are 15
     expect(refused).toBeGreaterThan(15);
-  }, 120_000);
+  }, 300_000); // builds the strings about 100 times: 48 s locally, 100 s or more on a CI machine
 });
 
 describe('every copy button for results goes through the up-to-date check', () => {
