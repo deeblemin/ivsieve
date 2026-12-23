@@ -1659,7 +1659,7 @@ function show(res: JobResult) {
     : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}`;
   // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
   const batch = !state.catchDays ? '' : input.keeperLevels
-    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. Don't save this one in the game for later.</p>`
+    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can select it, even if it's a keeper.</p>`
     : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
   restoreLabels();
   drawResult(`

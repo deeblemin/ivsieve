@@ -23,6 +23,7 @@ describe('"never powered up"', () => {
     await settle();
     expect($('#ask-fresh')).toBeNull();
     expect($('.piece').textContent).toContain('never powered up'); // said where the string is copied
+    expect($('.piece').textContent).toMatch(/You can save it in the game to use again, but be careful: once you power one up, this can select it, even if it's a keeper/);
   }, 30_000);
   it('holds for a while, so going to the game and back does not lose it, then is asked again', async () => {
     const list = fresh(batch, 'Event');
