@@ -37,6 +37,23 @@ describe('"never powered up"', () => {
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
     expect($('#ask-fresh')).not.toBeNull();
   }, 30_000);
+  it('stops a copy from a page left open, and says so where the player looks', async () => {
+    const list = fresh(batch, 'Event');
+    localStorage.setItem('ivsieve-setups', serialize(list));
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - HOUR }));
+    await open();
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - 13 * HOUR }));
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    $('[data-copy]').click();
+    await settle();
+    expect($('#ask-fresh-here').textContent).toMatch(/^Not copied yet\. Last time, you said none of your catches had been powered up\./);
+    expect(shown.mock.instances).toContain($('#ask-fresh-here'));
+    shown.mockRestore();
+    $('#fresh-yes').click();
+    await settle();
+    expect($('#ask-fresh-here')).toBeNull();
+    expect($('.piece').textContent).toContain('never powered up');
+  }, 30_000);
   it('is asked again, not carried on, when anything is changed after it ran out', async () => {
     const list = fresh(batch, 'Event');
     localStorage.setItem('ivsieve-setups', serialize(list));

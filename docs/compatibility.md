@@ -34,7 +34,7 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   (it holds for 12 hours, then is asked again). `ivsieve-under-cap-ok`, `ivsieve-only-ok` and `ivsieve-raid-ok` list the
   questions already answered. Losing any of them only asks again. None are part of a link.
 - **What was copied.** localStorage `ivsieve-copied` holds, per setup, short digests of the strings last copied, when, and
-  the protections they had; `ivsieve-guards-known` lists the protections this player has been told about. They let the
+  of what they keep (species, spreads and protections); `ivsieve-guards-known` lists the protections this player has been told about. They let the
   page say that a search saved in the game is out of date. Losing them only leaves that out. None are part of a link.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.

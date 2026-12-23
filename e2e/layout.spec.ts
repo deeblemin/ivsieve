@@ -68,3 +68,15 @@ for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '15
   }));
   expect(off).toEqual([]);
 });
+
+test('a button in the note under the species box works by touch or mouse, though pressing it leaves the box', async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
+  await page.goto('./');
+  await expect(page.locator('.piece').first()).toBeVisible();
+  await page.locator('#sp-0').fill('Impergator');
+  await page.locator('[data-use-lang]').click();
+  await expect(page.locator('#o-lang')).toHaveValue('german');
+  await expect(page.locator('#sp-0')).toHaveValue(/^Impergator/);
+  await expect(page.locator('#card-h-0')).toHaveText(/^Impergator/);
+  await expect(page.locator('#shint-0')).toHaveText('');
+});
