@@ -836,12 +836,26 @@ function capFacts(s: SpeciesRow, rules: Rule[]): string {
   for (const [r, top] of short) { const k = `${n(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
   return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its IVs are ranked at its highest level.`).join(' ')}</p>`;
 }
-/** The spreads to copy onto an added species: those whose cap it can reach (Little Cup always), or all if none. */
+/** Stat limits, which only make sense for the species they were set for. (Min CP stays: it is about the league.) */
+const NO_LIMITS = { atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' };
+const limitsFor = new WeakMap<Rule, Record<string, Partial<Rule>>>();
+/** The one way a card's species changes. Limits set for the last one go, or the strings would sort the new one by them; they come
+ * back with their species in this visit, so typing through another name ("Mew" on the way to "Mewtwo") loses nothing. */
+function setSpecies(t: Target, id: string) {
+  if (t.species && t.species !== id) for (const r of t.rules) {
+    const seen = limitsFor.get(r) ?? {};
+    seen[t.species] = { ...r };
+    limitsFor.set(r, seen);
+    for (const k of Object.keys(NO_LIMITS) as (keyof typeof NO_LIMITS)[]) r[k] = seen[id]?.[k] ?? '';
+  }
+  t.species = id;
+}
+/** The spreads to copy onto an added species, without this one's stat limits: those whose cap it can reach (Little Cup always), or all if none. */
 function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
   const fit = rules.filter((r) => r.league === 'little' || shortOfCap(x, r) === null);
   const keep = fit.length ? fit : rules;
   const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => inLeague(SHORT[r.league])))];
-  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
+  return { rules: keep.map((r) => ({ ...r, ...NO_LIMITS })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 /** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
 function stagesText(s: SpeciesRow, later: readonly SpeciesRow[]): string {
@@ -2282,7 +2296,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.evoTo) {
     const [i, id] = b.dataset.evoTo.split('|'), to = byId.get(id), t = state.targets[+i];
     if (!to || !t) return;
-    t.species = to.id;
+    setSpecies(t, to.id);
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`)); // the species box would select its text and list suggestions
     return announce(`Now sorting for ${displayName(to)}.`);
@@ -2475,7 +2489,7 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
   if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
   firstVisit = false;
-  t.species = s.id;
+  setSpecies(t, s.id);
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
   const rest = new Set(state.targets.filter((x) => x !== t && x.species !== s.id && madeTogether.has(x)).map((x) => x.species)).size;
   if (fromList && madeTogether.has(t) && rest) {
