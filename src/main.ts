@@ -926,7 +926,9 @@ try { sessionStorage.removeItem('ivsieve-checkcounts'); localStorage.removeItem(
 const langNow = () => usableLang(state.lang);
 const formWords = () => {
   const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
-  return [...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
+  // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
+  const mega = !state.guardsOff.includes('mega0') && state.targets.some((t) => { const s = byId.get(t.species); return !!s && (t.family ? coveredLine(storageForm(s)) : [s.dex]).some((d) => dexInfo(d).megas); });
+  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
 };
 const askNow = () => wordsToAsk(state, formWords());
 /** The site's words this setup doesn't use. */
@@ -1443,6 +1445,21 @@ function coverHtml(): string {
     off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`;
 }
 
+/**
+ * Species with two Megas (Charizard, Raichu, Mewtwo): "mega0" still finds one that has done only one of them, and "!" doesn't
+ * work on Mega Levels, so no string can leave those out. Says so, with a search that finds them so they can be protected by hand.
+ */
+function twoMegasHtml(dexes: number[], tr: (t: string) => string): string {
+  const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => (dexInfo(d).megas?.length ?? 0) > 1);
+  if (!two.length) return '';
+  const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
+  extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
+  const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under Never transfer Pokémon that are…, then favorite the ones it finds';
+  return `<div class="warn" id="two-megas"><p><b>Have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}? Do this first.</b> ${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Paste this search, then ${how}. The strings then leave them alone.</p>
+      <code translate="no" class="mini">${esc(extraCopies[2])}</code>
+      <button type="button" class="ghost" data-xcopy="2">Copy Mega search</button></div>`;
+}
+
 /** Tag for the review-first workflow. */
 export const REVIEW_TAG = 'sieve';
 function show(res: JobResult) {
@@ -1517,6 +1534,7 @@ function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${coverHtml()}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${twoMegasHtml(dexes, tr)}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>

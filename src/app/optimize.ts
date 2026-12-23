@@ -27,12 +27,13 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
 }
 
 const forms = (dex: number) => formsOf(dexInfo(dex), false);
+const megas = (dex: number) => dexInfo(dex).megas ?? [];
 
 /** One build with a given strategy, not yet checked. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {
   const build = (maxLen: number) => buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen, formBases, forms, keeperLevels: inp.keeperLevels, pack: config.pack,
+    maxLen, formBases, forms, megas, keeperLevels: inp.keeperLevels, pack: config.pack,
   });
   let result = build(inp.maxLen);
   if (inp.words) {

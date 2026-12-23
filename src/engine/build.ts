@@ -31,6 +31,8 @@ export interface BuildOptions {
   formBases?: (dex: number, formTerms: string[]) => BaseStats[];
   /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
   forms?: (dex: number) => Form[];
+  /** Regions whose form of a Pokedex number can Mega Evolve. Without it, no string carries the Mega Evolved protection. */
+  megas?: (dex: number) => readonly string[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: KeeperLevels;
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
@@ -187,10 +189,28 @@ function describe(r: readonly Range[]): string {
   return t.length ? `only Pokemon matching ${t.join(' & ')}` : 'all';
 }
 
+/**
+ * The protection terms for one paste. "mega0" (never Mega Evolved) also leaves out every Pokemon that can't Mega Evolve,
+ * so it is written per Pokedex number that has a Mega ("!6,mega0"), letting its other regional forms through, and
+ * Shadow ones when the player sorts those: neither can Mega Evolve.
+ */
+function guardTail(scope: readonly number[], o: BuildOptions): string[] {
+  const shadows = o.guards.includes('!shadow') ? [] : ['shadow'];
+  return o.guards.flatMap((g) => {
+    if (g !== 'mega0') return [g];
+    return scope.flatMap((dex) => {
+      const can = o.megas?.(dex) ?? [];
+      if (!can.length) return [];
+      const others = [...new Set((o.forms?.(dex) ?? []).map((f) => f.region))].filter((r) => !can.includes(r));
+      return [[`!${dex}`, 'mega0', ...others, ...shadows].join(',')];
+    });
+  });
+}
+
 /** Build one entry's pieces, splitting the IV space until each piece fits maxLen. */
 function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[], state: { refined: boolean }): Piece[] {
   const scope = [e.scope.join(','), ...(e.formTerms ?? [])].join('&');
-  const tail = [...o.extraTerms, ...o.guards];
+  const tail = [...o.extraTerms, ...guardTail(e.scope, o)];
   const out: Piece[] = [];
   const rec = (r: Range[]) => {
     const bg = boxGroups(boxes, r);
@@ -317,8 +337,10 @@ function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
       for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] });
     }
   }
-  const scope = [...new Set(es.flatMap(({ e }) => e.scope))].join(',');
-  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...o.extraTerms, ...o.guards].join('&');
+  const dexes = [...new Set(es.flatMap(({ e }) => e.scope))];
+  const scope = dexes.join(',');
+  const tail = [...o.extraTerms, ...guardTail(dexes, o)];
+  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...tail].join('&');
   return { groups, assemble };
 }
 
