@@ -55,7 +55,7 @@ describe('a species already on the list', () => {
     type(sp(1), 'Ditto');
     enter(sp(1));
     await settle();
-    expect($('#shint-1').textContent).toContain('Ditto is already on your list.');
-    expect($('#shint-1 [data-goto="0"]')).not.toBeNull();
+    expect($('[data-i="1"] .twin').textContent).toContain('Ditto is already on your list.');
+    expect($('[data-i="1"] .twin [data-goto="0"]')).not.toBeNull();
   });
 });

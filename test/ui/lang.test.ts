@@ -32,7 +32,8 @@ describe('game language (advanced)', () => {
     await settle();
     expect(pieces()).toEqual([]);
     expect($('#result').textContent).toMatch(/To show strings in Español \(España\), check \d+ words in your game/);
-    expect($('#bar').hidden).toBe(true);
+    expect($('#bar').hidden).toBe(false); // a phone may show only the bar: it says why there are no strings
+    expect($('#bar-text').textContent).toBe('No strings yet: check the words for your game language.');
     expect($('#words-status').textContent).toMatch(/^\d+ of \d+ words left to check$/);
     expect($('[data-wrow]')).toBeNull(); // the rows live in their own panel, so Options stays short
     await openWords();
