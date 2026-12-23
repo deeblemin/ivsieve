@@ -15,7 +15,7 @@ beforeAll(async () => {
 describe('beside the strings', () => {
   it('names the later evolutions that are not protected, and adds them all', async () => {
     const warn = $$('#result .warn').find((p) => /^Eevee's best for/.test(p.textContent!))!;
-    expect(warn.textContent).toMatch(/Jolteon.*Umbreon.*aren't protected/);
+    expect(warn.textContent).toMatch(/its 7 other evolutions aren't protected/);
     warn.querySelector('button')!.click();
     await settle();
     expect($('#result').textContent).not.toContain("Eevee's best for");

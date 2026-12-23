@@ -110,10 +110,10 @@ describe('species and rules', () => {
     await settle();
     expect($$('.rule')).toHaveLength(1);
   });
-  it('adds a second spread for a league that already has one, and duplicates a spread', async () => {
-    $<HTMLButtonElement>('[data-addrule="0"][data-league="great"]').click();
+  it('adds a second rule for a league that already has one, a copy of it', async () => {
+    $<HTMLButtonElement>('[data-duprule="0-0"]').click();
     await settle();
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League #1 spread', 'Great League #2 spread']);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League #1', 'Great League #2']);
     type($('select[data-t="0"][data-r="1"][data-k="rankBy"]'), 'bulk');
     await settle();
     $<HTMLButtonElement>('[data-duprule="0-0"]').click();
@@ -125,7 +125,7 @@ describe('species and rules', () => {
     await settle();
     $<HTMLButtonElement>('[data-delrule="0-1"]').click();
     await settle();
-    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread']);
+    expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League']);
   });
   it('switches a rule to custom stat limits with a range hint, and holds the strings when nothing qualifies', async () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
@@ -153,7 +153,7 @@ describe('species and rules', () => {
   });
   it('explains how to read the paste test', () => {
     expect($('.canary').textContent).toMatch(/All your Pokémon show up/);
-    expect($('.canary').textContent).toMatch(/,cp99999,hp1-/);
+    expect($('.canary').textContent).toContain('hp1-');
   });
   it('family toggle limits the scope to one Pokedex number', async () => {
     tick($('[data-k="family"]'), false);

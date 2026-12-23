@@ -11,7 +11,7 @@ describe('a species that can still evolve', () => {
   it('names its evolutions under the species, with a button for each', async () => {
     type(sp(), 'Charcadet');
     await settle();
-    expect($('[data-evo="0"]').textContent).toContain("Charcadet evolves into Armarouge or Ceruledge. Spreads below use Charcadet's own stats.");
+    expect($('[data-evo="0"]').textContent).toContain("Charcadet evolves into Armarouge or Ceruledge. The IVs below use Charcadet's own stats.");
     expect($$('[data-evo="0"] [data-evo-to]').map((b) => b.textContent)).toEqual(['Use Armarouge', 'Use Ceruledge']);
     expect($('[data-evo="0"] [data-evo-all]').textContent).toBe('Sort for all 2');
     expect(sp().getAttribute('aria-describedby')).toContain('evo-0');
@@ -92,8 +92,9 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Froslass's best IVs as Froslass (Mega) aren't protected unless you add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
-    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Froslass (Mega)', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 4']);
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Froslass's best IVs as Froslass (Mega) aren't protected unless you add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Froslass (Mega)', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 3']);
+    expect($('[data-fam="0"] .as-is').textContent).toContain('Snorunt is ranked as Froslass, not as itself.');
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
@@ -113,7 +114,7 @@ describe('what it evolves from', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
     expect($('[data-fam="0"]').textContent).toContain("Bagon is ranked as Salamence, not as itself.");
-    expect($('[data-evo="1"]').textContent).toBe("Shelgon evolves into Salamence (also on your list), so spreads below are for Shelgon as it is, with its own stats.");
+    expect($('[data-evo="1"]').textContent).toBe("Shelgon evolves into Salamence (also on your list), so the IVs below are for Shelgon as it is, with its own stats.");
     expect($('[data-evo="1"] button')).toBeNull();
     // Bagon can't reach the cap, but with its evolutions listed too it's clearly meant as it is: no tap needed.
     $<HTMLButtonElement>('[data-evo-add="0|bagon"]').click();
@@ -159,7 +160,7 @@ describe('suggestions after following one', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Gardevoir', 'Kirlia']);
     // What the card says about its own spreads is the same however it was added: here, that it can't reach the caps.
-    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great League and Ultra League caps, so its spreads are ranked at its highest level.");
+    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so the IVs below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great League and Ultra League caps, so its IVs are ranked at its highest level.");
     expect($('[data-evo="1"] button')).toBeNull();
     expect($('.evo-ask')).toBeNull();
     expect(pieces().length).toBeGreaterThan(0);
@@ -181,7 +182,7 @@ describe('suggestions after following one', () => {
     await settle();
     const uses = $$('[data-evo="0"] button').map((b) => b.textContent);
     expect(uses.filter((u) => u?.startsWith('Use Pikachu'))).toHaveLength(1);
-    expect($('[data-evo="0"] p').textContent).toBe('Pichu evolves into Pikachu, then Raichu. Spreads below use Pichu\'s own stats. Sorting for an evolution or its Mega?'); // stage by stage
+    expect($('[data-evo="0"] p').textContent).toBe('Pichu evolves into Pikachu, then Raichu. The IVs below use Pichu\'s own stats. Sorting for an evolution or its Mega?'); // stage by stage
   });
   it('gives buttons for each evolution and its Mega when there are a few', async () => {
     type(sp(), 'Ralts');
@@ -193,7 +194,7 @@ describe('suggestions after following one', () => {
     await settle();
     expect($('[data-fam="0"]').textContent).toContain("Kirlia can also become Gallade. Its best IVs for that or its Mega aren't protected unless you add them.");
     expect($('[data-fam="0"]').textContent).toContain("Gardevoir's best IVs as Gardevoir (Mega) aren't protected unless you add it.");
-    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Kirlia', 'Add Ralts', 'Add Gardevoir (Mega)', 'Add Gallade', 'Add Gallade (Mega)', 'Add all 5']);
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Kirlia', 'Add Ralts', 'Add all 2', 'Add Gardevoir (Mega)', 'Add Gallade', 'Add Gallade (Mega)', 'Add all 3']);
   });
   it('names the whole pre-evolution for another branch, and offers each of its forms', async () => {
     type(sp(), 'Mothim');

@@ -32,15 +32,15 @@ const unprotected = (st: State): string[] => [
 /** The note on protections a link turned off, for those still off in the settings as they are now. */
 export function offNote(off: string[], now: State): string[] {
   const still = unprotected(now).filter((x) => off.includes(x));
-  return still.length ? [`This link turns off protection for ${list(still)}. Turn it back on under Options unless you mean to transfer them.`] : [];
+  return still.length ? [`This link turns off protection for ${list(still)}. Turn it back on under What to keep unless you mean to transfer them.`] : [];
 }
 
 /** The link's game language in a sentence, with each word fix it carries. */
 export function langLine({ lang, words }: Lang): string {
   const base = LANGUAGES[lang]?.terms ?? {};
   const fixes = WORD_LIST.filter(([w]) => words[w] && words[w] !== base[w]).map(([w, meaning]) => `${meaning} as "${words[w]}"`);
-  if (lang === 'english') return fixes.length ? `Strings are in English, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}. They are used once you check them under Options on this device.` : 'Strings are in English.';
-  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. ${VERIFIED[lang] && !fixes.length ? "Use them only if that is your game's language." : 'They appear once you check its words under Options on this device.'}`;
+  if (lang === 'english') return fixes.length ? `Strings are in English, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}. They are used once you check them under This device on this device.` : 'Strings are in English.';
+  return `Strings are in ${langName(lang)}${fixes.length ? `, with ${fixes.length === 1 ? 'a word' : `${fixes.length} words`} changed from the default words: ${list(fixes)}` : ''}. ${VERIFIED[lang] && !fixes.length ? "Use them only if that is your game's language." : 'They appear once you check its words under This device on this device.'}`;
 }
 
 /** How the link's words differ from the player's own, same language: "HP as “ps” (you use “puntos de salud”)",
@@ -65,13 +65,13 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
   }
   st.maxLen = len; // the device's own: a link never changes it
   // Whatever the sharer typed is in their game's words, or in English: only the player can tell whether it works in theirs.
-  if (st.extraGuards.trim() && (own?.lang ?? phone ?? st.lang) !== st.lang) changed.push('This link has custom exclusions that may need translating for your game. Please review them under Options.');
+  if (st.extraGuards.trim() && (own?.lang ?? phone ?? st.lang) !== st.lang) changed.push('This link has custom exclusions that may need translating for your game. Please review them under What to keep.');
   const off = unprotected(st);
   if (off.length && resetProtections) {
     const def = example();
     st.guardsOff = def.guardsOff;
     for (const [k] of KEEPS) st[k] = def[k];
-    changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
+    changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under What to keep if you mean to.`);
   }
   // Word fixes come with the language: strings in it stay hidden until this device runs the language check on
   // these exact words, and that check catches a wrong word for any kind the player owns (a wrong word for a kind
@@ -83,6 +83,6 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     return { state: st, changed, carried, off, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
   if (!own && phone && st.lang !== 'english' && phone !== st.lang) return { state: st, changed, carried, off, lang: { link, own: { lang: phone, words: {} }, using: 'link', guess: true } };
-  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(`${langLine(link)}${own ? '' : ' This is now your game language on this device; change it under Options.'}`);
+  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(`${langLine(link)}${own ? '' : ' This is now your game language on this device; change it under This device.'}`);
   return { state: st, changed, carried, off };
 }

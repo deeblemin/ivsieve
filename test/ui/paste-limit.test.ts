@@ -19,7 +19,7 @@ describe('a device-wide paste limit', () => {
     expect($('.canary summary').textContent).toMatch(/10,000 characters/);
   });
   it('says it applies to every setup here', () => {
-    expect($('#options, body').textContent).toMatch(/applies to every setup in this browser on this device/);
+    expect($('#options, body').textContent).toMatch(/For every setup in this browser/);
   });
   it('is saved for the device when changed, and a new blank setup keeps it', async () => {
     type($('#o-len'), '20000');

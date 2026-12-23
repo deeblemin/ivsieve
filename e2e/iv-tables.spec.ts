@@ -7,7 +7,7 @@ test('each spread opens its whole table in a panel that fits a phone', async ({ 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(LINK);
   await page.locator('#card-h-0').click(); // with two species, cards open closed
-  await page.locator('summary', { hasText: 'Matching IVs' }).first().click();
+  await page.locator('summary', { hasText: 'Keeper IVs' }).first().click();
   const spreads = page.locator('[data-klist="0"] .ivt-open');
   await expect(spreads).toHaveCount(2);
   await expect(spreads.nth(1)).toContainText('Little Cup · ');

@@ -25,7 +25,7 @@ describe('spread fields', () => {
     const st = example();
     st.targets[0].rules = [{ ...rule('great'), topN: '1.5' }, { ...rule('great'), topAtkMin: '103,5' }];
     expect(ruleProblems(st, name).map((p) => [p.ri, p.key, p.where])).toEqual([
-      [0, 'topN', 'Azumarill, Great League #1: How many (N)'],
+      [0, 'topN', 'Azumarill, Great League #1: How many'],
       [1, 'topAtkMin', 'Azumarill, Great League #2: Min Attack'],
     ]);
   });
@@ -53,7 +53,7 @@ describe('fields with a range', () => {
       expect(boundProblem('', b)).toBe(b.blank ? null : boundProblem('x', b));
     });
   });
-  it('How many (N) in a spread: blank, 0 and over 4,096 are errors, not "keep none" or "keep all"', () => {
+  it('How many in a spread: blank, 0 and over 4,096 are errors, not "keep none" or "keep all"', () => {
     const name = () => 'Azumarill';
     for (const topN of ['', '0', '4097']) {
       const st = example(); st.targets[0].rules[0].topN = topN;

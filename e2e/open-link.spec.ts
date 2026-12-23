@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Opened from a home screen icon there is no address bar, so links are pasted into Options instead.
+// Opened from a home screen icon there is no address bar, so links are pasted at the top of the page instead.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window);
@@ -15,6 +15,7 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
   const link = new URL('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ', page.url()).href;
   await expect(page.locator('.card h3')).toHaveText('Azumarill');
 
+  await page.locator('#setup-manage > summary').click();
   const box = page.locator('.open-link');
   await box.locator('summary').click();
   await page.locator('#link-in').fill('not a link');
@@ -31,7 +32,7 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
 test('a browser tab has an address bar, so the box stays out of the way', async ({ browser }) => {
   const page = await browser.newPage();
   await page.goto('./');
-  await expect(page.locator('#opts h2')).toBeVisible();
+  await expect(page.locator('#opts h2').first()).toBeVisible();
   await expect(page.locator('.open-link')).toHaveCount(0);
   await page.close();
 });

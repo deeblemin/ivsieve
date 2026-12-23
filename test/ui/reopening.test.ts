@@ -18,7 +18,7 @@ describe('"never powered up"', () => {
     await open();
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
     expect($('#ask-fresh').textContent).toContain('tick it again');
-    expect($('#result .ok').textContent).toContain('at any level from 1 to 51');
+    expect($('#result .checked').textContent).toContain('at any level from 1 to 51');
     tick($('#o-fresh'), true);
     await settle();
     expect($('#ask-fresh')).toBeNull();
@@ -172,7 +172,7 @@ describe('storage that fills up', () => {
     const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
     type($<HTMLInputElement>('[data-k="topN"]'), '70');
     await settle();
-    expect($('#opts').textContent).toContain("This browser isn't saving settings");
+    expect($('#setup-bar').textContent).toContain("This browser isn't saving settings");
     put.mockRestore();
     type($<HTMLInputElement>('[data-k="topN"]'), '60');
     await settle();

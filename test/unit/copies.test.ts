@@ -37,9 +37,13 @@ describe('what was copied', () => {
     acceptChange('a', A);
     expect(changedSinceCopy('a', A)).toBeNull();
   });
+  it('counts keeping traded or league-built ones: a saved string knows nothing of it', () => {
+    noteCopy('a', '1', ['1'], A);
+    expect(changedSinceCopy('a', keptBy(st({ guardsOn: ['!traded'] })))).not.toBeNull();
+  });
   it('is as good as before when only which catches to sort, or how strings are written, changed', () => {
     noteCopy('a', '1', ['1'], A);
-    const same: Partial<State>[] = [{ catchDays: 3 }, { catchDays: 3, fresh: true }, { maxLen: 9000 }, { prefer: 'left' }, { lang: 'german' }, { guardsOn: ['!traded'] }, { guardsOff: ['!shadow'], guardsOn: ['shadow'] }];
+    const same: Partial<State>[] = [{ catchDays: 3 }, { catchDays: 3, fresh: true }, { maxLen: 9000 }, { prefer: 'left' }, { lang: 'german' }, { guardsOff: ['!shadow'], guardsOn: ['shadow'] }];
     for (const over of same) expect(changedSinceCopy('a', keptBy(st(over))), JSON.stringify(over)).toBeNull();
   });
   it('is another job, not a change, when the species copied are no longer all sorted', () => {

@@ -15,18 +15,18 @@ const cards = () => $$('.card').length;
 const maxRules = () => Math.max(...$$('.card').map((c) => c.querySelectorAll('.rule').length));
 
 describe('numbers outside their range', () => {
-  it('How many (N): blank, 0 and 4,097 hold the strings with the range, and the IV count shows a dash', async () => {
+  it('How many: blank, 0 and 4,097 hold the strings with the range, and the IV count shows a dash', async () => {
     for (const v of ['', '0', '4097']) {
       type($<HTMLInputElement>('[data-k="topN"]'), v);
       await settle();
       expect(pieces()).toEqual([]);
-      expect($('#result').textContent).toContain('How many (N): Use a whole number from 1 to 4,096.');
-      expect($('[data-ksum="0"]').textContent).toBe('Matching IVs: —');
+      expect($('#result').textContent).toContain('How many: Use a whole number from 1 to 4,096.');
+      expect($('[data-ksum="0"]').textContent).toBe('Keeper IVs: —');
     }
     type($<HTMLInputElement>('[data-k="topN"]'), '100');
     await settle();
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('[data-ksum="0"]').textContent).toMatch(/Matching IVs: [\d,]+ of 4,096/);
+    expect($('[data-ksum="0"]').textContent).toMatch(/Keeper IVs: [\d,]+ of 4,096/);
   });
   it('days: 0 and 3,651 are errors, not "any age" or a quiet 3,650', async () => {
     for (const v of ['0', '3651']) {
@@ -48,7 +48,7 @@ describe('numbers outside their range', () => {
       type($<HTMLInputElement>('#o-max'), v);
       await settle();
       expect(pieces()).toEqual([]);
-      expect($('#result').textContent).toContain('Options, Characters per paste: Use a whole number from 1,000 to 100,000.');
+      expect($('#result').textContent).toContain('This device, Characters per paste: Use a whole number from 1,000 to 100,000.');
       expect(localStorage.getItem('ivsieve-max-len')).toBe(before);
     }
     type($<HTMLInputElement>('#o-max'), '5000');
@@ -132,12 +132,12 @@ describe('a full-width keyboard', () => {
 
 describe('caps', () => {
   it('spreads: the add and duplicate buttons turn off at the cap, and nothing gets past it', async () => {
-    for (let i = 0; i < MAX_RULES + 3; i++) $$<HTMLButtonElement>('[data-addrule="0"]')[i % 2]?.click();
-    for (let i = 0; i < 3; i++) $<HTMLButtonElement>('[data-duprule="0-0"]').click();
+    $<HTMLButtonElement>('[data-addrule="0"][data-league="ultra"]').click();
+    for (let i = 0; i < MAX_RULES + 3; i++) $<HTMLButtonElement>('[data-duprule="0-0"]').click();
     await settle();
     expect(maxRules()).toBe(MAX_RULES);
-    expect($$<HTMLButtonElement>('[data-addrule="0"], [data-duprule^="0-"]').every((b) => b.disabled)).toBe(true);
-    expect($('#targets').textContent).toContain(`${MAX_RULES} spreads is the most one species holds.`);
+    expect($$<HTMLButtonElement>('[data-addrule="0"][aria-pressed="false"], [data-duprule^="0-"]').every((b) => b.disabled)).toBe(true);
+    expect($('#targets').textContent).toContain(`${MAX_RULES} league rules is the most one species holds.`);
   }, 60_000);
 
   it('cards: "Add another species" turns off at the cap with the reason', async () => {

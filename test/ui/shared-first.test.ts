@@ -9,9 +9,9 @@ const withSpecies = (species: string): State => ({ ...example(), targets: [{ spe
 beforeAll(async () => { await boot(`#s=${encodeState(withSpecies('registeel'))}`); }, 60_000);
 
 describe('first visit through a shared link', () => {
-  it('just shows the settings: nothing to protect, so no note, and saves them at once so a reload keeps them', () => {
+  it('shows the settings, says where they came from, and saves them at once so a reload keeps them', () => {
     expect($('.card h3').textContent).toBe('Registeel');
-    expect($('.shared-note')).toBeNull();
+    expect($('.shared-note').textContent).toContain('Opened from a shared link, and saved on this device.');
     expect($('.example-note')).toBeNull();
     const s: Store = JSON.parse(localStorage.getItem('ivsieve-setups')!);
     expect(s.setups.map((x) => x.name)).toEqual(['Registeel']);
@@ -31,7 +31,7 @@ describe('the setups tip', () => {
   it('shows once, after a reset, while there is only one setup', async () => {
     ($('#reset') as HTMLButtonElement).click();
     await settle();
-    expect($('#toast').textContent).toMatch(/Tip: "Copy to a new setup" under Options keeps more than one\./);
+    expect($('#toast').textContent).toMatch(/Tip: "Copy to a new setup" at the top of the page keeps more than one\./);
     ($('#undo') as HTMLButtonElement).click();
     await settle();
     ($('#reset') as HTMLButtonElement).click();

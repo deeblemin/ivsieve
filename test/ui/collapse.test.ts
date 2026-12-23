@@ -21,17 +21,16 @@ describe('closing species cards', () => {
     expect($('#card-h-0').getAttribute('aria-expanded')).toBe('true');
     expect(closed(1)).toBe(true);
     expect($('#card-h-1').getAttribute('aria-expanded')).toBe('false');
-    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100\n[\d,]+ matching IVs · \d+% left to check$/);
-    // Notes with something to add stay in view; the others are left out while it's closed.
-    expect($('[data-fam="1"]').classList.contains('bare')).toBe(false);
-    expect($('[data-fam="1"] [data-evo-add="1|ralts"]')).not.toBeNull();
-    // ...but only its buttons: the words sit in .ntext, which a closed card hides (style.css).
-    expect($('[data-fam="1"] .ntext').textContent).toMatch(/Ralts/);
-    expect($('[data-fam="1"] .ntext [data-evo-add]')).toBeNull();
+    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100\n[\d,]+ keeper IVs · \d+% left to check$/);
+    // Ralts can't get near the cap: its button is folded with the words, which a closed card hides (style.css).
+    expect($('[data-fam="1"]').classList.contains('bare')).toBe(true);
+    expect($('[data-fam="1"] .ntext .as-is [data-evo-add="1|ralts"]')).not.toBeNull();
+    // Another branch, whose keepers could be lost, keeps its button in view.
+    expect($('[data-fam="0"] > .evo-adds')).not.toBeNull();
     expect($('[data-evo="1"]').classList.contains('bare')).toBe(true);
     expect($('.card[data-i="1"]').classList.contains('closed')).toBe(true);
     expect($('#card-h-1').textContent).toBe('Kirlia');
-    expect($('[data-del="1"]')).not.toBeNull(); // and so does Remove
+    expect($('[data-del="1"]').closest<HTMLElement>('[data-part]')!.hidden).toBe(true); // Remove comes with the open card
   });
   it('opens and closes from its name, without a redraw', async () => {
     const toggle = $<HTMLButtonElement>('#card-h-1');

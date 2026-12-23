@@ -20,7 +20,7 @@ beforeAll(async () => {
 describe('a word the player owns none of, in a language not checked on a device', () => {
   it('shows the strings with a warning that names the word', () => {
     expect(pieces().length).toBeGreaterThan(0);
-    expect($('#result').textContent).toContain(`Not checked, you own none: shiny (${wordsFor('german').shiny}). When you catch one, check its word under Options`);
+    expect($('#result').textContent).toContain(`Not checked, you own none: shiny (${wordsFor('german').shiny}). When you catch one, check its word under This device`);
   });
   it('drops the warning once the word is checked', async () => {
     await openWords();

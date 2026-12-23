@@ -19,12 +19,13 @@ beforeAll(async () => {
 describe('named setups', () => {
   it('stays out of the way with one setup', () => {
     expect($('.card h3').textContent).toBe('Medicham');
-    expect($('#setup-bar').hidden).toBe(true);
+    expect($<HTMLDetailsElement>('#setup-manage').open).toBe(false); // one folded line
+    expect($('#setup-manage summary').textContent).toBe('Save or share this setup');
     expect($('#setup-pick')).toBeNull();
     expect($('.example-note')).toBeNull();
-    expect($<HTMLInputElement>('#opts #setup-name').value).toBe('Medicham'); // its name, editable here; the old "My setup" took its species' name
+    expect($<HTMLInputElement>('#setup-bar #setup-name').value).toBe('Medicham'); // its name, editable here; the old "My setup" took its species' name
     expect(saved().setups[0].name).toBe('Medicham');
-    expect($('#opts').textContent).toContain('You switch to the copy; “Medicham” stays as it is.');
+    expect($('#setup-bar').textContent).toContain('You switch to the copy; “Medicham” stays as it is.');
     expect($('#setup-save').textContent).toBe('Copy to a new setup');
     expect($('#share').textContent).toBe('Copy a link to this setup');
     expect($('#reset').textContent).toBe('Reset this setup to defaults');
@@ -42,7 +43,6 @@ describe('named setups', () => {
     expect(document.activeElement?.id).toBe('setup-name');
     // with several setups, everything about them sits together at the top, once
     for (const id of ['setup-save', 'setup-new', 'share', 'reset', 'setup-delete']) { expect($$(`#${id}`)).toHaveLength(1); expect($(`#setup-bar #${id}`)).not.toBeNull(); }
-    expect($('#opts #go-manage')).not.toBeNull();
     expect($('#setup-manage').textContent).toContain('A copy of “Medicham”: change anything here, and that one stays as it was.');
     expect($('#announce').textContent + '').toBeDefined();
   });
