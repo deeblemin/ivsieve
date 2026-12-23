@@ -42,6 +42,7 @@ export const TERM_KEYS = {
   dynamax: ['filter_key_bread'],
   special: ['filter_key_special_move'], // written as @special
   buddy: ['buddy_level_0', 'general_buddy'], // written with a level, as buddy0 (never been a buddy); the game has no search key for it, so this is the word for Buddy
+  candyxl: ['filter_key_candyxl'],
   mega: ['filter_key_mega_level'], // written with a level, as mega0 (never Mega Evolved)
   // numbers and appraisal
   age: ['filter_key_age'],
@@ -87,7 +88,7 @@ export function termsFor(map) {
     const v = String(map.get(key)).trim().toLowerCase();
     terms[word] = v;
     if (key !== keys[0]) fromName.push(word);
-    if (/[\s,&:;|!#@*-]/.test(v)) notes.push(`${word}: "${v}" contains a space or symbol the search may read differently`);
+    if (/[\s,&:;|!#@*+-]/.test(v)) notes.push(`${word}: "${v}" contains a space or symbol the search may read differently`);
     if (/[\ue000-\uf8ff]/u.test(v)) notes.push(`${word}: uses the game's private font codes, so it can't be typed as written`);
     if (/^\?+$/.test(v)) notes.push(`${word}: placeholder text`);
   }

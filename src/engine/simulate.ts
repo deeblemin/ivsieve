@@ -17,6 +17,7 @@ export interface Mon {
   region: string;         // regional variant or native region, e.g. "galar"
   gender?: string;        // "male" or "female" where the checks tell them apart
   mega?: number[];        // Mega Level of each of its Megas, 0 (never done) to 4; left out for Pokemon that can't Mega Evolve (no Mega, another regional form, Shadow)
+  level?: number;         // the level its CP shows; left out where the search must not be trusted to know it (the keeper check)
   buddy?: number;         // buddy level, 0 (never a buddy) to 5 (best buddies); 0 when left out
 }
 
@@ -69,6 +70,9 @@ function term(t: string): Pred {
   if ((x = /^age([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.ageDays >= lo && m.ageDays <= hi, 'fixed'); }
   // buddy0 (never a buddy) to buddy5 (best buddies), per Pokémon GO's help on searching (Dec 2026)
   if ((x = /^buddy([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => (m.buddy ?? 0) >= lo && (m.buddy ?? 0) <= hi, 'fixed'); }
+  // candyxl: powered up or caught above level 40, not counting a current best buddy's extra level. So a level shown as 40.5
+  // or 41 may still be found without it; only from 41.5 on is it certain. A Pokemon whose level isn't given counts as not found.
+  if (t === 'candyxl') return kind((m) => (m.level ?? 0) > 41, 'fixed');
   // mega0: has a Mega it has never done. It leaves out Pokemon that can't Mega Evolve, Shadow ones too, but still finds
   // a Mewtwo that has done only one of its two Megas (device tests, Dec 2026).
   if ((x = /^mega([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.mega !== undefined && !m.flags.has('shadow') && m.mega.some((l) => l >= lo && l <= hi), 'fixed'); }
