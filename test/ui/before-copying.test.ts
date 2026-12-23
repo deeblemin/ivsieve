@@ -27,14 +27,23 @@ describe('beside the strings', () => {
   it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
     const offered = () => $$('#before :is(input, [data-days])').length;
     const all = offered();
+    // The line beside the age button speaks only of age: each checkbox says its own part, so no other choice can leave it stale.
+    const agrees = () => {
+      const recent = pieces().every((p) => p.includes('age0-2')), traded = pieces().every((p) => p.includes('!traded'));
+      expect($('#before .age p').textContent).toBe(recent ? 'Only Pokémon caught in the last 3 days.' : 'Pokémon of any age.');
+      expect(keep('!traded').checked).toBe(traded);
+    };
+    agrees();
     expect($('#before').textContent).toContain('Pokémon of any age');
     await days();
     expect(pieces().every((p) => p.includes('age0-2'))).toBe(true);
+    agrees();
     expect(offered()).toBe(all);
     for (const term of ['!traded', 'cp']) {
       tick(keep(term), true);
       await settle();
       expect(offered()).toBe(all);
+      agrees();
       expect(keep(term).checked).toBe(true);
       expect($<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`).checked).toBe(true);
     }
@@ -42,9 +51,11 @@ describe('beside the strings', () => {
     await days();
     expect(pieces().some((p) => p.includes('age'))).toBe(false);
     expect(keep('!traded').checked).toBe(true);
+    agrees();
     tick(keep('!traded'), false);
     await settle();
     expect(pieces().some((p) => p.includes('!traded'))).toBe(false);
+    agrees();
   }, 60_000);
 });
 
