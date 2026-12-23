@@ -19,7 +19,7 @@ describe('phoneLang', () => {
 });
 
 describe('samplesFor', () => {
-  it('adds a range search for every word written with a hyphen or a space, in every language', () => {
+  it('adds a range search for every word the strings use in ranges and that is written with a hyphen or a space, in every language', () => {
     for (const [lang, l] of Object.entries(LANGUAGES)) {
       if (l.blocked) continue;
       const words = wordsFor(lang);
@@ -28,7 +28,8 @@ describe('samplesFor', () => {
         const all = samplesFor(w, words[w]);
         expect(all.slice(0, base.length)).toEqual(base);
         for (const t of all) expect(() => translateWith(t, words)).not.toThrow(); // every search can be written in that language
-        if (!/[- ]/.test(words[w])) { expect(all).toEqual(base); continue; }
+        if (!/[- ]/.test(words[w]) || w === 'buddy' || w === 'mega') { // buddy0 and mega0 always stand alone
+          expect(all).toEqual(base); continue; }
         // A word written next to numbers gets a range search, unless its searches already have one.
         const ranged = (t: string) => /\d-\d*/.test(t);
         if (base.some((t) => /\d/.test(t)) && !base.some(ranged)) expect(all.slice(base.length).some(ranged), `${lang} ${w}`).toBe(true);

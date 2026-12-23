@@ -2,11 +2,12 @@
 import { atShown, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
-import type { Entry } from '../engine/build';
+import { usesGender, type Entry } from '../engine/judge';
+import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
-import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, inseparableForms, pickedForms, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
+import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
 import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
-import { eventBranches, laterForms, topCp } from './evolve';
+import { eventSources, laterForms, topCp } from './evolve';
 import { ruleProblems, type FieldProblem } from './fields';
 
 export const byId = new Map(PICKABLE.map((s) => [s.id, s]));
@@ -44,9 +45,22 @@ export interface LocalSearch { find(typed: string): SpeciesRow | undefined; sear
 let local: LocalSearch | null = null;
 export const setLocalSearch = (l: LocalSearch | null) => { local = l; };
 
+let shadowWords = ['shadow'];
+/** The game language's own word for Shadow, understood as well as the English one ("Crypto Impergator"). */
+export const setShadowWord = (w?: string) => { shadowWords = [...new Set(['shadow', ...(w ? [w.toLowerCase()] : [])])]; };
+/** A typed name without "Shadow" before or after it, and whether it had one: Shadow Pokémon are the same species, and which
+ * ones to sort is a choice about the catches. Every reading of a typed name goes through this. */
+export function splitShadow(typed: string): { name: string; shadow: boolean } {
+  const parts = typed.trim().split(/[\s()-]+/).filter(Boolean), is = (w?: string) => !!w && shadowWords.includes(w.toLowerCase());
+  if (parts.length < 2 || !(is(parts[0]) || is(parts[parts.length - 1]))) return { name: typed, shadow: false };
+  const at = is(parts[0]) ? parts[0] : parts[parts.length - 1], t = typed.trim();
+  const name = at === parts[0] ? t.slice(t.indexOf(at) + at.length).replace(/^[\s)-]+/, '') : t.slice(0, t.lastIndexOf(at)).replace(/[\s(-]+$/, '');
+  return { name, shadow: true };
+}
+
 /** Find a species by what someone typed (either name, or both as shown: "Cheniselle · Wormadam"), or undefined. */
 export function findSpecies(typed: string): SpeciesRow | undefined {
-  const t = typed.trim();
+  const t = splitShadow(typed).name.trim();
   if (!t) return undefined;
   const both = t.split(' · ');
   return byName.get(t.normalize('NFKC').toLowerCase()) ?? byKey.get(nameKey(t) || '-') ?? byName.get(NICKNAMES[plain(t)] ?? '') ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
@@ -88,6 +102,7 @@ export function searchSpecies(typed: string, limit = 8): SpeciesRow[] {
 export const CONFIDENT = 5;
 /** As searchSpecies, with each match's score (lower is closer; see CONFIDENT). */
 export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: number }[] {
+  typed = splitShadow(typed).name;
   const q = NICKNAMES[plain(typed)] ?? plain(typed);
   const scored: { s: SpeciesRow; score: number }[] = local?.search(typed) ?? [];
   if (!q) return finish(scored, limit);
@@ -176,7 +191,7 @@ export function settingProblems(state: State): FieldProblem[] {
     const s = row(ti);
     if (!s) return false;
     const r = blank ? { ...state.targets[ti].rules[ri], [blank]: '' } : state.targets[ti].rules[ri];
-    return ![s, ...inseparableForms(storageForm(s))].some((f) => ruleKeepers(f, r).length);
+    return ![s, ...pickedForms(storageForm(s))].some((f) => ruleKeepers(f, r).length);
   });
 }
 
@@ -207,11 +222,33 @@ export const strongElsewhere = (state: State): SpeciesRow[] => state.targets.fla
   return [s, ...laterForms(s)].some((x) => topCp(x, rule('master')) >= RAID_CP) ? [s] : [];
 });
 
-export interface TargetPlan {
-  species: SpeciesRow;
+/** Some IVs to keep, and why. IVs are written "a/d/s". */
+export interface Kept {
   keepers: IV[];
-  why: Map<string, string[]>;   // "a/d/s" -> reasons it is kept
-  caps: Map<string, number>;    // "a/d/s" -> the highest level it is protected at (Infinity: any)
+  why: Map<string, string[]>;   // the reasons each is kept, the most important first
+  caps: Map<string, number>;    // the highest level each is protected at (Infinity: any)
+}
+/** The keepers of a species on the list, over all its forms. */
+export interface TargetPlan extends Kept {
+  species: SpeciesRow;
+  /** The same for each part of the forms picked together that a search can tell from the rest (Rotom's Heat form from its
+   * Wash form). One for most species. */
+  kinds: (Kept & { forms: SpeciesRow[] })[];
+}
+
+/** Collects keepers with their reasons. */
+function keptList(): Kept & { add(ivs: readonly IV[], tag: string, capFor?: (iv: IV) => number): void } {
+  const why = new Map<string, string[]>(), caps = new Map<string, number>(), ks: IV[] = [];
+  return {
+    keepers: ks, why, caps,
+    add(ivs, tag, capFor = () => Infinity) {
+      for (const iv of ivs) {
+        const k = iv.join('/'), had = why.get(k);
+        if (!had) { why.set(k, [tag]); ks.push(iv); } else if (!had.includes(tag)) had.push(tag);
+        caps.set(k, Math.max(caps.get(k) ?? -Infinity, capFor(iv)));
+      }
+    },
+  };
 }
 
 /**
@@ -228,61 +265,66 @@ export function levelCapFor(s: SpeciesRow, r: Rule, iv: IV): number {
 }
 
 /**
- * Turn the user's choices into engine entries: one per chosen species, keepers = union of all its rules and collector keeps.
+ * What to keep of some forms of species s, which a search can't tell apart: the union of its rules and the collector keeps.
+ * Reasons are added most important first; the first reason of each IV is the one the breakdown counts.
+ */
+function keepersOf(state: State, s: SpeciesRow, rules: Rule[], forms: SpeciesRow[]): Kept {
+  const { add, ...kept } = keptList();
+  // The one picked goes first (a Mega in place of the form it is stored as), then forms with other stats.
+  const stored = storageForm(s), here = forms.find((f) => f.id === stored.id), first = here ? s : forms[0];
+  const others = forms.filter((f) => !sameStats(f, here ?? first));
+  const several = pickedForms(stored).some((f) => !sameStats(f, stored));
+  const pick = SPECIES.find((x) => x.id === s.id) ?? s;
+  const capsFor = (f: SpeciesRow, r: Rule) => (iv: IV) => levelCapFor(f, r, iv);
+  const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
+  // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
+  const own = several ? ` (${sameStatsName(here ? pick : first, s)})` : '';
+  rules.forEach((r, ri) => add(ruleKeepers(first, r.bestBuddy ? { ...r, bestBuddy: false } : r), `${spreadName(rules, ri)}${desc(r)}${own}`, capsFor(first, r)));
+  // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
+  rules.forEach((r, ri) => { if (r.bestBuddy) add(ruleKeepers(first, r), `${spreadName(rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(first, r)); });
+  // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
+  rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(rules, ri)} (${sameStatsName(o, s)})`, capsFor(o, r)); });
+  if (state.keepHundo) add([HUNDO], 'Hundo');
+  if (state.keepFunctional) {
+    const fh = [first, ...(here ? [stored] : []), ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);
+    add([...new Map(fh.filter((iv) => iv[2] !== 15).map((iv) => [iv.join(','), iv])).values()], 'Functional hundo');
+  }
+  if (state.keepNundo) add([NUNDO], 'Nundo');
+  return kept;
+}
+
+/**
+ * Turn the user's choices into engine entries: one per chosen species, or one per kind of its forms a search can tell apart.
  * only: work out just that card. Always with the whole list, because other cards can add to its keepers.
  */
-export function plan(state: State, only?: number): { entries: Entry[]; targets: (TargetPlan | null)[]; warnings: string[] } {
-  const entries: Entry[] = [];
+export function plan(state: State, only?: number): { entries: Entry[]; targets: (TargetPlan | null)[]; owners: number[]; warnings: string[] } {
+  const entries: Entry[] = [], owners: number[] = []; // owners: which species on the list each entry is for
   const warnings: string[] = [];
   const targets = state.targets.map((t, ti) => {
     const s = byId.get(t.species);
     if (!s || (only !== undefined && ti !== only)) return null;
-    const why = new Map<string, string[]>();
-    // Highest level each keeper must be protected at: past its league's CP cap it can't be used there.
-    const caps = new Map<string, number>();
-    const add = (ivs: IV[], tag: string, capFor: (iv: IV) => number = () => Infinity) => ivs.forEach((iv) => {
-      const k = iv.join('/');
-      why.set(k, [...(why.get(k) ?? []), tag]);
-      caps.set(k, Math.max(caps.get(k) ?? -Infinity, capFor(iv)));
-    });
     // A Mega is stored as its regular form; the strings work on that form's Pokedex number and stats.
     const stored = storageForm(s);
-    const others = inseparableForms(stored);
-    const capsFor = (f: SpeciesRow, r: Rule) => (iv: IV) => levelCapFor(f, r, iv);
-    // Reasons are added most important first; the first reason of each IV is the one the breakdown counts.
-    const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
-    const all = t.rules.map((r) => ruleKeepers(s, r));
-    // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
-    const own = others.length ? ` (${sameStatsName(SPECIES.find((x) => x.id === s.id) ?? s, s)})` : '';
-    t.rules.forEach((r, ri) => {
-      const name = spreadName(t.rules, ri);
-      const ks = all[ri];
-      add(r.bestBuddy ? ruleKeepers(s, { ...r, bestBuddy: false }) : ks, `${name}${desc(r)}${own}`, capsFor(s, r));
-      if (ks.length === 4096) warnings.push(`${displayName(s)}, ${inLeague(name)}: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
-    });
-    // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
-    t.rules.forEach((r, ri) => { if (r.bestBuddy) add(all[ri], `${spreadName(t.rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(s, r)); });
-    // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
-    t.rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(t.rules, ri)} (${sameStatsName(o, s)})`, capsFor(o, r)); });
-    // Pikachu on a Raichu card, with Raichu (Alolan) on the list too: during some events it can become that instead.
-    if (t.family) for (const to of eventBranches(stored)) for (const x of state.targets) if (x.species === to.id && x.family) {
-      x.rules.forEach((r, ri) => add(ruleKeepers(to, r), `${displayName(to)}, ${spreadName(x.rules, ri)}`, capsFor(to, r)));
-    }
-    if (state.keepHundo) add([HUNDO], 'Hundo');
-    if (state.keepFunctional) {
-      const fh = [s, stored, ...others].flatMap((f) => [...functionalHundos(f.base, 50), ...functionalHundos(f.base, 51)]);
-      add([...new Map(fh.filter((iv) => iv[2] !== 15).map((iv) => [iv.join(','), iv])).values()], 'Functional hundo');
-    }
-    if (state.keepNundo) add([NUNDO], 'Nundo');
-    const ks = [...why.keys()].map((k) => k.split('/').map(Number) as unknown as IV);
     const scope = t.family ? coveredLine(stored) : [stored.dex]; // it and what it evolves from, never later evolutions
-    const levelCaps: Record<string, number> = {};
-    for (const [k, c] of caps) if (Number.isFinite(c)) levelCaps[k.replace(/\//g, ',')] = c;
-    entries.push({ label: displayName(s), scope, formTerms: formTerms(stored, t.family ? lineDex(stored) : scope), keepers: ks, ...(Object.keys(levelCaps).length ? { levelCaps } : {}) });
-    // Forms picked together are explained under the species box, so the results don't repeat it as a warning.
-    return { species: s, keepers: ks, why, caps };
+    const line = t.family ? lineDex(stored) : scope;
+    const names = Object.fromEntries(scope.map((d) => [d, displayName(d === stored.dex ? stored : SPECIES.find((x) => x.dex === d)!)]));
+    const also = t.family ? eventSources(stored) : null; // Pikachu, on another card: during some events it becomes Alolan Raichu
+    t.rules.forEach((r, ri) => {
+      if (ruleKeepers(s, r).length === ALL_IVS.length) warnings.push(`${displayName(s)}, ${inLeague(spreadName(t.rules, ri))}: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
+    });
+    const kinds = kindsOf(stored).map((forms) => {
+      const kept = keepersOf(state, s, t.rules, forms);
+      const levelCaps = Object.fromEntries([...kept.caps].filter(([, c]) => Number.isFinite(c)).map(([k, c]) => [k.replace(/\//g, ','), c]));
+      owners.push(ti);
+      entries.push({ label: displayName(s), scope, formTerms: formTerms(forms[0], line), keepers: kept.keepers, names, ...(Object.keys(levelCaps).length ? { levelCaps } : {}), ...(also ? { also } : {}) });
+      return { ...kept, forms };
+    });
+    if (kinds.length === 1) return { species: s, ...kinds[0], kinds };
+    const all = keptList();
+    for (const k of kinds) for (const [key, tags] of k.why) for (const tag of tags) all.add([key.split('/').map(Number) as unknown as IV], tag, () => k.caps.get(key)!);
+    return { species: s, keepers: all.keepers, why: all.why, caps: all.caps, kinds };
   });
-  return { entries, targets, warnings };
+  return { entries, targets, owners, warnings };
 }
 
 /** How many keepers each reason adds, counting every IV once under its first (most important) reason. */
@@ -295,7 +337,7 @@ export function keeperBreakdown(tp: TargetPlan): { reason: string; count: number
 export const guardTerms = GUARD_LABELS.map(([t]) => t);
 
 export interface RuleReport {
-  league: string; rank: number; of: number; cp: number; level: number;
+  league: string; by: 'product' | 'bulk'; rank: number; of: number; cp: number; level: number;
   /** Set when the spread ranks only IVs with at least this Attack and this IV falls short: its best Attack. */
   shortAtk?: { atk: number; min: number };
   /** Set when the rank is among only the IVs with at least this Attack. */
@@ -304,6 +346,10 @@ export interface RuleReport {
   shortCp?: { cp: number; min: number };
   /** Set when the rank is among only the IVs reaching this CP. */
   amongCp?: number;
+  /** Its rank among every IV by stat product, the one PvP sites show, where the spread's own ranking is another. */
+  plain?: number;
+  /** Where it stands as a best buddy, one level higher, when the spread allows for that and it gains a level. */
+  buddy?: { rank: number; cp: number; level: number };
 }
 
 /** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them. */
@@ -315,36 +361,55 @@ export function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'prod
   });
 }
 
-/** Where one IV stands under each rule: its rank by the rule's measure at the best level (rank 0: it can't fit the cap). */
+/** 1 + how many IVs score higher than this one. */
+function rankIn(sorted: Float64Array, score: number): number {
+  let lo = 0, hi = sorted.length; // binary search in the descending list
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > score + 1e-9) lo = mid + 1; else hi = mid; }
+  return lo + 1;
+}
+/** Where one IV stands under each rule at its best level: its rank by the rule's own measure (rank 0: it can't fit the cap, or
+ * falls short of a minimum). At the spread's level limit; as a best buddy, apart. */
 export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
   return rules.map((r) => {
-    const cap = CAPS[r.league];
-    const levels = r.bestBuddy ? [r.maxLevel, r.maxLevel + 1] : [r.maxLevel];
+    const cap = CAPS[r.league], league = SHORT[r.league];
     const by = r.mode === 'top' ? r.rankBy : 'product';
     const minAtk = r.mode === 'top' ? Number(r.topAtkMin) || 0 : 0;
     const minCp = r.mode === 'top' ? Number(r.cpMin) || 0 : 0;
-    let best: RuleReport | null = null;
-    let short: RuleReport | null = null;
-    for (const L of levels) {
+    const at = (L: number): RuleReport => {
       const me = bestStats(s.base, iv, cap, L);
-      if (!me) continue;
-      if (atShown(me.atk) < minAtk) {
-        if (!short || me.atk > short.shortAtk!.atk) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortAtk: { atk: me.atk, min: minAtk } };
-        continue;
-      }
-      if (me.cp < minCp) {
-        if (!short || (short.shortCp && me.cp > short.shortCp.cp)) short = { league: SHORT[r.league], rank: 0, of: 0, cp: me.cp, level: me.level, shortCp: { cp: me.cp, min: minCp } };
-        continue;
-      }
-      const mine = by === 'bulk' ? me.def * me.hp : me.product;
+      if (!me) return { league, by, rank: 0, of: 0, cp: 0, level: 0 };
+      const facts = { league, by, cp: me.cp, level: me.level };
+      if (atShown(me.atk) < minAtk) return { ...facts, rank: 0, of: 0, shortAtk: { atk: me.atk, min: minAtk } };
+      if (me.cp < minCp) return { ...facts, rank: 0, of: 0, shortCp: { cp: me.cp, min: minCp } };
       const sorted = scoresAt(s, cap, L, by, minAtk, minCp);
-      // rank = 1 + number of IVs with a strictly higher score (binary search in the descending list)
-      let lo = 0, hi = sorted.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > mine + 1e-9) lo = mid + 1; else hi = mid; }
-      const rank = lo + 1;
-      if (!best || rank < best.rank) best = { league: SHORT[r.league], rank, of: sorted.length, cp: me.cp, level: me.level, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}) };
-    }
-    if (!best && short) return short;
-    return best ?? { league: SHORT[r.league], rank: 0, of: 0, cp: 0, level: 0 };
+      return { ...facts, rank: rankIn(sorted, by === 'bulk' ? me.def * me.hp : me.product), of: sorted.length, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}),
+        ...(by === 'bulk' || minAtk || minCp ? { plain: rankIn(scoresAt(s, cap, L, 'product'), me.product) } : {}) };
+    };
+    const own = at(r.maxLevel);
+    if (!r.bestBuddy) return own;
+    const bb = at(r.maxLevel + 1);
+    return bb.rank && bb.level > own.level ? { ...own, buddy: { rank: bb.rank, cp: bb.cp, level: bb.level } } : own;
   });
+}
+
+/** Pokemon a card's strings cover that keep this IV for another card, though the card itself doesn't: an Eevee, for Espeon on
+ * an Umbreon card. What they are, and what for ("Espeon, Great top 100"). */
+export function keptForOthers(state: State, i: number, iv: IV): { names: string[]; what: string }[] {
+  const { targets, entries, owners } = plan(state), k = iv.join('/');
+  const mine = entries.filter((_, j) => owners[j] === i), genders = usesGender(entries);
+  const covers = (x: { scope: number[]; formTerms?: string[] }, dex: number, f: Form) => x.scope.includes(dex) && formPasses(dex, f, x.formTerms ?? []);
+  const out = new Map<string, Set<string>>();
+  entries.forEach((e, j) => {
+    if (owners[j] === i || !e.keepers.some((x) => x.join('/') === k)) return;
+    for (const own of mine) {
+      if (own.keepers.some((x) => x.join('/') === k)) continue;
+      for (const dex of own.scope) for (const f of formsOf(dexInfo(dex), genders)) {
+        if (!covers(own, dex, f) || !(covers(e, dex, f) || (e.also && covers(e.also, dex, f)))) continue;
+        const kind = targets[owners[j]]!.kinds.find((x) => x.why.has(k));
+        const what = `${e.label}, ${kind?.why.get(k)?.[0] ?? ''}`;
+        out.set(what, (out.get(what) ?? new Set()).add(own.names?.[dex] ?? ''));
+      }
+    }
+  });
+  return [...out].map(([what, names]) => ({ what, names: [...names].reverse() }));
 }

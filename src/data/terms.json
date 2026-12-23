@@ -41,7 +41,11 @@
     "male": "male",
     "female": "female",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "steel",
+    "ghost": "ghost",
+    "flying": "flying",
+    "traded": "traded"
    },
    "notes": [],
    "fromRegionName": [
@@ -93,7 +97,11 @@
     "male": "macho",
     "female": "hembra",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "acero",
+    "ghost": "fantasma",
+    "flying": "volador",
+    "traded": "intercambiados"
    },
    "notes": [
     "candyxl: \"caramelo++\" contains a space or symbol the search may read differently",
@@ -148,7 +156,11 @@
     "male": "macho",
     "female": "hembra",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "acero",
+    "ghost": "fantasma",
+    "flying": "volador",
+    "traded": "intercambiados"
    },
    "notes": [],
    "fromRegionName": [
@@ -200,7 +212,11 @@
     "male": "macho",
     "female": "fêmea",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "aço",
+    "ghost": "fantasma",
+    "flying": "voador",
+    "traded": "trocado"
    },
    "notes": [
     "candyxl: \"doce gg\" contains a space or symbol the search may read differently"
@@ -254,7 +270,11 @@
     "male": "männlich",
     "female": "weiblich",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "stahl",
+    "ghost": "geist",
+    "flying": "flug",
+    "traded": "getauscht"
    },
    "notes": [
     "attack: \"angriffs-wert\" contains a space or symbol the search may read differently",
@@ -309,7 +329,11 @@
     "male": "mâle",
     "female": "femelle",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "acier",
+    "ghost": "spectre",
+    "flying": "vol",
+    "traded": "échangé"
    },
    "notes": [],
    "fromRegionName": [
@@ -361,7 +385,11 @@
     "male": "maschio",
     "female": "femmina",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "acciaio",
+    "ghost": "spettro",
+    "flying": "volante",
+    "traded": "scambiato"
    },
    "notes": [
     "hp: \"punti salute\" contains a space or symbol the search may read differently"
@@ -415,7 +443,11 @@
     "male": "おす",
     "female": "めす",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "はがね",
+    "ghost": "ゴースト",
+    "flying": "ひこう",
+    "traded": "こうかん"
    },
    "notes": [],
    "fromRegionName": [
@@ -467,7 +499,11 @@
     "male": "수컷",
     "female": "암컷",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "강철",
+    "ghost": "고스트",
+    "flying": "비행",
+    "traded": "교환"
    },
    "notes": [
     "shiny: \"색이 다른\" contains a space or symbol the search may read differently",
@@ -524,7 +560,11 @@
     "male": "雄性",
     "female": "雌性",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "鋼",
+    "ghost": "幽靈",
+    "flying": "飛行",
+    "traded": "交換"
    },
    "notes": [],
    "fromRegionName": [
@@ -576,7 +616,11 @@
     "male": "ตัวผู",
     "female": "ตัวเมีย",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "โลหะ",
+    "ghost": "ผี",
+    "flying": "บิน",
+    "traded": "แลกเปลี่ยน"
    },
    "notes": [
     "shiny: uses the game's private font codes, so it can't be typed as written",
@@ -643,7 +687,11 @@
     "male": "мужские",
     "female": "женские",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "сталь",
+    "ghost": "привидение",
+    "flying": "летающий",
+    "traded": "обменянные"
    },
    "notes": [],
    "fromRegionName": [
@@ -695,7 +743,11 @@
     "male": "jantan",
     "female": "betina",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "logam",
+    "ghost": "hantu",
+    "flying": "terbang",
+    "traded": "ditukarkan"
    },
    "notes": [],
    "fromRegionName": [
@@ -747,7 +799,11 @@
     "male": "मेल",
     "female": "फ़ीमेल",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "टल",
+    "ghost": "घोट",
+    "flying": "़लाइंग",
+    "traded": "टड कये गए"
    },
    "notes": [
     "lucky: uses the game's private font codes, so it can't be typed as written",
@@ -767,7 +823,12 @@
     "age: uses the game's private font codes, so it can't be typed as written",
     "defense: uses the game's private font codes, so it can't be typed as written",
     "sinnoh: uses the game's private font codes, so it can't be typed as written",
-    "hisui: uses the game's private font codes, so it can't be typed as written"
+    "hisui: uses the game's private font codes, so it can't be typed as written",
+    "steel: uses the game's private font codes, so it can't be typed as written",
+    "ghost: uses the game's private font codes, so it can't be typed as written",
+    "flying: uses the game's private font codes, so it can't be typed as written",
+    "traded: \"टड कये गए\" contains a space or symbol the search may read differently",
+    "traded: uses the game's private font codes, so it can't be typed as written"
    ],
    "fromRegionName": [
     "kanto",
@@ -819,7 +880,11 @@
     "male": "erkek",
     "female": "dişi",
     "xs": "xs",
-    "xl": "xl"
+    "xl": "xl",
+    "steel": "çelik",
+    "ghost": "hayalet",
+    "flying": "uçan",
+    "traded": "takaslanan"
    },
    "notes": [],
    "fromRegionName": [

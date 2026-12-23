@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adjustForNewcomer, list, offNote } from '../../src/app/linkSafety';
-import { ANDROID_SAFE, example } from '../../src/app/state';
+import { ANDROID_SAFE, example, type State } from '../../src/app/state';
 
 describe('settings from someone else\'s link', () => {
   it('leaves default settings alone and says nothing', () => {
@@ -54,6 +54,20 @@ describe('settings from someone else\'s link', () => {
   });
   it('joins names in plain English', () => {
     expect([list([]), list(['a']), list(['a', 'b']), list(['a', 'b', 'c'])]).toEqual(['', 'a', 'a and b', 'a, b and c']);
+  });
+});
+
+describe('custom exclusions in a link', () => {
+  const note = /custom exclusions that may need translating/;
+  const shared: State = { ...example(), lang: 'german', extraGuards: '!3*' };
+  const says = (...a: Parameters<typeof adjustForNewcomer>) => adjustForNewcomer(...a).changed.some((x) => note.test(x));
+  it('are pointed out when the game languages differ, whatever they say', () => {
+    expect(says(shared, { lang: 'english', words: {} })).toBe(true);
+    expect(says(shared, undefined, undefined, undefined, 'english')).toBe(true);
+  });
+  it('are not when the languages match, or there are none', () => {
+    expect(says(shared, { lang: 'german', words: {} })).toBe(false);
+    expect(says({ ...shared, extraGuards: '' }, { lang: 'english', words: {} })).toBe(false);
   });
 });
 

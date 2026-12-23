@@ -47,7 +47,7 @@ describe('Mega Levels', () => {
 describe('Mega Evolved protection', () => {
   const run = (targets: { species: string; family?: boolean }[], over = {}) => {
     const st = { ...example(), ...over, targets: targets.map((t) => ({ species: t.species, family: t.family ?? true, rules: [rule('great')] })) };
-    const out = optimize({ entries: plan(st).entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: 5000 })!;
+    const out = optimize({ entries: plan(st).entries, guards: guardsFor(st), extraTerms: [], maxLen: 5000 })!;
     expect(out.check.ok, out.check.failures.join()).toBe(true);
     expect(out.check.blind).toEqual([]);
     return { texts: out.result.pieces.map((p) => p.text), left: out.check.leftoverShare };

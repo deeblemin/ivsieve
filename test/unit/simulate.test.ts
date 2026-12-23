@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compile } from '../../src/engine';
+import { SECOND_ATTACK, compile } from '../../src/engine';
 import { mon } from '../helpers';
 
 describe('search bar model', () => {
@@ -50,10 +50,14 @@ describe('search bar model', () => {
     expect(compile('galar')(mon([0, 0, 0], { region: 'galar' }))).toBe(true);
     expect(compile('!galar')(mon([0, 0, 0], { region: 'galar' }))).toBe(false);
   });
-  it('treats listed AND-groups as matching everything (user terms)', () => {
+  it('refuses a word it does not know, rather than guess', () => {
     expect(() => compile('184&!pvp')).toThrow();
-    const p = compile('184&!traded&!pvp', ['!traded', ' !PVP ']);
-    expect(p(mon([0, 0, 0]))).toBe(true);
+  });
+  it('reads @3move as "no second charged attack", and types', () => {
+    expect(compile('@3move')(mon([0, 0, 0]))).toBe(true);
+    expect(compile('@3move')(mon([0, 0, 0], { flags: new Set([SECOND_ATTACK]) }))).toBe(false);
+    expect(compile('steel')(mon([0, 0, 0], { types: ['steel'] }))).toBe(true);
+    expect(compile('!413,steel')(mon([0, 0, 0], { dex: 413, types: [] }))).toBe(false);
   });
   it('ignores empty groups and stray spaces', () => {
     expect(compile(' 184 && 4attack ')(mon([15, 0, 0]))).toBe(true);

@@ -1,6 +1,6 @@
 import raw from './species.json';
 import type { DexInfo } from '../engine/levels';
-import { formPasses, type Form } from '../engine/forms';
+import { formKey, formPasses, tellApart, type Form } from '../engine/forms';
 
 export interface SpeciesRow {
   id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;
@@ -12,6 +12,11 @@ export interface SpeciesRow {
   sizes?: string[];
   /** Counts as a costume in the game's search, and has stats of its own (Armored Mewtwo; from the game's data). */
   costume?: true;
+  /** Which of its types tell it apart ("steel", "ghost", "flying", or none), on forms with different stats that nothing else
+   * tells apart in a search (Rotom's, Zacian's; from pvpoke's types). */
+  types?: string[];
+  /** Set on species the game never lets a player transfer (Mew). */
+  stays?: true;
   /** The gender needed to evolve into this species, where only one can (only female Snorunt become Froslass). */
   needs?: 'male' | 'female';
   /** The forms that evolve into this one, where only some of those of the number it evolves from do (Plant Cloak Burmy to Plant Cloak Wormadam). */
@@ -98,7 +103,7 @@ export function costumeOf(s: SpeciesRow): 'costume' | 'plain' | undefined {
 /** What the search can tell about this row's Pokemon: one form for each size class it comes in. The one place a row becomes a form. */
 export function rowForms(s: SpeciesRow): Form[] {
   const gender = genderOf(s), costume = costumeOf(s);
-  return (sizesOf(s) ?? [undefined]).map((size) => ({ region: regionOf(s), ...(gender ? { gender } : {}), ...(size ? { size } : {}), ...(costume ? { costume } : {}) }));
+  return (sizesOf(s) ?? [undefined]).map((size) => ({ region: regionOf(s), ...(gender ? { gender } : {}), ...(size ? { size } : {}), ...(costume ? { costume } : {}), ...(s.types ? { types: s.types } : {}) }));
 }
 
 /**
@@ -152,7 +157,17 @@ export function formTerms(s: SpeciesRow, scope: number[]): string[] {
   // Gender stays the same through evolution: a female Espurr becomes a female Meowstic.
   // So does pumpkin size: a Large Pumpkaboo becomes a Large Gourgeist.
   const gender = genderOf(s), sizes = sizesOf(s), costume = costumeOf(s);
-  return [...regionTerms(s, scope), ...(gender ? [gender] : []), ...(sizes ? sizeTerms(sizes) : []), ...(costume ? [costume === 'costume' ? 'costume' : '!costume'] : [])];
+  return [...regionTerms(s, scope), ...(gender ? [gender] : []), ...(sizes ? sizeTerms(sizes) : []), ...(costume ? [costume === 'costume' ? 'costume' : '!costume'] : []), ...typeTerms(s)];
+}
+
+/** Terms that leave out the forms of its number that a type tells apart from this one, for that number only (an evolution
+ * keeps no type: Burmy's Trash Cloak is no Steel type, though Wormadam's is): "!479,!ghost" for Rotom's appliances. */
+function typeTerms(s: SpeciesRow): string[] {
+  if (!s.types) return [];
+  const cells = (rows: SpeciesRow[]) => [...new Map(rows.flatMap(rowForms).map((form) => [formKey(form), { dex: s.dex, form }])).values()];
+  const mine = kindOf(s), ids = new Set(mine.map((x) => x.id));
+  const others = formGroup(s).filter((x) => !ids.has(x.id));
+  return others.length ? tellApart(cells(others), [...cells(mine), ...cells(others)]).map((x) => `!${s.dex},${x.words.join(',')}`) : [];
 }
 
 function regionTerms(s: SpeciesRow, scope: number[]): string[] {
@@ -167,18 +182,32 @@ function regionTerms(s: SpeciesRow, scope: number[]): string[] {
   return [...others].sort().map((r) => `!${r}`);
 }
 
-/** Forms in scope that differ in stats and that the form terms can't separate (e.g. Deoxys formes). */
+/** Forms that differ in stats and that the search can't tell from this one (Deoxys formes). */
 export function inseparableForms(s: SpeciesRow): SpeciesRow[] {
-  const own = variantRegion(s);
-  // gender, size and costume terms separate the others
-  return formsWithOtherStats(s).filter((x) => variantRegion(x) === own && genderOf(x) === genderOf(s) && costumeOf(x) === costumeOf(s) && !sizesOf(x));
+  const kind = new Set(kindOf(s).map((x) => x.id));
+  return formsWithOtherStats(s).filter((x) => kind.has(x.id));
 }
 
-/** The forms a search can't tell apart from this one: same Pokedex number, region, gender, size classes and costume (Giratina Altered and Origin). */
+/**
+ * The forms picked together with this one: same Pokedex number, region, gender, size classes and costume. Most can't be told
+ * apart by a search (Giratina Altered and Origin); a type tells some (Rotom's), and those are then judged apart (kindsOf).
+ */
 export function formGroup(s: SpeciesRow): SpeciesRow[] {
   if (s.mega) return [s];
   return (groups ??= groupForms()).get(groupKey(s)) ?? [s];
 }
+export const sameStats = (a: SpeciesRow, b: SpeciesRow) => a.base.atk === b.base.atk && a.base.def === b.base.def && a.base.hp === b.base.hp;
+/** The forms picked with this one, in the parts the strings judge apart: forms with other stats that a type tells from the rest. */
+export function kindsOf(s: SpeciesRow): SpeciesRow[][] {
+  let kinds: SpeciesRow[][] = [];
+  for (const x of formGroup(s)) {
+    const near = kinds.filter((k) => k.some((y) => sameStats(x, y) || (x.types ?? []).join() === (y.types ?? []).join()));
+    kinds = [...kinds.filter((k) => !near.includes(k)), [...near.flat(), x]];
+  }
+  return kinds;
+}
+/** The part of those this form is in. */
+const kindOf = (s: SpeciesRow) => kindsOf(s).find((k) => k.some((x) => x.id === s.id)) ?? [s];
 const groupKey = (x: SpeciesRow) => `${x.dex}|${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
 let groups: Map<string, SpeciesRow[]> | undefined;
 function groupForms() {

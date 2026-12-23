@@ -56,3 +56,27 @@ for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%',
     expect(hidden).toEqual([]);
   });
 }
+
+for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '150%']]) test(`boxes beside each other line up, however their labels wrap: ${size}`, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('./');
+  await expect(page.locator('.piece').first()).toBeVisible();
+  await page.addStyleTag({ content: `label{font-size:calc(14px * ${parseInt(text) / 100})!important}` });
+  const off = await page.evaluate(() => [...document.querySelectorAll('.grid')].flatMap((g) => {
+    const boxes = [...g.querySelectorAll(':scope > label:not(.check)')].map((l) => ({ row: l.getBoundingClientRect(), box: l.querySelector('input,select')!.getBoundingClientRect(), name: l.firstChild!.textContent }));
+    return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.height && b.row.top < a.row.bottom && a.row.top < b.row.bottom && Math.abs(a.box.top - b.box.top) > 1).map((b) => `${a.name} / ${b.name}: ${a.box.top}+${a.box.height}, ${b.box.top}+${b.box.height}`));
+  }));
+  expect(off).toEqual([]);
+});
+
+test('a button in the note under the species box works by touch or mouse, though pressing it leaves the box', async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
+  await page.goto('./');
+  await expect(page.locator('.piece').first()).toBeVisible();
+  await page.locator('#sp-0').fill('Impergator');
+  await page.locator('[data-use-lang]').click();
+  await expect(page.locator('#o-lang')).toHaveValue('german');
+  await expect(page.locator('#sp-0')).toHaveValue(/^Impergator/);
+  await expect(page.locator('#card-h-0')).toHaveText(/^Impergator/);
+  await expect(page.locator('#shint-0')).toHaveText('');
+});

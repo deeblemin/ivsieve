@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANDROID_SAFE, EXAMPLE, SCHEMA, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, guardsFor, migrate, rule,
+  ANDROID_SAFE, EXAMPLE, SCHEMA, MAX_DAYS, ageTerm, spreadName, FRESH_LEVELS, GUARD_LABELS, MAX_LEN, MIN_LEN, clampLen, decodeState, encodeState, example, extraTerms, guardsFor, migrate, rule,
 } from '../../src/app/state';
 import { byId, byName, findSpecies, ivReport, nameKey, plan, rangeHint, ruleKeepers, searchSpecies, settingProblems, keeperBreakdown, levelCapFor, specOf } from '../../src/app/plan';
 import { attempt, better, canary, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
@@ -71,7 +71,8 @@ describe('state', () => {
     st.extraGuards = ' !#pvp & !traded|!buddy &';
     const g = guardsFor(st);
     expect(g).not.toContain('!shiny');
-    expect(g.slice(-3)).toEqual(['!#pvp', '!traded', '!buddy']);
+    expect(g).toHaveLength(GUARD_LABELS.length - 1);
+    expect(extraTerms(st.extraGuards)).toEqual(['!#pvp', '!traded', '!buddy']); // the player's own come apart: nothing relies on them
   });
   it('has no legendary or mythical toggles (a species always is or never is one)', () => {
     const terms = GUARD_LABELS.map(([t]) => t);
@@ -210,7 +211,7 @@ describe('plan', () => {
     expect(tags).toContain('Great #2 top 50 bulk');
     expect(tags).toContain('Ultra top 100');
     st.targets[0].rules = [{ ...rule('great'), mode: 'stats', defMin: '9999' }, { ...rule('great'), mode: 'stats', defMin: '9999' }];
-    expect(settingProblems(st).map((x) => x.where)).toEqual(['Azumarill, Great #1 League: Defense at least', 'Azumarill, Great #2 League: Defense at least']);
+    expect(settingProblems(st).map((x) => x.where)).toEqual(['Azumarill, Great League #1: Defense at least', 'Azumarill, Great League #2: Defense at least']);
   });
   it('treats a bad N as zero', () => {
     expect(ruleKeepers(get('azumarill'), { ...rule(), topN: 'abc' })).toEqual([]);
@@ -234,7 +235,7 @@ describe('plan', () => {
 
 describe('optimizer', () => {
   const entries = (): Entry[] => plan(example()).entries;
-  const input = (over: Partial<OptimizeInput> = {}): OptimizeInput => ({ entries: entries(), guards: DEFAULT_GUARDS, userTerms: [], extraTerms: [], maxLen: ANDROID_SAFE, ...over });
+  const input = (over: Partial<OptimizeInput> = {}): OptimizeInput => ({ entries: entries(), guards: DEFAULT_GUARDS, extraTerms: [], maxLen: ANDROID_SAFE, ...over });
 
   it('tries stars on and off, and per-dex groups for families', () => {
     expect(configsFor(entries())).toHaveLength(4);
@@ -258,10 +259,10 @@ describe('optimizer', () => {
     }
     for (const p of best.result.pieces) expect(p.text.length).toBeLessThanOrEqual(ANDROID_SAFE);
   });
-  it('verifies with typed terms treated as matching everything', () => {
-    const best = optimize(input({ guards: [...DEFAULT_GUARDS, '!#pvp'], userTerms: ['!#pvp'] }), [{ useStars: false, perDex: false }])!;
+  it('never counts on what the player typed', () => {
+    const best = optimize(input({ own: ['!#pvp'] }), [{ useStars: false, perDex: false }])!;
     expect(best.check.ok).toBe(true);
-    expect(best.result.pieces[0].text.endsWith('&!#pvp')).toBe(true);
+    expect(best.result.pieces[0].text).toBe(`${best.result.pieces[0].core}&!#pvp`);
   });
   it('a longer limit never leaves more behind', () => {
     const cfg = [{ useStars: true, perDex: true }];

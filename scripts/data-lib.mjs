@@ -15,6 +15,7 @@ export function fromPvpokeJson(gm) {
       id: p.speciesId, name: p.speciesName, dex: p.dex,
       base: { atk: p.baseStats.atk, def: p.baseStats.def, hp: p.baseStats.hp },
       family: p.family?.id ?? null,
+      types: (p.types ?? []).filter((t) => t !== 'none'),
       ...(MEGA_ID.test(p.speciesId) ? { mega: p.speciesId.replace(MEGA_ID, '') } : {}),
       ...(p.released === false ? { unranked: true } : {}),
     }));
@@ -58,14 +59,14 @@ export function fromPokeminersJson(gm) {
     const m = /^V(\d{4})_POKEMON_(.+)$/.exec(t.templateId ?? '');
     if (!s || !m || !s.stats?.baseAttack || /_(NORMAL|MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.test(m[2])) continue;
     const id = m[2].toLowerCase();
-    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null };
+    const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null, types: [s.type, s.type2].filter(Boolean).map((t) => t.replace('POKEMON_TYPE_', '').toLowerCase()) };
     out.push(row);
     for (const o of s.tempEvoOverrides ?? []) {
       const kind = /^TEMP_EVOLUTION_(MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.exec(o.tempEvoId ?? '')?.[1];
       if (!kind || !o.stats?.baseAttack) continue;
       const suffix = kind.toLowerCase();
       const label = { mega: 'Mega', mega_x: 'Mega X', mega_y: 'Mega Y', primal: 'Primal' }[suffix];
-      out.push({ id: `${id}_${suffix}`, name: `${row.name} (${label})`, dex: row.dex, base: { atk: o.stats.baseAttack, def: o.stats.baseDefense, hp: o.stats.baseStamina }, family: row.family, mega: id });
+      out.push({ id: `${id}_${suffix}`, name: `${row.name} (${label})`, dex: row.dex, base: { atk: o.stats.baseAttack, def: o.stats.baseDefense, hp: o.stats.baseStamina }, family: row.family, types: row.types, mega: id });
     }
   }
   return out;
@@ -262,6 +263,48 @@ export function gameCostumes(gm) {
 export function applyCostumes(species, costumes) {
   const is = (s) => !s.mega && costumes.has(`${s.dex}|${s.base.atk}|${s.base.def}|${s.base.hp}`);
   return species.map(({ costume: _c, ...s }) => (is(s) && species.some((x) => x.dex === s.dex && !x.mega && !is(x)) ? { ...s, costume: true } : s));
+}
+
+/** Pokedex numbers the game never lets a player transfer, in any form (Mew, Zygarde). */
+export function gameStays(gm) {
+  const any = new Map();
+  for (const t of gm) {
+    const s = t.data?.pokemonSettings, m = /^V(\d{4})_POKEMON_/.exec(t.templateId ?? '');
+    if (s?.stats?.baseAttack && m) any.set(+m[1], !!any.get(+m[1]) || !!s.isTransferable);
+  }
+  return new Set([...any].filter(([, yes]) => !yes).map(([dex]) => dex));
+}
+/** Marks those rows. All of them at once means the game's data changed, not its rules: then none are, and it is reported. */
+export function applyStays(species, stays) {
+  const rows = species.map(({ stays: _s, ...s }) => (stays.has(s.dex) && !s.mega ? { ...s, stays: true } : s));
+  const many = rows.filter((s) => s.stays).length > species.length / 10;
+  return { species: many ? species.map(({ stays: _s, ...s }) => s) : rows, problems: many ? ['Most species look untransferable: isTransferable changed in the game data'] : [] };
+}
+
+/** The types the strings can write, as search words (each needs its word in src/data/terms.json, and a check in src/app/i18n.ts). */
+export const TYPE_WORDS = ['steel', 'ghost', 'flying'];
+/** What the search can tell apart about a row without its type: number, region, gender, sizes, costume. */
+const lookKey = (s) => [s.dex, /_(alolan|galarian|hisuian|paldean|aqua|blaze|combat)(_|$)/.exec(s.id)?.[1] ?? '', /_female$/.test(s.id), (s.sizes ?? []).join('/'), !!s.costume].join('|');
+
+/**
+ * Keeps "types" (of TYPE_WORDS only) on every row of a Pokedex number whose forms have different stats that nothing but
+ * their type tells apart in a search: Rotom's appliances, Zacian's crowned form. Everywhere else types change nothing.
+ * Forms a type could tell apart, but none of TYPE_WORDS does, are reported: another word is needed.
+ */
+export function applyTypes(species) {
+  const problems = [], keep = new Set();
+  const stats = (s) => `${s.base.atk},${s.base.def},${s.base.hp}`;
+  const words = (s) => TYPE_WORDS.filter((t) => s.types?.includes(t));
+  const looks = new Map();
+  for (const s of species) if (!s.mega) looks.set(lookKey(s), [...(looks.get(lookKey(s)) ?? []), s]);
+  for (const g of looks.values()) {
+    for (const a of g) for (const b of g) {
+      if (stats(a) === stats(b) || !a.types?.length || !b.types?.length || a.id > b.id) continue;
+      if (words(a).join() !== words(b).join()) keep.add(a.dex);
+      else if ([...a.types].sort().join() !== [...b.types].sort().join()) problems.push(`${a.id} and ${b.id} differ in type (${a.types.join('/')}, ${b.types.join('/')}), but no word in TYPE_WORDS tells them apart`);
+    }
+  }
+  return { species: species.map(({ types: _t, ...s }, i) => (keep.has(s.dex) && !s.mega ? { ...s, types: words(species[i]) } : s)), problems };
 }
 
 /** A change in which forms count as costumes: worth a look before it reaches the strings. */

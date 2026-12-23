@@ -12,7 +12,7 @@ Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, 
 2. Map keepers to the in-game appraisal grid (per-stat digits 0 to 4, optionally star ratings) and cover them with as few boxes as possible.
 3. Write one OR-group of "outside this box" terms per box. The game's search is AND of OR-groups, so the string matches exactly the Pokémon outside every keeper box.
 4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters).
-5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number the string covers, and refuse to show a string that matches any keeper.
+5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number and form the string covers, and refuse to show a string that matches any keeper. Each species, and each form a search can tell apart (by region, size, gender, costume or type), is judged by its own keepers.
 
 Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from PokeMiners, and species names in each language in `src/data/names/`, which the daily refresh also rebuilds), and asks the player to check each word in their game, one at a time, before showing translated strings (with an optional side-by-side count against English for a word that seems off).
 

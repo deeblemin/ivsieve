@@ -23,12 +23,12 @@ beforeAll(async () => {
 describe('earlier evolutions', () => {
   it('says what a target covers and what it leaves alone', () => {
     expect($('[data-fam="0"]').textContent).toContain("Also covers Bagon: it keeps its IVs when it evolves.");
-    expect($('[data-fam="1"]').textContent).toBe("Bagon doesn't evolve from anything.");
+    expect($('[data-fam="1"]').textContent).toBe("Covers only Bagon: the game's data lists nothing that evolves into it.");
   });
   it('covers the regional line a species evolves from, not the original forms', () => {
     expect($('[data-fam="2"]').textContent).toContain('Also covers Linoone (Galarian) and Zigzagoon (Galarian): they keep their IVs when they evolve.');
     expect($('[data-fam="3"]').textContent).toContain('Also covers Mr. Mime (Galarian): it keeps its IVs when it evolves.');
-    expect($('[data-fam="4"]').textContent).toBe('Pikachu can evolve into Raichu (Alolan) only during some events, if at all, so these strings leave Pikachu alone.');
+    expect($('[data-fam="4"]').textContent).toBe('Pikachu can evolve into Raichu (Alolan) only during some events, if at all, so this card leaves Pikachu alone.');
     expect($('[data-fam="5"]').textContent).toMatch(/^Also covers Mime \(Jr\): /);
     const text = pieces().join('\n');
     expect(text).not.toMatch(/(^|&)!galar(&|$)/m); // Obstagoon and Mr. Rime strings pick the Galarian line

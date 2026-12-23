@@ -2,7 +2,7 @@
 // Loaded on demand (only once someone opens the list), so it stays out of the main script.
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
-import { SPECIES, inseparableForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { SPECIES, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { CAPS, inLeague, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
@@ -57,7 +57,7 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
     const extra = r.bestBuddy ? ruleKeepers(s, r).filter((iv) => !seen.has(iv.join('/'))) : [];
     const topN = Math.floor(Number(r.topN) || 0);
     return {
-      name: spreadName(rules, ri).replace(/^\w+/, inLeague),
+      name: spreadName(rules, ri).replace(/^.*$/, inLeague),
       rule: ruleText(r),
       rows: ranked(s, r, regular, r.maxLevel),
       buddy: ranked(s, r, extra, r.maxLevel + 1),
@@ -93,9 +93,9 @@ function alsoKept(tp: TargetPlan): string {
   return parts.length ? `<p class="meta">Also kept: ${esc(parts.join(' · '))}</p>` : '';
 }
 
-/** Each form's tables: the picked form first, then forms the search can't tell apart from it. */
+/** Each form's tables: the picked form first, then the others picked with it. */
 function formsOf(tp: TargetPlan, rules: Rule[]) {
-  const others = inseparableForms(storageForm(tp.species));
+  const stored = storageForm(tp.species), others = pickedForms(stored).filter((f) => !sameStats(f, stored));
   const own = SPECIES.find((x) => x.id === tp.species.id) ?? tp.species;
   // Forms with the same stats share one set of tables, named for all of them: "Wormadam (Plant & Sandy)".
   return [{ s: tp.species, name: sameStatsName(own, tp.species) }, ...others.map((o) => ({ s: o, name: sameStatsName(o, tp.species) }))]

@@ -6,8 +6,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 ## How settings are stored
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
-  means, and the defaults that links leave out. It is 4 today.
-- **Links.** `#s=4.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  means, and the defaults that links leave out. It is 5 today.
+- **Links.** `#s=5.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
@@ -33,6 +33,9 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 - **Answers for this device.** localStorage `ivsieve-fresh-ok` says when "never powered up" was last ticked for a setup
   (it holds for 12 hours, then is asked again). `ivsieve-under-cap-ok`, `ivsieve-only-ok` and `ivsieve-raid-ok` list the
   questions already answered. Losing any of them only asks again. None are part of a link.
+- **What was copied.** localStorage `ivsieve-copied` holds, per setup, short digests of the strings last copied, when, and
+  of what they keep (species, spreads and protections); `ivsieve-guards-known` lists the protections this player has been told about. They let the
+  page say that a search saved in the game is out of date. Losing them only leaves that out. None are part of a link.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
 
@@ -44,6 +47,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 - **3** (Dec 2026): 5,000 characters per paste by default (it was 4,999); the old default moves up, any other length stays.
 - **4** (Dec 2026): links leave out the paste length (`DEVICE_ONLY` in state.ts), which each device keeps for itself.
   Nothing changes in meaning: the upgrade step does nothing, and a version 3 link's length is ignored as before.
+- **5** (Dec 2026): `guardsOn`, the optional protections switched on (traded; built for a league) and `shadow`, which
+  sorts only Shadow Pokémon. The upgrade step sets it empty, as before there were any.
 
 ## Changes that need no new version
 

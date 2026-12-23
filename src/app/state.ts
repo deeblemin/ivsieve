@@ -15,6 +15,7 @@ export interface State {
   maxLen: number;         // characters per paste
   keepHundo: boolean; keepFunctional: boolean; keepNundo: boolean;
   guardsOff: string[];    // protection terms the user switched off
+  guardsOn: string[];     // optional terms (OPTIONAL_GUARDS) the user switched on (settings version 5)
   extraGuards: string;    // extra terms to exclude, joined by "&"
   prefer: 'pastes' | 'left'; // with several species: fewest pastes, or fewest left to check
   lang: string;           // game language of the strings (advanced)
@@ -27,11 +28,29 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], // All three words: in English, !background alone misses some special backgrounds (device test, Dec 2026).
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
-  ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
+  ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (favorite it when it finishes)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
   ['!candyxl', 'Above level 40'], // candyxl: past level 40, where power-ups take Candy XL (a best buddy's extra level doesn't count), Mighty Pokémon caught there included (device test, Dec 2026)
+  ['@3move', 'Has a second charged attack'], // @3move: a third move is still missing, so "!" would find the opposite (device test, Dec 2026)
   ['mega0', 'Ever Mega Evolved'], // mega0: never Mega Evolved (device test, Dec 2026); the builder writes it only for species with a Mega
 ];
+
+/** Terms a player can switch on: what some want kept and others sort. The strings carry them like the player's own terms:
+ * they only narrow a search, and nothing relies on them. */
+export const TRADED = '!traded';
+/** Close under a league's cap, where a Pokémon was most likely powered up for that league. */
+export const BUILT = 'cp-1449,cp1501-2449,cp2501-';
+export const ONLY_SHADOW = 'shadow';
+export const OPTIONAL_GUARDS: [term: string, label: string][] = [[TRADED, 'Traded'], [BUILT, 'CP 1,450–1,500 or 2,450–2,500 (built for a league)']];
+const ON_TERMS = [...OPTIONAL_GUARDS.map(([t]) => t), ONLY_SHADOW];
+
+/** Which Shadow Pokémon are sorted: none (protected), as well as normal ones, or nothing else. */
+export type Shadows = 'none' | 'both' | 'only';
+export const shadowsOf = (st: Pick<State, 'guardsOff' | 'guardsOn'>): Shadows => (!st.guardsOff.includes('!shadow') ? 'none' : st.guardsOn.includes(ONLY_SHADOW) ? 'only' : 'both');
+export function setShadows(st: State, to: Shadows) {
+  st.guardsOff = [...st.guardsOff.filter((x) => x !== '!shadow'), ...(to === 'none' ? [] : ['!shadow'])];
+  st.guardsOn = [...st.guardsOn.filter((x) => x !== ONLY_SHADOW), ...(to === 'only' ? [ONLY_SHADOW] : [])];
+}
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;
 export const LEAGUES = Object.keys(CAPS) as League[];
@@ -49,8 +68,8 @@ export const clampDays = (n: number) => (Number.isFinite(n) && n >= 1 ? Math.min
 export const ageTerm = (days: number): string | null => (days >= 1 ? (days === 1 ? 'age0' : `age0-${days - 1}`) : null);
 export const clampLen = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(MAX_LEN, Math.max(MIN_LEN, Math.floor(n))) : ANDROID_SAFE);
 
-/** A league, or one of its spreads, by its full name: "Great League", "Great #2 League"; the game says "Little Cup". */
-export const inLeague = (name: string) => `${name} ${/^Little/.test(name) ? 'Cup' : 'League'}`;
+/** A league, or one of its spreads, by its full name: "Great League", "Great League #2"; the game says "Little Cup". */
+export const inLeague = (name: string) => name.replace(/^\w+/, (l) => `${l} ${l === 'Little' ? 'Cup' : 'League'}`);
 
 /** Short name of one spread: "Great", or "Great #2" when a species has several Great League spreads. */
 export function spreadName(rules: Rule[], ri: number): string {
@@ -64,7 +83,7 @@ export const blankTarget = (): Target => ({ species: '', family: true, rules: [r
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
   catchDays: 0, fresh: false, maxLen: ANDROID_SAFE,
-  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {},
+  keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], guardsOn: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {},
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
@@ -101,9 +120,10 @@ export const MAX_EXTRA = 500;
 export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((g) => g.trim()).filter(Boolean);
 /**
  * Terms typed as something to leave out that would do the opposite: with no "!" anywhere, "traded" makes a string select
- * only traded Pokémon. buddy0 and mega0 are the game's own way to say "never a buddy" and "never Mega Evolved".
+ * only traded Pokémon. buddy0, mega0 and @3move (or @move) are the game's own way to say "never a buddy",
+ * "never Mega Evolved" and "no second charged attack": with "!" they would say the opposite.
  */
-export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0)$/i.test(t));
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t));
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
 export const KEEP_STARS = ['!3*', '!4*'];
 /** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
@@ -124,7 +144,7 @@ export function migrate(input: unknown, report: string[] = []): State {
   const st = example();
   const bool = (k: keyof State) => { if (typeof raw[k] === 'boolean') (st as unknown as Record<string, unknown>)[k] = raw[k]; };
   st.catchDays = raw.catchDays === undefined && raw.age0 === true ? 1 : clampDays(Number(raw.catchDays)); // age0: the old "last 24 hours" checkbox
-  if (Number(raw.catchDays) > MAX_DAYS) report.push(`"Caught in the last … days" was ${String(raw.catchDays).slice(0, 12)}, more than the ${MAX_DAYS.toLocaleString('en-US')} this page goes up to, so it is ${MAX_DAYS.toLocaleString('en-US')}.`);
+  if (Number(raw.catchDays) > MAX_DAYS) report.push(`"Caught within (days)" was ${String(raw.catchDays).slice(0, 12)}, more than the ${MAX_DAYS.toLocaleString('en-US')} this page goes up to, so it is ${MAX_DAYS.toLocaleString('en-US')}.`);
   if (Array.isArray(raw.targets)) {
     const all = raw.targets.filter((t) => t && typeof t === 'object');
     if (all.length > MAX_TARGETS) report.push(`This link had ${all.length} species, more than the ${MAX_TARGETS} one setup holds: only the first ${MAX_TARGETS} are here.`);
@@ -147,6 +167,7 @@ export function migrate(input: unknown, report: string[] = []): State {
   for (const k of ['fresh', 'keepHundo', 'keepFunctional', 'keepNundo'] as const) bool(k);
   // Legendary and mythical toggles were removed: a species either always is one or never is, so they did nothing useful.
   if (Array.isArray(raw.guardsOff)) st.guardsOff = [...new Set(raw.guardsOff.filter((g): g is string => typeof g === 'string' && g.length <= 80 && g !== '!legendary' && g !== '!mythical'))].slice(0, 40);
+  if (Array.isArray(raw.guardsOn)) st.guardsOn = ON_TERMS.filter((t) => (raw.guardsOn as unknown[]).includes(t) && (t !== ONLY_SHADOW || st.guardsOff.includes('!shadow')));
   if (typeof raw.extraGuards === 'string') {
     const terms = raw.extraGuards.split('&'), kept = terms.filter((t) => EXTRA_OK.test(t)), dropped = terms.length - kept.length;
     // The terms themselves aren't repeated: a link must not get to put its own words on the page.
@@ -170,31 +191,34 @@ export function migrate(input: unknown, report: string[] = []): State {
  * SCHEMA, freeze the old defaults below, and add an upgrade step: see docs/compatibility.md. The contract test
  * (test/unit/compat.test.ts) fails until you do.
  */
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 
 /** Version 1 defaults, frozen as literals: links leave these out, so they must never change. */
 const RULE_V1 = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '' });
 const TARGET_V1 = Object.freeze({ species: '', family: true });
-const TOP_V1: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+const TOP_V1: Readonly<Omit<State, 'targets' | 'guardsOn'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 /** For the contract test. */
 export const FROZEN_V1 = { rule: RULE_V1, target: TARGET_V1, top: TOP_V1 };
 
 /** Version 2 (Dec 2026): spreads gained bulkMin and topAtkMin, both blank by default. */
 const RULE_V2: Readonly<Rule> = Object.freeze({ league: 'great', maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' });
 const TARGET_V2 = Object.freeze({ species: '', family: true });
-const TOP_V2: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+const TOP_V2: Readonly<Omit<State, 'targets' | 'guardsOn'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 4999, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 export const FROZEN_V2 = { rule: RULE_V2, target: TARGET_V2, top: TOP_V2 };
 
 /** Version 3 (Dec 2026): 5,000 characters per paste by default, the Android app's exact limit (it was one under). */
 const RULE_V3: Readonly<Rule> = RULE_V2;
 const TARGET_V3 = TARGET_V2;
-const TOP_V3: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+const TOP_V3: Readonly<Omit<State, 'targets' | 'guardsOn'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 export const FROZEN_V3 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V3 };
 /** Version 4 (Dec 2026): links no longer carry the paste length (each device keeps its own). Defaults as version 3. */
 const FROZEN_V4 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V3 };
 export { FROZEN_V4 };
+/** Version 5 (Dec 2026): optional protections (guardsOn), all off by default. */
+const TOP_V5: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], guardsOn: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
+export const FROZEN_V5 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V5 };
 /** The defaults links of the current version leave out. */
-const CUR = FROZEN_V4;
+const CUR = FROZEN_V5;
 /** Fields that describe the device, not the setup: never written into a link. */
 const DEVICE_ONLY = ['maxLen'] as const;
 
@@ -213,6 +237,8 @@ export const UPGRADES: Record<number, (st: Raw) => Raw> = {
   2: (st) => (st.maxLen === 4999 ? { ...st, maxLen: 5000 } : st),
   // 3 -> 4: nothing changes in meaning; version 4 links just leave the paste length out.
   3: (st) => st,
+  // 4 -> 5: no optional protections, as before there were any.
+  4: (st) => ({ ...st, guardsOn: [] }),
 };
 
 /** Runs the upgrade steps from version `from` up to SCHEMA. `steps` is replaceable for tests. */
@@ -265,9 +291,10 @@ export const expandV1 = expandWith(FROZEN_V1);
 export const expandV2 = expandWith(FROZEN_V2);
 export const expandV3 = expandWith(FROZEN_V3);
 export const expandV4 = expandWith(FROZEN_V4);
+export const expandV5 = expandWith(FROZEN_V5);
 
 /** How each link version is read. Keep every entry forever: links outlive releases. */
-const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3, 4: expandV4 };
+const EXPANDERS: Record<number, (c: unknown) => Raw> = { 1: expandV1, 2: expandV2, 3: expandV3, 4: expandV4, 5: expandV5 };
 
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -297,13 +324,11 @@ export function linkValue(text: string): string | null {
   try { decodeState(m[1]); return m[1]; } catch { return null; }
 }
 
-/** Terms AND-ed onto every string to protect Pokemon the user never wants transferred. */
-export function guardsFor(st: State): string[] {
-  return [
-    ...GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t)),
-    ...extraTerms(st.extraGuards),
-  ];
-}
+/** Terms AND-ed onto every string to protect Pokemon the user never wants transferred; the player's own come after these. */
+export const guardsFor = (st: State): string[] => GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t));
+
+/** The terms the player added to those, optional protections first: they only ever narrow what a string selects. */
+export const ownTerms = (st: Pick<State, 'guardsOn' | 'extraGuards'>): string[] => [...new Set([...st.guardsOn, ...extraTerms(st.extraGuards)])];
 
 /** Whole levels a wild catch, raid, egg or research reward can arrive at. */
 /** Levels a catch that was never powered up can show: whole levels 1 to 35, and, for a possible Mighty Pokémon (IVs of

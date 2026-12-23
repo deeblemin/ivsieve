@@ -11,6 +11,8 @@ const html = (files: string[]) => `<!doctype html><html><head><meta name="ivsiev
 const page = (files: string[]) => new Response(html(files), { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 const LOST = 'lost';
+/** Headers arrive, then the connection drops partway through the body. */
+const cut = (type = 'text/javascript') => { const make = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('/* half')); c.error(new TypeError('network error')); } }), { headers: { 'content-type': type } }); return { clone: make } as unknown as Response; };
 
 /** A minimal Cache Storage, keyed by URL. */
 function fakeCaches(full: () => boolean) {
@@ -74,7 +76,7 @@ describe('saving a page for offline use', () => {
   it('keeps the page saved before when one of the new page\'s files fails', async () => {
     const sw = boot(siteOf(v1));
     await sw.install();
-    const site = siteOf(v2); site.delete(ORIGIN + 'assets/wordPanel-B.js');
+    const site = siteOf(v2); site.delete(ORIGIN + 'assets/index-B.js');
     const sw2 = boot(site); for (const [k, v] of sw.store) sw2.store.set(k, v);
     await sw2.visit();
     expect(await sw2.store.get(ORIGIN)!.clone().text()).toContain('index-A.css');
@@ -125,12 +127,20 @@ describe('a visit always shows a page that works', () => {
     const sw = await returning(siteOf(v2));
     expect(await sw.visit()).toContain('index-B.js');
   });
-  it.each([['is lost', LOST], ['is missing', undefined], ['is a sign-in page', signIn()]] as const)('shows the saved page when any file the new one needs %s', async (_, v) => {
-    for (const f of ['assets/index-B.js', 'assets/index-B.css', 'assets/wordPanel-B.js']) {
+  it.each([['is lost', LOST], ['is missing', undefined], ['is a sign-in page', signIn()], ['is cut off partway', cut()]] as const)('shows the saved page when any file the new one needs %s', async (_, v) => {
+    for (const f of ['assets/index-B.js', 'assets/index-B.css']) {
       const sw = await returning(without(f, v as string | Response | undefined));
       expect(await sw.visit()).toContain('index-A.js');
       expect(await sw.load('assets/index-A.js')).toContain('index-A.js');
       expect(sw.store.has(ORIGIN + 'assets/wordPanel-A.js')).toBe(true);
+    }
+  });
+  it('never holds a release back for a part that is only loaded when opened', async () => {
+    for (const v of [LOST, undefined, cut()]) {
+      const sw = await returning(without('assets/wordPanel-B.js', v));
+      expect(await sw.visit()).toContain('index-B.js');
+      expect(sw.store.has(ORIGIN + 'assets/wordPanel-B.js')).toBe(false); // never half of it
+      expect(sw.store.has(ORIGIN + 'assets/index-B.js')).toBe(true);
     }
   });
   it('shows the saved page when the site answers with an error', async () => {

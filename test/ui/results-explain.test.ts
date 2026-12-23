@@ -11,8 +11,8 @@ beforeAll(async () => {
 
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
-    expect($('#result').textContent).toContain("Selects the ones that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
-    expect($('#result').textContent).toContain('These stay: keepers, the ones left to check, and every Pokémon you protect (shiny, costume, Dynamax and 14 more).');
+    expect($('#result').textContent).toContain("These select, to transfer, the ones that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
+    expect($('#result').textContent).toContain('These stay: keepers, the ones left to check, and every Pokémon you protect (shiny, shadow, costume, Dynamax and 14 more).');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
   it('warns when a default protection is off', async () => {
@@ -27,13 +27,13 @@ describe('above the strings', () => {
 describe('good raid Pokémon', () => {
   const extra = () => $<HTMLInputElement>('#o-extra');
   it('warns that a strong species is judged for PvP only, and keeps 3 stars and better in one tap', async () => {
-    expect($('#raid').textContent).toContain('Do you raid with Salamence and Shelgon? Keepers are judged for Great League and Ultra League only');
+    expect($('#raid').textContent).toContain('Do you raid with Salamence or Shelgon? Keepers are judged for Great League and Ultra League only');
     $('#raid-keep').click();
     await settle();
     expect(extra().value).toBe('!3*&!4*');
     expect(pieces().every((p) => p.includes('&!3*&!4*'))).toBe(true);
     expect($('#raid')).toBeNull();
-    expect($('#result').textContent).toContain('Your own search terms (!3* and !4*) keep more, which the percentage doesn\'t count.');
+    expect($('#result').textContent).toContain('Your own search terms (!3* and !4*) are added as you typed them, so check that they do what you want.');
   });
   it('asks once per species when only PvP matters', async () => {
     type(extra(), '');

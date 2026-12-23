@@ -26,7 +26,7 @@ const USED: Record<Rule['mode'], RuleField[]> = {
 export interface Bound { label: string; min: number; max: number; blank: string | null }
 export const BOUNDS = {
   topN: { label: 'How many (N)', min: 1, max: 4096, blank: null },
-  catchDays: { label: 'Caught in the last … days', min: 1, max: MAX_DAYS, blank: 'Leave it blank for any age.' },
+  catchDays: { label: 'Caught within (days)', min: 1, max: MAX_DAYS, blank: 'Leave it blank for any age.' },
   maxLen: { label: 'Characters per paste', min: MIN_LEN, max: MAX_LEN, blank: null },
 } satisfies Record<string, Bound>;
 const num = (x: number) => x.toLocaleString('en-US');
@@ -53,7 +53,7 @@ export const extraProblem = (value: string): string | null => (!EXTRA_OK.test(va
 /** Text from a full-width keyboard (７, ！) as the page and the game read it. */
 export const halfWidth = (value: string) => value.normalize('NFKC');
 
-/** Days for "caught in the last … days": blank, or 1 (the last 24 hours) to 3,650. */
+/** Days for "caught within (days)": blank, or 1 (the last 24 hours) to 3,650. */
 export const daysProblem = (value: string): string | null => boundProblem(value, BOUNDS.catchDays);
 
 export interface FieldProblem { ti: number; ri: number; key: RuleField; message: string; where: string }

@@ -30,7 +30,7 @@ test('copies a paste', async ({ page, context, browserName }) => {
   await ready(page);
   const button = page.locator('[data-copy="0"]');
   await button.click();
-  await expect(button).toContainText('Copied paste 1');
+  await expect(button).toContainText('Copied ✓');
   if (browserName === 'chromium') {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toBe(await page.locator('.piece > code').first().textContent());

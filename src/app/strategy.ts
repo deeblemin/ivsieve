@@ -9,6 +9,8 @@ export interface Outcome {
   check: Verification;
   config: Config;
   tried: number;
+  /** The fewest pastes any way of writing them takes, and what that leaves, where these take more. */
+  fewest?: { pieces: number; left: number };
 }
 
 /** Fewer pastes first, then fewer non-keepers left over; or the other way round when preferring fewer left. */
@@ -32,7 +34,7 @@ export function configsFor(entries: Entry[], prefer: Prefer = 'pastes'): Config[
 }
 
 /** One strategy's strings and the share of non-keepers they leave, before the keeper check. */
-export interface Candidate { config: Config; result: BuildResult; left: number }
+export interface Candidate { config: Config; result: BuildResult; left: number; each?: Record<string, number | null> }
 
 /**
  * The candidate to check next: the best of those not yet failed, picked as checking every strategy
@@ -45,7 +47,10 @@ export function pickNext(cands: readonly Candidate[], failed: ReadonlySet<number
   return best;
 }
 
-export const outcomeOf = (c: Candidate, check: Verification, tried: number): Outcome => ({ result: c.result, check, config: c.config, tried });
+export function outcomeOf(c: Candidate, check: Verification, tried: number, cands: readonly Candidate[] = []): Outcome {
+  const least = cands.reduce<Candidate | null>((a, x) => (!a || x.result.pieces.length < a.result.pieces.length || (x.result.pieces.length === a.result.pieces.length && x.left < a.left) ? x : a), null);
+  return { result: c.result, check, config: c.config, tried, ...(least && least.result.pieces.length < c.result.pieces.length ? { fewest: { pieces: least.result.pieces.length, left: least.left } } : {}) };
+}
 
 /**
  * A device test string of exactly n characters. Pasted in full it matches every Pokemon

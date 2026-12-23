@@ -1,7 +1,6 @@
-import { blindEntries, buildTransfer, keeperCheck, leftoverShare, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
-import { dexInfo, formBases, megasOf, regionOf, storageForm } from '../data';
-import { formsOf } from '../engine/forms';
-import { keepTokens, translateWith } from './translate';
+import { blindEntries, buildTransfer, keeperCheck, leftover, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
+import { dexInfo } from '../data';
+import { translateOwn, translateWith } from './translate';
 import { configsFor, outcomeOf, pickNext, type Candidate, type Config, type Outcome, type Prefer } from './strategy';
 
 export { better, canary, configsFor, outcomeOf, pickNext, type Candidate, type Config, type Outcome, type Prefer } from './strategy';
@@ -9,7 +8,7 @@ export { better, canary, configsFor, outcomeOf, pickNext, type Candidate, type C
 export interface OptimizeInput {
   entries: Entry[];
   guards: string[];        // protection terms, AND-ed at the end of every piece
-  userTerms: string[];     // the subset of guards the user typed (not modelled by the simulator)
+  own?: string[];          // terms the player typed, added after those; nothing here relies on what they say
   extraTerms: string[];    // e.g. ["age0"]
   maxLen: number;
   keeperLevels?: KeeperLevels;
@@ -22,38 +21,34 @@ export interface OptimizeInput {
 /** One build with a given strategy, checked by brute force. */
 export function attempt(inp: OptimizeInput, config: Config): Outcome {
   const result = buildWith(inp, config);
-  const check = verify(inp.entries, result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
+  const check = verify(inp.entries, result.pieces, infoOf, inp.keeperLevels ?? ALL_LEVELS, inp.guards);
   return { result, check, config, tried: 1 };
 }
 
-const forms = (dex: number) => formsOf(dexInfo(dex), false);
-const megaRegions = new Map<string, string[]>(); // asked again for every way of packing species together
-const megas = (dex: number, terms: readonly string[]) => {
-  const k = `${dex} ${terms.join('&')}`;
-  let v = megaRegions.get(k);
-  if (!v) megaRegions.set(k, v = megasOf(dex, terms).map((m) => regionOf(storageForm(m))));
-  return v;
-};
+/** The game's data for a number, worked out once: every way of packing species together asks again. */
+const infos = new Map<number, ReturnType<typeof dexInfo>>();
+const infoOf = (dex: number) => { let v = infos.get(dex); if (!v) infos.set(dex, v = dexInfo(dex)); return v; };
 
 /** One build with a given strategy, not yet checked. Strings are built in English, and measured as they will be pasted. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {
-  const { words } = inp, keep = keepTokens(inp.userTerms);
+  const { words, own } = inp;
   return buildTransfer(inp.entries, {
-    useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen: inp.maxLen, formBases, forms, megas, keeperLevels: inp.keeperLevels, pack: config.pack,
-    ...(words ? { size: (text: string) => translateWith(text, words, keep).length } : {}),
+    infoOf, useStars: config.useStars, perDex: config.perDex, pack: config.pack, guards: inp.guards, own, extraTerms: inp.extraTerms,
+    maxLen: inp.maxLen, keeperLevels: inp.keeperLevels,
+    ...(words ? { size: (text: string) => translateWith(text, words).length, ownSize: translateOwn((own ?? []).join('&'), words).length } : {}),
   });
 }
 
 export function candidate(inp: OptimizeInput, config: Config): Candidate {
   const result = buildWith(inp, config);
-  return { config, result, left: leftoverShare(inp.entries, result.pieces, dexInfo, inp.userTerms) };
+  const left = leftover(inp.entries, result.pieces, infoOf, inp.guards);
+  return { config, result, left: left.share, each: left.each };
 }
 
 /** The full keeper check of one candidate. */
 export function checkCandidate(inp: OptimizeInput, c: Candidate): Verification {
-  const { failures, stopped } = keeperCheck(inp.entries, c.result.pieces, dexInfo, inp.keeperLevels ?? ALL_LEVELS, inp.userTerms);
-  return { ok: !failures.length, failures, leftoverShare: stopped ? NaN : c.left, blind: blindEntries(inp.entries, c.result.pieces, dexInfo, inp.userTerms) };
+  const { failures, stopped } = keeperCheck(inp.entries, c.result.pieces, infoOf, inp.keeperLevels ?? ALL_LEVELS);
+  return { ok: !failures.length, failures, leftoverShare: stopped ? NaN : c.left, each: c.each, blind: blindEntries(inp.entries, c.result.pieces, infoOf) };
 }
 
 /**
@@ -68,7 +63,7 @@ export function optimize(inp: OptimizeInput, configs: Config[] = configsFor(inp.
   const failed = new Map<number, Verification>();
   for (let i = pickNext(cands, new Set(failed.keys()), inp.prefer); i >= 0; i = pickNext(cands, new Set(failed.keys()), inp.prefer)) {
     const check = checkCandidate(inp, cands[i]);
-    if (check.ok) return outcomeOf(cands[i], check, configs.length);
+    if (check.ok) return outcomeOf(cands[i], check, configs.length, cands);
     failed.set(i, check);
   }
   // Nothing passed: report the first strategy's failure, as before.

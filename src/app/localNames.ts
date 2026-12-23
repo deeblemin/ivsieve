@@ -1,7 +1,8 @@
 // Species names in the player's game language: loaded on demand, one small file per language, with a search
 // over them. Names are only shown and searched; the strings never use them.
 import { PICKABLE, pickedForms, displayName, setNames, type Names, type SpeciesRow } from '../data';
-import { setLocalSearch } from './plan';
+import { LANGUAGES } from './i18n';
+import { setLocalSearch, setShadowWord } from './plan';
 
 const FILES = new Map(Object.entries(import.meta.glob<Names>('../data/names/names-*.json', { import: 'default' })));
 
@@ -33,6 +34,7 @@ export async function loadNames(lang: string): Promise<void> {
   const names = typeof file === 'function' ? await file() : null; // English and unknown languages have none
   loaded = lang;
   setNames(names);
+  setShadowWord(LANGUAGES[lang]?.terms.shadow);
   if (!names) { setLocalSearch(null); return; }
   // Every picked entry under its shown name, and under each of its forms' names.
   const index: { s: SpeciesRow; n: string; tight: string }[] = [];

@@ -4,6 +4,7 @@ export * from './appraisal';
 export * from './keepers';
 export * from './cover';
 export * from './writer';
+export * from './judge';
 export * from './build';
 export * from './simulate';
 export * from './verify';

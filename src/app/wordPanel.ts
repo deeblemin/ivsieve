@@ -15,6 +15,8 @@ export interface PanelPage {
   meaningOf: (w: string) => string;
   wordNames: (lang: string, ws: string[]) => string;
   isFix: (lang: string, w: string) => boolean;
+  /** The words that hold the strings back. */
+  needed: () => string[];
   ready: () => boolean;
   /** Every word answered on this device (trusted defaults aside): only then can the player report that they work. */
   allChecked: () => boolean;
@@ -40,7 +42,7 @@ function samplesHtml(lang: string, w: string): string {
   const all = samplesOf(lang, w), base = WORD_INFO[w]?.samples ?? [w];
   const html = all.map((t, i) => `<span class="w-sample"><code translate="no" class="mini" data-wsample="${w}|${i}">${esc(sampleIn(lang, t))}</code><button type="button" class="ghost" data-wcopy="${w}|${i}" aria-label="Copy the search for ${esc(p.meaningOf(w))}">Copy</button></span>`).join(' ');
   const extra = all.slice(base.length);
-  return extra.length ? `${html}<span class="meta w-range">Also search ${extra.map((t) => `<code translate="no">${esc(sampleIn(lang, t))}</code>`).join(', ')}: ${extra.length === 1 ? 'it' : 'each'} should find the same as ${extra.map((t) => `<code translate="no">${esc(t)}</code>`).join(', ')} in English. The strings use ranges like this.</span>` : html;
+  return extra.length ? `${html}<span class="meta w-range">Also search ${extra.map((t) => `<code translate="no">${esc(sampleIn(lang, t))}</code>`).join(', ')}: ${extra.length === 1 ? 'it' : 'each'} should find Pokémon with 0 or 1 of what the first search asks for. The strings use ranges like this.</span>` : html;
 }
 function wordRowInner(lang: string, w: string): string {
   const info = WORD_INFO[w], words = p.words();
@@ -107,8 +109,10 @@ function wordRowsHtml(lang: string): string {
   const groups = [...new Set(ask.map((w) => WORD_INFO[w]?.group ?? 'Other'))];
   const isOpen = (w: string) => { const a = answerOf(store, lang, w, p.wordIn(lang, w)); return !a || a === 'wrong'; };
   const isDone = (w: string) => !isOpen(w);
+  const need = p.needed(); // these hold the strings back: first, whatever their kind
+  const open = ask.filter(isOpen), first = need.filter(isOpen).length < open.length ? need.filter(isOpen) : [];
   const section = (pick: (w: string) => boolean) => groups.map((g) => {
-    const ws = ask.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g && pick(w));
+    const ws = ask.filter((w) => (WORD_INFO[w]?.group ?? 'Other') === g && pick(w) && !first.includes(w));
     const bulk = ws.filter((w) => !answerOf(store, lang, w, p.wordIn(lang, w)) && !p.isFix(lang, w));
     const confirmAll = wallAsk === g && bulk.length > 1 && pick !== isDone
       ? `<div class="wall-ask" role="group" aria-label="Mark these as working?"><p>Only if you've searched each of these in your game and it found what it should: ${esc(p.wordNames(lang, bulk))}.</p><div class="row"><button type="button" class="ghost" data-wall-yes="${esc(g)}">Yes, they all work</button><button type="button" class="ghost" data-wall-no>Cancel</button></div></div>` : '';
@@ -116,7 +120,8 @@ function wordRowsHtml(lang: string): string {
     return ws.length ? `${head}${ws.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}` : '';
   }).join('');
   const done = ask.filter(isDone).length;
-  return `${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}${extrasHtml(lang)}`;
+  const lead = first.length ? `<h4>Needed for your strings</h4>${first.map((w) => `<fieldset class="word-row" data-wrow="${w}">${wordRowInner(lang, w)}</fieldset>`).join('')}<h4>Optional</h4>` : '';
+  return `${lead}${section(isOpen)}${done ? `<details class="checked-words"${done === ask.length ? ' open' : ''}><summary>Show ${done} checked ${done === 1 ? 'word' : 'words'}</summary>${section(isDone)}</details>` : ''}${extrasHtml(lang)}`;
 }
 /** The words this setup doesn't use, closed at the end: for players who'd like to check every word for others. */
 function extrasHtml(lang: string): string {

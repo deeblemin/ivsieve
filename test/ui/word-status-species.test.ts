@@ -11,6 +11,7 @@ import { fresh, serialize } from '../../src/app/setups';
 const mine: State = { ...example(), lang: 'spanish', targets: [{ species: 'indeedee_female', family: true, rules: [rule('great')] }] };
 
 beforeAll(async () => {
+  Object.defineProperty(navigator, 'language', { configurable: true, value: 'es-ES' }); // so nothing to tell apart: twin-language.test.ts has the rest
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   await boot();
   await settle();

@@ -3,6 +3,7 @@
  * Rules: "!" applies to one term; "," ":" ";" are OR and bind tighter than "&" "|" (AND).
  */
 import { digit, stars } from './appraisal';
+import { TYPE_WORDS } from './forms';
 import type { IV } from './types';
 
 export interface Mon {
@@ -16,6 +17,7 @@ export interface Mon {
   ageDays: number;
   region: string;         // regional variant or native region, e.g. "galar"
   gender?: string;        // "male" or "female" where the checks tell them apart
+  types?: readonly string[]; // the types that tell its forms apart ("steel", "ghost", "flying"), where the checks need them
   mega?: number[];        // Mega Level of each of its Megas, 0 (never done) to 4; left out for Pokemon that can't Mega Evolve (no Mega, another regional form, Shadow)
   level?: number;         // the level its CP shows; left out where the search must not be trusted to know it (the keeper check)
   buddy?: number;         // buddy level, 0 (never a buddy) to 5 (best buddies); 0 when left out
@@ -25,6 +27,9 @@ const FLAGS = new Set([
   'shiny', 'lucky', 'favorite', 'shadow', 'purified', 'costume', 'legendary', 'mythical', 'xxs', 'xs', 'xl', 'xxl',
   'background', 'specialbackground', 'locationbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched', '@special',
 ]);
+
+/** The flag of a Pokemon with a second charged attack. Not a search word itself: "@3move" finds those without it. */
+export const SECOND_ATTACK = 'second charged attack';
 
 const REGIONS = new Set(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']);
 
@@ -81,26 +86,26 @@ function term(t: string): Pred {
   if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); }
   if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
   if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
+  // @3move: has no second charged attack (the empty third slot holds a placeholder the game's search reads as "move"); with
+  // "!", has one (device test, Dec 2026). The placeholder isn't translated, so the term is the same in every language.
+  if (t === '@3move') return kind((m) => !m.flags.has(SECOND_ATTACK), 'fixed');
   if (FLAGS.has(t)) return kind((m) => m.flags.has(t), 'fixed');
   if (REGIONS.has(t)) return kind((m) => m.region === t, 'fixed');
   // gender words confirmed on device (Dec 2026); a Pokemon whose gender isn't modelled matches neither
   if (t === 'male' || t === 'female') return kind((m) => m.gender === t, 'fixed');
+  // types confirmed on device (Dec 2026); a Pokemon whose types aren't modelled matches none
+  if ((TYPE_WORDS as readonly string[]).includes(t)) return kind((m) => !!m.types?.includes(t), 'fixed');
   throw new Error(`term not modelled: ${t}`);
 }
 
-/**
- * Compile a search string into a predicate. AND-groups listed in `assumeTrue` are treated as
- * matching everything: used for extra terms the user typed, which can only narrow a search,
- * so assuming they match is the cautious choice when checking that no keeper is selected.
- */
-export function compile(query: string, assumeTrue: readonly string[] = []): Pred {
-  const groups = parse(query, assumeTrue);
+/** Compile a search string into a predicate. Throws on a term the model doesn't know. */
+export function compile(query: string): Pred {
+  const groups = parse(query);
   return (m) => groups.every((g) => g.some((p) => p(m)));
 }
 
-function parse(query: string, assumeTrue: readonly string[]): Pred[][] {
-  const skip = new Set(assumeTrue.map((g) => g.trim().toLowerCase()));
-  return query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter((g) => g && !skip.has(g))
+function parse(query: string): Pred[][] {
+  return query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter(Boolean)
     .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
 }
 
@@ -111,14 +116,15 @@ export type Staged = (iv: IV) => boolean | ((cp: number, hp: number) => boolean)
  * The same answers as compile(query)(m), for Pokemon that differ from `base` only in IVs, CP and HP,
  * with the work split by what each term reads: species and flag terms once, IV terms once per IV,
  * and only CP and HP terms per level. Used for the leftover estimate, which asks about every IV at 8 levels.
+ * Null when the search finds none of this kind, whatever their IVs, CP and HP.
  */
-export function stage(query: string, assumeTrue: readonly string[], base: Mon): Staged {
+export function stage(query: string, base: Mon): Staged | null {
   const groups: { iv: Pred[]; stat: Pred[] }[] = [];
-  for (const g of parse(query, assumeTrue)) {
+  for (const g of parse(query)) {
     if (g.some((p) => !kinds.has(p))) throw new Error('term without a kind'); // cannot happen: every term() branch sets one
     if (g.some((p) => kinds.get(p) === 'fixed' && p(base))) continue; // always true for this kind of Pokemon
     const iv = g.filter((p) => kinds.get(p) === 'iv'), stat = g.filter((p) => kinds.get(p) === 'stat');
-    if (!iv.length && !stat.length) return () => false; // always false
+    if (!iv.length && !stat.length) return null;
     groups.push({ iv, stat });
   }
   return (iv) => {

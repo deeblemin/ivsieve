@@ -55,6 +55,7 @@ describe('regional twins', () => {
 
 describe('one story per language', () => {
   it('a language checked on a device: optional everywhere, never "checked once"', async () => {
+    Object.defineProperty(navigator, 'language', { configurable: true, value: 'es-ES' }); // so nothing to tell apart: twin-language.test.ts has the rest
     type($<HTMLSelectElement>('#o-lang'), 'spanish');
     await settle();
     const box = $('.lang-box').textContent!;

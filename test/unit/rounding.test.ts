@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ALL_IVS, ALL_LEVELS, CPMS, buildTransfer, cpOf, cpsOf, hpOf, hpsOf, ivIndex, statTable, verify, type Entry, type IV } from '../../src/engine';
-import { SPECIES, dexInfo, formBases } from '../../src/data';
+import { SPECIES, dexInfo } from '../../src/data';
 import { levelCapFor, plan } from '../../src/app/plan';
 import { optimize } from '../../src/app/optimize';
 import { example, guardsFor, rule } from '../../src/app/state';
@@ -33,7 +33,7 @@ describe('a CP next to a whole number', () => {
     let refined = 0;
     for (const [id, iv, , cps] of near) {
       const s = get(id), e: Entry = { label: id, scope: [s.dex], keepers: [iv] };
-      const r = buildTransfer([e], { useStars: true, guards: [], extraTerms: [], maxLen: 5000, formBases });
+      const r = buildTransfer([e], { useStars: true, guards: [], extraTerms: [], maxLen: 5000, infoOf: dexInfo });
       if (r.refined) refined++;
       expect(verify([e], r.pieces, dexInfo).ok).toBe(true);
       expect(r.pieces.length, cps.join()).toBeGreaterThan(0);
@@ -65,8 +65,8 @@ describe('the stat tables', () => {
 
 describe('forms the search can not tell apart', () => {
   it('count alike in the share left to check', () => {
-    const st = { ...example(), targets: [{ species: 'necrozma', family: true, rules: [rule('great')] }] };
-    const p = plan(st), o = optimize({ entries: p.entries, guards: guardsFor(st), userTerms: [], extraTerms: [], maxLen: 5000 })!;
+    const st = { ...example(), targets: [{ species: 'giratina_altered', family: true, rules: [rule('great')] }] };
+    const p = plan(st), o = optimize({ entries: p.entries, guards: guardsFor(st), extraTerms: [], maxLen: 5000 })!;
     const one = (base: { atk: number; def: number; hp: number }) => verify(p.entries, o.result.pieces, (d) => ({ ...dexInfo(d), forms: dexInfo(d).forms.map((f) => ({ ...f, base })) })).leftoverShare;
     const bases = [...new Map(dexInfo(p.entries[0].scope[0]).forms.map((f) => [JSON.stringify(f.base), f.base])).values()];
     expect(bases.length).toBeGreaterThan(1);

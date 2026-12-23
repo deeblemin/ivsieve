@@ -12,6 +12,7 @@ import { wordsFor } from '../../src/app/i18n';
 const mine: State = { ...example(), lang: 'spanish', targets: [{ species: 'indeedee_female', family: true, rules: [rule('great')] }] };
 
 beforeAll(async () => {
+  Object.defineProperty(navigator, 'language', { configurable: true, value: 'es-ES' }); // so nothing to tell apart: twin-language.test.ts has the rest
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   localStorage.setItem('ivsieve-trust', JSON.stringify(['spanish']));
   await boot();

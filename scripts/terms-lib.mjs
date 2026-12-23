@@ -67,6 +67,12 @@ export const TERM_KEYS = {
   // sizes: only for Pumpkaboo and Gourgeist, whose pumpkin sizes each come in their own size classes
   xs: ['general_xs'],
   xl: ['general_xl'],
+  // types: only for numbers whose forms have different stats and differ in type (Rotom, Zacian): TYPE_WORDS in data-lib.mjs
+  steel: ['pokemon_type_steel'],
+  ghost: ['pokemon_type_ghost'],
+  flying: ['pokemon_type_flying'],
+  // optional protections
+  traded: ['filter_key_traded'],
 };
 
 /** The game's text file is a flat [key, value, key, value, ...] list. */

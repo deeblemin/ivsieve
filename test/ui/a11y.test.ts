@@ -77,7 +77,7 @@ describe('screen reader announcements', () => {
     $<HTMLButtonElement>('[data-copy="0"]').click();
     await Promise.resolve();
     expect(clip.length).toBeGreaterThan(0);
-    expect(await announced()).toBe('Copied paste 1');
+    expect(await announced()).toMatch(/^Copied paste 1, for .+$/);
   });
   it('announces new results without making the whole result area live', async () => {
     expect($('#result').getAttribute('aria-live')).toBeNull();

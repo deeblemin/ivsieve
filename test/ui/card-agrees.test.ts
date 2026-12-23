@@ -19,13 +19,13 @@ describe('one card of a list', () => {
       expect(one.entries).toHaveLength(1);
     });
   });
-  it('calls an IV kept for another card a keeper', async () => {
-    const alone = plan({ ...state, targets: [state.targets[0]] }).targets[0]!;
-    const added = [...plan(state).targets[0]!.why.keys()].find((iv) => !alone.why.has(iv))!;
+  it('says when an IV is kept as an earlier Pokémon, for another card', async () => {
+    const [raichu, alolan] = plan(state).targets;
+    const added = [...alolan!.why.keys()].find((iv) => !raichu!.why.has(iv))!;
     expect(added).toBeDefined();
     if ($('[data-toggle="0"]')?.getAttribute('aria-expanded') === 'false') $('[data-toggle="0"]').click();
     added.split('/').forEach((v, j) => type($<HTMLInputElement>(`[data-iv="0-${j}"]`), v));
     await settle();
-    expect($('[data-ivout="0"]').textContent).toMatch(/^Keeper \(Raichu \(Alolan\), Great/);
+    expect($('[data-ivout="0"]').textContent).toMatch(/^Not a keeper.*Pikachu.*kept for another card: Raichu \(Alolan\)/s);
   });
 });

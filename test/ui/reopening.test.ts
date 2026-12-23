@@ -23,7 +23,7 @@ describe('"never powered up"', () => {
     await settle();
     expect($('#ask-fresh')).toBeNull();
     expect($('.piece').textContent).toContain('never powered up'); // said where the string is copied
-    expect($('.piece').textContent).toMatch(/You can save it in the game to use again, but be careful: once you power one up, this can select it, even if it's a keeper/);
+    expect($('.piece').textContent).toMatch(/You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper\. Favorite it before/);
   }, 30_000);
   it('holds for a while, so going to the game and back does not lose it, then is asked again', async () => {
     const list = fresh(batch, 'Event');
@@ -36,6 +36,23 @@ describe('"never powered up"', () => {
     await settle();
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
     expect($('#ask-fresh')).not.toBeNull();
+  }, 30_000);
+  it('stops a copy from a page left open, and says so where the player looks', async () => {
+    const list = fresh(batch, 'Event');
+    localStorage.setItem('ivsieve-setups', serialize(list));
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - HOUR }));
+    await open();
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - 13 * HOUR }));
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    $('[data-copy]').click();
+    await settle();
+    expect($('#ask-fresh-here').textContent).toMatch(/^Not copied yet\. Last time, you said none of your catches had been powered up\./);
+    expect(shown.mock.instances).toContain($('#ask-fresh-here'));
+    shown.mockRestore();
+    $('#fresh-yes').click();
+    await settle();
+    expect($('#ask-fresh-here')).toBeNull();
+    expect($('.piece').textContent).toContain('never powered up');
   }, 30_000);
   it('is asked again, not carried on, when anything is changed after it ran out', async () => {
     const list = fresh(batch, 'Event');

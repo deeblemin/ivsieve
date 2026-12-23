@@ -71,6 +71,14 @@ export function eventBranches(s: SpeciesRow): SpeciesRow[] {
   return EVENT_ONLY.flatMap(([from, to]) => (to !== s.id && !variantRegion(s) && line.includes(SPECIES.find((x) => x.id === from)?.dex ?? -1) ? SPECIES.filter((x) => x.id === to) : []));
 }
 
+/** What can become this one during some events only, itself or once evolved (Alolan Raichu: Pikachu and Pichu): the
+ * numbers, and the terms for their form. Its own strings don't sort them, but others may. */
+export function eventSources(s: SpeciesRow): { scope: number[]; formTerms: string[] } | null {
+  const froms = EVENT_ONLY.filter(([, to]) => to === s.id).map(([from]) => SPECIES.find((x) => x.id === from)!);
+  const scope = [...new Set(froms.flatMap(lineDex))];
+  return scope.length ? { scope, formTerms: [...new Set(froms.flatMap((x) => formTerms(x, scope)))] } : null;
+}
+
 /** Other species what this one evolves from can become instead (Snorunt: Glalie, for Froslass), never this one's own
  * earlier or later evolutions. */
 export const otherBranches = perSpecies((s): SpeciesRow[] => {

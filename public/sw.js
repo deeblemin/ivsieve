@@ -9,6 +9,10 @@ const SLOW_MS = 3000;
 // first loaded) and the older font format (every supported browser uses woff2).
 const LATER = /\/names-[^/]*\.js$|\.woff$/;
 
+// Parts the page works without until they are opened (the IV tables, the word check): fetched with the rest, but one that
+// doesn't arrive never holds a new release back.
+const EXTRA = /\/(?:ivTables|wordPanel)-[^/]*\.js$/;
+
 const scope = () => new URL('./', self.registration.scope).href;
 const listOf = (html) => {
   const m = /<meta name="ivsieve-assets" content="([^"]*)"/.exec(html);
@@ -23,6 +27,9 @@ const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/h
 const isFile = (res) => res.ok && !isHtml(res);
 const savedFile = async (key) => { const hit = await look(key); return hit && isFile(hit) ? hit : undefined; };
 
+/** The response with its whole body read, or undefined if that broke off: headers arriving says nothing about the rest. */
+const whole = async (r) => { try { return r && new Response(await r.arrayBuffer(), { status: r.status, statusText: r.statusText, headers: r.headers }); } catch { return undefined; } };
+
 /**
  * Save a page from the network with its files; the saved page is replaced only once all of them are saved. Says how it went:
  * 'saved'; 'unsaved' (everything arrived, but this device can't store it); 'incomplete' (some file didn't arrive, so the
@@ -35,8 +42,8 @@ async function savePage(key, res) {
   let stored = true;
   const arrived = await Promise.all(files.map(async (f) => {
     if (await savedFile(f)) return true;
-    const r = await fetch(f).catch(() => undefined);
-    if (!r || !isFile(r)) return false;
+    const r = await whole(await fetch(f).catch(() => undefined));
+    if (!r || !isFile(r)) return EXTRA.test(f);
     if (!await keep(f, r)) stored = false;
     return true;
   }));

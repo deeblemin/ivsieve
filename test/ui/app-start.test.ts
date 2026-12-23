@@ -83,7 +83,7 @@ describe('copying', () => {
     await Promise.resolve();
     expect(clip.at(-1)).toBe(pieces()[0]);
     expect($('.piece').classList.contains('done')).toBe(true);
-    expect($('[data-copy="0"]').textContent).toMatch(/Copied paste 1 ✓/);
+    expect($('[data-copy="0"]').textContent).toBe('Copied ✓');
   });
   it('copies a share link', async () => {
     $<HTMLButtonElement>('#share').click();

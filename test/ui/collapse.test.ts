@@ -21,7 +21,7 @@ describe('closing species cards', () => {
     expect($('#card-h-0').getAttribute('aria-expanded')).toBe('true');
     expect(closed(1)).toBe(true);
     expect($('#card-h-1').getAttribute('aria-expanded')).toBe('false');
-    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100\n[\d,]+ matching IVs$/);
+    expect($('[data-csum="1"]').textContent).toMatch(/^Great: top 100\n[\d,]+ matching IVs · \d+% left to check$/);
     // Notes with something to add stay in view; the others are left out while it's closed.
     expect($('[data-fam="1"]').classList.contains('bare')).toBe(false);
     expect($('[data-fam="1"] [data-evo-add="1|ralts"]')).not.toBeNull();
