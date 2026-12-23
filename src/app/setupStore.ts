@@ -69,10 +69,13 @@ export const addressOf = (link: string): string | undefined => { const d = diges
 /* ---------- "never powered up" ---------- */
 /** How long the player's word that none of a setup's catches were powered up holds: it is about one batch, not the setup. */
 export const FRESH_FOR_MS = 12 * 3600_000;
-const freshTimes = (): Record<string, number> => { try { const v = JSON.parse(get(KEYS.fresh) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+/** For this visit, where the device can't keep it. */
+let unsaved: Record<string, number> | null = null;
+const freshTimes = (): Record<string, number> => { if (unsaved) return unsaved; try { const v = JSON.parse(get(KEYS.fresh) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
 export const freshHolds = (setup: string, now = Date.now()) => { const t = freshTimes()[setup]; return typeof t === 'number' && t <= now && now - t < FRESH_FOR_MS; };
 /** The player just said so (or took it back). */
 export function sayFresh(setup: string, on: boolean, now = Date.now()) {
   const live = Object.entries(freshTimes()).filter(([k, t]) => k !== setup && now - t < FRESH_FOR_MS);
-  set(KEYS.fresh, JSON.stringify(Object.fromEntries(on ? [...live, [setup, now]] : live)));
+  const times = Object.fromEntries(on ? [...live, [setup, now]] : live);
+  unsaved = set(KEYS.fresh, JSON.stringify(times)) ? null : times;
 }

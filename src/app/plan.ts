@@ -227,13 +227,16 @@ export function levelCapFor(s: SpeciesRow, r: Rule, iv: IV): number {
   return last;
 }
 
-/** Turn the user's choices into engine entries: one per chosen species, keepers = union of all its rules and collector keeps. */
-export function plan(state: State): { entries: Entry[]; targets: (TargetPlan | null)[]; warnings: string[] } {
+/**
+ * Turn the user's choices into engine entries: one per chosen species, keepers = union of all its rules and collector keeps.
+ * only: work out just that card. Always with the whole list, because other cards can add to its keepers.
+ */
+export function plan(state: State, only?: number): { entries: Entry[]; targets: (TargetPlan | null)[]; warnings: string[] } {
   const entries: Entry[] = [];
   const warnings: string[] = [];
-  const targets = state.targets.map((t) => {
+  const targets = state.targets.map((t, ti) => {
     const s = byId.get(t.species);
-    if (!s) return null;
+    if (!s || (only !== undefined && ti !== only)) return null;
     const why = new Map<string, string[]>();
     // Highest level each keeper must be protected at: past its league's CP cap it can't be used there.
     const caps = new Map<string, number>();

@@ -84,6 +84,20 @@ describe('terms that would select instead of exclude', () => {
     expect(box().value).toBe('!shiny&!#pvp');
     expect(pieces().every((p) => p.includes('!#pvp'))).toBe(true);
   });
+  it('never drops a term that no longer fits once turned around: it is marked, to be shortened', async () => {
+    const long = `${'!#a&'.repeat(124)}#pvp`; // 500 characters, all of them allowed
+    type(box(), long);
+    await settle();
+    $('[data-only-out="#pvp"]').click();
+    await settle();
+    expect(box().value).toBe(long.replace('&#pvp', '&!#pvp'));
+    expect(box().getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(box());
+    expect($('#result').textContent).toContain('At most 500 characters');
+    expect(pieces()).toEqual([]);
+    type(box(), '');
+    await settle();
+  });
   it('sorts only those when asked to, and asks once', async () => {
     type(box(), 'hatched');
     await settle();

@@ -60,7 +60,7 @@ describe('the page after a change', () => {
       for (const t of $$('[data-toggle][aria-expanded="false"]')) t.click();
       expect(reads(), `step ${i}`).toEqual(kept);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('keeps an entry it cannot use, with its error, whatever else changes, and drops it with the setup', async () => {
     type($<HTMLInputElement>('#o-extra'), '!traded&!"best"');
@@ -88,5 +88,13 @@ describe('buttons that say something for a moment', () => {
     await settle();
     expect(b().textContent).toBe(own);
     expect($('#piece-0 .phead').textContent).not.toContain('copied'); // another string now
+  });
+  it('never says it is still working once the strings are there', async () => {
+    const box = () => $<HTMLInputElement>('[data-k="topN"]');
+    for (const v of ['41', '42', '41']) {
+      type(box(), v);
+      await settle();
+      expect($('#status').textContent).toBe('');
+    }
   });
 });

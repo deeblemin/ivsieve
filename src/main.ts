@@ -9,7 +9,7 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, MAX_EXTRA, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
@@ -71,6 +71,8 @@ let extraBad = false;
 /** "Never powered up" as ticked before the days were cleared, to put back when they're entered again. */
 let freshBefore = false;
 const badWords = new Set<string>();
+/** Another game language, or other words for it. What couldn't be read in a word's field goes with the words it was typed over. */
+function setWords(lang: string, words: State['words']) { state.lang = lang; state.words = { ...words }; badWords.clear(); }
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
 /** Set while the player is asked to confirm that a link's word fixes replace their own (which can't be brought back). */
@@ -214,6 +216,7 @@ function commit(change: (latest: Store) => Store): boolean {
 }
 /** Saves the settings on screen in the open setup. */
 function persist() {
+  const was = openId;
   commit((latest) => {
     const cur = setupById(latest, openId);
     if (cur) {
@@ -227,8 +230,8 @@ function persist() {
     if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; return updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
     const name = deletedName || setupById(store ?? latest, openId)?.name || 'My setup';
+    if (latest.setups.length >= MAX_SETUPS) return latest; // no room: stays on screen, unsaved, and never in another setup's place
     if (deletedName) { deletedName = ''; queueMicrotask(renderSetups); }
-    if (latest.setups.length >= MAX_SETUPS) { openId = latest.current; return latest; }
     const added = addSetup(latest, state, name);
     openId = added.id;
     return added.store;
@@ -239,15 +242,26 @@ function persist() {
     commit((latest) => latest);
     queueMicrotask(renderSetups);
   }
-  if (state.fresh && !freshHolds(openId)) sayFresh(openId, true);
+  if (openId !== was) freshMoves();
   setTabSetup(openId);
   see();
+}
+/** The settings on screen are now another setup's: what the player just said about the catches being sorted goes with them. */
+const freshMoves = () => { if (state.fresh) sayFresh(openId, true); };
+/** "Never powered up" was said about an earlier batch by now: no edit carries it on, it is asked again. */
+function freshRunsOut(): boolean {
+  if (!state.fresh || !onScreen() || freshHolds(openId)) return false;
+  const edited = canonical(state) !== savedKey;
+  state = { ...state, fresh: false };
+  if (!edited) savedKey = canonical(state);
+  return askFresh = true;
 }
 // A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
 if (linkNote && !sharedPending) persist();
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
+  freshRunsOut();
   // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
   const link = encodeState(state);
   try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
@@ -264,7 +278,8 @@ function save() {
     savedKey = key;
     if (sharedPending) keepShared(true); else persist();
   }
-  if (sharedPending || deletedName || !openId) forgetAddress(); else rememberAddress(link, openId);
+  // Only settings the device really has: after a failed save, a reload must read them from the address.
+  if (onScreen() && canStore) rememberAddress(link, openId); else forgetAddress();
 }
 
 /** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). */
@@ -278,6 +293,7 @@ function keepShared(auto = false) {
   sharedPending = false; ownLink = '';
   keptName = name;
   savedKey = canonical(state);
+  freshMoves();
   setTabSetup(openId);
   seeNew();
   renderSetupBar();
@@ -369,6 +385,19 @@ function markField(el: HTMLInputElement, problem: string | null): boolean {
   if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }
   if (note) { note.textContent = problem ?? ''; note.hidden = !problem; }
   return !!problem;
+}
+
+/** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
+function takeExtra(el: HTMLInputElement) {
+  extraBad = markField(el, extraProblem(el.value));
+  if (!extraBad) state.extraGuards = el.value;
+}
+function setExtra(terms: string[]) {
+  const el = $<HTMLInputElement>('#o-extra');
+  el.value = terms.join('&');
+  takeExtra(el);
+  refresh(true);
+  if (extraBad) { const more = el.closest('details'); if (more) more.open = true; el.focus(); }
 }
 
 /** Running from a home screen icon, without an address bar to paste a link into. */
@@ -1261,7 +1290,10 @@ function dispatch(job: Job) {
   });
 }
 /** Draws the strings section. */
-const drawResult = (html: string) => paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`);
+function drawResult(html: string) {
+  $('#status')?.replaceChildren(); // "Finding the best strings…" was put there over what was drawn, so paint() wouldn't clear it
+  paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`);
+}
 /**
  * No strings for these settings, and why: the one way to say so, wherever it is found out, so nothing from earlier
  * strings can be copied, and the bottom bar (which may be all a phone shows) says it too. fixes: how many things to fix.
@@ -1389,14 +1421,14 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
 
 /** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
-  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  const tp = plan(state, i).targets[i];
   if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale('page'); });
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ivt]');
   if (!b) return;
   const [i, fi, ri] = b.dataset.ivt!.split('-').map(Number);
-  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  const tp = plan(state, i).targets[i];
   if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b), () => { reloadIfStale('page'); });
 });
 
@@ -1409,8 +1441,7 @@ function ivCheck(i: number) {
   if (iv.some((v) => !Number.isInteger(v) || v < 0 || v > 15)) { out.textContent = 'Each IV must be a whole number from 0 to 15.'; return; }
   const t = state.targets[i];
   if (settingProblems({ ...state, targets: [t] }).length) { out.textContent = 'First fix the marked field in this card.'; return; }
-  const { targets } = plan({ ...state, targets: [t] });
-  const tp = targets[0];
+  const tp = plan(state, i).targets[i];
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
   const among = (r: { amongAtk?: number; amongCp?: number }) => [r.amongAtk ? `Attack ${r.amongAtk}+` : '', r.amongCp ? `CP ${n(r.amongCp)}+` : ''].filter(Boolean).join(' and ');
@@ -1549,7 +1580,7 @@ function clashHtml(): string {
 
 /** Good raid Pokémon are not PvP keepers: says so for strong species, with one tap to keep every 3-star or better. */
 function raidHtml(): string {
-  if (KEEP_STARS.every((t) => shownUserTerms.includes(t)) || state.extraGuards.length > MAX_EXTRA - 8) return '';
+  if (KEEP_STARS.every((t) => shownUserTerms.includes(t))) return '';
   const strong = strongElsewhere(state).filter((s) => !raidOk.read().has(s.id));
   if (!strong.length) return '';
   const leagues = [...new Set(state.targets.flatMap((t) => t.rules.map((r) => inLeague(SHORT[r.league]))))];
@@ -1831,8 +1862,7 @@ document.addEventListener('input', (e) => {
     return refresh();
   }
   if (el.id === 'o-extra') {
-    extraBad = markField(el, extraProblem(el.value));
-    if (!extraBad) state.extraGuards = el.value;
+    takeExtra(el);
     return later();
   }
   if (el.id === 'o-len') {
@@ -1841,7 +1871,7 @@ document.addEventListener('input', (e) => {
     return refresh(true);
   }
   if (el.id === 'o-max') { maxBad = markField(el, boundProblem(el.value, BOUNDS.maxLen)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
-  if (el.id === 'o-lang') { const lang = usableLang(el.value); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; state.lang = lang; state.words = confirmedWords(state.lang); return refresh(true); }
+  if (el.id === 'o-lang') { const lang = usableLang(el.value); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; setWords(lang, confirmedWords(lang)); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
@@ -1875,7 +1905,7 @@ document.addEventListener('input', (e) => {
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
-  if (el.id === 'o-fresh') { askFresh = false; if (openId) sayFresh(openId, el.checked); }
+  if (el.id === 'o-fresh') { askFresh = false; if (onScreen()) sayFresh(openId, el.checked); } // otherwise once these settings are a setup (freshMoves)
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
@@ -1980,7 +2010,7 @@ document.addEventListener('click', (e) => {
       else if (fixesBefore) { const d = readDeviceLang(); if (d) writeDeviceLang({ lang: pick.lang, words: { ...pick.words }, chosen: true, fixes: { ...d.fixes, [c.link.lang]: fixesBefore } }); fixesBefore = null; }
     }
     if (pick.lang !== state.lang) leavingLang();
-    state.lang = pick.lang; state.words = { ...pick.words };
+    setWords(pick.lang, pick.words);
     if (sharedPending) savedKey = canonical(state); // part of opening the link, not an edit: saved only on Keep or a real change
     renderSetupBar();
     (document.getElementById('link-lang') as HTMLElement | null)?.focus();
@@ -2026,12 +2056,13 @@ document.addEventListener('click', (e) => {
     const [w, i] = b.dataset.wcopy.split('|');
     return copyText(panel?.sampleIn(langNow(), panel.samplesOf(langNow(), w)[+i] ?? w) ?? '', b, 'Copied ✓');
   }
-  if (b.id === 'words-reset') { state.words = {}; refresh(true); if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false); return; }
+  if (b.id === 'words-reset') { setWords(state.lang, {}); refresh(true); if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false); return; }
   if (b.hasAttribute('data-keep-checked')) {
     const lang = langNow();
     const changes = changedSince(readWords(), lang, state.words, askNow());
     let store = readWords();
-    for (const c of changes) { state.words[c.w] = c.was; const { [c.w]: _drop, ...rest } = store[lang] ?? {}; store = { ...store, [lang]: rest }; }
+    setWords(lang, { ...state.words, ...Object.fromEntries(changes.map((c) => [c.w, c.was])) });
+    for (const c of changes) { const { [c.w]: _drop, ...rest } = store[lang] ?? {}; store = { ...store, [lang]: rest }; }
     writeWords(store);
     announce(`Using your old ${changes.length === 1 ? 'word' : 'words'}. Check ${changes.length === 1 ? 'it' : 'them'} again in your game under Options.`);
     return refresh(true);
@@ -2087,15 +2118,16 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.id === 'raid-keep') {
-    state.extraGuards = [...extraTerms(state.extraGuards), ...KEEP_STARS].join('&');
+    setExtra([...extraTerms(state.extraGuards), ...KEEP_STARS]);
+    if (extraBad) return;
     announce('Every Pokémon with 3 stars or better stays. You can change it under Options, other search terms to exclude.');
-    return refresh(true);
+    return;
   }
   if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.dataset.onlyOut) {
     const out = leftOut(b.dataset.onlyOut);
-    if (out) state.extraGuards = extraTerms(state.extraGuards).map((t) => (t === b.dataset.onlyOut ? out : t)).join('&');
-    return refresh(true);
+    if (out) setExtra(extraTerms(state.extraGuards).map((t) => (t === b.dataset.onlyOut ? out : t)));
+    return;
   }
   if (b.dataset.onlyOk) { onlyThese.add([b.dataset.onlyOk]); return refresh(true); }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();
@@ -2314,11 +2346,11 @@ function followOthers() {
         news = true;
       }
       if (step !== 'keep') see();
-      if (state.fresh && !freshHolds(openId)) { state = { ...state, fresh: false }; savedKey = canonical(state); askFresh = true; news = true; }
+      if (freshRunsOut()) news = true;
     }
   }
   const d = readDeviceLang();
-  if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { state.lang = d.lang; state.words = { ...d.words }; langSeen = langKey(d); news = true; }
+  if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { setWords(d.lang, d.words); langSeen = langKey(d); news = true; }
   // The paste limit too: a stale higher one could be cut off by the game.
   if (deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; news = true; }
   // The word check's answers are read from the device each time they're used: strings built on other answers are out of date.

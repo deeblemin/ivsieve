@@ -36,6 +36,44 @@ describe('"never powered up"', () => {
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
     expect($('#ask-fresh')).not.toBeNull();
   }, 30_000);
+  it('is asked again, not carried on, when anything is changed after it ran out', async () => {
+    const list = fresh(batch, 'Event');
+    localStorage.setItem('ivsieve-setups', serialize(list));
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - HOUR }));
+    await open();
+    localStorage.setItem('ivsieve-fresh-ok', JSON.stringify({ [list.current]: Date.now() - 13 * HOUR }));
+    type($<HTMLInputElement>('[data-k="topN"]'), '40');
+    await settle();
+    expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
+    expect($('#ask-fresh')).not.toBeNull();
+    expect($('.piece').textContent).not.toContain('never powered up');
+    expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('40'); // the change itself is kept
+  }, 30_000);
+  it('said about a link stays with the setup the link becomes, not the one it was opened over', async () => {
+    const list = fresh(batch, 'Event');
+    localStorage.setItem('ivsieve-setups', serialize(list));
+    await open(`#s=${encodeState({ ...example(), catchDays: 3, keepNundo: false })}`);
+    expect($('.shared-note')).not.toBeNull();
+    tick($('#o-fresh'), true);
+    await settle();
+    const now = saved();
+    expect(now.setups).toHaveLength(2);
+    expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
+    expect(Object.keys(JSON.parse(localStorage.getItem('ivsieve-fresh-ok')!))).toEqual([now.setups.find((x) => x.id !== list.current)!.id]);
+  }, 30_000);
+  it('holds for this visit where nothing can be saved', async () => {
+    const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    try {
+      await open();
+      type($<HTMLInputElement>('#o-days'), '2');
+      await settle();
+      tick($('#o-fresh'), true);
+      await settle();
+      type($<HTMLInputElement>('[data-k="topN"]'), '40');
+      await settle();
+      expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
+    } finally { put.mockRestore(); }
+  }, 30_000);
 });
 
 describe("the page's own address", () => {
@@ -96,6 +134,21 @@ describe('a tab left open', () => {
 });
 
 describe('storage that fills up', () => {
+  it('a reload reads the changes that could not be saved from the address', async () => {
+    await open();
+    type($<HTMLInputElement>('[data-k="topN"]'), '80');
+    await settle();
+    // Only the setups no longer fit: the tab's own small notes still do.
+    const real = Storage.prototype.setItem;
+    const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) { if (k === 'ivsieve-setups') throw new Error('QuotaExceededError'); real.call(this, k, v); });
+    try {
+      type($<HTMLInputElement>('[data-k="topN"]'), '70');
+      await settle();
+      expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('80');
+      await open(location.hash);
+      expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('70');
+    } finally { put.mockRestore(); }
+  }, 30_000);
   it('says that settings are not being saved', async () => {
     await open();
     const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });

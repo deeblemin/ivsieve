@@ -92,8 +92,8 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
-    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 3']);
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Froslass's best IVs as Froslass (Mega) aren't protected unless you add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Froslass (Mega)', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 4']);
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
