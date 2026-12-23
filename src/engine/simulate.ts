@@ -3,7 +3,7 @@
  * Rules: "!" applies to one term; "," ":" ";" are OR and bind tighter than "&" "|" (AND).
  */
 import { digit, stars } from './appraisal';
-import { TYPE_WORDS } from './forms';
+import { TYPES, TYPE_WORDS } from './forms';
 import type { IV } from './types';
 
 export interface Mon {
@@ -20,6 +20,7 @@ export interface Mon {
   types?: readonly string[]; // the types that tell its forms apart ("steel", "ghost", "flying"), where the checks need them
   mega?: number[];        // Mega Level of each of its Megas, 0 (never done) to 4; left out for Pokemon that can't Mega Evolve (no Mega, another regional form, Shadow)
   level?: number;         // the level its CP shows; left out where the search must not be trusted to know it (the keeper check)
+  secondAttack?: string;  // the type of its second charged attack; left out when it has none
   buddy?: number;         // buddy level, 0 (never a buddy) to 5 (best buddies); 0 when left out
 }
 
@@ -27,9 +28,6 @@ const FLAGS = new Set([
   'shiny', 'lucky', 'favorite', 'shadow', 'purified', 'costume', 'legendary', 'mythical', 'xxs', 'xs', 'xl', 'xxl',
   'background', 'specialbackground', 'locationbackground', 'hypertraining', 'gigantamax', 'dynamax', 'traded', 'hatched', '@special',
 ]);
-
-/** The flag of a Pokemon with a second charged attack. Not a search word itself: "@3move" finds those without it. */
-export const SECOND_ATTACK = 'second charged attack';
 
 const REGIONS = new Set(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']);
 
@@ -86,9 +84,10 @@ function term(t: string): Pred {
   if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); }
   if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
   if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
-  // @3move: has no second charged attack (the empty third slot holds a placeholder the game's search reads as "move"); with
-  // "!", has one (device test, Dec 2026). In other languages it is written with the attack types instead (app/translate.ts).
-  if (t === '@3move') return kind((m) => !m.flags.has(SECOND_ATTACK), 'fixed');
+  // @3move: has no second charged attack; with "!", has one (device test, Dec 2026). Strings are built with it, and written
+  // for the game with the types an attack there can have, "!@3fire" and so on (app/translate.ts).
+  if (t === '@3move') return kind((m) => m.secondAttack === undefined, 'fixed');
+  if ((x = /^@3([a-z]+)$/.exec(t))) { const type = x[1]; if (TYPES.includes(type)) return kind((m) => m.secondAttack === type, 'fixed'); }
   if (FLAGS.has(t)) return kind((m) => m.flags.has(t), 'fixed');
   if (REGIONS.has(t)) return kind((m) => m.region === t, 'fixed');
   // gender words confirmed on device (Dec 2026); a Pokemon whose gender isn't modelled matches neither

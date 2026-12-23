@@ -1,5 +1,5 @@
 import TERMS from '../data/terms.json';
-import { NO_SECOND, TYPES, translateWith } from './translate';
+import { TYPES, translateWith } from './translate';
 export { translateOwn, translatePiece, translateWith } from './translate';
 
 export interface Language { name: string; terms: Record<string, string>; notes: string[]; fromRegionName?: string[]; blocked?: boolean }
@@ -47,8 +47,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
 export function wordsFor(lang: string, fixes: Record<string, string> = {}): Record<string, string> {
   const base = { ...(LANGUAGES[lang] ?? LANGUAGES.english).terms };
   for (const [w, v] of Object.entries(fixes)) { const t = String(v).trim().toLowerCase(); if (t && w in base) base[w] = t; }
-  // The one term only English has a word for. Set last, and not a word a link or a player can change.
-  return lang === 'english' ? { ...base, [NO_SECOND]: NO_SECOND } : base;
+  return base;
 }
 
 /** A language with its words, as one string: a confirmation in the game holds only while this stays the same. */

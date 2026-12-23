@@ -13,7 +13,7 @@ describe('which words are asked about', () => {
     expect(ask).not.toContain('kanto');
   });
   it('leaves out a protection that is switched off, and adds site words in the player\'s own exclusions', () => {
-    const ask = wordsToAsk({ lang: 'spanish', guardsOn: [], guardsOff: ['!shiny'], extraGuards: '!kanto&!traded&!hatched' });
+    const ask = wordsToAsk({ guardsOn: [], guardsOff: ['!shiny'], extraGuards: '!kanto&!traded&!hatched' });
     expect(ask).not.toContain('shiny');
     expect(ask).toContain('kanto');
     expect(ask).toContain('traded');
@@ -21,16 +21,15 @@ describe('which words are asked about', () => {
   });
   it('covers every site word the strings can use', () => {
     const texts = ['25,26&!shiny&!@special&!alola&cp-1500,hp-100&0-1attack,4defense&age0-6'];
-    const used = usedWords(texts, 'spanish');
+    const used = usedWords(texts);
     for (const w of used) expect(wordsToAsk(example())).toContain(w);
     expect(used).toEqual(new Set(['shiny', 'special', 'alola', 'cp', 'hp', 'attack', 'defense', 'age']));
-    expect(usedWords(['!Traded&!#pvp&!hatched'], 'spanish')).toEqual(new Set(['traded']));
+    expect(usedWords(['!Traded&!#pvp&!hatched'])).toEqual(new Set(['traded']));
   });
-  it('asks about every attack type where "no second charged attack" is written with them, and about none in English', () => {
-    expect(usedWords(['!shiny&@3move'], 'spanish')).toEqual(new Set(['shiny', ...TYPES]));
-    expect(usedWords(['!shiny&@3move'], 'english')).toEqual(new Set(['shiny']));
-    for (const t of TYPES) expect(wordsToAsk({ ...example(), lang: 'german' })).toContain(t);
-    expect(wordsToAsk({ ...example(), lang: 'german', guardsOff: ['@3move'] })).not.toContain('normal');
+  it('asks about every attack type for "no second charged attack", which is written with them', () => {
+    expect(usedWords(['!shiny&@3move'])).toEqual(new Set(['shiny', ...TYPES]));
+    for (const t of TYPES) expect(wordsToAsk({ ...example() })).toContain(t);
+    expect(wordsToAsk({ ...example(), guardsOff: ['@3move'] })).not.toContain('normal');
   });
 });
 

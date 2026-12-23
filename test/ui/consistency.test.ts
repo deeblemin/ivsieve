@@ -170,7 +170,18 @@ describe('what depends on the species', () => {
   }, 30_000);
 });
 
-describe('the attack types in another language', () => {
+describe('the attack types', () => {
+  it('say "no second charged attack" in English too, never the placeholder the game happens to match', async () => {
+    own(medicham);
+    await open();
+    expect(pieces().length).toBeGreaterThan(0);
+    for (const p of pieces()) {
+      for (const t of TYPES) expect(p.split('&')).toContain(`!@3${t}`);
+      expect(p).not.toContain('move');
+    }
+    expect($('#result').textContent).not.toContain('Written with your word fixes'); // plain English: nothing to say about words
+    expect($('.lang-note')).toBeNull();
+  }, 30_000);
   it('are checked with one search, and marked together after a yes', async () => {
     own({ ...medicham, lang: 'german' });
     await open();
@@ -187,7 +198,7 @@ describe('the attack types in another language', () => {
     await settle();
     const words = JSON.parse(localStorage.getItem('ivsieve-words')!).german;
     for (const t of TYPES) expect(words[t]?.s, t).toBe('ok');
-    expect(wordsToAsk({ ...medicham, lang: 'german' }).filter((w) => !words[w]).length).toBeGreaterThan(0); // the other words wait for their own check
+    expect(wordsToAsk({ ...medicham }).filter((w) => !words[w]).length).toBeGreaterThan(0); // the other words wait for their own check
     expect(pieces()).toEqual([]);
   }, 30_000);
 });

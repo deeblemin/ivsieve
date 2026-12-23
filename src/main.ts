@@ -1008,11 +1008,10 @@ function addsHtml(i: number, s: SpeciesRow, stages: readonly SpeciesRow[], other
 /** A search term as the strings write it: in the game language, with the player's word fixes. Any term shown in the page's
  * prose goes through this, so what the page says matches what is pasted. */
 function shownTerm(t: string): string {
-  if (langNow() === 'english' && !englishFixes().length) return t;
   try { return translateWith(t, wordsFor(langNow(), state.words)); } catch { return t; }
 }
 /** The player's own terms as the strings write them. */
-const shownOwn = (t: string) => (langNow() === 'english' && !englishFixes().length ? t : translateOwn(t, wordsFor(langNow(), state.words)));
+const shownOwn = (t: string) => translateOwn(t, wordsFor(langNow(), state.words));
 const daysText = () => (state.catchDays === 1 ? '24 hours' : `${esc(n(state.catchDays))} days`);
 const daysHint = () => state.catchDays
   ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
@@ -1054,7 +1053,7 @@ function guardCount(): string {
   return `${all - off.length} on${off.length ? `, ${off.length} off: ${off.length > 4 ? `${off.slice(0, 3).join(', ')} and ${off.length - 3} more` : listNames(off)}` : ''}`;
 }
 /** The two words the paste test is written with, in the game's language. */
-const canaryTerms = (): [cp: string, hp: string] => { if (langNow() === 'english' && !englishFixes().length) return ['cp', 'hp']; const w = wordsFor(langNow(), state.words); return [w.cp, w.hp]; };
+const canaryTerms = (): [cp: string, hp: string] => { const w = wordsFor(langNow(), state.words); return [w.cp, w.hp]; };
 
 function renderOpts(fresh = false) {
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
@@ -1144,6 +1143,8 @@ const extraNow = () => { const ask = new Set(askNow()); return Object.keys(WORD_
 /** The open setup's words that differ from a language's defaults: the player's own fixes. */
 const fixesIn = (lang: string) => WORD_LIST.map(([w]) => w).filter((w) => state.words[w] && state.words[w] !== LANGUAGES[lang]?.terms[w]);
 const englishFixes = () => fixesIn('english');
+/** English with the game's own words: nothing to check, or to say about the language. */
+const plainEnglish = () => langNow() === 'english' && !englishFixes().length;
 const gateWords = () => {
   if (langNow() !== 'english') return askNow();
   const store = readWords(), fixes = englishFixes();
@@ -1513,7 +1514,7 @@ function compute() {
   const input: OptimizeInput = {
     entries, guards: guardsFor(state), own: ownTerms(state), extraTerms: state.catchDays ? [ageTerm(state.catchDays)!] : [], maxLen: clampLen(state.maxLen),
     keeperLevels: state.catchDays && state.fresh ? FRESH_LEVELS : undefined, prefer: state.prefer,
-    words: lang === 'english' && !englishFixes().length ? undefined : wordsFor(lang, state.words),
+    words: wordsFor(lang, state.words),
   };
   lastInput = { input, ...keeperTotals(targets), warnings };
   out.classList.add('busy');
@@ -1821,12 +1822,12 @@ function show(res: JobResult) {
       <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`, "No strings: they didn't pass the safety check.");
   }
   const pieces = o.result.pieces;
-  const words = input.words;
-  const tr = (t: string) => (words ? translateWith(t, words) : t);
-  if (words) {
+  const words = input.words!, plain = plainEnglish();
+  const tr = (t: string) => translateWith(t, words);
+  if (!plain) {
     // Belt and braces: every word these strings use must have been answered in the word check.
     const ln = langNow();
-    const used = [...usedWords([...pieces.map(coreOf), ...(input.own ?? [])], ln)].filter((w) => w in WORD_INFO).filter((w) => (ln === 'english' ? gateWords().includes(w) : true));
+    const used = [...usedWords([...pieces.map(coreOf), ...(input.own ?? [])])].filter((w) => w in WORD_INFO).filter((w) => (ln === 'english' ? gateWords().includes(w) : true));
     const st0 = standing(readWords(), ln, state.words, used);
     const open = isTrusted(ln) ? st0.open.filter((w) => isFix(ln, w)) : st0.open; // a language used without checking: only its fixes must be answered
     const st = { ...st0, open, ready: !open.length && !st0.wrong.length };
@@ -1836,7 +1837,7 @@ function show(res: JobResult) {
     }
   }
   let texts: string[];
-  try { texts = pieces.map((p) => (words ? translatePiece(p, words) : p.text)); } catch (e) {
+  try { texts = pieces.map((p) => translatePiece(p, words)); } catch (e) {
     return noStrings(`<p class="warn">These strings can't be written in ${esc(langName(langNow()))}: ${esc((e as Error).message)}. Check the words under Game language.</p>`, 'No strings: check the words for your game language.');
   }
   const own = (input.own ?? []).filter(byStatsAlone);
@@ -1845,7 +1846,7 @@ function show(res: JobResult) {
   const marks = copiedLately(texts);
   shownNames = pieces.map((p) => { const names = p.note.replace(/: transfers only.*| in one string$/, '').split(', '); return names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : listNames(names); });
   shownEach = o.check.each ?? {};
-  const lang = words ? langNow() : 'english';
+  const lang = langNow();
   shownUserTerms = input.own ?? [];
   shownKey = jobKey;
   state.targets.forEach((t, i) => { const el = document.querySelector(`[data-csum="${i}"]`), tp = plan(state, i).targets[i]; if (el && tp) el.textContent = cardSummary(t, tp.keepers.length, shownEach[displayName(tp.species)]); });
@@ -1858,12 +1859,12 @@ function show(res: JobResult) {
   const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35 (up to 45 with 13 or more in every IV, as a Mighty Pokémon can be)' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   shownFor = { id: res.id, left, pieces: pieces.length };
   const all = [...o.result.warnings, ...warnings, ...(o.check.blind ?? []).map((label) => blindText(label, input))];
-  const lstNow = words ? langStanding() : null;
+  const lstNow = plain ? null : langStanding();
   const none = lstNow ? lstNow.none : [];
   const otherGame = lang === 'english' && !/^en\b/i.test(navigator.language || 'en') ? '<div class="lang-note"><p class="warn">Is your game in another language? These strings are in English, and the game only reads search words in its own language, so a protection could fail. Set your game\'s language first.</p><button type="button" class="ghost" id="go-lang-box">Set my game\'s language</button></div>' : '';
-  const langWarn = !words ? otherGame : none.length && !VERIFIED[lang]
+  const langWarn = plain ? otherGame : none.length && !VERIFIED[lang]
     ? `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under This device before transferring, or it could be selected.</p>` : '';
-  const langNote = !words ? '' : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length && VERIFIED[lang]
+  const langNote = plain ? '' : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length && VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>` : ''}`;
   // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
   const batch = !state.catchDays ? '' : input.keeperLevels
