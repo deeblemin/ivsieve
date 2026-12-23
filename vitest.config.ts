@@ -8,7 +8,6 @@ export default defineConfig({
     globals: true,
     include: ['test/**/*.test.ts'],
     sequence: { sequencer: BalancedSequencer },
-    maxWorkers: process.env.CI ? '100%' : undefined, // by default one processor stays free, which a CI machine has no use for
     testTimeout: process.env.CI ? 90_000 : 30_000, // shared CI runners are slower, more so with coverage on
     coverage: {
       provider: 'v8',
