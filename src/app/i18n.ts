@@ -6,7 +6,7 @@ export interface Language { name: string; terms: Record<string, string>; notes: 
 export const LANGUAGES = TERMS.languages as Record<string, Language>;
 export const TERMS_BUILT = TERMS.built;
 /** The default protections (same as the engine's DEFAULT_GUARDS; a test keeps them in step), here so the check page stays small. */
-export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', 'mega0'];
+export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', '!candyxl', 'mega0'];
 
 /** Rewrites an English search string into one of the game's languages, using the built-in word table. */
 export function translate(text: string, lang: string): string {
@@ -18,7 +18,7 @@ export function translate(text: string, lang: string): string {
 /** Languages confirmed on a device with the language check, and when. */
 export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 'December 2026' };
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
-export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega'] }; // Spanish's gender and size words (20 Dec 2026) and buddy (21 Dec 2026): checked on a device
+export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026) and candyxl (22 Dec 2026): checked on a device
 
 /** The words a player can correct, in the order shown, with what each means in English. */
 export const WORD_LIST: [word: string, meaning: string][] = [
@@ -28,7 +28,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
   ['age', 'age (days since caught)'], ['cp', 'CP'], ['hp', 'HP (value and bar)'], ['attack', 'attack bar'], ['defense', 'defense bar'],
   ['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn'], ['sinnoh', 'Sinnoh'], ['unova', 'Unova'], ['kalos', 'Kalos'],
   ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'], ['male', 'male'], ['female', 'female'],
-  ['xs', 'XS'], ['xl', 'XL'], ['mega', 'Mega Level (before a level, 0 to 4)'],
+  ['xs', 'XS'], ['xl', 'XL'], ['mega', 'Mega Level (before a level, 0 to 4)'], ['candyxl', 'above level 40 (needs Candy XL)'],
 ];
 
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
@@ -64,6 +64,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
   buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy. Your buddy, and any Pokémon that was one before, should not appear' },
   mega: { group: 'Protections', samples: ['mega0'], finds: 'Pokémon that could Mega Evolve but never have. Any you have Mega Evolved should not appear' },
+  candyxl: { group: 'Protections', samples: ['candyxl'], finds: 'Pokémon above level 40, where power-ups take Candy XL' },
   favorite: { group: 'Protections', samples: ['favorite'], finds: 'Pokémon you starred as favorites' },
   costume: { group: 'Protections', samples: ['costume'], finds: 'Pokémon wearing an event costume or hat' },
   xxl: { group: 'Protections', samples: ['xxl'], finds: 'Pokémon of size XXL' },

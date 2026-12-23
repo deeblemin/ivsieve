@@ -12,7 +12,7 @@ describe('corrected game words', () => {
   it("accept every word in the game's own text files", () => {
     for (const [code, lang] of Object.entries(LANGUAGES)) for (const [w, v] of Object.entries(lang.terms)) expect(isGameWord(v), `${code} ${w}: ${v}`).toBe(true);
   });
-  it.each(['variocolor,4*', 'x&4*', 'lucky:shadow', 'shiny;1-3', '!lucky', '@special', '#tag', '4*', '4', 'a|b', 'x\ny', '-', 'shiny-'])(
+  it.each(['variocolor,4*', 'x&4*', 'lucky:shadow', 'shiny;1-3', '!lucky', '@special', '#tag', '4*', '4', 'a|b', 'x\ny', '-', 'shiny-', '+94', '+shiny', '+'])(
     'refuse %j, which carries search syntax', (v) => {
       expect(isGameWord(v)).toBe(false);
       expect(migrate({ lang: 'spanish', words: { shiny: v } }).words).toEqual({});

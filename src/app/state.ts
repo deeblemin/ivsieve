@@ -29,6 +29,7 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
+  ['!candyxl', 'Above level 40'], // candyxl: past level 40, where power-ups take Candy XL (a best buddy's extra level doesn't count), Mighty Pokémon caught there included (device test, Dec 2026)
   ['mega0', 'Ever Mega Evolved'], // mega0: never Mega Evolved (device test, Dec 2026); the builder writes it only for species with a Mega
 ];
 
@@ -69,10 +70,10 @@ export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
 
 /**
  * A word the game could use in a search: letters, accents and marks, spaces, hyphens, and the private-use glyphs
- * some languages' game text has. Never search syntax (, : ; & | ! @ # * digits), so a corrected word can't add an
+ * some languages' game text has. Never search syntax (, : ; & | ! @ # * digits, or a + in front, which asks for a family; Spanish has "caramelo++"), so a corrected word can't add an
  * OR, a negation or a number to a string. Every word in the game's own text files passes (tested).
  */
-export const isGameWord = (v: string) => /^[\p{L}\p{M}\p{Zs}\p{Co}-]{1,60}$/u.test(v) && v.trim() === v && !/^-|-$/.test(v);
+export const isGameWord = (v: string) => /^[\p{L}\p{M}\p{Zs}\p{Co}+-]{1,60}$/u.test(v) && v.trim() === v && !/^[-+]|-$/.test(v);
 
 /** Text fields of a rule (numbers typed by the player, kept as typed). */
 const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin', 'topAtkMin'] as const;

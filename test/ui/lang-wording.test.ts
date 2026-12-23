@@ -3,7 +3,9 @@
  * The Game language box, the picker and the result note tell one story about a language (langStatus), and every search
  * term the page shows in its prose is written as the strings write it.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+// Spanish as it is once a device check covers every word, whichever were added since the last one.
+vi.mock('../../src/app/i18n', async (orig) => ({ ...(await orig<typeof import('../../src/app/i18n')>()), ADDED_SINCE: {} }));
 import { $, $$, boot, pieces, settle, type } from './setup';
 import { LANGUAGES, WORD_LIST } from '../../src/app/i18n';
 import { keywordOf } from '../../src/app/translate';

@@ -18,6 +18,7 @@ export function wordProblem(v: string, w: string, lang: string, fixes: Record<st
     return other ? `“${v}” is already the word for ${other[1]}. Each meaning needs its own word.` : null;
   }
   if (/^-|-$/.test(v)) return "A word can't start or end with -. Hyphens only go inside a word.";
+  if (v.startsWith("+")) return "A word can't start with +: the game reads that as a search for a family.";
   return "Letters only: search symbols such as , & ! * and digits can't be part of a word.";
 }
 /** One word's answer: the word that was checked, the answer, whether that word was the player's own fix, and every

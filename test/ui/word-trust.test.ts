@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /** Spanish (checked word by word on a device by others) is used like English: only a changed word is checked here. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+// Spanish as it is once a device check covers every word, whichever were added since the last one.
+vi.mock('../../src/app/i18n', async (orig) => ({ ...(await orig<typeof import('../../src/app/i18n')>()), ADDED_SINCE: {} }));
 import { $, $$, boot, pieces, settle, tick, openWords } from './setup';
 import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';

@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
     expect($('#result').textContent).toContain("Selects the ones that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
-    expect($('#result').textContent).toContain('These stay: keepers, the ones left to check, and every Pokémon you protect (shiny, costume, Dynamax and 13 more).');
+    expect($('#result').textContent).toContain('These stay: keepers, the ones left to check, and every Pokémon you protect (shiny, costume, Dynamax and 14 more).');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
   it('warns when a default protection is off', async () => {
