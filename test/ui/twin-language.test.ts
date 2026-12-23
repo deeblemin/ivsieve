@@ -7,7 +7,7 @@ import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { LANGUAGES, VERIFIED, twinWord } from '../../src/app/i18n';
 
-const mine: State = { ...example(), lang: 'spanish', guardsOff: ['@3move'] }; // that one asks about the attack types too
+const mine: State = { ...example(), lang: 'spanish' };
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   await boot();
