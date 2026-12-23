@@ -33,3 +33,20 @@ test('shows a new release on the next visit (pages come from the network first)'
   await page.reload();
   await expect(page.locator('h1')).toHaveAttribute('data-release', 'new');
 });
+
+test('a new release whose script gets lost on the way shows the saved page, not a blank one', async ({ page, context }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await strings(page);
+  await context.route((u) => u.pathname === '/', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace('<h1>', '<h1 data-release="new">').replace(/assets\/index-[\w-]+\.js/g, 'assets/index-NEW.js');
+    await route.fulfill({ response: res, body });
+  });
+  await context.route('**/assets/index-NEW.js', (route) => route.abort());
+  await page.reload();
+  await strings(page);
+  await expect(page.locator('h1')).not.toHaveAttribute('data-release', 'new');
+});

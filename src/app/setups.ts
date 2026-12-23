@@ -4,7 +4,8 @@
  */
 import { example, migrate, SCHEMA, upgradeState, UPGRADES, type State } from './state';
 
-export interface Setup { id: string; name: string; state: State }
+/** rev counts the changes to a setup, so tabs can tell which of two versions is newer. None: written by an older release. */
+export interface Setup { id: string; name: string; state: State; rev?: number }
 /** In memory, settings are always the current SCHEMA; on the device the list also records which SCHEMA wrote it. */
 export interface Store { v: 1; current: string; setups: Setup[] }
 
@@ -44,7 +45,7 @@ export const isUntouchedExample = (store: Store) => store.setups.length === 1 &&
 
 export const fresh = (st: State = example(), name = 'My setup'): Store => {
   const id = newId();
-  return { v: 1, current: id, setups: [{ id, name, state: migrate(st) }] };
+  return { v: 1, current: id, setups: [{ id, name, state: migrate(st), rev: 1 }] };
 };
 
 /**
@@ -74,7 +75,7 @@ export function parseStore(raw: string | null, legacy: string | null, ver: Versi
     seen.add(id);
     const name = uniqueName(cleanName(s.name) || `Setup ${setups.length + 1}`, names);
     names.add(name);
-    setups.push({ id, name, state: loadState(s.state, schema, ver) });
+    setups.push({ id, name, state: loadState(s.state, schema, ver), ...(Number.isSafeInteger(s.rev) && s.rev! >= 0 ? { rev: s.rev } : {}) });
   }
   if (!setups.length) return { store: legacyState ? fresh(legacyState) : null, corrupt, schema };
   const cur = (data as Store).current;
@@ -82,28 +83,55 @@ export function parseStore(raw: string | null, legacy: string | null, ver: Versi
   const store: Store = { v: 1, current, setups };
   if (legacyState) {
     const open = store.setups.find((s) => s.id === current)!;
-    if (!sameSettings(open.state, legacyState)) open.state = legacyState;
+    if (!sameSettings(open.state, legacyState)) Object.assign(open, changed(open), { state: legacyState });
   }
   return { store, corrupt, schema };
 }
 
 export const serialize = (store: Store) => JSON.stringify({ ...store, schema: SCHEMA });
+/** The setup as changed once more. seen: the newest version this tab knows of, in case the list holds an older one. */
+const changed = (s: Setup, seen = 0): Setup => ({ ...s, rev: Math.max(s.rev ?? 0, seen) + 1 });
+
+/**
+ * What a tab does about its open setup when the saved list changes. Only the count decides, never what the settings are:
+ * a player who puts a setting back in another tab made a newer version that happens to equal an older one.
+ * - 'same': nothing new there.
+ * - 'keep': this tab has a change of its own that is about to be saved, on top of the other one.
+ * - 'rewrite': another tab saved the list from before this tab's last change, and lost it: save ours again.
+ * - 'follow': show what is saved.
+ */
+export function reconcile(saved: Setup, mine: { key: string; rev: number; unsaved: boolean }): 'same' | 'keep' | 'rewrite' | 'follow' {
+  if (canonical(saved.state) === mine.key) return 'same';
+  if (mine.unsaved) return 'keep';
+  return saved.rev !== undefined && saved.rev < mine.rev ? 'rewrite' : 'follow';
+}
+
 export const byId = (store: Store, id: string) => store.setups.find((s) => s.id === id);
+
+/** A name that fits, cut after a whole word with "…" when it has to be. */
+function shorten(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const cut = name.slice(0, max - 1), at = cut.lastIndexOf(' ');
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s,(&]+$/, '')}…`;
+}
+/** Whether a setup's name is this one, as given by the page: whole, or cut to fit (by this release or an earlier one, which left out the "…"). */
+const isGiven = (bare: string, whole: string) => bare === whole || (bare.length > MAX_NAME / 2 - 1 && whole.length > MAX_NAME - 6 && whole.startsWith(bare.replace(/…$/, '')));
 
 /** "Azumarill", "Azumarill (2)", ...: a name not already taken. */
 export function uniqueName(name: string, taken: Iterable<string>): string {
   const used = new Set([...taken].map((t) => t.toLowerCase()));
+  name = shorten(name, MAX_NAME);
   if (!used.has(name.toLowerCase())) return name;
   for (let i = 2; ; i++) {
     const suffix = ` (${i})`;
-    const cand = name.slice(0, MAX_NAME - suffix.length).trim() + suffix;
+    const cand = shorten(name, MAX_NAME - suffix.length) + suffix;
     if (!used.has(cand.toLowerCase())) return cand;
   }
 }
 
 /** A name from the species in a setup: "Azumarill, Medicham", "Azumarill, Medicham, Registeel +2". */
 export function autoName(st: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, prefix = ''): string {
-  return uniqueName(cleanName(prefix + autoBase(st, speciesName)), taken);
+  return uniqueName(prefix + autoBase(st, speciesName), taken);
 }
 /** A setup's name from its species, before it is made unique ("Medicham, Registeel"; "New setup" with none). */
 function autoBase(st: State, speciesName: (id: string) => string | undefined): string {
@@ -121,11 +149,11 @@ export function followName(name: string, prev: State, next: State, speciesName: 
   const was = autoBase(prev, speciesName), now = autoBase(next, speciesName), wasEn = englishName ? autoBase(prev, englishName) : was;
   for (const prefix of ['', 'Shared: ']) {
     const placeholder = !prefix && (bare === 'My setup' || bare === 'New setup');
-    const given = bare === cleanName(prefix + was) || bare === cleanName(prefix + wasEn);
+    const given = isGiven(bare, prefix + was) || isGiven(bare, prefix + wasEn);
     if (!placeholder && !given) continue;
     // Nothing left to name it after (its species removed): back to the placeholder, which follows the next one picked.
     if (now === 'New setup') return placeholder ? name : uniqueName('New setup', taken);
-    if (!placeholder && bare !== cleanName(prefix + was)) return autoName(next, speciesName, taken, prefix);
+    if (!placeholder && !isGiven(bare, prefix + was)) return autoName(next, speciesName, taken, prefix);
     if (!placeholder && now === was) return name; // no change
     return autoName(next, speciesName, taken, prefix);
   }
@@ -140,14 +168,14 @@ export function relabelName(name: string, st: State, from: (id: string) => strin
   const bare = name.replace(/ \(\d+\)$/, '');
   const was = autoBase(st, from);
   if (was === 'New setup') return name;
-  for (const prefix of ['', 'Shared: ']) if (bare === cleanName(prefix + was)) return autoName(st, to, taken, prefix);
+  for (const prefix of ['', 'Shared: ']) if (isGiven(bare, prefix + was)) return autoName(st, to, taken, prefix);
   return name;
 }
 
 export function addSetup(store: Store, st: State, name: string): { store: Store; id: string } {
   if (store.setups.length >= MAX_SETUPS) throw new Error('too many setups');
   const id = newId();
-  const setup = { id, name: uniqueName(cleanName(name) || 'New setup', store.setups.map((s) => s.name)), state: migrate(st) };
+  const setup = { id, name: uniqueName(cleanName(name) || 'New setup', store.setups.map((s) => s.name)), state: migrate(st), rev: 1 };
   return { store: { ...store, current: id, setups: [...store.setups, setup] }, id };
 }
 
@@ -156,7 +184,7 @@ export function renameSetup(store: Store, id: string, name: string): Store {
   const clean = cleanName(name);
   if (!clean) return store;
   const others = store.setups.filter((s) => s.id !== id).map((s) => s.name);
-  return { ...store, setups: store.setups.map((s) => (s.id === id ? { ...s, name: uniqueName(clean, others) } : s)) };
+  return { ...store, setups: store.setups.map((s) => (s.id === id ? changed({ ...s, name: uniqueName(clean, others) }) : s)) };
 }
 
 /** Removes a setup and opens the one before it (or the new first). The last setup can't be deleted. */
@@ -176,9 +204,9 @@ export function restoreSetup(store: Store, removed: Setup, index: number): Store
   return { ...store, setups };
 }
 
-/** Saves the open setup's settings (only that setup changes). */
-export function updateSetup(store: Store, id: string, st: State): Store {
-  return { ...store, setups: store.setups.map((s) => (s.id === id ? { ...s, state: migrate(st) } : s)) };
+/** Saves the open setup's settings (only that setup changes). seen: the newest version of it this tab knows of. */
+export function updateSetup(store: Store, id: string, st: State, seen = 0): Store {
+  return { ...store, setups: store.setups.map((s) => (s.id === id ? changed({ ...s, state: migrate(st) }, seen) : s)) };
 }
 
 /** The setup with these settings, preferring the given ids in order (this tab's setup, then the last open). */

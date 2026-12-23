@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import raw from '../../src/data/species.json';
 import { SPECIES, bothNames, displayName, sameStatsName, type Names } from '../../src/data';
-import { loadNames, fold } from '../../src/app/localNames';
+import { loadNames, fold, regionFirst } from '../../src/app/localNames';
 import { byId, findSpecies, plan, searchSpecies } from '../../src/app/plan';
 import { example, rule } from '../../src/app/state';
 
@@ -65,6 +65,26 @@ describe('names in the game language', () => {
     await loadNames('korean');
     expect(searchSpecies('요가램')[0]).toBe(sp('medicham'));
     expect(fold('ＡＢＣ')).toBe('abc');
+  });
+  it.each([
+    ['spanish', ['Slowbro de Galar', 'slowbro galar', 'Nidoran hembra'], ['slowbro_galarian', 'slowbro_galarian', 'nidoran_female']],
+    ['french', ['Ossatueur d’Alola'], ['marowak_alolan']],
+    ['japanese', ['ガラルヤドラン', 'カプコケコ', 'カプ・コケコ'], ['slowbro_galarian', 'tapu_koko', 'tapu_koko']],
+  ])('finds names as players say them: %s', async (lang, typed, ids) => {
+    await loadNames(lang);
+    expect(typed.map((x) => findSpecies(x)?.id)).toEqual(ids);
+  });
+  it('names every regional form with its region first, in the languages that label it "... form"', async () => {
+    for (const [lang, want] of [['german', 'Galar Lahmus'], ['korean', '가라르 야도란'], ['spanish', 'Slowbro de Galar']]) {
+      await loadNames(lang);
+      expect(regionFirst(displayName(sp('slowbro_galarian')))).toBe(want);
+    }
+  });
+  it('never matches on the few plain letters inside a name in another script', async () => {
+    await loadNames('japanese');
+    expect(searchSpecies('ポリゴンZ')[0]).toBe(sp('porygon_z'));
+    await loadNames('english');
+    expect(searchSpecies('ポリゴンZ')).toEqual([]);
   });
   it('goes back to English names', async () => {
     await loadNames('english');

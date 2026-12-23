@@ -1,8 +1,9 @@
 /** Which Pokémon a species evolves into, and whether it can reach a league's cap. */
 import { describe, expect, it } from 'vitest';
 import { MEGAS, SPECIES } from '../../src/data';
-import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
-import { rule, type Rule } from '../../src/app/state';
+import { eventBranches, eventOnly, askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topCp } from '../../src/app/evolve';
+import { clashingSetups, plan, ruleKeepers, strongElsewhere } from '../../src/app/plan';
+import { example, rule, type Rule } from '../../src/app/state';
 
 const sp = (id: string) => SPECIES.find((x) => x.id === id) ?? MEGAS.find((x) => x.id === id)!;
 const ids = (id: string) => laterForms(sp(id)).map((x) => x.id);
@@ -84,5 +85,47 @@ describe('evolutions stage by stage', () => {
       expect(st.flat().map((x) => x.id).sort()).toEqual(laterForms(s).map((x) => x.id).sort());
       if (st.length === 2) for (const x of st[1]) expect(st[0].some((y) => y.dex === x.from), `${s.id} → ${x.id}`).toBe(true);
     }
+  });
+});
+
+describe('keepers these strings would select', () => {
+  const st = (species: string, ...rules: ReturnType<typeof rule>[]) => ({ ...example(), targets: [{ species, family: true, rules }] });
+  it('finds setups that sort the same Pokémon by other rules', () => {
+    const great = st('umbreon', rule('great'));
+    const hit = (other: ReturnType<typeof st>) => clashingSetups(great, [{ name: 'x', state: other }]).map((x) => x.species.id);
+    expect(hit(st('umbreon', rule('ultra')))).toEqual(['umbreon']);
+    expect(hit(st('espeon', rule('great')))).toEqual(['espeon']); // both sort Eevee
+    expect(hit(st('umbreon', rule('great')))).toEqual([]); // the same rules: nothing lost
+    expect(hit(st('medicham', rule('ultra')))).toEqual([]);
+    expect(clashingSetups(st('stunfisk', rule('great')), [{ name: 'x', state: st('stunfisk_galarian', rule('great')) }])).toEqual([]);
+    expect(clashingSetups(st('umbreon', rule('great'), rule('ultra')), [{ name: 'x', state: st('umbreon', rule('ultra')) }])).toEqual([]);
+  });
+  it('names strong raid species not sorted for Master League', () => {
+    const strong = (s: string, ...r: ReturnType<typeof rule>[]) => strongElsewhere(st(s, ...r)).map((x) => x.id);
+    expect(strong('mewtwo', rule('great'))).toEqual(['mewtwo']);
+    expect(strong('machop', rule('great'))).toEqual(['machop']); // Machamp
+    expect(strong('mewtwo', rule('great'), rule('master'))).toEqual([]);
+    expect(strong('azumarill', rule('great'))).toEqual([]);
+  });
+});
+
+describe('evolutions possible only during some events', () => {
+  const card = (species: string) => ({ species, family: true, rules: [rule('great')] });
+  const alolan = SPECIES.find((x) => x.id === 'raichu_alolan')!;
+  it('are named where they matter, and only there', () => {
+    const at = (id: string) => eventBranches(SPECIES.find((x) => x.id === id)!).map((x) => x.id);
+    expect([at('raichu'), at('pikachu'), at('exeggutor'), at('marowak')]).toEqual([['raichu_alolan'], ['raichu_alolan'], ['exeggutor_alolan'], ['marowak_alolan']]);
+    expect([at('raichu_alolan'), at('azumarill')]).toEqual([[], []]);
+    expect(otherBranches(SPECIES.find((x) => x.id === 'raichu')!).map((x) => x.id)).toContain('raichu_alolan');
+    expect(eventOnly(alolan)).toBe(true);
+    expect(earlierStages(alolan)).toEqual([]); // its own strings leave Pikachu alone
+  });
+  it('protect the earlier Pokémon once both are on the list', () => {
+    const raichu = (list: string[]) => plan({ ...example(), targets: list.map(card) }).entries[0];
+    const good = ruleKeepers(alolan, rule('great')).map((iv) => iv.join());
+    const kept = (e: { keepers: readonly (readonly number[])[] }) => { const k = new Set(e.keepers.map((iv) => iv.join())); return good.filter((iv) => k.has(iv)).length; };
+    expect(kept(raichu(['raichu']))).toBeLessThan(good.length);
+    expect(kept(raichu(['raichu', 'raichu_alolan']))).toBe(good.length);
+    expect(raichu(['raichu', 'raichu_alolan']).scope).toContain(25);
   });
 });

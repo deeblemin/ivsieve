@@ -21,8 +21,19 @@ export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice
 
 type Lang = Pick<State, 'lang' | 'words'>;
 /** When the link's game language differs from the one this device's player already uses: both, and which is on. */
-export interface LangChoice { link: Lang; own: Lang; using: 'own' | 'link' }
-export interface Adjusted { state: State; changed: string[]; carried: string[]; lang?: LangChoice }
+export interface LangChoice { link: Lang; own: Lang; using: 'own' | 'link'; guess?: boolean } // guess: own is the phone's language, for someone new
+export interface Adjusted { state: State; changed: string[]; carried: string[]; off: string[]; lang?: LangChoice }
+
+/** What the settings leave unprotected though the defaults protect it, by name. */
+const unprotected = (st: State): string[] => [
+  ...GUARD_LABELS.filter(([t]) => st.guardsOff.includes(t)).map(([, label]) => label.replace(/ \(.*\)$/, '')),
+  ...KEEPS.filter(([k]) => !st[k]).map(([, label]) => label),
+];
+/** The note on protections a link turned off, for those still off in the settings as they are now. */
+export function offNote(off: string[], now: State): string[] {
+  const still = unprotected(now).filter((x) => off.includes(x));
+  return still.length ? [`This link turns off protection for ${list(still)}. Turn it back on under Options unless you mean to transfer them.`] : [];
+}
 
 /** The link's game language in a sentence, with each word fix it carries. */
 export function langLine({ lang, words }: Lang): string {
@@ -42,8 +53,9 @@ export function wordDiff(link: Lang, own: Lang): string {
 }
 
 /** The settings from a link, made safe for a player they may not describe, with plain sentences about what changed.
- * own: the game language this device's player already uses, if any (kept, with the link's offered as a choice). */
-export function adjustForNewcomer(input: State, own?: Lang, resetProtections = RESET_PROTECTIONS, len: number = ANDROID_SAFE): Adjusted {
+ * own: the game language this device's player already uses, if any (kept, with the link's offered as a choice).
+ * phone: the game language the phone's own language suggests, offered to someone new in place of the link's. */
+export function adjustForNewcomer(input: State, own?: Lang, resetProtections = RESET_PROTECTIONS, len: number = ANDROID_SAFE, phone?: string): Adjusted {
   const st: State = JSON.parse(JSON.stringify(input));
   const changed: string[] = [];
   const carried: string[] = [];
@@ -52,17 +64,12 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     changed.push('"Never powered up" is off. Turn it on only if it is true of your own catches.');
   }
   st.maxLen = len; // the device's own: a link never changes it
-  const off = [
-    ...GUARD_LABELS.filter(([t]) => st.guardsOff.includes(t)).map(([, label]) => label.replace(/ \(.*\)$/, '')),
-    ...KEEPS.filter(([k]) => !st[k]).map(([, label]) => label),
-  ];
-  if (off.length) {
-    if (resetProtections) {
-      const def = example();
-      st.guardsOff = def.guardsOff;
-      for (const [k] of KEEPS) st[k] = def[k];
-      changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
-    } else carried.push(`This link turns off protection for ${list(off)}. Turn it back on under Options unless you mean to transfer them.`);
+  const off = unprotected(st);
+  if (off.length && resetProtections) {
+    const def = example();
+    st.guardsOff = def.guardsOff;
+    for (const [k] of KEEPS) st[k] = def[k];
+    changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under Options if you mean to.`);
   }
   // Word fixes come with the language: strings in it stay hidden until this device runs the language check on
   // these exact words, and that check catches a wrong word for any kind the player owns (a wrong word for a kind
@@ -71,8 +78,9 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
   if (own && langSig(own.lang, own.words) !== langSig(link.lang, link.words)) {
     // The player already uses another language (their game's): keep it, and offer the link's instead.
     st.lang = own.lang; st.words = { ...own.words };
-    return { state: st, changed, carried, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
+    return { state: st, changed, carried, off, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
+  if (!own && phone && st.lang !== 'english' && phone !== st.lang) return { state: st, changed, carried, off, lang: { link, own: { lang: phone, words: {} }, using: 'link', guess: true } };
   if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(`${langLine(link)}${own ? '' : ' This is now your game language on this device; change it under Options.'}`);
-  return { state: st, changed, carried };
+  return { state: st, changed, carried, off };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOUNDS, boundProblem, daysProblem, numberProblem, ruleProblems } from '../../src/app/fields';
-import { example, rule } from '../../src/app/state';
+import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth, numberProblem, ruleProblems } from '../../src/app/fields';
+import { MAX_EXTRA, example, leftOut, migrate, onlyTerms, rule } from '../../src/app/state';
+import { settingProblems } from '../../src/app/plan';
 
 describe('typed numbers', () => {
   it.each(['', ' ', '0', '7', '1490', ' 12 '])('accepts the whole number %j', (v) => { expect(numberProblem(v, true)).toBeNull(); });
@@ -61,4 +62,47 @@ describe('fields with a range', () => {
     const st = example(); st.targets[0].rules[0].topN = '4096';
     expect(ruleProblems(st, name)).toEqual([]);
   });
+});
+
+describe('limits that leave nothing to keep', () => {
+  const marked = (change: Partial<ReturnType<typeof rule>>) => {
+    const st = example();
+    st.targets[0].rules = [{ ...rule('great'), ...change }];
+    return settingProblems(st).map((p) => p.key);
+  };
+  it('marks the one field to blame', () => {
+    expect(marked({ cpMin: '14900' })).toEqual(['cpMin']); // a slip for 1490
+    expect(marked({ topAtkMin: '1035' })).toEqual(['topAtkMin']);
+    expect(marked({ topAtkMin: '95', cpMin: '14900' })).toEqual(['cpMin']);
+    expect(marked({ mode: 'stats', atkMin: '80', defMin: '9999', hpMin: '10' })).toEqual(['defMin']);
+  });
+  it('marks one when only several together rule everything out', () => {
+    expect(marked({ mode: 'stats', atkMin: '95', atkMax: '90' })).toHaveLength(1);
+  });
+  it('leaves every spread that keeps something alone', () => {
+    for (const league of ['little', 'great', 'ultra', 'master'] as const) expect(marked({ ...rule(league) })).toEqual([]);
+    expect(marked({ cpMin: '1490' })).toEqual([]);
+    expect(marked({ mode: 'stats' })).toEqual([]);
+  });
+});
+
+describe('extra search terms', () => {
+  it('accepts exactly what a reload keeps', () => {
+    const at = (n: number) => '!' + 'a'.repeat(n - 1);
+    for (const v of ['', '!#pvp&!traded', at(MAX_EXTRA), at(MAX_EXTRA + 1), '!a&https://x']) {
+      const kept = migrate({ ...example(), extraGuards: v }).extraGuards === v;
+      expect(extraProblem(v) === null, v.slice(0, 20)).toBe(kept);
+    }
+  });
+  it('finds terms that would select only what they name', () => {
+    expect(onlyTerms('!traded & #pvp|hatched,shiny')).toEqual(['#pvp', 'hatched,shiny']);
+    expect(onlyTerms('buddy0&MEGA0&!traded&traded,!shiny')).toEqual([]);
+  });
+  it('turns them around, or says it can not', () => {
+    expect(leftOut('#pvp')).toBe('!#pvp');
+    expect(leftOut('hatched,shiny')).toBe('!hatched&!shiny');
+    expect(leftOut('4attack')).toBeNull();
+    expect(onlyTerms(leftOut('hatched,shiny')!)).toEqual([]);
+  });
+  it('reads full-width digits and signs', () => { expect(halfWidth('１４９０！')).toBe('1490!'); });
 });

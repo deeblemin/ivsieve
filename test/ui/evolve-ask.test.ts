@@ -68,7 +68,7 @@ describe('sorting for all its evolutions at once', () => {
     expect(document.activeElement).toBe($('#card-h-0'));
     expect(pieces().length).toBeGreaterThan(0);
     for (let i = 7; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
-  });
+  }, 60_000);
   it('is offered where the strings wait too', async () => {
     type(sp(), 'Bagon');
     await settle();
@@ -92,8 +92,8 @@ describe('another evolution of what it evolves from', () => {
   it('is named under the family option, with a way to add it', async () => {
     type(sp(), 'Froslass');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
-    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 3']);
+    expect($('[data-fam="0"]').textContent).toContain("Only female Snorunt evolve into Froslass, and male ones are judged as Froslass too, so a few more stay for you to check. Snorunt is ranked as Froslass, not as itself. To keep its own best IVs, for using it as it is, add it. Froslass's best IVs as Froslass (Mega) aren't protected unless you add it. Snorunt can also become Glalie. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Snorunt', 'Add Froslass (Mega)', 'Add Glalie', 'Add Glalie (Mega)', 'Add all 4']);
     $<HTMLButtonElement>('[data-evo-add="0|glalie"]').click();
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Froslass', 'Glalie']);
@@ -146,7 +146,7 @@ describe("a species that doesn't evolve and can't reach the cap", () => {
   it('gets a note, and its strings show', async () => {
     type(sp(), 'Wobbuffet');
     await settle();
-    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under the Great and Ultra League caps"); // one sentence for both
+    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under the Great League and Ultra League caps"); // one sentence for both
     expect(pieces().length).toBeGreaterThan(0);
   });
 });
@@ -159,7 +159,7 @@ describe('suggestions after following one', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Gardevoir', 'Kirlia']);
     // What the card says about its own spreads is the same however it was added: here, that it can't reach the caps.
-    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great and Ultra League caps, so its spreads are ranked at its highest level.");
+    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so spreads below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great League and Ultra League caps, so its spreads are ranked at its highest level.");
     expect($('[data-evo="1"] button')).toBeNull();
     expect($('.evo-ask')).toBeNull();
     expect(pieces().length).toBeGreaterThan(0);

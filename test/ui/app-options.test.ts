@@ -32,7 +32,7 @@ describe('protections', () => {
     tick($('[data-guard="!shiny"]'), false);
     await settle();
     expect(pieces().join()).not.toContain('!shiny');
-    expect($('#g-count').textContent).toBe('14 of 15 on');
+    expect($('#g-count').textContent).toBe('15 of 16 on');
     tick($('[data-guard="!shiny"]'), true);
     await settle();
     expect(pieces()[0]).toContain('!shiny');
@@ -153,8 +153,8 @@ describe('options', () => {
     type($('#o-days'), '7');
     await settle();
     expect(pieces().every((p) => p.includes('&age0-6&'))).toBe(true);
-    expect($('.review code.mini').textContent).toBe('183,184,298&age0-6&!#sieve');
-    expect($('.review li:nth-child(2)').textContent).toMatch(/caught in the last 7 days/);
+    expect($('.review > code.mini').textContent).toBe('183,184,298&age0-6&!#sieve');
+    expect($('.review').textContent).toMatch(/caught in the last 7 days/);
     expect($('#o-days-hint').textContent).toMatch(/age0-6: caught in the last 7 days/);
     recheck();
     tick($('#o-fresh'), true);

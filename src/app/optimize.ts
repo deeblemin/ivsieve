@@ -27,30 +27,16 @@ export function attempt(inp: OptimizeInput, config: Config): Outcome {
 }
 
 const forms = (dex: number) => formsOf(dexInfo(dex), false);
+const megas = (dex: number) => dexInfo(dex).megas ?? [];
 
-/** One build with a given strategy, not yet checked. */
+/** One build with a given strategy, not yet checked. Strings are built in English, and measured as they will be pasted. */
 function buildWith(inp: OptimizeInput, config: Config): BuildResult {
-  const build = (maxLen: number) => buildTransfer(inp.entries, {
+  const { words } = inp, keep = keepTokens(inp.userTerms);
+  return buildTransfer(inp.entries, {
     useStars: config.useStars, perDex: config.perDex, guards: inp.guards, extraTerms: inp.extraTerms,
-    maxLen, formBases, forms, keeperLevels: inp.keeperLevels, pack: config.pack,
+    maxLen: inp.maxLen, formBases, forms, megas, keeperLevels: inp.keeperLevels, pack: config.pack,
+    ...(words ? { size: (text: string) => translateWith(text, words, keep).length } : {}),
   });
-  let result = build(inp.maxLen);
-  if (inp.words) {
-    // Another language's words are usually longer: shrink the English limit until every translated paste fits.
-    const keep = keepTokens(inp.userTerms);
-    const longest = (r: BuildResult) => Math.max(0, ...r.pieces.map((p) => translateWith(p.text, inp.words!, keep).length));
-    const warned = result.warnings.length;
-    let len = inp.maxLen;
-    for (let i = 0, l = longest(result); l > inp.maxLen && i < 12; i++, l = longest(result)) {
-      len = Math.max(1, Math.min(len - 1, Math.floor((len * inp.maxLen) / l)));
-      const next = build(len);
-      if (next.warnings.length > warned) break; // a piece can't get that short: keep the last build and say so below
-      result = next;
-    }
-    const l = longest(result);
-    if (l > inp.maxLen) result.warnings.push(`In this language a paste is ${l} characters, over the ${inp.maxLen}-character limit. Raise the limit or turn off some protections.`);
-  }
-  return result;
 }
 
 export function candidate(inp: OptimizeInput, config: Config): Candidate {

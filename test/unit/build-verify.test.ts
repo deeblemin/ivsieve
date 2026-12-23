@@ -231,3 +231,25 @@ describe('pumpkin sizes', () => {
     expect(verify([large, average], r.pieces, dexInfo).failures).toEqual([]);
   });
 });
+
+describe('a species whose every IV is kept', () => {
+  const all = (label: string, scope: number[], levelCaps?: Record<string, number>): Entry => ({ label, scope, keepers: [...ALL_IVS], levelCaps });
+  it('gets no string of its own, which could never select anything, and says so', () => {
+    for (const useStars of [true, false]) {
+      const r = buildTransfer([all('Swampert', [258, 259, 260]), azuEntry()], { ...base, useStars, formBases });
+      expect(r.pieces.map((p) => p.text).join()).not.toMatch(/\b260\b/);
+      expect(r.pieces.length).toBeGreaterThan(0);
+      expect(r.warnings.join()).toMatch(/Swampert: .*nothing can be transferred safely/);
+    }
+  });
+  it('still gets one when some IVs stop being keepers above a level', () => {
+    const caps = Object.fromEntries(ALL_IVS.map((iv) => [iv.join(','), 20]));
+    const r = buildTransfer([all('X', [184], caps)], { ...base, useStars: true, formBases });
+    expect(verify([all('X', [184], caps)], r.pieces, dexInfo).ok).toBe(true);
+  });
+  it('is merged with another card of its line in no time', () => {
+    const t = performance.now();
+    buildTransfer([all('Mega Swampert', [258, 259, 260]), all('Swampert', [258, 259, 260])], { ...base, useStars: true, formBases });
+    expect(performance.now() - t).toBeLessThan(1500); // took 3 seconds, times 12 in another language, when each keeper was looked up in a list
+  });
+});

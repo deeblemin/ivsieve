@@ -597,6 +597,7 @@
 {"id":"probopass","name":"Probopass","dex":476,"base":{"atk":135,"def":275,"hp":155},"family":"FAMILY_NOSEPASS","from":299},
 {"id":"dusknoir","name":"Dusknoir","dex":477,"base":{"atk":180,"def":254,"hp":128},"family":"FAMILY_DUSKULL","from":356},
 {"id":"froslass","name":"Froslass","dex":478,"base":{"atk":171,"def":150,"hp":172},"family":"FAMILY_SNORUNT","from":361,"needs":"female"},
+{"id":"froslass_mega","name":"Froslass (Mega)","dex":478,"base":{"atk":289,"def":194,"hp":172},"family":"FAMILY_SNORUNT","mega":"froslass","from":361},
 {"id":"rotom","name":"Rotom","dex":479,"base":{"atk":185,"def":159,"hp":137},"family":"FAMILY_ROTOM"},
 {"id":"rotom_fan","name":"Rotom (Fan)","dex":479,"base":{"atk":204,"def":219,"hp":137},"family":"FAMILY_ROTOM"},
 {"id":"rotom_frost","name":"Rotom (Frost)","dex":479,"base":{"atk":204,"def":219,"hp":137},"family":"FAMILY_ROTOM"},

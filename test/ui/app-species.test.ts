@@ -127,13 +127,15 @@ describe('species and rules', () => {
     await settle();
     expect($$('.rhead').map((h) => h.textContent)).toEqual(['Great League spread']);
   });
-  it('switches a rule to custom stat limits with a range hint, and warns when nothing qualifies', async () => {
+  it('switches a rule to custom stat limits with a range hint, and holds the strings when nothing qualifies', async () => {
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'stats');
     await settle();
     expect($('[data-range="0-0"]').textContent).toMatch(/^Possible with levels up to 50/);
     type($('input[data-t="0"][data-r="0"][data-k="defMin"]'), '9999');
     await settle();
-    expect($('#result').textContent).toMatch(/no IV combination meets these requirements/);
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toContain('Defense at least: No Azumarill can meet this, so nothing would be kept.');
+    expect($('input[data-t="0"][data-r="0"][data-k="defMin"]').getAttribute('aria-invalid')).toBe('true');
     type($('input[data-t="0"][data-r="0"][data-k="defMin"]'), '');
     type($('select[data-t="0"][data-r="0"][data-k="mode"]'), 'top');
     await settle();

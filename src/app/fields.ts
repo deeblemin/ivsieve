@@ -2,7 +2,7 @@
  * Numbers typed into the page. A value the page can't read must never quietly become "no limit" or "keep none":
  * the field says what's wrong and the strings wait until it's fixed. Pure, so it is unit tested.
  */
-import { MAX_DAYS, MAX_LEN, MIN_LEN, SHORT, spreadName, type Rule, type State } from './state';
+import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, spreadName, type Rule, type State } from './state';
 
 type RuleField = keyof Rule & string;
 /** Whole numbers only. */
@@ -46,21 +46,39 @@ export function numberProblem(value: string, whole: boolean): string | null {
   return /^\d+(\.\d+)?$/.test(v) || /^\.\d+$/.test(v) ? null : 'Use a number, with a point for decimals (for example 103.5).';
 }
 
+/** What's wrong with the extra search terms, or null. The same rules as migrate(), so nothing accepted here is lost on a reload. */
+export const extraProblem = (value: string): string | null => (!EXTRA_OK.test(value) ? "Use only what a search can: letters, digits, spaces and ! & | , ; : - + # @ * . '"
+  : value.length > MAX_EXTRA ? `At most ${MAX_EXTRA} characters: this is ${num(value.length)}.` : null);
+
+/** Text from a full-width keyboard (７, ！) as the page and the game read it. */
+export const halfWidth = (value: string) => value.normalize('NFKC');
+
 /** Days for "caught in the last … days": blank, or 1 (the last 24 hours) to 3,650. */
 export const daysProblem = (value: string): string | null => boundProblem(value, BOUNDS.catchDays);
 
 export interface FieldProblem { ti: number; ri: number; key: RuleField; message: string; where: string }
 
-/** Every spread field in use that can't be read, with where it is. */
-export function ruleProblems(state: State, speciesName: (id: string) => string | undefined): FieldProblem[] {
+/**
+ * Every spread field in use that can't be read, or that leaves nothing to keep, with where it is. A spread that keeps
+ * nothing is always a slip (14900 for 1490), and its strings would select the whole species.
+ * keepsNone: whether a spread keeps no IVs at all, optionally with one of its fields blank.
+ */
+export function ruleProblems(state: State, speciesName: (id: string) => string | undefined, keepsNone: (ti: number, ri: number, blank?: RuleField) => boolean = () => false): FieldProblem[] {
   const out: FieldProblem[] = [];
   state.targets.forEach((t, ti) => t.rules.forEach((r, ri) => {
+    const before = out.length;
+    const where = (key: RuleField) => `${speciesName(t.species) ?? 'A species'}, ${inLeague(spreadName(t.rules, ri) || SHORT[r.league])}: ${LABELS[key] ?? key}`;
     for (const key of USED[r.mode]) {
       if (key === 'cpMin' && r.league === 'master') continue; // not shown for Master League
       const value = String(r[key] ?? '');
       const message = key === 'topN' ? boundProblem(value, BOUNDS.topN) : numberProblem(value, WHOLE.has(key));
-      if (message) out.push({ ti, ri, key, message, where: `${speciesName(t.species) ?? 'A species'}, ${spreadName(t.rules, ri) || SHORT[r.league]} League: ${LABELS[key] ?? key}` });
+      if (message) out.push({ ti, ri, key, message, where: where(key) });
     }
+    if (out.length > before || !keepsNone(ti, ri)) return;
+    // The field to blame: one that alone rules everything out, or else the first that is set.
+    const set = USED[r.mode].filter((key) => key !== 'topN' && !(key === 'cpMin' && r.league === 'master') && String(r[key] ?? '').trim());
+    const key = set.find((k) => !keepsNone(ti, ri, k)) ?? set[0];
+    if (key) out.push({ ti, ri, key, message: `No ${speciesName(t.species) ?? 'Pokémon'} can meet this${set.length > 1 ? ' together with the other limits' : ''}, so nothing would be kept.`, where: where(key) });
   }));
   return out;
 }

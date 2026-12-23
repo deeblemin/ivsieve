@@ -96,7 +96,8 @@ export function dexInfo(dex: number): DexInfo {
   if (!s) throw new Error(`unknown dex ${dex}`);
   const rows = SPECIES.filter((x) => x.dex === dex);
   const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
-  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, forms: rows.flatMap((x) => (sizesOf(x) ?? [undefined]).map((size) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), ...(size ? { size } : {}), base: x.base }))) };
+  const megas = MEGAS.filter((x) => x.dex === dex).map((x) => regionOf(storageForm(x)));
+  return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, ...(megas.length ? { megas } : {}), forms: rows.flatMap((x) => (sizesOf(x) ?? [undefined]).map((size) => ({ region: regionOf(x), ...(genderOf(x) ? { gender: genderOf(x) } : {}), ...(size ? { size } : {}), base: x.base }))) };
 }
 
 /** Whether a form of this region passes the form terms; "!105,!kanto" applies to dex 105 only. */

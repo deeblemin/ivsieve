@@ -29,11 +29,12 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (in progress)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
+  ['mega0', 'Ever Mega Evolved'], // mega0: never Mega Evolved (device test, Dec 2026); the builder writes it only for species with a Mega
 ];
 
 export const CAPS = { little: 500, great: 1500, ultra: 2500, master: null } as const;
 export const LEAGUES = Object.keys(CAPS) as League[];
-export const LEAGUE_NAMES: Record<League, string> = { little: 'Little (500)', great: 'Great (1,500)', ultra: 'Ultra (2,500)', master: 'Master (no cap)' };
+export const LEAGUE_NAMES: Record<League, string> = { little: 'Little Cup (500)', great: 'Great (1,500)', ultra: 'Ultra (2,500)', master: 'Master (no cap)' };
 export const SHORT: Record<League, string> = { little: 'Little', great: 'Great', ultra: 'Ultra', master: 'Master' };
 
 /** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
@@ -46,6 +47,9 @@ export const clampDays = (n: number) => (Number.isFinite(n) && n >= 1 ? Math.min
 /** Search term for "caught in the last N days": age counts whole days since the catch, so today is age0. */
 export const ageTerm = (days: number): string | null => (days >= 1 ? (days === 1 ? 'age0' : `age0-${days - 1}`) : null);
 export const clampLen = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(MAX_LEN, Math.max(MIN_LEN, Math.floor(n))) : ANDROID_SAFE);
+
+/** A league, or one of its spreads, by its full name: "Great League", "Great #2 League"; the game says "Little Cup". */
+export const inLeague = (name: string) => `${name} ${/^Little/.test(name) ? 'Cup' : 'League'}`;
 
 /** Short name of one spread: "Great", or "Great #2" when a species has several Great League spreads. */
 export function spreadName(rules: Rule[], ri: number): string {
@@ -91,6 +95,21 @@ function cleanRule(input: unknown, mode?: Rule['mode'], cut?: () => void): Rule 
  * What extra protections may hold: what a search can use (letters in any script, digits, spaces, ! & | , ; : - + # @ * . ').
  * Anything else can't be part of a search term, and keeps a link from carrying a web address or other text to show.
  */
+export const MAX_EXTRA = 500;
+/** The terms typed there, one per "&" or "|". */
+export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((g) => g.trim()).filter(Boolean);
+/**
+ * Terms typed as something to leave out that would do the opposite: with no "!" anywhere, "traded" makes a string select
+ * only traded Pokémon. buddy0 and mega0 are the game's own way to say "never a buddy" and "never Mega Evolved".
+ */
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => !t.includes('!') && !/^(buddy0|mega0)$/i.test(t));
+/** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
+export const KEEP_STARS = ['!3*', '!4*'];
+/** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
+export const leftOut = (term: string): string | null => {
+  const parts = term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
+  return parts.some((x) => /^\d(-\d)?(attack|defense|hp)$|^mega\d/i.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
+};
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
 
 /**
@@ -133,8 +152,8 @@ export function migrate(input: unknown, report: string[] = []): State {
     if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under Options.`);
     const ok = kept.join('&');
     // Cut only between terms: half a term could protect something else, or nothing.
-    st.extraGuards = ok.length <= 500 ? ok : ok.slice(0, ok.lastIndexOf('&', 500) + 1).replace(/&$/, '');
-    if (st.extraGuards !== ok) report.push('The extra protections were longer than 500 characters: only the first ones are kept. Check them under Options.');
+    st.extraGuards = ok.length <= MAX_EXTRA ? ok : ok.slice(0, ok.lastIndexOf('&', MAX_EXTRA) + 1).replace(/&$/, '');
+    if (st.extraGuards !== ok) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under Options.`);
   }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
@@ -281,7 +300,7 @@ export function linkValue(text: string): string | null {
 export function guardsFor(st: State): string[] {
   return [
     ...GUARD_LABELS.map(([t]) => t).filter((t) => !st.guardsOff.includes(t)),
-    ...st.extraGuards.split(/[&|]/).map((g) => g.trim()).filter(Boolean),
+    ...extraTerms(st.extraGuards),
   ];
 }
 

@@ -17,10 +17,36 @@ test('tasks sent while a worker is still loading its engine are answered', async
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
 });
 
-test("a worker whose engine can't load leaves the page to compute on its own", async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
-  await page.route('**/assets/worker-*.js', (route) => (fromWorkerEntry(route) ? route.abort() : route.continue()));
-  await page.goto('./');
-  await strings(page);
-  await expect(page.locator('html')).toHaveAttribute('data-engine', 'inline');
+test.describe('files that never arrive', () => {
+  test.use({ serviceWorkers: 'block' }); // a first visit, with nothing saved: the offline cache would answer instead
+  test("a worker whose engine can't load leaves the page to compute on its own", async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
+    await page.route('**/assets/worker-*.js', (route) => (fromWorkerEntry(route) ? route.abort() : route.continue()));
+    await page.goto('./');
+    await strings(page);
+    await expect(page.locator('html')).toHaveAttribute('data-engine', 'inline');
+  });
+
+  test("when the builder can't load at all, the page says so and offers another try", async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
+    await page.route(/\/assets\/worker/, (route) => route.abort());
+    await page.goto('./');
+    await expect(page.locator('#result')).toContainText("Couldn't load the part of IV Sieve that builds strings", { timeout: 30_000 });
+    await page.unroute(/\/assets\/worker/);
+    await page.locator('#try-again').click();
+    await strings(page);
+  });
+
+  test("when the app's own script can't load, the page says so instead of staying blank", async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
+    for (const file of [/\/assets\/index-[^/]*\.js/, /\/assets\/species-/]) { // the script itself, and one it imports
+      await page.route(file, (route) => route.abort());
+      await page.goto('./');
+      await expect(page.locator('#load-failed')).toBeVisible();
+      await page.unroute(file);
+      await page.locator('#load-failed button').click();
+      await strings(page);
+      await expect(page.locator('#load-failed')).toHaveCount(0);
+    }
+  });
 });

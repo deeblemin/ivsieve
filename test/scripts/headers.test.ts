@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-// The Content-Security-Policy allows exactly one inline script (the theme loader) by its hash.
+// The Content-Security-Policy allows exactly one inline script (the theme loader, and the message for when the app's own script can't load) by its hash.
 // If that script changes, this fails so the hash in public/_headers is updated with it.
 describe('security headers', () => {
   const headers = readFileSync('public/_headers', 'utf8');
   const html = readFileSync('index.html', 'utf8');
-  it('allows the inline theme script by its current hash', () => {
+  it('allows the inline script by its current hash', () => {
     const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     expect(inline).toHaveLength(1);
     const hash = 'sha256-' + createHash('sha256').update(inline[0]).digest('base64');

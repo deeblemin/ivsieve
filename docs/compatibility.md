@@ -25,6 +25,14 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   `canonical` leaves both out, so they never make two setups differ. On first run the setup last open sets it.
 - **Used without checking.** localStorage `ivsieve-trust` lists languages (only those in `VERIFIED`, never English)
   whose default words this device uses without a word-by-word check. Changed words are still asked about.
+- **Changes seen by other tabs.** Each saved setup has `rev`, a count of its changes, which tells a tab whether another
+  tab's copy is newer than its own (`reconcile` in `setups.ts`). A setup without it counts as 0. It is never in a link.
+- **The page's own addresses.** localStorage `ivsieve-own-addresses` holds short digests of the addresses this page gave
+  each setup, and sessionStorage `ivsieve-tab-address` the one this tab has now. They tell a reload or an old bookmark
+  from someone's link. Losing them only changes what the note says.
+- **Answers for this device.** localStorage `ivsieve-fresh-ok` says when "never powered up" was last ticked for a setup
+  (it holds for 12 hours, then is asked again). `ivsieve-under-cap-ok`, `ivsieve-only-ok` and `ivsieve-raid-ok` list the
+  questions already answered. Losing any of them only asks again. None are part of a link.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
 

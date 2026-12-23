@@ -10,22 +10,25 @@ const ORIGIN = 'https://site.test/';
 const html = (files: string[]) => `<!doctype html><html><head><meta name="ivsieve-assets" content="${files.join(' ')}">\n</head><body></body></html>`;
 const page = (files: string[]) => new Response(html(files), { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
+const LOST = 'lost';
+
 /** A minimal Cache Storage, keyed by URL. */
-function fakeCaches() {
+function fakeCaches(full: () => boolean) {
   const store = new Map<string, Response>();
   const k = (r: Request | string) => (typeof r === 'string' ? r : r.url);
   const cache = {
     match: async (r: Request | string) => store.get(k(r))?.clone(),
-    put: async (r: Request | string, res: Response) => { store.set(k(r), res); },
+    put: async (r: Request | string, res: Response) => { if (full()) throw new Error('QuotaExceededError'); store.set(k(r), res); },
     delete: async (r: Request | string) => store.delete(k(r)),
     keys: async () => [...store.keys()].map((u) => new Request(u)),
   };
   return { store, caches: { open: async () => cache, keys: async () => ['ivsieve-v2'], delete: async () => true } };
 }
 
-/** Load public/sw.js with a fake network: `site` maps URL to body (missing → 404); `delay` holds the page back. */
-function boot(site: Map<string, string | Response>, delay = 0) {
-  const { store, caches } = fakeCaches();
+/** Load public/sw.js with a fake network: `site` maps URL to body (missing → 404, "lost" → no answer); `delay` holds the page
+ * back; `full` makes every save fail, as on a device with no storage left. */
+function boot(site: Map<string, string | Response>, delay = 0, full = false) {
+  const { store, caches } = fakeCaches(() => full);
   const handlers: Record<string, (e: unknown) => void> = {};
   const fetched: string[] = [];
   const fetch = async (r: { url: string } | string) => {
@@ -34,6 +37,7 @@ function boot(site: Map<string, string | Response>, delay = 0) {
     if (delay && u.startsWith(ORIGIN) && !u.includes('/assets/')) await new Promise((ok) => setTimeout(ok, delay));
     const v = site.get(u.split('?')[0]);
     if (v === undefined) return new Response('not found', { status: 404 });
+    if (v === LOST) throw new TypeError('Failed to fetch');
     return typeof v === 'string' ? new Response(v) : v.clone();
   };
   const self = { addEventListener: (t: string, f: (e: unknown) => void) => { handlers[t] = f; }, skipWaiting() {}, registration: { scope: ORIGIN }, clients: { claim: async () => {} } };
@@ -48,7 +52,13 @@ function boot(site: Map<string, string | Response>, delay = 0) {
     return text;
   };
   const install = async () => { const w: Promise<unknown>[] = []; handlers.install({ waitUntil: (p: Promise<unknown>) => w.push(p) }); await Promise.all(w); };
-  return { store, visit, install, fetched };
+  /** The page asking for one of its files. */
+  const load = async (file: string) => {
+    let got: Promise<Response> | undefined;
+    handlers.fetch({ request: { url: ORIGIN + file, method: 'GET', mode: 'cors' }, respondWith: (p: Promise<Response>) => { got = p; } });
+    return (await got!).text();
+  };
+  return { store, visit, install, load, fetched };
 }
 
 const v1 = ['assets/index-A.js', 'assets/index-A.css', 'assets/font-A.woff2', 'assets/font-A.woff', 'assets/names-french-A.js', 'assets/wordPanel-A.js'];
@@ -76,10 +86,14 @@ describe('saving a page for offline use', () => {
     // A release: the site has only the new files now, and the network is slow, so the saved page is shown.
     const sw = boot(siteOf(v2), 3500); for (const [k, v] of old.store) sw.store.set(k, v);
     expect(await sw.visit()).toContain('index-A.css');
-    // The new page was saved with its files, and the old release's files were dropped.
+    // The new page was saved with its files. The old page is still on screen, so its files stay until the next visit.
     expect(await sw.store.get(ORIGIN)!.clone().text()).toContain('index-B.css');
     for (const f of ['assets/index-B.js', 'assets/index-B.css', 'assets/wordPanel-B.js', 'assets/font-A.woff2']) expect(sw.store.has(ORIGIN + f)).toBe(true);
-    for (const f of ['assets/index-A.js', 'assets/index-A.css', 'assets/wordPanel-A.js']) expect(sw.store.has(ORIGIN + f)).toBe(false);
+    const gone = ['assets/index-A.js', 'assets/index-A.css', 'assets/wordPanel-A.js'];
+    for (const f of gone) expect(sw.store.has(ORIGIN + f)).toBe(true);
+    const next = boot(siteOf(v2)); for (const [k, v] of sw.store) next.store.set(k, v);
+    expect(await next.visit()).toContain('index-B.css');
+    for (const f of gone) expect(next.store.has(ORIGIN + f)).toBe(false);
   }, 10_000);
   it('keeps the game language\'s names once loaded, as long as the saved page lists them', async () => {
     const sw = boot(siteOf(v1));
@@ -93,6 +107,52 @@ describe('saving a page for offline use', () => {
     const sw = boot(site);
     await sw.install();
     expect(sw.store.size).toBe(0);
+  });
+});
+
+describe('a visit always shows a page that works', () => {
+  /** A device that saved release 1, visiting a site that now has release 2. */
+  const returning = async (site: Map<string, string | Response>, full = false) => {
+    const old = boot(siteOf(v1));
+    await old.install();
+    const sw = boot(site, 0, full); for (const [k, v] of old.store) sw.store.set(k, v);
+    return sw;
+  };
+  const without = (f: string, v?: string | Response) => { const site = siteOf(v2); if (v === undefined) site.delete(ORIGIN + f); else site.set(ORIGIN + f, v); return site; };
+  const signIn = () => new Response('<html>Sign in to this Wi-Fi</html>', { headers: { 'content-type': 'text/html' } });
+
+  it('shows a new release at once when all its files arrive', async () => {
+    const sw = await returning(siteOf(v2));
+    expect(await sw.visit()).toContain('index-B.js');
+  });
+  it.each([['is lost', LOST], ['is missing', undefined], ['is a sign-in page', signIn()]] as const)('shows the saved page when any file the new one needs %s', async (_, v) => {
+    for (const f of ['assets/index-B.js', 'assets/index-B.css', 'assets/wordPanel-B.js']) {
+      const sw = await returning(without(f, v as string | Response | undefined));
+      expect(await sw.visit()).toContain('index-A.js');
+      expect(await sw.load('assets/index-A.js')).toContain('index-A.js');
+      expect(sw.store.has(ORIGIN + 'assets/wordPanel-A.js')).toBe(true);
+    }
+  });
+  it('shows the saved page when the site answers with an error', async () => {
+    const site = siteOf(v2); site.set(ORIGIN, new Response('down', { status: 503 }));
+    expect(await (await returning(site)).visit()).toContain('index-A.js');
+  });
+  it('shows a network\'s sign-in page, but never saves it', async () => {
+    const site = siteOf(v2); site.set(ORIGIN, signIn());
+    const sw = await returning(site);
+    expect(await sw.visit()).toContain('Sign in');
+    expect(await sw.store.get(ORIGIN)!.clone().text()).toContain('index-A.js');
+  });
+  it('replaces a sign-in page an earlier release saved as a script', async () => {
+    const sw = await returning(siteOf(v1));
+    sw.store.set(ORIGIN + 'assets/index-A.js', signIn());
+    expect(await sw.load('assets/index-A.js')).toContain('index-A.js');
+    expect(await sw.store.get(ORIGIN + 'assets/index-A.js')!.clone().text()).toContain('index-A.js');
+  });
+  it('with no storage left, shows the new release from the network', async () => {
+    const sw = await returning(siteOf(v2), true);
+    expect(await sw.visit()).toContain('index-B.js');
+    expect(await sw.load('assets/index-B.js')).toContain('index-B.js');
   });
 });
 

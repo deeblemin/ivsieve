@@ -51,13 +51,13 @@ describe('structure', () => {
 });
 
 describe('keyboard focus', () => {
-  it('keeps focus on a control that re-renders the form', async () => {
+  it('keeps focus on a control whose change redraws the form', async () => {
     const sel = $<HTMLSelectElement>('select[data-t="0"][data-r="0"][data-k="mode"]');
     sel.focus();
     type(sel, 'top');
     await settle();
     expect(document.activeElement).toBe($('select[data-t="0"][data-r="0"][data-k="mode"]'));
-    expect(document.activeElement).not.toBe(sel); // it really was re-rendered
+    expect(document.activeElement).toBe(sel); // the very same one, so its open list or caret isn't lost either
   });
   it('keeps focus on the paste length select', async () => {
     const sel = $<HTMLSelectElement>('#o-len');

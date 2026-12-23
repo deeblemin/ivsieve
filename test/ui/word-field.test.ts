@@ -27,4 +27,15 @@ describe('correcting a game word', () => {
     expect(shiny.getAttribute('aria-invalid')).toBe('false');
     expect($('#result').textContent).not.toMatch(/letters only/);
   });
+  it('an unreadable word goes with the words it was typed over', async () => {
+    const bad = async () => { type($<HTMLInputElement>('[data-word="shiny"]'), 'variocolor,4*'); await settle(); expect($('#result').textContent).toMatch(/letters only/); };
+    await bad();
+    $<HTMLButtonElement>('#words-reset').click();
+    await settle();
+    expect($('#result').textContent).not.toMatch(/letters only/);
+    await bad();
+    type($<HTMLSelectElement>('#o-lang'), 'english');
+    await settle();
+    expect($('#result').textContent).not.toMatch(/letters only/);
+  });
 });

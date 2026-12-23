@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { applyEvolutions, applyFamilies, applyOverrides, applySizes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize } from '../../scripts/data-lib.mjs';
+import { applyEvolutions, applyFamilies, applyOverrides, applySizes, gameEvolutions, gameFamilies, gameSizes, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -113,5 +113,16 @@ describe('overrides and checks', () => {
   });
   it('serializes one row per line', () => {
     expect(serialize([row('a', 1), row('b', 2)]).trim().split('\n')).toHaveLength(2);
+  });
+});
+
+describe('the age of the game data', () => {
+  const now = Date.UTC(2026, 11, 23);
+  it('says nothing while it is recent, and how old it is once it is not', () => {
+    expect(staleGameData(String(now - 45 * 86_400_000), now)).toBeNull();
+    expect(staleGameData('1787902550208\n', now)).toMatch(/is \d+ days old \(2026-08-28\)/);
+  });
+  it('says so when the timestamp can not be read', () => {
+    for (const x of ['', 'Not Found', '0']) expect(staleGameData(x, now)).toMatch(/couldn't be read/);
   });
 });

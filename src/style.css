@@ -1,3 +1,7 @@
+/* optional: a font that arrives late waits for the next visit, so text never moves under a finger. Preloaded in index.html. */
+@font-face{font-family:"Hanken Grotesk";font-weight:400;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:500;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:700;font-display:optional;src:url("@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2") format("woff2")}
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5a5a57;--plane:#ececE8;--line:#d2d2cd;--acc:#ffe600;--bad:#b3261e;--good:#1d6b35;--check:#111}
 [hidden]{display:none!important} /* the hidden attribute wins over any display a class sets (.bar, .setup-bar) */
 /* dark tokens: from the device setting unless the user picked light, or when the user picked dark */
@@ -5,7 +9,7 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#1a1a19;--ink:#ededea;--mute:#a9a9a4;--plane:#262624;--line:#3b3b38;--bad:#ff8a80;--good:#7fd99a;--check:#ffe600}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;overflow-wrap:break-word} /* break-word: at 200% zoom a long word is wider than its column in some system fonts */
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
 a{color:inherit}
 .skip{position:absolute;left:-999px;top:0;background:var(--acc);color:#111;padding:8px 12px;z-index:10}
@@ -27,6 +31,8 @@ main{padding-top:20px;padding-bottom:32px}
   .result{grid-area:result;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
   .bar{display:none!important}
 }
+/* Before the page is drawn: room for the first card, so what follows doesn't jump. */
+#targets:empty{min-height:640px}
 .card{border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
 .card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .card-toggle{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.card-toggle::before{content:"▸";transition:transform .15s}.card-toggle[aria-expanded=true]::before{transform:rotate(90deg)}.card-toggle:focus-visible{outline:3px solid #2e6fff;outline-offset:2px}
@@ -48,10 +54,11 @@ button{font:500 15px "Hanken Grotesk",system-ui,sans-serif;min-height:44px;paddi
 button.copy{background:var(--acc);color:#111;border-color:#d9c400;font-weight:700}
 button.ghost{background:transparent}
 button.wide{width:100%}
+button:disabled{color:var(--mute);background:transparent;border-style:dashed;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,code:focus-visible{outline:3px solid #2e6fff;outline-offset:1px}
 .opts{margin:0;padding:14px;background:var(--plane);border-radius:8px}
 .opts h3{font-size:16px;margin:16px 0 2px}.opts h4.sub{font-size:15px;margin:8px 0 2px}
-.opts .grid{align-items:end}
+.opts .grid{align-items:end}.opts .guards{align-items:center}
 .guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
 .guards-box{margin-top:16px}
 .guards-box summary{font-weight:700}
@@ -67,7 +74,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .piece>code{display:block;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;margin:8px 0 10px;max-height:7.5em;overflow:auto;padding:8px;background:var(--plane);border-radius:6px;user-select:all;-webkit-user-select:all}
 .piece button.copy{width:100%;min-height:52px;font-size:17px}
 .endcheck{font-size:14px;margin-top:8px!important}
-.endcheck code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--acc);color:#111;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.endcheck code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--acc);color:#111;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere;display:inline-block;max-width:100%}
+.copied{color:var(--good)}
 .canary{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
 .canary summary{font-weight:500}
 .canary button{width:100%}
@@ -96,7 +104,11 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .faq summary{font-weight:500}
 .faq p{margin:4px 0 10px 22px;color:var(--mute)}
 .bar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--ink);font-size:15px;font-weight:500}
-.bar button{flex:none}
+.bar button{flex:0 1 auto}
+/* At 200% zoom, or with large text, the button goes under the text instead of over it. */
+.bar{flex-wrap:wrap}#bar-text{flex:1 1 8em}
+/* Tabbing to a field never leaves it behind the bar. */
+@media (max-width:959px){html{scroll-padding-bottom:88px}}@media (max-width:280px){html{scroll-padding-bottom:130px}}
 .bar.away{display:none}
 footer{background:var(--plane);padding:18px 0 calc(18px + env(safe-area-inset-bottom));font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:480px){
@@ -148,7 +160,7 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .combo>label{display:block}
 .suggest{position:absolute;left:0;right:0;top:100%;z-index:30;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.18);max-height:min(50vh,340px);overflow:auto;overscroll-behavior:contain}
 .suggest li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--ink)}
-.suggest li small{color:var(--mute);font-size:13px}
+.suggest li small{flex:none;color:var(--mute);font-size:13px}
 .suggest li:hover{background:var(--plane)}
 .suggest li[aria-selected=true]{background:var(--acc);color:#111}
 .suggest li[aria-selected=true] small{color:#111}
@@ -199,6 +211,6 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .ivt thead{position:sticky;top:0;background:var(--bg)}.ivt thead tr:first-child th{border:0;font-weight:400;color:var(--mute);font-size:12px;text-align:center}
 .ivt .ivt-bb th{text-align:left;font-weight:600;padding-top:10px}
 .evo p{margin:4px 0}.evo:empty{display:none}.evo .row{margin:6px 0 8px}
-.evo-ask{margin:8px 0 14px}.evo-ask .row{margin-top:8px}
+.evo-ask,.note-ask{margin:8px 0 14px}.evo-ask .row,.note-ask .row{margin-top:8px}
 .evo-adds{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .card h3,.card-toggle,.shared-note,.setup-pick,button{overflow-wrap:anywhere}

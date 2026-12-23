@@ -1,29 +1,30 @@
-import '@fontsource/hanken-grotesk/latin-400.css';
-import '@fontsource/hanken-grotesk/latin-500.css';
-import '@fontsource/hanken-grotesk/latin-700.css';
 import './style.css';
+import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, lineDex, pickedForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
-  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, EXTRA_OK, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
+  ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEAGUE_NAMES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
+  blankTarget, clampLen, extraTerms, inLeague, KEEP_STARS, leftOut, onlyTerms, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type State, type Target,
 } from './app/state';
-import { askLeagues, earlierStages, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
-import { CONFIDENT, byId, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored } from './app/plan';
+import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topLevel, withMegas } from './app/evolve';
+import { CONFIDENT, byId, clashingSetups, findSpecies, ivReport, keeperBreakdown, plan, rangeHint, searchScored, settingProblems, strongElsewhere } from './app/plan';
 import type { OptimizeInput } from './app/optimize';
 import { canary, type Outcome } from './app/strategy';
 import type { Job, JobResult } from './app/worker';
 import { Pool, solve } from './app/pool';
+import { keepingFocus, paint } from './app/paint';
 import {
-  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup,
+  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup, reconcile,
   cleanName, followName, relabelName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
-import { KEYS, get as getStored, readStore, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore } from './app/setupStore';
-import { adjustForNewcomer, langLine, wordDiff, type Adjusted } from './app/linkSafety';
-import { BOUNDS, boundProblem, daysProblem, numberProblem, ruleProblems } from './app/fields';
+import {
+  KEYS, addressOf, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
+} from './app/setupStore';
+import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
+import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, keepTokens, langName, phoneLang, translateWith, usableLang, wordsFor } from './app/i18n';
 import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, fromOldConfirmations, parseWordStore, playerFixes, standing, usedWords, wordProblem, wordsToAsk, type Answer, type WordStore } from './app/wordCheck';
 
@@ -50,7 +51,14 @@ let deletedName = '';
  * (opening a setup, going back from a link). Undo holds it, so it can tell whether it still applies.
  */
 let view = {};
-const canStore = storageWorks();
+/** The settings the fields on screen were drawn for: when other settings take their place (another setup, Undo, a change from
+ * another tab), text typed but not taken yet goes too. Otherwise fields keep it, with its error, however often they are redrawn. */
+let drafts = {}, drawnDrafts = drafts;
+let canStore = storageWorks();
+/** The setup an opened address belonged to before (an old bookmark of this device's own page), named in the note about it. */
+let ownLink = '';
+/** The open setup was saved as "never powered up", some time ago: the page asks whether that is true of the catches there now. */
+let askFresh = false;
 /** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
 let firstVisit = false;
 /** Fields the page can't read right now (the strings wait for them). */
@@ -60,6 +68,8 @@ let extraBad = false;
 /** "Never powered up" as ticked before the days were cleared, to put back when they're entered again. */
 let freshBefore = false;
 const badWords = new Set<string>();
+/** Another game language, or other words for it. What couldn't be read in a word's field goes with the words it was typed over. */
+function setWords(lang: string, words: State['words']) { state.lang = lang; state.words = { ...words }; badWords.clear(); }
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 let linkNote: Adjusted | null = null;
 /** Set while the player is asked to confirm that a link's word fixes replace their own (which can't be brought back). */
@@ -93,7 +103,6 @@ function writeDeviceLang(d: DeviceLang) {
   d = { ...d, fixes };
   try { localStorage.setItem(LANG_KEY, JSON.stringify(d)); sessionLang = null; } catch { sessionLang = d; }
 }
-const sameWords = (a: Record<string, string>, b: Record<string, string>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 /** The device's language, set up on first run from the setup last open here (setups used to keep their own). */
 function deviceLang(): DeviceLang {
   const d = readDeviceLang();
@@ -120,17 +129,30 @@ function deviceLen(): number {
 function writeDeviceLen(len: number) {
   try { localStorage.setItem(LEN_KEY, String(len)); sessionLen = null; } catch { sessionLen = len; }
 }
-const withDevice = (st: State): State => { const d = deviceLang(); return { ...st, lang: d.lang, words: { ...d.words }, maxLen: deviceLen() }; };
+const langKey = (d: Pick<State, 'lang' | 'words'>) => JSON.stringify([d.lang, Object.entries(d.words).sort()]);
+/** The device's game language as this tab last read or wrote it: only a change made here since then is ever written. */
+let langSeen = '';
+const withDevice = (st: State): State => { const d = deviceLang(); langSeen = langKey(d); return { ...st, lang: d.lang, words: { ...d.words }, maxLen: deviceLen() }; };
+/** A saved setup, as it opens on this device now. */
+function opened(x: Setup): State {
+  const st = withDevice(migrate(x.state));
+  askFresh = st.fresh && !freshHolds(x.id);
+  return askFresh ? { ...st, fresh: false } : st;
+}
 
 function boot(): State {
   let linked: State | null = null;
   const trimmed: string[] = []; // what the link lost to the page's limits, listed with its other notes
-  try { const h = new URLSearchParams(location.hash.slice(1)).get('s'); if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
   const tab = tabSetup();
+  const h = new URLSearchParams(location.hash.slice(1)).get('s') ?? '';
+  // This tab's own address, after a reload or when a phone brings the tab back: the setup itself, not a link to it.
+  const own0 = tab && isTabAddress(h) ? store && setupById(store, tab) : null;
+  if (!own0) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
   const dev = deviceLang();
+  langSeen = langKey(dev);
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
   const mine = dev.chosen ? { lang: dev.lang, words: dev.words } : undefined;
-  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen()); a.changed.unshift(...trimmed); return a; };
+  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen(), sharedPending ? undefined : /^en\b/i.test(navigator.language || 'en') ? 'english' : phoneLang(navigator.language)); a.changed.unshift(...trimmed); return a; };
   if (store && isUntouchedExample(store) && linked) {
     // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
     openId = store.setups[0].id;
@@ -144,10 +166,11 @@ function boot(): State {
   }
   const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
   openId = own.id;
-  if (!linked) return withDevice(own.state);
+  if (!linked) return opened(own);
   const match = matchSetup(store, linked, [tab, store.current]);
-  if (match) { openId = match.id; return withDevice(match.state); }
+  if (match) { openId = match.id; return opened(match); }
   sharedPending = true;
+  ownLink = setupById(store, addressOf(h) ?? '')?.name ?? '';
   linkNote = note(linked);
   return linkNote.state;
 }
@@ -169,54 +192,91 @@ if (store && store.setups.some((x) => x.name === 'My setup')) {
     const nm = followName(x.name, x.state, x.state, speciesName, named.setups.filter((y) => y.id !== x.id).map((y) => y.name));
     if (nm !== x.name) named = renameSetup(named, x.id, nm);
   }
-  if (named !== store) { store = named; writeStore(store, state); }
+  if (named !== store) { store = named; writeStore(store); }
 }
 /** The setup just copied from, named in Manage setups until another setup is opened. */
 let copiedFrom = '', pendingCopy = '';
 
-/** The open setup as this tab last wrote it, and the version before (to spot a write another tab overwrote). */
-let writtenKey = savedKey;
-let priorKey = '';
-/** Writes the open setup, re-reading first so setups another tab added or renamed aren't lost. */
-function persist(): boolean {
-  const key = canonical(state);
-  if (key !== writtenKey) { priorKey = writtenKey; writtenKey = key; }
+/** The open setup as last read or written here: what its saved settings were, and its count of changes (see reconcile). */
+let seenKey = '', seenRev = 0;
+const see = () => { const x = store && setupById(store, openId); if (x) { seenKey = canonical(x.state); seenRev = Math.max(seenRev, x.rev ?? 0); } };
+const seeNew = () => { seenRev = 0; see(); };
+seeNew();
+/** The one way the saved setups change: from the list as it is now, so what other tabs saved meanwhile stays. */
+function commit(change: (latest: Store) => Store): boolean {
   const latest = readStore() ?? store;
-  if (!latest) { store = fresh(state, followName('My setup', state, state, speciesName, [])); openId = store.current; queueMicrotask(renderSetupsSec); } // named after its species, if it has one
-  else if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; store = updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
-  else if (!setupById(latest, openId)) {
+  if (!latest) return false;
+  store = change(latest);
+  const saved = writeStore(store);
+  if (saved !== canStore) { canStore = saved; if (!saved) announce("This browser isn't saving your settings. Copy a link to this setup to keep it."); queueMicrotask(renderSetups); }
+  return saved;
+}
+/** Saves the settings on screen in the open setup. */
+function persist() {
+  const was = openId;
+  commit((latest) => {
+    const cur = setupById(latest, openId);
+    if (cur) {
+      // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
+      const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name), englishName);
+      const next = updateSetup(latest, openId, state, seenRev);
+      if (name === cur.name) return next;
+      queueMicrotask(renderSetups);
+      return renameSetup(next, openId, name);
+    }
+    if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; return updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
     const name = deletedName || setupById(store ?? latest, openId)?.name || 'My setup';
-    store = latest.setups.length >= MAX_SETUPS ? latest : addSetup(latest, state, name).store;
-    openId = store.current;
-    if (deletedName) { deletedName = ''; queueMicrotask(renderSetupBar); }
-  } else {
-    // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
-    const cur = setupById(latest, openId)!;
-    const name = followName(cur.name, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name), englishName);
-    store = updateSetup(latest, openId, state);
-    if (name !== cur.name) { store = renameSetup(store, openId, name); queueMicrotask(() => { renderSetupBar(); renderSetupsSec(); }); }
+    if (latest.setups.length >= MAX_SETUPS) return latest; // no room: stays on screen, unsaved, and never in another setup's place
+    if (deletedName) { deletedName = ''; queueMicrotask(renderSetups); }
+    const added = addSetup(latest, state, name);
+    openId = added.id;
+    return added.store;
+  });
+  if (!store) { // the first setup, named after its species, if it has one
+    const first = fresh(state, followName('My setup', state, state, speciesName, []));
+    store = first; openId = first.current;
+    commit((latest) => latest);
+    queueMicrotask(renderSetups);
   }
+  if (openId !== was) freshMoves();
   setTabSetup(openId);
-  return writeStore(store, state);
+  see();
+}
+/** The settings on screen are now another setup's: what the player just said about the catches being sorted goes with them. */
+const freshMoves = () => { if (state.fresh) sayFresh(openId, true); };
+/** "Never powered up" was said about an earlier batch by now: no edit carries it on, it is asked again. */
+function freshRunsOut(): boolean {
+  if (!state.fresh || !onScreen() || freshHolds(openId)) return false;
+  const edited = canonical(state) !== savedKey;
+  state = { ...state, fresh: false };
+  if (!edited) savedKey = canonical(state);
+  return askFresh = true;
 }
 // A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
 if (linkNote && !sharedPending) persist();
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
+  freshRunsOut();
   // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
   const link = encodeState(state);
   try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
-  // The game language is the device's: any change to it, or following someone's link as a newcomer, sets it.
-  const d = readDeviceLang();
-  if (d ? d.lang !== state.lang || !sameWords(d.words, state.words) || !d.chosen : state.lang !== 'english' || Object.keys(state.words).length || linkNote)
-    writeDeviceLang({ lang: state.lang, words: { ...state.words }, chosen: true });
+  // The game language is the device's: a change to it here, or following someone's link as a newcomer, sets it. One made
+  // in another tab since is left alone (this tab is about to follow it).
+  const d = readDeviceLang(), here = langKey(state) !== langSeen;
+  if (d ? here || !d.chosen : here || state.lang !== 'english' || linkNote) {
+    const mine = here || !d ? { lang: state.lang, words: { ...state.words } } : { lang: d.lang, words: d.words };
+    writeDeviceLang({ ...mine, chosen: true });
+    langSeen = langKey(mine);
+  }
   const key = canonical(state);
-  if (key === savedKey) return;
-  savedKey = key;
-  if (sharedPending) return keepShared(true);
-  persist();
+  if (key !== savedKey) {
+    savedKey = key;
+    if (sharedPending) keepShared(true); else persist();
+  }
+  // Only settings the device really has: after a failed save, a reload must read them from the address.
+  if (onScreen() && canStore) rememberAddress(link, openId); else forgetAddress();
 }
 
 /** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). */
@@ -224,13 +284,15 @@ function keepShared(auto = false) {
   const base = readStore() ?? store;
   if (base && base.setups.length >= MAX_SETUPS) { renderSetupBar(); return; } // stays on screen, unsaved: the note says why
   const name = autoName(state, speciesName, base?.setups.map((x) => x.name) ?? [], 'Shared: ');
-  store = base ? addSetup(base, state, name).store : fresh(state, name);
-  openId = store.current;
-  sharedPending = false;
+  store ??= fresh(state, name);
+  if (base) commit((latest) => { const added = addSetup(latest, state, name); openId = added.id; return added.store; });
+  else { openId = store.current; commit((latest) => latest); }
+  sharedPending = false; ownLink = '';
   keptName = name;
   savedKey = canonical(state);
+  freshMoves();
   setTabSetup(openId);
-  writeStore(store, state);
+  seeNew();
   renderSetupBar();
   renderOpts();
   if (!auto) announce(`Kept as a new setup, ${name}.`);
@@ -241,19 +303,20 @@ function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
   clearUndo();
-  sharedPending = false; keptName = ''; linkNote = null; deletedName = ''; brokenLink = false;
-  view = {};
+  sharedPending = false; keptName = ''; ownLink = ''; linkNote = null; deletedName = ''; brokenLink = false;
+  view = {}; drafts = {};
   copiedFrom = pendingCopy; pendingCopy = '';
   openId = id;
-  state = withDevice(migrate(st.state));
-  savedKey = writtenKey = canonical(state); priorKey = '';
   const latest = readStore();
-  store = { ...(latest && setupById(latest, id) ? latest : store!), current: id };
-  writeStore(store, state);
+  const from = latest && setupById(latest, id) ? latest : store!; // the newest version of it, unless another tab just deleted it
+  state = opened(setupById(from, id)!);
+  savedKey = canonical(state);
+  store = from;
+  commit((now) => ({ ...(setupById(now, id) ? now : from), current: id }));
+  seeNew();
   setTabSetup(id);
   firstVisit = false;
-  renderSetupBar();
-  renderSession(); renderTargets(); renderOpts();
+  draw();
   later();
   if (!quiet) announce(`Opened ${st.name}.`);
 }
@@ -264,19 +327,20 @@ function newSetup(copy: boolean) {
   // The first setup is still called "My setup" (from before names followed the species): name it first, so the two
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = onScreen();
-  if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) { store = renameSetup(store, openId, nm); writeStore(store, state); } }
+  if (cur) { const nm = followName(cur.name, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
   const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   pendingCopy = copy ? onScreen()?.name ?? '' : '';
-  const r = addSetup(readStore() ?? store, st, name);
-  store = r.store;
-  writeStore(store, st);
-  openSetup(r.id, true);
+  let id = '';
+  commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, name); id = added.id; return added.store; });
+  if (!id) return renderSetups(); // another tab filled the list meanwhile
+  if (st.fresh) sayFresh(id, true);
+  openSetup(id, true);
   const manage = document.getElementById('setup-manage') as HTMLDetailsElement | null;
   if (manage) manage.open = true;
   const nameBox = document.getElementById('setup-name') as HTMLInputElement | null;
   nameBox?.focus(); nameBox?.select();
-  announce(`${copy ? 'Saved as' : 'Started'} a new setup, ${setupById(store, r.id)?.name ?? name}. Type a name to rename it.`);
+  announce(`${copy ? 'Saved as' : 'Started'} a new setup, ${setupById(store, id)?.name ?? name}. Type a name to rename it.`);
 }
 
 let renameTimer = 0;
@@ -289,8 +353,8 @@ function flushRename(leaving = false) {
   // Clearing the box and leaving it names the setup after its species again (and it follows the species from then on).
   const next = renameSetup(latest, openId, cleanName(box.value) || (leaving ? autoName(state, speciesName, []) : ''));
   if (next === latest) return;
-  store = next;
-  writeStore(store, state);
+  commit(() => next);
+  see();
   const name = setupById(store, openId)!.name, typed = cleanName(box.value) || name;
   // Two setups can't share a name: say what this one is saved as, and show it once the player leaves the box.
   let note = document.getElementById('name-taken');
@@ -298,21 +362,15 @@ function flushRename(leaving = false) {
   note.textContent = name.toLowerCase() === typed.toLowerCase() ? '' : `Another setup has that name, so this one is “${name}”.`;
   note.hidden = !note.textContent;
   if (leaving) box.value = name;
-  const opt = document.querySelector(`#setup-pick option[value="${CSS.escape(openId)}"]`);
-  if (opt) opt.textContent = name;
-  const del = document.getElementById('setup-delete');
-  if (del) del.textContent = `Delete "${name}"`;
-  const stays = document.getElementById('stays-name');
-  if (stays) stays.textContent = name;
+  renderSetups();
 }
 
 function deleteOpenSetup() {
   if (!store) return;
   const r = deleteSetup(readStore() ?? store, openId);
   if (!r) return;
-  store = r.store;
-  writeStore(store, setupById(store, store.current)!.state);
-  openSetup(store.current, true);
+  commit(() => r.store);
+  openSetup(r.store.current, true);
   showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
 }
 
@@ -324,6 +382,19 @@ function markField(el: HTMLInputElement, problem: string | null): boolean {
   if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }
   if (note) { note.textContent = problem ?? ''; note.hidden = !problem; }
   return !!problem;
+}
+
+/** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
+function takeExtra(el: HTMLInputElement) {
+  extraBad = markField(el, extraProblem(el.value));
+  if (!extraBad) state.extraGuards = el.value;
+}
+function setExtra(terms: string[]) {
+  const el = $<HTMLInputElement>('#o-extra');
+  el.value = terms.join('&');
+  takeExtra(el);
+  refresh(true);
+  if (extraBad) { const more = el.closest('details'); if (more) more.open = true; el.focus(); }
 }
 
 /** Running from a home screen icon, without an address bar to paste a link into. */
@@ -383,7 +454,7 @@ function setupActionsHtml(): string {
   return `<div class="setup-actions">
     ${nameField}
     <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per league or event, and switch between them at the top of the page.'}`}</p></div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${top ? '' : ' Keep several, for example one per event or cup, and switch between them at the top of the page. Leagues you play with the same species belong in one setup: its strings select the keepers of any league it doesn\'t list.'}`}</p></div>
     <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
       <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
@@ -398,12 +469,9 @@ function setupsSecHtml(): string {
   return setupsOnTop() ? `<p class="hint">You have ${store!.setups.length} setups. Switch between them, and save, share, rename or reset them, under Manage setups at the top of the page.</p>
   <button type="button" id="go-manage" class="ghost">Manage setups</button>` : setupActionsHtml();
 }
-/** Redraws only that part (the first save gives it a name to show), unless the player is typing in it. */
-function renderSetupsSec() {
-  const sec = document.getElementById('setups-sec');
-  if (sec && !sec.contains(document.activeElement)) sec.innerHTML = setupsSecHtml();
-}
 
+/** Everything about setups: the picker and notes at the top, and their part of Options. */
+function renderSetups() { renderSetupBar(); renderOpts(); }
 /** The setup picker (only with 2 or more setups) and the note about a shared link. */
 function renderSetupBar() {
   const bar = $('#setup-bar');
@@ -418,13 +486,13 @@ function renderSetupBar() {
       ? `${fixesOnly ? (linkDefaults ? 'Using the default words, for every setup on this device.' : "Using this link's word fixes, for every setup on this device.") : `Your game language is now ${esc(langName(choice.link.lang))}, for every setup on this device.`} ${esc(langLine(choice.link))}`
       : fixesOnly ? (linkDefaults ? `This link uses the default words for ${esc(langName(choice.link.lang))}. You're still using your own word fixes.` : `This link ${esc(wordDiff(choice.link, choice.own))}.`)
       : `This link is set up for ${esc(langName(choice.link.lang))}. You're still using your game language, ${esc(langName(choice.own.lang))}.`}</p>
-      ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `Switch back to ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
+      ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `${choice.guess ? 'My game is in' : 'Switch back to'} ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
       ${usingLink || fixesOnly ? '' : '<p class="meta">This changes it for every setup on this device.</p>'}</div>` : '';
-  const items = linkNote ? [...linkNote.changed, ...linkNote.carried] : [];
+  const items = linkNote ? [...linkNote.changed, ...offNote(linkNote.off, state), ...linkNote.carried] : [];
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
-    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b> Your saved settings are unchanged.${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>${about}
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? ` You have ${MAX_SETUPS} setups, so this one can't be saved until you delete one.` : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row"><button type="button" id="shared-keep" class="ghost"${full ? ' disabled' : ''}>Keep as a new setup</button><button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
@@ -440,17 +508,15 @@ function renderSetupBar() {
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
   }
   const current = store && setupById(store, openId);
-  const wasOpen = (document.getElementById('setup-manage') as HTMLDetailsElement | null)?.open;
   const picker = count > 1 && current && !sharedPending ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <details id="setup-manage"${wasOpen ? ' open' : ''}><summary>Manage setups</summary>
+    <details id="setup-manage"><summary>Manage setups</summary>
       <label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(current.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
       <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>
       ${setupActionsHtml()}
       <div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(current.name)}"</button></div>
       <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>
     </details>` : '';
-  bar.innerHTML = note + picker;
-  bar.hidden = !note && !picker;
+  keepingFocus(() => { paint(bar, note + picker); bar.hidden = !note && !picker; });
 }
 
 
@@ -488,11 +554,11 @@ function applyUndo() {
   // Say so when there's nothing to put back, rather than "Undone." over a change that stayed.
   if (u.kind === 'state') {
     if (u.view !== view) return announce("Can't undo: other settings are open now.");
-    state = { ...u.state, maxLen: deviceLen() }; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); refresh(true);
+    state = { ...u.state, maxLen: deviceLen() }; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);
     if (!back || !setupById(back, u.removed.id)) return announce(`Can't undo: there's no room to bring back ${u.removed.name}.`);
-    store = back; writeStore(store, state); openSetup(u.removed.id, true);
+    commit(() => back); openSetup(u.removed.id, true);
   }
   announce('Undone.');
 }
@@ -527,8 +593,8 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const statRow = (label: string, a: string, b: string | null, mode: string) => `<span>${label}</span>
     <input inputmode="${mode}" ${k(a)} value="${esc((r as unknown as Record<string, string>)[a])}" aria-label="${label} at least">
     ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
-  return `<div class="rule" role="group" aria-label="${name} League spread">
-    <p class="rhead">${name} League spread</p>
+  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)} spread">
+    <p class="rhead">${inLeague(name)} spread</p>
     <div class="grid">
       <label>League<select ${k('league')}>${LEAGUES.map((l) => opt(l, LEAGUE_NAMES[l], r.league)).join('')}</select></label>
       <label>Keep<select ${k('mode')}>${opt('top', 'Top N IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
@@ -536,14 +602,14 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
       <label>How many (N)<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
     </div>
-    <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary data-more-sum="${ti}-${ri}">${esc(moreLabel(r))}</summary>
+    <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary>${esc(moreLabel(r))}</summary>
     <div class="grid">
       ${r.mode === 'top' ? `<label>Min Attack (optional)<input inputmode="decimal" ${k('topAtkMin')} value="${esc(r.topAtkMin)}" placeholder="e.g. a breakpoint" aria-describedby="atk-help-${ti}-${ri}"></label>` : ''}
       ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
       <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
     </div>
     ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, N counts only IVs that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
-    ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${r.maxLevel + 1})`)}
+    ${check(k('bestBuddy'), r.bestBuddy, `Also keep Best Buddy spreads (level ${esc(String(r.maxLevel + 1))})`)}
     </details>
     ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
       <div class="stats">
@@ -558,6 +624,10 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
 /* ---------- collapsed cards ---------- */
 /** Cards the player opened or closed. Not saved: with 2 or more cards, each starts closed, as a one-line summary. */
 const cardOpen = new WeakMap<Target, boolean>();
+/** A name for a card or spread that stays with it when others are added or removed before it (see paint). */
+const keys = new WeakMap<object, number>();
+let lastKey = 0;
+const keyOf = (x: object) => { let k = keys.get(x); if (!k) keys.set(x, k = ++lastKey); return k; };
 /** A lone card, or one with no species yet, is always open. */
 const isOpen = (t: Target) => state.targets.length < 2 || !t.species || (cardOpen.get(t) ?? false);
 /** Keep every card as it shows now, before a change to the list that would apply the defaults again. */
@@ -573,27 +643,25 @@ function spreadSummary(r: Rule): string {
 function cardSummary(t: Target, keepers?: number): string {
   return [t.rules.map(spreadSummary).join(' · '), [keepers === undefined ? '' : `${n(keepers)} matching IVs`, t.family ? '' : 'earlier evolutions not covered'].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
 }
-/** Show a card open or closed, without redrawing it. */
+/** Show a card open or closed. */
 function showCard(i: number, open: boolean) {
   const t = state.targets[i];
   if (!t) return;
   cardOpen.set(t, open);
-  open = isOpen(t);
-  document.querySelectorAll<HTMLElement>(`[data-part="${i}"]`).forEach((el) => { el.hidden = !open; });
-  const sum = document.querySelector<HTMLElement>(`[data-csum="${i}"]`);
-  if (sum) sum.hidden = open;
-  document.querySelector(`.card[data-i="${i}"]`)?.classList.toggle('closed', !open);
-  document.getElementById(`card-h-${i}`)?.setAttribute('aria-expanded', String(open));
+  renderTargets();
 }
 
-function renderTargets() {
-  $('#targets').innerHTML = state.targets.map((t, i) => {
+function renderTargets(fresh = false) {
+  paint($('#targets'), state.targets.map((t, i) => {
     const s = byId.get(t.species);
     if (!t.species) cardOpen.set(t, true); // stays open once a species is picked in it
     const open = isOpen(t), many = state.targets.length > 1;
     const part = `data-part="${i}"${open ? '' : ' hidden'}`;
     const title = s ? esc(bothNames(s)) : 'Choose a species';
-    return `<div class="card${open ? '' : ' closed'}" data-i="${i}">
+    const evo = evoHtml(i), fam = famText(i);
+    const bare = (html: string) => (html.includes('<button') ? '' : ' bare'); // a closed card keeps only the notes with something to add
+    const twin = s ? state.targets.findIndex((x, k) => k !== i && x.species === s.id) : -1; // allowed (spreads can differ), but said
+    return `<div class="card${open ? '' : ' closed'}" data-key="${keyOf(t)}" data-i="${i}">
       <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
       <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
       <div id="card-b-${i}" ${part}>
@@ -603,16 +671,17 @@ function renderTargets() {
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-shint id="shint-${i}"></p>
+      ${twin >= 0 ? `<p class="hint twin">${esc(displayName(s!))} is already on your list. <button type="button" class="ghost small" data-goto="${twin}">Go to it</button></p>` : ''}
       </div>
-      <div class="hint evo" data-evo="${i}" id="evo-${i}">${evoHtml(i)}</div>
+      <div class="hint evo${bare(evo)}" data-key="evo" data-evo="${i}" id="evo-${i}">${evo}</div>
       <div ${part}>
-      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example" aria-label="Dismiss example note">Got it</button></p>` : ''}
+      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example">Got it</button></p>` : ''}
       ${s && coveredLine(s.mega ? byId.get(s.mega) ?? s : s).length === 1 ? '' : check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
       </div>
-      <p class="hint fam" data-fam="${i}">${famText(i)}</p>
+      <p class="hint fam${bare(fam)}" data-key="fam" data-fam="${i}">${fam}</p>
       <div ${part}>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
-      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${SHORT[l]} League</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
+      <p class="addhead">Add a spread</p><div class="row" role="group" aria-label="Add a spread">${LEAGUES.map((l) => `<button type="button" data-addrule="${i}" data-league="${l}"${t.rules.length < MAX_RULES ? '' : ' disabled'}>+ ${inLeague(SHORT[l])}</button>`).join('')}</div>${t.rules.length < MAX_RULES ? '' : `<p class="hint">${MAX_RULES} spreads is the most one species holds.</p>`}
       <details><summary data-ksum="${i}">Matching IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
         <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
@@ -621,7 +690,7 @@ function renderTargets() {
       </div>
       ${many ? `<div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
     </div>`;
-  }).join('');
+  }), fresh);
   // The list's own add button sits outside the cards: off, with the reason, once the list is full.
   $<HTMLButtonElement>('#add').disabled = !room();
   $('#add-full').hidden = room() > 0;
@@ -669,13 +738,13 @@ const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
 /** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
 const sortedAsEvolutions = new Set<string>();
 /** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
-function pickButtons(i: number, choices: SpeciesRow[], label: string, cls: string): string {
+function pickButtons(i: number, choices: readonly SpeciesRow[], label: string, cls: string): string {
   const regular = choices.filter((x) => !x.mega);
   const shown = choices.length <= PICK_BUTTONS ? choices : regular.length <= EVO_BUTTONS ? regular : [];
   return shown.map((x) => `<button type="button" class="${cls}" data-evo-to="${i}|${x.id}">${label} ${esc(displayName(x))}</button>`).join('');
 }
 /** "Sort for all N", which replaces the card with one per choice: only when they all fit. */
-function sortAllButton(i: number, choices: SpeciesRow[], cls: string): string {
+function sortAllButton(i: number, choices: readonly SpeciesRow[], cls: string): string {
   if (choices.length < 2) return '';
   const label = `Sort for all ${choices.length}${choices.some((x) => x.mega) ? ', with Megas' : ''}`;
   return choices.length - 1 <= room()
@@ -715,17 +784,17 @@ function capFacts(s: SpeciesRow, rules: Rule[]): string {
   // One sentence per best CP: "under the Great and Ultra League caps" rather than the same sentence twice.
   const byTop = new Map<string, League[]>();
   for (const [r, top] of short) { const k = `${n0(top!)} (${levelText(r)})`; byTop.set(k, [...new Set([...(byTop.get(k) ?? []), r.league])]); }
-  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${SHORT[ls[0]]} League's ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => SHORT[l]))} League caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
+  return `<p>${[...byTop].map(([top, ls]) => `${name}'s best is CP ${top}, under ${ls.length === 1 ? `${inLeague(SHORT[ls[0]])}'s ${n0(CAPS[ls[0]]!)} cap` : `the ${listNames(ls.map((l) => inLeague(SHORT[l])))} caps`}, so its spreads are ranked at its highest level.`).join(' ')}</p>`;
 }
-/** The spreads to copy onto an added species: those whose cap it can reach (Little League always), or all if none. */
+/** The spreads to copy onto an added species: those whose cap it can reach (Little Cup always), or all if none. */
 function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: string } {
   const fit = rules.filter((r) => r.league === 'little' || shortOfCap(x, r) === null);
   const keep = fit.length ? fit : rules;
-  const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => SHORT[r.league]))];
-  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} League left off for ${displayName(x)}: it can't reach the cap.` : '' };
+  const off = [...new Set(rules.filter((r) => !keep.includes(r)).map((r) => inLeague(SHORT[r.league])))];
+  return { rules: keep.map((r) => ({ ...r })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 /** Its evolutions stage by stage: "Shelgon, then Salamence"; a choice at one stage with "or" ("Gardevoir or Gallade"). */
-function stagesText(s: SpeciesRow, later: SpeciesRow[]): string {
+function stagesText(s: SpeciesRow, later: readonly SpeciesRow[]): string {
   return evolutionStages(s, later).map((xs) => orList(xs.map((x) => esc(prose(x))))).join(', then ');
 }
 /** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.
@@ -735,25 +804,34 @@ function evoChoices(s: SpeciesRow): SpeciesRow[] {
   return withMegas(laterForms(s)).filter((x) => !ids.has(x.id));
 }
 /** Of these species, those not on the list yet (as stored: a Mega counts as its regular form). */
-function notListed(xs: SpeciesRow[]): SpeciesRow[] {
+function notListed(xs: readonly SpeciesRow[]): SpeciesRow[] {
   const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
   return xs.filter((x) => !on.has(x.id));
 }
-/** Leagues the player already said to sort for the species as it is (on this device). */
-const UNDER_CAP_KEY = 'ivsieve-under-cap-ok';
-const underCapMemory = new Set<string>();
-function underCapOk(): Set<string> {
-  try { const v = JSON.parse(localStorage.getItem(UNDER_CAP_KEY) ?? '[]'); if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && underCapMemory.add(x)); } catch { /* storage unavailable: this visit only */ }
-  return underCapMemory;
+/** Questions this device's player already answered with "yes, as it is", kept so they are asked once. */
+function answered(key: string) {
+  const known = new Set<string>(); // and for this visit, in case storage is unavailable
+  const read = () => { try { const v = JSON.parse(localStorage.getItem(key) ?? '[]'); if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && known.add(x)); } catch { /* this visit only */ } return known; };
+  return { read, add(xs: string[]) { xs.forEach((x) => read().add(x)); try { localStorage.setItem(key, JSON.stringify([...known].slice(-200))); } catch { /* kept for this visit */ } } };
 }
-function keepUnderCap(id: string, leagues: League[]) {
-  const ok = underCapOk();
-  leagues.forEach((l) => ok.add(`${id}|${l}`));
-  try { localStorage.setItem(UNDER_CAP_KEY, JSON.stringify([...ok].slice(-200))); } catch { /* kept for this visit */ }
+/** Species and leagues to sort for as they are, under the cap. */
+const underCap = answered('ivsieve-under-cap-ok');
+/** Extra search terms meant to select only what they find. */
+const onlyThese = answered('ivsieve-only-ok');
+/** Species whose good raid Pokémon the player doesn't mind transferring. */
+const raidOk = answered('ivsieve-raid-ok');
+/** Extra terms without a "!", which select only what they find: asked about before any string is written with them. */
+const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
+function onlyHtml(asks: string[]): string {
+  return asks.map((t) => {
+    const out = leftOut(t);
+    return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude, without a “!”. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
+      <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
+  }).join('');
 }
 /** Species whose strings wait for a tap: they can still evolve and can't reach a league's cap. */
 function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
-  const ok = underCapOk();
+  const ok = underCap.read();
   return state.targets.flatMap((t, i) => {
     const s = byId.get(t.species);
     // With one of its evolutions on the list too, this one is clearly meant as it is.
@@ -766,7 +844,7 @@ function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
   return asks.map(({ i, s, leagues }) => {
     const name = esc(prose(s)), later = evoChoices(s);
     const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
-      .map((r) => `<p class="warn">${name} can't reach ${SHORT[r.league]} League's ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
+      .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n0(CAPS[r.league]!)} cap: its best is CP ${n0(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
     const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
     return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so spreads use its stats.</p>
       <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
@@ -786,7 +864,7 @@ function famBody(i: number): string {
   const stored = s && (mega ?? s);
   const forms = stored ? pickedForms(stored) : [];
   const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
-  const groupNote = forms.length > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
+  const groupNote = new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
     ? 'They have the same stats, so each spread below applies to all of them alike. '
     : 'Each spread below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
   // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
@@ -809,15 +887,23 @@ function famBody(i: number): string {
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
   const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
-  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => esc(prose(x))))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
+  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
   const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
   const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);
-  return megaNote + groupNote + (earlier.length ? covers + adds : `${esc(prose(stored))} doesn't evolve from anything.${adds}`);
+  return megaNote + groupNote + (earlier.length ? covers + adds : `${notFrom(stored)}${adds}`);
+}
+/** For a species whose strings cover nothing it evolves from: why. A regional form's data can name an ordinary Pokémon that
+ * can't become it in normal play (Koffing for Weezing (Galarian)). */
+function notFrom(s: SpeciesRow): string {
+  const from = SPECIES.find((x) => x.dex === s.from);
+  if (!from) return `${esc(prose(s))} doesn't evolve from anything.`;
+  const name = esc(prose(from).replace(/ \(.*\)$/, ''));
+  return `${name} can evolve into ${esc(prose(s))} only during some events, if at all, so these strings leave ${name} alone.`;
 }
 /** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then one row
  * of Add buttons for them and for the other evolutions named before. */
-function addsHtml(i: number, s: SpeciesRow, stages: SpeciesRow[], others: SpeciesRow[], more = ''): string {
+function addsHtml(i: number, s: SpeciesRow, stages: readonly SpeciesRow[], others: readonly SpeciesRow[], more = ''): string {
   const one = stages.length === 1;
   const text = stages.length ? ` ${esc(listNames(stages.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : '';
   const all = [...stages, ...others];
@@ -836,30 +922,30 @@ function shownTerm(t: string): string {
   if (langNow() === 'english' && !englishFixes().length) return t;
   try { return translateWith(t, wordsFor(langNow(), state.words)); } catch { return t; }
 }
+const daysText = () => (state.catchDays === 1 ? '24 hours' : `${n(state.catchDays)} days`);
 const daysHint = () => state.catchDays
-  ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: ${state.catchDays === 1 ? 'caught in the last 24 hours' : `caught in the last ${state.catchDays} days`}.`
+  ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
   : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
 
-function renderSession() {
-  daysBad = false; // the field is redrawn from the saved, valid value
-  $('#session').innerHTML = `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
+function renderSession(fresh = false) {
+  paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
-    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${state.catchDays || ''}"></label>
+    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
+  ${askFresh ? '<p class="warn" id="ask-fresh">This setup was saved for catches that had never been powered up. If that is true of the ones you are sorting now, tick it again.</p>' : ''}
   ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
-  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`;
+  <p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that. Don't use this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>`, fresh);
 }
 
 /** Custom… picked, before a number is typed: the limit stays as it was until then. */
 let lenCustom = false;
 function lenChoice(): string { return !lenCustom && (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
 
-function renderOpts() {
-  maxBad = false; extraBad = false; badWords.clear(); // the fields are redrawn from the saved, valid values
+function renderOpts(fresh = false) {
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const choice = lenChoice();
-  $('#opts').innerHTML = `<h2>Options</h2>
+  paint($('#opts'), `<h2>Options</h2>
   <h3>Protections</h3>
   <h4 class="sub">Always keep</h4>
   <div class="grid">
@@ -878,7 +964,7 @@ function renderOpts() {
     <label>Characters per paste<select id="o-len">
       ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
-    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${state.maxLen}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
+    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
   <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. Some devices, such as iPhones, may accept more. Run the paste test under your strings before relying on a longer limit. The limit applies to every setup in this browser on this device.</p>
   <div class="grid">
@@ -894,7 +980,7 @@ function renderOpts() {
     <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
   </details>` : ''}
   ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}
-`;
+`, fresh);
 }
 
 /* ---------- game language (advanced) ---------- */
@@ -926,7 +1012,9 @@ try { sessionStorage.removeItem('ivsieve-checkcounts'); localStorage.removeItem(
 const langNow = () => usableLang(state.lang);
 const formWords = () => {
   const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
-  return [...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
+  // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
+  const mega = !state.guardsOff.includes('mega0') && state.targets.some((t) => { const s = byId.get(t.species); return !!s && (t.family ? coveredLine(storageForm(s)) : [s.dex]).some((d) => dexInfo(d).megas); });
+  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : [])];
 };
 const askNow = () => wordsToAsk(state, formWords());
 /** The site's words this setup doesn't use. */
@@ -1094,24 +1182,27 @@ const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.
  * remember what the player was doing there (`where`), to take them back to it. Returns false when it didn't reload. */
 const STALE_KEY = 'ivsieve-stale-reload';
 type StaleWhere = 'lang' | 'words' | 'page';
+/** This page's release, by its main script's name. */
+const buildId = () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? '';
 function reloadIfStale(where: StaleWhere): boolean {
   if (!navigator.onLine) return false;
   try {
     const last = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null') as { t?: number } | null;
     if (Date.now() - +(last?.t ?? 0) < 60_000) return false;
-    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY) }));
+    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY), build: buildId() }));
   } catch { return false; }
   location.reload();
   return true;
 }
 /** After such a reload: back to where the player was, with a note saying why the page reloaded. */
 function returnAfterReload() {
-  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean } | null = null;
+  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean; build?: string } | null = null;
   try { r = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null'); } catch { /* ignore */ }
   if (!r || r.back || Date.now() - +(r.t ?? 0) > 60_000) return;
   try { sessionStorage.setItem(STALE_KEY, JSON.stringify({ ...r, back: true })); } catch { /* ignore */ }
+  const note = r.build === buildId() ? 'The page was loaded again: part of it had not arrived.' : 'Updated to the latest version.';
   if (r.where === 'lang') {
-    langNote = 'Updated to the latest version.';
+    langNote = note;
     renderOpts();
     const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
     if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
@@ -1119,7 +1210,7 @@ function returnAfterReload() {
     window.scrollTo(0, +(r.y ?? 0));
     if (r.where === 'words') openWordPanel();
   }
-  announce('Updated to the latest version.');
+  announce(note);
 }
 /** A note under the game language picker: why the page just reloaded, or that names wait for a connection. */
 let langNote = '';
@@ -1188,13 +1279,36 @@ let lastInput: { input: OptimizeInput; total: number; warnings: string[]; breakd
 function dispatch(job: Job) {
   current = job;
   // Without background workers, the builder is downloaded only now, and runs on the page.
-  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { reloadIfStale('page'); }); return; }
+  if (!pool) { void import('./app/worker').then(({ run }) => { markEngine(); const r = run(job); if (r.compare !== undefined) compares.set(r.id, r.compare); show(r); }, () => { if (!reloadIfStale('page')) builderFailed(job); }); return; }
   solve(pool, job, (r) => { markEngine(); show(r); }, (r) => {
     if (r.id !== jobId) return;
     compares.set(r.id, r.compare ?? null);
-    const box = document.getElementById('upsell');
-    if (box && shownFor?.id === jobId) box.innerHTML = upsellHtml(r.compare ?? null, shownFor.left, shownFor.pieces);
+    if (shown?.id === r.id) show(shown); // with the comparison
   });
+}
+/** Draws the strings section. */
+function drawResult(html: string) {
+  $('#status')?.replaceChildren(); // "Finding the best strings…" was put there over what was drawn, so paint() wouldn't clear it
+  paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`);
+}
+/**
+ * No strings for these settings, and why: the one way to say so, wherever it is found out, so nothing from earlier
+ * strings can be copied, and the bottom bar (which may be all a phone shows) says it too. fixes: how many things to fix.
+ */
+function noStrings(html: string, short: string) {
+  lastInput = null; shownFor = null;
+  shownPieces = []; modelPieces = []; extraCopies = [];
+  $('#result').classList.remove('busy');
+  drawResult(html);
+  bar(short);
+  if (short !== lastSummary) { lastSummary = short; if (short) announce(short); }
+}
+
+/** The builder's files didn't arrive: say so and offer another try. A reload, because browsers may remember a failed import. */
+function builderFailed(job: Job) {
+  if (job.id !== jobId) return; // the settings changed since, and that build speaks for itself
+  noStrings(`<p class="warn">Couldn't load the part of IV Sieve that builds strings. Check your connection, then try again. Your settings are kept.</p>
+    <button type="button" class="ghost" id="try-again">Try again</button>`, "Couldn't load the strings.");
 }
 // A link opened in this same tab changes only the part after "#", which doesn't reload the page by itself.
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { flushRename(); location.reload(); } });
@@ -1210,7 +1324,7 @@ function compute() {
   $('#result').classList.remove('stale');
   refreshWordsMeta(); // which words need checking depends on the species (genders and sizes)
   const { entries, targets, warnings } = plan(state);
-  const bad = new Set(ruleProblems(state, speciesName).map((p) => p.ti));
+  const bad = new Set(settingProblems(state).map((p) => p.ti));
   targets.forEach((tp, i) => {
     const t = state.targets[i];
     if (!tp) return;
@@ -1222,20 +1336,10 @@ function compute() {
     const list = document.querySelector(`[data-klist="${i}"]`);
     if (list && (list.closest('details') as HTMLDetailsElement).open) keeperTable(i, list);
     ivCheck(i);
-    const evo = document.querySelector(`[data-evo="${i}"]`);
-    const html = evoHtml(i);
-    if (evo && evo.innerHTML !== html) evo.innerHTML = html;
-    // A closed card keeps only the notes with something to add.
-    for (const note of document.querySelectorAll(`[data-evo="${i}"], [data-fam="${i}"]`)) note.classList.toggle('bare', !note.querySelector('button'));
   });
   const out = $('#result');
-  if (!entries.length) {
-    lastInput = null;
-    out.innerHTML = '<h2 id="result-h">Your search strings</h2><p class="hint">Choose a species to get started.</p>';
-    bar(null);
-    return;
-  }
-  const problems = ruleProblems(state, speciesName);
+  if (!entries.length) return noStrings('<p class="hint">Choose a species to get started.</p>', '');
+  const problems = settingProblems(state);
   for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
   for (const p of problems) {
     const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`);
@@ -1245,46 +1349,24 @@ function compute() {
     const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
     if (more && !more.open) more.open = true;
   }
-  for (const sum of document.querySelectorAll<HTMLElement>('[data-more-sum]')) {
-    const [ti, ri] = sum.dataset.moreSum!.split('-').map(Number), r = state.targets[ti]?.rules[ri];
-    if (r) sum.textContent = moreLabel(r);
-  }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? ['Options, other search terms to exclude: only what a search can use.'] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`Options, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`Options, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
   if (where.length) {
-    lastInput = null;
-    shownPieces = []; modelPieces = [];
-    out.classList.remove('busy');
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2>
-      <p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
-      <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
-    bar(null);
-    return;
+    return noStrings(`<p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
+      <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`, `No strings yet: ${where.length === 1 ? 'a field needs' : `${where.length} fields need`} fixing.`);
   }
   const asks = underCapAsks();
-  if (asks.length) {
-    lastInput = null;
-    shownPieces = []; modelPieces = []; extraCopies = []; 
-    out.classList.remove('busy');
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2>${underCapHtml(asks)}`;
-    bar(null);
-    return;
-  }
+  if (asks.length) return noStrings(underCapHtml(asks), `No strings yet: ${asks.length === 1 ? 'a question' : `${asks.length} questions`} about ${listNames(asks.map((a) => prose(a.s)))}.`);
+  const only = onlyAsks();
+  if (only.length) return noStrings(onlyHtml(only), 'No strings yet: a question about your extra search terms.');
   const lang = langNow();
   const lst = lang === 'english' && !gateWords().length ? null : langStanding();
   if (lst && !lst.ready) {
-    lastInput = null;
-    shownPieces = []; modelPieces = [];
-    out.classList.remove('busy');
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2>
-      ${changedHtml(lang)}
+    return noStrings(`${changedHtml(lang)}
       ${lst.open.length ? `<p class="warn">To show strings in ${esc(langName(lang))}, check ${lst.open.length === 1 ? 'a word' : `${lst.open.length} words`} in your game (a few minutes, once).</p>` : ''}
       ${lst.wrong.length ? `<p class="warn">Marked as not working: ${esc(wordNames(lang, lst.wrong))}. Strings wait until ${lst.wrong.length === 1 ? 'it is' : 'they are'} fixed.</p>` : ''}
       <p class="hint">Under Options, in <b>Game language</b>.${lang === 'english' ? '' : ' Or switch to English.'}</p>
       ${canTrust(lang) && !isTrusted(lang) && lst.open.some((w) => !isFix(lang, w)) ? `<p class="hint">${esc(langName(lang))}'s default words were checked word by word on a device by others (${esc(VERIFIED[lang])}).</p><button type="button" class="ghost" data-trust="on">Use without checking</button>` : ''}
-      <button type="button" class="ghost" id="go-lang">Go to the word check</button>`;
-    extraCopies = []; 
-    bar(null);
-    return;
+      <button type="button" class="ghost" id="go-lang">Go to the word check</button>`, 'No strings yet: check the words for your game language.');
   }
   const guards = guardsFor(state);
   const userTerms = guards.filter((g) => !GUARD_LABELS.some(([t]) => t === g));
@@ -1299,6 +1381,7 @@ function compute() {
   out.classList.add('busy');
   const status = $('#status');
   if (status) status.textContent = 'Finding the best strings…';
+  else { drawResult('<p class="meta" id="status" role="status">Finding the best strings…</p>'); bar('Finding the best strings…'); }
   compares.clear();
   dispatch({ id: ++jobId, input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
 }
@@ -1335,14 +1418,14 @@ function breakdownHtml(total: number, parts: { reason: string; count: number }[]
 
 /** The "Matching IVs" tables, from a module loaded the first time the list is opened. */
 function keeperTable(i: number, list: Element) {
-  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  const tp = plan(state, i).targets[i];
   if (tp) void import('./app/ivTables').then(({ ivTablesHtml }) => { list.innerHTML = ivTablesHtml(tp, state.targets[i].rules, i); }, () => { reloadIfStale('page'); });
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ivt]');
   if (!b) return;
   const [i, fi, ri] = b.dataset.ivt!.split('-').map(Number);
-  const tp = plan({ ...state, targets: [state.targets[i]] }).targets[0];
+  const tp = plan(state, i).targets[i];
   if (tp) void import('./app/ivTables').then(({ openIvPanel }) => openIvPanel(tp, state.targets[i].rules, fi, ri, b), () => { reloadIfStale('page'); });
 });
 
@@ -1354,8 +1437,8 @@ function ivCheck(i: number) {
   const iv = vals.map(Number) as unknown as IV;
   if (iv.some((v) => !Number.isInteger(v) || v < 0 || v > 15)) { out.textContent = 'Each IV must be a whole number from 0 to 15.'; return; }
   const t = state.targets[i];
-  const { targets } = plan({ ...state, targets: [t] });
-  const tp = targets[0];
+  if (settingProblems({ ...state, targets: [t] }).length) { out.textContent = 'First fix the marked field in this card.'; return; }
+  const tp = plan(state, i).targets[i];
   if (!tp) { out.textContent = 'Choose a species first.'; return; }
   const why = tp.why.get(iv.join('/'));
   const among = (r: { amongAtk?: number; amongCp?: number }) => [r.amongAtk ? `Attack ${r.amongAtk}+` : '', r.amongCp ? `CP ${n(r.amongCp)}+` : ''].filter(Boolean).join(' and ');
@@ -1366,7 +1449,7 @@ function ivCheck(i: number) {
   const ranks = (distinct.length > 1 ? distinct.flatMap(reportFor) : reportFor(tp.species)).map((r) => r.shortAtk ? `${r.league}: Attack ${r.shortAtk.atk.toFixed(2)} at level ${r.level}, under the ${r.shortAtk.min} minimum`
     : r.shortCp ? `${r.league}: CP ${n(r.shortCp.cp)} at level ${r.level}, under the ${n(r.shortCp.min)} minimum`
     : r.rank ? `${r.league}: rank ${n(r.rank)} of ${n(r.of)}${among(r) ? ` with ${among(r)}` : ''}, CP ${n(r.cp)} at level ${r.level}` : `${r.league}: can't fit under the cap`);
-  const verdict = why ? `Keeper (${why.join(', ')}). The strings never select it.` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
+  const verdict = why ? `Keeper (${why.join(', ')}). ${keptText(tp.species, iv, tp.caps.get(iv.join('/')) ?? Infinity)}` : `Not a keeper under these rules. ${transferText(tp.species, iv)}`;
   out.innerHTML = `<b class="${why ? 'ok' : ''}">${esc(verdict.trim())}</b><br>${ranks.map(esc).join('<br>')}`;
 }
 
@@ -1380,15 +1463,22 @@ function levelRuns(ls: number[]): string {
   }
   return runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0];
 }
+/** Levels, out of these, at which the strings shown now select a Pokémon with these IVs. Forms picked together: as any of them. */
+const levelsHit = (s: SpeciesRow, iv: IV, levels: readonly number[]) => [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), levels as number[], shownUserTerms, genderOf(st), sizesOf(st)?.[0])))].sort((a, b) => a - b);
+/** How far the strings protect a keeper: at any level, or only while it is under its league's cap. */
+function keptText(s: SpeciesRow, iv: IV, cap: number): string {
+  if (state.catchDays && state.fresh) return 'The strings never select it at a level it can be caught at.';
+  if (cap >= 51 || !upToDate() || !levelsHit(s, iv, ALL_LEVELS.filter((L) => L > cap)).length) return 'The strings never select it.';
+  return `The strings never select it up to level ${cap}. Above that it is over the league's CP cap, so it can't be used there, and they may select it.`;
+}
 /** Whether the strings shown now would transfer a non-keeper with these IVs, at the whole levels catches come in. */
 function transferText(s: SpeciesRow, iv: IV): string {
   if (!upToDate() || !modelPieces.length) return '';
-  // forms picked together: selected at a level if the strings select it as any of them
-  const hit = [...new Set(pickedForms(storageForm(s)).flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, regionOf(st), CATCH_LEVELS, shownUserTerms, genderOf(st), sizesOf(st)?.[0])))].sort((a, b) => a - b);
-  if (hit.length === CATCH_LEVELS.length) return 'The strings select it for transfer.';
+  const hit = levelsHit(s, iv, CATCH_LEVELS), but = shownUserTerms.length ? ' (your own search terms aside)' : '';
+  if (hit.length === CATCH_LEVELS.length) return `The strings select it for transfer${but}.`;
   if (!hit.length) return 'The strings don\'t select it, so it stays for you to check by hand.';
   const miss = CATCH_LEVELS.filter((L) => !hit.includes(L));
-  return `The strings select it for transfer at levels ${levelRuns(hit)}. At levels ${levelRuns(miss)} it stays for you to check by hand.`;
+  return `The strings select it for transfer at levels ${levelRuns(hit)}${but}. At levels ${levelRuns(miss)} it stays for you to check by hand.`;
 }
 
 function ending(text: string): string {
@@ -1415,50 +1505,116 @@ let shownUserTerms: string[] = [];
 /** Everything the strings depend on. Copying compares it with the strings on screen, so a copy can never hand out strings for older settings, whichever way the settings changed. */
 const inputKey = () => JSON.stringify([state, readWords(), daysBad, maxBad, extraBad, [...badWords]]);
 let jobKey = ''; // the settings the strings being built are for
+/** The result on screen, to draw it again when something else it shows changes (a copied mark, the comparison). */
+let shown: JobResult | null = null;
 let shownKey = ''; // the settings the strings on screen are for ('' while none are)
 /** Whether the strings on screen match the current settings. */
 const upToDate = () => shownKey !== '' && shownKey === inputKey();
+/**
+ * A button's words for a moment ("Copied ✓", "Updating…"). Its own words are remembered once, when it first changes, so
+ * however often and in whatever order it changes, it always gets them back.
+ */
+const ownLabel = new Map<HTMLButtonElement, { words: string; timer: number }>();
+function tempLabel(b: HTMLButtonElement, words: string, ms = 0) {
+  const own = ownLabel.get(b);
+  clearTimeout(own?.timer);
+  ownLabel.set(b, { words: own?.words ?? b.textContent ?? '', timer: ms ? window.setTimeout(() => restoreLabel(b), ms) : 0 });
+  b.textContent = words;
+}
+function restoreLabel(b: HTMLButtonElement) {
+  const own = ownLabel.get(b);
+  if (!own) return;
+  clearTimeout(own.timer);
+  ownLabel.delete(b);
+  b.textContent = own.words;
+  b.classList.remove('done');
+}
+/** New strings are on screen: their buttons work again. */
+function restoreLabels() {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#result button[aria-disabled]')) { b.removeAttribute('aria-disabled'); restoreLabel(b); }
+}
 /** Right after any change: show at once that the strings on screen are about to be replaced. */
 function markStale() {
   const out = document.getElementById('result');
   if (!out?.querySelector('[data-copy]')) return;
   out.classList.add('stale');
-  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy],[data-canary]')) { b.setAttribute('aria-disabled', 'true'); b.textContent = 'Updating…'; }
+  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy],[data-canary]')) { b.setAttribute('aria-disabled', 'true'); tempLabel(b, 'Updating…'); }
   const t = document.getElementById('bar-text');
   if (t) t.textContent = 'Updating…';
 }
 let extraCopies: string[] = [];
+/** Pastes copied on this visit, by their text: a paste that changes is a new one to copy. */
+const copied = new Set<string>();
 /**
  * What the strings keep, and what else stays, said once above them: "Keeps the best for Salamence (Great, Ultra)".
  * A default protection that is off here is a warning, since the player may expect it.
  */
 function coverHtml(): string {
-  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}`}`;
+  const least = (label: string, v: string) => (v.trim() ? `, ${label} ${n(Number(v))}+` : '');
+  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', r.topAtkMin)}`}${r.league === 'master' ? '' : least('CP', r.cpMin)}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
-  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${[...new Set(t.rules.map(spread))].join(', ')})`);
+  const named = ts.slice(0, 4).map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const more = ts.length > 4 ? `${ts.length - 4} more` : '';
-  const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => l.replace(/ \(.*\)$/, '').toLowerCase());
+  const short = (l: string) => l.replace(/ \(.*\)$/, '');
+  const on = GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)).map(([, l]) => (/^Dynamax/.test(l) ? short(l) : short(l).toLowerCase()));
+  // Named first: the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
+  const first = ['shiny', 'costume', 'Dynamax'].filter((l) => on.includes(l));
+  const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => l);
-  return `<p class="hint">Keeps the best for ${listNames(more ? [...named, more] : named)}. Everything else stays: keepers, the ones left to check${on.length ? `, and every Pokémon you protect (${esc(listNames(on.length > 3 ? [...on.slice(0, 3), `${on.length - 3} more`] : on))})` : ''}.</p>${
+  const own = shownUserTerms.length ? ` Your own search terms (<span translate="no">${esc(listNames(shownUserTerms))}</span>) keep more, which the percentage doesn't count.` : '';
+  return `<p class="hint">Selects the ones that aren't among the best for ${listNames(more ? [...named, more] : named)}. These stay: keepers, the ones left to check${state.catchDays ? ', older catches' : ''}${names.length ? `, and every Pokémon you protect (${esc(listNames(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names))})` : ''}.${own}</p>${
     off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under Options, Never transfer Pokémon that are….</p>` : ''}`;
+}
+
+/** Another setup here sorts the same Pokémon by other rules: these strings select its keepers. */
+function clashHtml(): string {
+  const others = (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
+  const hit = clashingSetups(state, others);
+  if (!hit.length) return '';
+  const names = hit.slice(0, 3).map((x) => `“${esc(x.name)}” (${esc(displayName(x.species))})`);
+  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the spreads in one setup.</p>`;
+}
+
+/** Good raid Pokémon are not PvP keepers: says so for strong species, with one tap to keep every 3-star or better. */
+function raidHtml(): string {
+  if (KEEP_STARS.every((t) => shownUserTerms.includes(t))) return '';
+  const strong = strongElsewhere(state).filter((s) => !raidOk.read().has(s.id));
+  if (!strong.length) return '';
+  const leagues = [...new Set(state.targets.flatMap((t) => t.rules.map((r) => inLeague(SHORT[r.league]))))];
+  const names = strong.slice(0, 3).map((s) => esc(displayName(s)));
+  return `<div class="note-ask" id="raid"><p><b>Do you raid with ${listNames(strong.length > 3 ? [...names, `${strong.length - 3} more`] : names)}?</b> Keepers are judged for ${listNames(leagues)} only, so these strings also select strong ones for raids, even with 3 stars.</p>
+      <div class="row"><button type="button" class="ghost small" id="raid-keep">Keep 3 stars and better</button><button type="button" class="ghost small" id="raid-ok">Only PvP matters</button></div></div>`;
+}
+
+/**
+ * Species with two Megas (Charizard, Raichu, Mewtwo): "mega0" still finds one that has done only one of them, and "!" doesn't
+ * work on Mega Levels, so no string can leave those out. Says so, with a search that finds them so they can be protected by hand.
+ */
+function twoMegasHtml(dexes: number[], tr: (t: string) => string): string {
+  const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => (dexInfo(d).megas?.length ?? 0) > 1);
+  if (!two.length) return '';
+  const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
+  extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
+  const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under Never transfer Pokémon that are…, then favorite the ones it finds';
+  return `<div class="warn" id="two-megas"><p><b>Have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}? Do this first.</b> ${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Paste this search, then ${how}. The strings then leave them alone.</p>
+      <code translate="no" class="mini">${esc(extraCopies[2])}</code>
+      <button type="button" class="ghost" data-xcopy="2">Copy Mega search</button></div>`;
 }
 
 /** Tag for the review-first workflow. */
 export const REVIEW_TAG = 'sieve';
 function show(res: JobResult) {
   if (res.id !== jobId || !lastInput) return; // a newer request is on its way
+  shown = res;
   const out = $('#result');
   out.classList.remove('busy');
   const { input, total, warnings, breakdown } = lastInput;
   const o = res.outcome;
   if (!o || !o.check.ok) {
-    shownPieces = []; modelPieces = [];
     const detail = o ? o.check.failures.slice(0, 5) : [res.error ?? 'no result'];
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">IV Sieve couldn't build strings for these settings that pass its safety check, so none are shown. This is a bug in IV Sieve, not something you did.</p>
-      <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`;
     if (o) console.error(o.check.failures); else console.error(res.error);
-    bar(null);
-    return;
+    return noStrings(`<p class="warn">IV Sieve couldn't build strings for these settings that pass its safety check, so none are shown. This is a bug in IV Sieve, not something you did.</p>
+      <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`, "No strings: they didn't pass the safety check.");
   }
   const pieces = o.result.pieces;
   const words = input.words;
@@ -1472,19 +1628,13 @@ function show(res: JobResult) {
     const open = isTrusted(ln) ? st0.open.filter((w) => isFix(ln, w)) : st0.open; // a language used without checking: only its fixes must be answered
     const st = { ...st0, open, ready: !open.length && !st0.wrong.length };
     if (!st.ready) {
-      shownPieces = []; modelPieces = []; extraCopies = []; 
-      out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}, so they aren't shown.</p>
-        <p><a href="${esc(failureReportUrl('Strings used unchecked words', [...st.open, ...st.wrong]))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings)</span></p>`;
-      bar(null);
-      return;
+      return noStrings(`<p class="warn">These strings use words not checked yet: ${esc(wordNames(langNow(), [...st.open, ...st.wrong]))}, so they aren't shown.</p>
+        <p><a href="${esc(failureReportUrl('Strings used unchecked words', [...st.open, ...st.wrong]))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings)</span></p>`, 'No strings: some words are not checked yet.');
     }
   }
   let texts: string[];
   try { texts = pieces.map((p) => tr(p.text)); } catch (e) {
-    shownPieces = []; modelPieces = [];
-    out.innerHTML = `<h2 id="result-h">Your search strings</h2><p class="warn">These strings can't be written in ${esc(langName(langNow()))}: ${esc((e as Error).message)}. Check the words under Game language.</p>`;
-    bar(null);
-    return;
+    return noStrings(`<p class="warn">These strings can't be written in ${esc(langName(langNow()))}: ${esc((e as Error).message)}. Check the words under Game language.</p>`, 'No strings: check the words for your game language.');
   }
   modelPieces = pieces.map((p) => p.text);
   shownPieces = texts;
@@ -1507,7 +1657,12 @@ function show(res: JobResult) {
   const langNote = !words ? otherGame : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length ? VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>`
     : `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under Options before transferring, or it could be selected.</p>` : ''}`;
-  out.innerHTML = `<h2 id="result-h">Your search strings</h2>
+  // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
+  const batch = !state.catchDays ? '' : input.keeperLevels
+    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. Don't save this one in the game for later.</p>`
+    : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
+  restoreLabels();
+  drawResult(`
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
       <div><b>${pieces.length}</b><span class="meta">${pieces.length === 1 ? 'paste' : 'pastes'}</span></div>
@@ -1517,10 +1672,12 @@ function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
     ${coverHtml()}
     ${langNote}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${clashHtml()}${raidHtml()}
+    ${twoMegasHtml(dexes, tr)}
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
-    <ol class="pieces">${pieces.map((p, i) => `<li class="piece" id="piece-${i}">
-      <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
-      <p class="meta">${esc(p.note)}</p>
+    <ol class="pieces">${pieces.map((p, i) => `<li class="piece${copied.has(texts[i]) ? ' done' : ''}" data-key="${i}" id="piece-${i}">
+      <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${copied.has(texts[i]) ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
+      <p class="meta">${esc(p.note)}</p>${batch}
       <code translate="no" id="p-${i}" tabindex="0">${esc(texts[i])}</code>
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
@@ -1528,13 +1685,14 @@ function show(res: JobResult) {
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time.)</li>
-        <li>Paste this to see everything that will stay${state.catchDays ? ` from Pokémon caught in the last ${state.catchDays === 1 ? '24 hours' : `${state.catchDays} days`}` : ''}: your keepers and the ones left to check. If you'd rather keep something, remove its ${REVIEW_TAG} tag.
-          <code translate="no" class="mini">${esc(reviewText)}</code>
-          <button type="button" class="ghost" data-xcopy="0">Copy review search</button></li>
-        <li>Paste this, tap Select All, then transfer.
+        <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${REVIEW_TAG} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
+        <li>Happy with what's left? Paste #${REVIEW_TAG} again, tap Select All, then transfer.</li>
       </ol>
+      <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
+      <code translate="no" class="mini">${esc(reviewText)}</code>
+      <button type="button" class="ghost" data-xcopy="0">Copy review search</button>
       <p class="meta">Use a tag you don't use for anything else, so step 3 only finds what step 1 tagged.</p>
     </details>
     <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
@@ -1543,6 +1701,7 @@ function show(res: JobResult) {
         <li>Check that the search box ends with the text shown under the string. If it doesn't, the paste was cut off: don't transfer.</li>
         <li>Long-press any result, tap Select All, then transfer.</li>
         <li>Repeat for each paste if there is more than one.</li>
+        <li>Legendary or Mythical Pokémon? The game selects them in bulk only once you allow it in its settings, and a few, such as Mew, can't be transferred at all.</li>
         <li>What remains could still be a keeper. Find its exact IVs (an IV calculator app; the appraisal bars only rule out obvious ones), check them with “Check one … IVs” on its card, and tag real keepers: tagged Pokémon are protected by default, so later strings skip them.</li>
       </ol>
       <p class="hint left-explain">"Left to check" are non-keepers the search can't tell apart from keepers. They stay in your storage for you to appraise by hand.</p>
@@ -1557,8 +1716,8 @@ function show(res: JobResult) {
       <p class="meta">You can also scroll to the end of the search box: it should end with <code translate="no">,${esc(canaryWords[0])}99999,${esc(canaryWords[1])}1-</code>.</p>
       <button type="button" class="copy" data-canary="${input.maxLen}">Copy ${n(input.maxLen)}-character test</button>
     </details>
-    <div id="upsell">${upsellHtml(compares.get(res.id) ?? null, left, pieces.length)}</div>`;
-  bar({ pieces: pieces.length, left });
+    <div id="upsell">${upsellHtml(compares.get(res.id) ?? null, left, pieces.length)}</div>`);
+  bar(`${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
   if (summary !== lastSummary) { lastSummary = summary; announce(summary); }
 }
@@ -1583,22 +1742,14 @@ function jumpToStrings() {
   r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
 }
 
-function bar(info: { pieces: number; left: number } | null) {
-  const b = $('#bar');
-  if (!info) { b.hidden = true; return; }
-  b.hidden = false;
-  const changed = b.dataset.last !== undefined && b.dataset.last !== `${info.pieces}|${info.left.toFixed(1)}`;
-  b.dataset.last = `${info.pieces}|${info.left.toFixed(1)}`;
-  if (changed) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
-  $('#bar-text').textContent = `${info.pieces} ${info.pieces === 1 ? 'paste' : 'pastes'} · ${info.left.toFixed(1)}% left to check`;
-}
-
-/** A selector that finds the same control after a re-render, so keyboard and screen reader users keep their place. */
-function focusKey(el: Element | null): string | null {
-  if (!el || el === document.body || !(el instanceof HTMLElement)) return null;
-  if (el.id) return `#${CSS.escape(el.id)}`;
-  const attrs = Object.keys(el.dataset).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${CSS.escape(el.dataset[k]!)}"]`).join('');
-  return attrs ? el.tagName.toLowerCase() + attrs : null;
+/** The bottom bar: what the strings section says, in a few words. Empty while there is nothing to say yet. */
+function bar(text: string) {
+  const b = $('#bar'), out = $('#bar-text');
+  b.hidden = !text;
+  if (!text || out.textContent === text) return;
+  if (out.dataset.last && out.dataset.last !== text) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+  out.dataset.last = text;
+  out.textContent = text;
 }
 
 /**
@@ -1615,9 +1766,11 @@ export function afterPaint(fn: () => void) {
   }
   queued.add(fn);
 }
-const saveAndCompute = () => { save(); compute(); };
+const saveAndCompute = () => { save(); draw(); compute(); };
 
 let namesLang = 'english';
+/** While the page puts focus back after drawing, the species box shouldn't act as if the player had tapped it. */
+let restoringFocus = false;
 /** With the game language's names in: a setup name the page gave takes them too, and everything is drawn again. */
 function namesLoaded() {
   relabelSetups(englishName, speciesName);
@@ -1626,16 +1779,29 @@ function namesLoaded() {
 /** Every setup still named after its species by the page (in the "from" names) is named again in the "to" names. */
 function relabelSetups(from: (id: string) => string | undefined, to: (id: string) => string | undefined) {
   if (!store) return;
-  let changed = false;
-  for (const x of store.setups) {
-    const nm = relabelName(x.name, x.id === openId ? state : x.state, from, to, setupNames().filter((y) => y !== x.name));
-    if (nm !== x.name) { store = renameSetup(store, x.id, nm); changed = true; }
-  }
-  if (changed) { writeStore(store, state); renderSetupBar(); renderSetupsSec(); }
+  const relabel = (list: Store) => list.setups.reduce((now, x) => {
+    const nm = relabelName(x.name, x.id === openId ? state : x.state, from, to, now.setups.map((y) => y.name).filter((y) => y !== x.name));
+    return nm === x.name ? now : renameSetup(now, x.id, nm);
+  }, list);
+  if (relabel(store) !== store) commit(relabel); // the caller draws the page
 }
 /** Before the game language changes: names the page gave in the old language go back to English, then follow the new one. */
 const leavingLang = () => relabelSetups(speciesName, englishName);
-function refresh(full = false) {
+/**
+ * Draws everything that shows the settings. Always all of it: what a change affects is never worked out case by case, so
+ * no part of the page can be left showing the settings from before. paint() changes only what differs.
+ */
+function draw() {
+  const fresh = drawnDrafts !== drafts;
+  drawnDrafts = drafts;
+  if (fresh) { daysBad = false; maxBad = false; extraBad = false; badWords.clear(); }
+  restoringFocus = true;
+  renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh);
+  restoringFocus = false;
+}
+/** After any change to the settings: draws the page (at once if the caller needs the result, otherwise right after the tap or
+ * keystroke has been shown), saves, and builds the strings again. */
+function refresh(now = false) {
   markStale();
   // Species names follow the game language: load its names (a small file), then draw again with them.
   if (langNow() !== namesLang) { const lang = namesLang = langNow(); void import('./app/localNames').then((m) => m.loadNames(lang)).then(() => { if (namesLang === lang) namesLoaded(); }, () => {
@@ -1645,21 +1811,14 @@ function refresh(full = false) {
     langNote = `Species names will switch to ${langName(lang)} next time you're online.`;
     refresh(true);
   }); }
-  if (full) {
-    const key = focusKey(document.activeElement);
-    renderSession(); renderTargets(); renderOpts();
-    restoringFocus = true;
-    if (key) (document.querySelector(key) as HTMLElement | null)?.focus();
-    restoringFocus = false;
-  }
+  if (now) draw();
   afterPaint(saveAndCompute);
 }
 
 /* ---------- events ---------- */
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-const later = (full = false) => { markStale(); clearTimeout(timer); timer = setTimeout(() => refresh(full), 250); };
-const STRUCTURAL = new Set(['mode', 'maxLevel', 'league']);
+const later = () => { markStale(); clearTimeout(timer); timer = setTimeout(() => refresh(), 250); };
 
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
@@ -1667,6 +1826,12 @@ document.addEventListener('input', (e) => {
   if (el.id === 'setup-pick') return openSetup(el.value);
   if (el.id === 'setup-name') { clearTimeout(renameTimer); renameTimer = window.setTimeout(flushRename, 400); return; }
   if (undoState) clearUndo();
+  // A Japanese or Chinese keyboard may type full-width digits and signs: read them as the plain ones they look like.
+  if (el instanceof HTMLInputElement && (el.inputMode === 'numeric' || el.inputMode === 'decimal' || el.id === 'o-extra')) {
+    if ((e as InputEvent).isComposing) return; // mid-word: compositionend brings it back here
+    const v = halfWidth(el.value), at = el.selectionStart;
+    if (v !== el.value) { el.value = v; if (v.length >= (at ?? 0)) el.setSelectionRange(at, at); }
+  }
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
@@ -1678,38 +1843,32 @@ document.addEventListener('input', (e) => {
         const s = findSpecies(el.value);
         if (!s) return;
         pickSpecies(el, s, false);
-        return refresh();
       } else if (k === 'family') t.family = el.checked;
-      const fam = document.querySelector(`[data-fam="${el.dataset.t}"]`);
-      if (fam) fam.innerHTML = famText(+el.dataset.t);
       return refresh();
     }
     const r = t.rules[+el.dataset.r] as unknown as Record<string, unknown>;
     if (el.type === 'checkbox') r[k] = el.checked;
     else if (k === 'maxLevel') r[k] = +el.value;
     else r[k] = el.value;
-    if (STRUCTURAL.has(k) || el.type === 'checkbox') return refresh(STRUCTURAL.has(k));
+    if (el instanceof HTMLSelectElement || el.type === 'checkbox') return refresh();
     return later();
   }
   if (el.dataset.guard) {
     const g = el.dataset.guard;
     state.guardsOff = el.checked ? state.guardsOff.filter((x) => x !== g) : [...state.guardsOff, g];
-    $('#shadow-hint').hidden = !state.guardsOff.includes('!shadow');
-    $('#g-count').textContent = `${GUARD_LABELS.length - state.guardsOff.filter((x) => GUARD_LABELS.some(([t]) => t === x)).length} of ${GUARD_LABELS.length} on`;
     return refresh();
   }
   if (el.id === 'o-extra') {
-    extraBad = markField(el, EXTRA_OK.test(el.value) ? null : "Use only what a search can: letters, digits, spaces and ! & | , ; : - + # @ * . '");
-    if (!extraBad) state.extraGuards = el.value;
+    takeExtra(el);
     return later();
   }
   if (el.id === 'o-len') {
-    lenCustom = el.value === 'custom';
+    lenCustom = el.value === 'custom'; maxBad = false;
     if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }
     return refresh(true);
   }
   if (el.id === 'o-max') { maxBad = markField(el, boundProblem(el.value, BOUNDS.maxLen)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
-  if (el.id === 'o-lang') { leavingLang(); langNote = ''; pickedLang = true; namesWait = false; state.lang = usableLang(el.value); state.words = confirmedWords(state.lang); return refresh(true); }
+  if (el.id === 'o-lang') { const lang = usableLang(el.value); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; setWords(lang, confirmedWords(lang)); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
@@ -1734,21 +1893,16 @@ document.addEventListener('input', (e) => {
   if (el.id === 'o-days') {
     daysBad = markField(el, daysProblem(el.value));
     if (daysBad) return later();
-    const had = state.catchDays > 0;
+    const had = state.catchDays > 0, ticked = state.fresh;
     state.catchDays = clampDays(+el.value);
     if (!state.catchDays) state.fresh = false;
-    const hint = $('#o-days-hint');
-    hint.innerHTML = daysHint();
-    const fresh = $<HTMLInputElement>('#o-fresh');
     // Clearing the days and entering them again puts back the player's tick from before.
-    if (had && !state.catchDays) freshBefore = fresh.checked; else if (!had && state.catchDays) state.fresh = freshBefore;
-    fresh.disabled = !state.catchDays; fresh.checked = state.fresh;
-    fresh.closest('label')!.classList.toggle('off', !state.catchDays);
-    fresh.nextElementSibling!.textContent = `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`;
+    if (had && !state.catchDays) freshBefore = ticked; else if (!had && state.catchDays) state.fresh = freshBefore;
     if (had !== state.catchDays > 0) return refresh();
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
+  if (el.id === 'o-fresh') { askFresh = false; if (onScreen()) sayFresh(openId, el.checked); } // otherwise once these settings are a setup (freshMoves)
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
@@ -1760,10 +1914,10 @@ function announce(msg: string) {
   setTimeout(() => (a.textContent = msg), 50);
 }
 
-function copyText(text: string, b: HTMLButtonElement, done: string) {
-  const label = b.textContent;
-  const fail = () => { b.textContent = 'Copy failed: select the text instead'; announce('Copy failed. Select the text instead.'); };
-  const ok = () => { b.textContent = done; b.classList.add('done'); announce(done.replace(' ✓', '')); setTimeout(() => (b.textContent = label), 1600); };
+const LABEL_MS = 1600;
+function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void) {
+  const fail = () => { tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
+  const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); announce(done.replace(' ✓', '')); };
   // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
   const legacy = () => {
     const ta = document.createElement('textarea');
@@ -1791,6 +1945,7 @@ function initTheme() {
   try { t = localStorage.getItem(THEME) ?? 'system'; } catch { /* ignore */ }
   applyTheme(t);
   if (!sel) return;
+  sel.disabled = false; // off until now: before the page's script runs it couldn't do anything
   sel.value = ['light', 'dark'].includes(t) ? t : 'system';
   sel.addEventListener('change', () => {
     applyTheme(sel.value);
@@ -1802,8 +1957,9 @@ initTheme();
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
-  if (b.id === 'add') { if (!room()) return; pinCards(); state.targets.push(blankTarget()); return refresh(true); }
-  if (b.id === 'dismiss-example') { firstVisit = false; b.closest('.example-note')?.remove(); return; }
+  if (b.id === 'add') { if (!room()) return; pinCards(); state.targets.push(blankTarget()); refresh(true); return focusQuietly(document.getElementById(`card-h-${state.targets.length - 1}`)); }
+  if (b.id === 'try-again') { flushRename(); return location.reload(); }
+  if (b.id === 'dismiss-example') { firstVisit = false; return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share') {
     return copyText(`${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, b, 'Link copied');
@@ -1813,7 +1969,7 @@ document.addEventListener('click', (e) => {
     if (tip) setStored(KEYS.tip, '1');
     const cur = store && setupById(store, openId);
     const tipText = tip ? ' Tip: "Copy to a new setup" under Options keeps more than one.' : '';
-    withUndo(`This setup was reset to defaults.${tipText}`, () => { state = { ...example(), ...myLang(), maxLen: state.maxLen }; });
+    withUndo(`This setup was reset to defaults.${tipText}`, () => { drafts = {}; state = { ...example(), ...myLang(), maxLen: state.maxLen }; });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
     if (cur && followName(cur.name, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
       $('#toast span').textContent = `This setup was reset to defaults. It kept its name, “${cur.name}”.${tipText}`;
@@ -1837,7 +1993,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'shared-back') { restoreOwnLang(); sharedPending = false; view = {}; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
   if (b.id === 'link-close') { linkNote = null; brokenLink = false; renderSetupBar(); return; }
-  if (b.id === 'deleted-keep') { persist(); deletedName = ''; renderSetupBar(); renderSetupsSec(); return announce('Saved again on this device.'); }
+  if (b.id === 'deleted-keep') { persist(); deletedName = ''; renderSetups(); return announce('Saved again on this device.'); }
   if (b.id === 'deleted-open') { if (store) openSetup(store.current); return; }
   if (b.id === 'link-replace-no') { confirmReplace = false; renderSetupBar(); (document.getElementById('link-lang') as HTMLElement | null)?.focus(); return; }
   if ((b.id === 'link-lang' || b.id === 'link-replace-yes') && linkNote?.lang) {
@@ -1851,7 +2007,7 @@ document.addEventListener('click', (e) => {
       else if (fixesBefore) { const d = readDeviceLang(); if (d) writeDeviceLang({ lang: pick.lang, words: { ...pick.words }, chosen: true, fixes: { ...d.fixes, [c.link.lang]: fixesBefore } }); fixesBefore = null; }
     }
     if (pick.lang !== state.lang) leavingLang();
-    state.lang = pick.lang; state.words = { ...pick.words };
+    setWords(pick.lang, pick.words);
     if (sharedPending) savedKey = canonical(state); // part of opening the link, not an edit: saved only on Keep or a real change
     renderSetupBar();
     (document.getElementById('link-lang') as HTMLElement | null)?.focus();
@@ -1876,7 +2032,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.delrule) {
     const [ti, ri] = b.dataset.delrule.split('-').map(Number);
     const name = spreadName(state.targets[ti].rules, ri);
-    return withUndo(`Removed the ${name} League spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
+    return withUndo(`Removed the ${inLeague(name)} spread.`, () => { state.targets[ti].rules.splice(ri, 1); });
   }
   if ((b.dataset.copy || b.dataset.xcopy || b.dataset.canary) && !upToDate()) {
     // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
@@ -1885,8 +2041,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;
-    b.closest('.piece')?.classList.add('done');
-    return copyText(shownPieces[i] ?? '', b, `Copied paste ${i + 1} ✓`);
+    return copyText(shownPieces[i] ?? '', b, `Copied paste ${i + 1} ✓`, () => { copied.add(shownPieces[i]); if (shown) show(shown); });
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryWords), b, 'Test copied ✓');
@@ -1898,12 +2053,13 @@ document.addEventListener('click', (e) => {
     const [w, i] = b.dataset.wcopy.split('|');
     return copyText(panel?.sampleIn(langNow(), panel.samplesOf(langNow(), w)[+i] ?? w) ?? '', b, 'Copied ✓');
   }
-  if (b.id === 'words-reset') { state.words = {}; refresh(true); if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false); return; }
+  if (b.id === 'words-reset') { setWords(state.lang, {}); refresh(true); if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false); return; }
   if (b.hasAttribute('data-keep-checked')) {
     const lang = langNow();
     const changes = changedSince(readWords(), lang, state.words, askNow());
     let store = readWords();
-    for (const c of changes) { state.words[c.w] = c.was; const { [c.w]: _drop, ...rest } = store[lang] ?? {}; store = { ...store, [lang]: rest }; }
+    setWords(lang, { ...state.words, ...Object.fromEntries(changes.map((c) => [c.w, c.was])) });
+    for (const c of changes) { const { [c.w]: _drop, ...rest } = store[lang] ?? {}; store = { ...store, [lang]: rest }; }
     writeWords(store);
     announce(`Using your old ${changes.length === 1 ? 'word' : 'words'}. Check ${changes.length === 1 ? 'it' : 'them'} again in your game under Options.`);
     return refresh(true);
@@ -1953,11 +2109,24 @@ document.addEventListener('click', (e) => {
   if (b.dataset.evoOk) {
     const t = state.targets[+b.dataset.evoOk], s = t && byId.get(t.species);
     if (!s) return;
-    keepUnderCap(s.id, askLeagues(s, t.rules));
+    underCap.add(askLeagues(s, t.rules).map((l) => `${s.id}|${l}`));
     compute();
     $('#result').focus(); // the strings come into this section
     return;
   }
+  if (b.id === 'raid-keep') {
+    setExtra([...extraTerms(state.extraGuards), ...KEEP_STARS]);
+    if (extraBad) return;
+    announce('Every Pokémon with 3 stars or better stays. You can change it under Options, other search terms to exclude.');
+    return;
+  }
+  if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
+  if (b.dataset.onlyOut) {
+    const out = leftOut(b.dataset.onlyOut);
+    if (out) setExtra(extraTerms(state.extraGuards).map((t) => (t === b.dataset.onlyOut ? out : t)));
+    return;
+  }
+  if (b.dataset.onlyOk) { onlyThese.add([b.dataset.onlyOk]); return refresh(true); }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();
   if (b.id === 'go-manage') {
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
@@ -2036,7 +2205,8 @@ function showSuggestions(el: HTMLInputElement) {
   const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
-    hint.textContent = typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. Names follow your game language, under Options.` : '';
+    const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
+    hint.textContent = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${typed}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under Options.` : '';
     return;
   }
   // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
@@ -2052,20 +2222,16 @@ function showSuggestions(el: HTMLInputElement) {
   setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1);
 }
 
+/** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
+let justPicked: HTMLInputElement | null = null;
+document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { justPicked.select(); showSuggestions(justPicked); } justPicked = null; });
 function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   const i = +el.dataset.t!;
   const t = state.targets[i];
-  if (fromList) { el.value = displayName(s); closeSuggestions(el); announce(`${displayName(s)} chosen.`); }
+  if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.`); }
   shintOf(el).textContent = ''; shintOf(el).classList.remove('warn');
-  if (firstVisit) { firstVisit = false; $('.example-note')?.remove(); }
+  firstVisit = false;
   t.species = s.id;
-  const head = document.getElementById(`card-h-${i}`);
-  if (head) head.textContent = bothNames(s);
-  const fam = document.querySelector(`[data-fam="${i}"]`);
-  if (fam) fam.innerHTML = famText(i);
-  // Already on another card: allowed (spreads can differ), but say where.
-  const other = state.targets.findIndex((x, k) => k !== i && x.species === s.id);
-  if (other >= 0) shintOf(el).innerHTML = `${esc(displayName(s))} is already on your list. <button type="button" class="ghost small" data-goto="${other}">Go to it</button>`;
 }
 
 function choose(el: HTMLInputElement, j: number) {
@@ -2126,9 +2292,8 @@ document.addEventListener('focusout', (e) => {
   }
 });
 
-let restoringFocus = false;
-// A Japanese or Korean keyboard finishes a word: look it up now (input while composing is skipped).
-document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el.dataset?.k === 'speciesName') el.dispatchEvent(new Event('input', { bubbles: true })); });
+// A Japanese or Korean keyboard finishes a word: read it now (input while composing is skipped).
+document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el instanceof HTMLInputElement) el.dispatchEvent(new Event('input', { bubbles: true })); });
 // Tapping the species box selects its text, so typing replaces the current name, and shows what its text matches
 // again (a half-typed "azu" left behind gets its suggestions back).
 document.addEventListener('focusin', (e) => {
@@ -2148,7 +2313,6 @@ document.addEventListener('toggle', (e) => {
   }
 }, true);
 
-renderSetupBar();
 refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
 let reopen = false;
@@ -2158,40 +2322,43 @@ if (reopen) openWordPanel();
 else if (langNow() !== 'english' || !langStanding().ready) setTimeout(() => withPanel(() => {}), 3000);
 returnAfterReload();
 
-// Keep this tab in step with setups changed in another tab (or while this page sat in the back/forward cache).
-function syncFromStorage() {
+/**
+ * Keeps this tab in step with what other tabs saved (or what they saved while this page sat in the background or in the
+ * back/forward cache): the setups, then what belongs to the device. A change made here and not saved yet always stays.
+ */
+function followOthers() {
+  let news = false;
   const latest = readStore();
-  if (!latest) return;
-  const before = store;
-  store = latest;
-  const own = setupById(latest, openId);
-  if (!own) {
+  if (latest) {
+    const before = store, own = setupById(latest, openId);
+    store = latest;
     // Deleted in another tab: keep it on screen and say so, rather than switch setups without a word.
-    if (!sharedPending && openId && !deletedName) deletedName = (before && setupById(before, openId)?.name) || 'This setup';
-    renderSetupBar(); renderSetupsSec();
-    return;
+    if (!own && !sharedPending && openId && !deletedName) deletedName = (before && setupById(before, openId)?.name) || 'This setup';
+    if (own && !sharedPending) {
+      const step = reconcile(own, { key: seenKey, rev: seenRev, unsaved: canonical(state) !== savedKey });
+      if (step === 'rewrite') persist();
+      if (step === 'follow') {
+        if (undoState?.kind === 'state') clearUndo(); // its settings were replaced; a deleted setup can still come back
+        state = opened(own); savedKey = canonical(state);
+        news = true;
+      }
+      if (step !== 'keep') see();
+      if (freshRunsOut()) news = true;
+    }
   }
-  const theirs = canonical(own.state);
-  const mine = canonical(state);
-  // Edits typed here but not saved yet win; they'll be saved in a moment.
-  if (!sharedPending && theirs !== mine && mine === savedKey) {
-    // Two tabs saved at the same moment and the other one wrote back our previous version: write ours again.
-    if (theirs === priorKey && savedKey === canonical(state)) { persist(); return; }
-    if (undoState?.kind === 'state') clearUndo(); // its settings were replaced; a deleted setup can still come back
-    state = withDevice(migrate(own.state)); savedKey = canonical(state);
-    renderSetupBar();
-    refresh(true);
-    return;
-  }
-  const focused = document.activeElement?.id;
-  if (focused !== 'setup-name' && focused !== 'setup-pick') renderSetupBar();
+  const d = readDeviceLang();
+  if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { setWords(d.lang, d.words); langSeen = langKey(d); news = true; }
+  // The paste limit too: a stale higher one could be cut off by the game.
+  if (deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; news = true; }
+  // The word check's answers are read from the device each time they're used: strings built on other answers are out of date.
+  if (news) drafts = {};
+  if (news || (shownKey && !upToDate())) refresh(true); else renderSetups();
 }
-window.addEventListener('storage', (e) => {
-  if (e.key === KEYS.setups || e.key === null) syncFromStorage();
-  // Another tab changed the paste limit: a stale higher one could be cut off by the game, so follow it at once.
-  if ((e.key === LEN_KEY || e.key === null) && deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; refresh(true); }
-});
-window.addEventListener('pageshow', (e) => { if (e.persisted) syncFromStorage(); });
+/** What tabs share: a change to any of these in another tab is followed here. */
+const FOLLOWED = new Set<string>([KEYS.setups, LANG_KEY, LEN_KEY, WORDS_KEY, CHECK_HERE_KEY]);
+window.addEventListener('storage', (e) => { if (e.key === null || FOLLOWED.has(e.key)) followOthers(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) followOthers(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') followOthers(); });
 window.addEventListener('pagehide', () => flushRename());
 document.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).id === 'setup-name') flushRename(true); });
 

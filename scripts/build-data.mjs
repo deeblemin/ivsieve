@@ -1,8 +1,8 @@
 // Builds src/data/species.json from pvpoke's game master (MIT License, (c) 2019 pvpoke), with evolutions from PokeMiners' copy of the game's data.
 // Usage: node scripts/build-data.mjs [--source=pvpoke|pokeminers] [--accept] [--out=path]
 // Refuses to overwrite when the new data looks wrong, unless --accept is given.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { applyEvolutionDetails, applyEvolutions, applyFamilies, applyOverrides, gameFamilies, selectSpecies, applySizes, gameEvolutionForms, gameEvolutions, gameGenderNeeds, gameSizes, genderNeedsProblems, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize } from './data-lib.mjs';
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { applyEvolutionDetails, applyEvolutions, applyFamilies, applyOverrides, gameFamilies, selectSpecies, applySizes, gameEvolutionForms, gameEvolutions, gameGenderNeeds, gameSizes, genderNeedsProblems, fromPokeminersJson, fromPvpokeJson, sanityProblems, serialize, staleGameData } from './data-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const OUT = args.out ? new URL(args.out, 'file://' + process.cwd() + '/') : new URL('../src/data/species.json', import.meta.url);
@@ -22,6 +22,10 @@ const source = args.source ?? 'pvpoke';
 const gm = await (await fetch(SOURCES[source])).json();
 // What evolves into what, and families, always come from the game's own data.
 const game = source === 'pokeminers' ? gm : await (await fetch(SOURCES.pokeminers)).json();
+// It is often behind the game: the refresh opens an issue when it is far behind.
+const stale = staleGameData(await fetch('https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/timestamp.txt').then((r) => r.text(), () => ''));
+if (stale) console.warn(stale);
+if (stale && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `stale=${stale}\n`);
 const edges = gameEvolutions(game);
 const raw = applyFamilies(source === 'pokeminers' ? fromPokeminersJson(gm) : selectSpecies(fromPvpokeJson(gm), edges, INCLUDE), gameFamilies(game));
 const evolved = applyEvolutions(applyOverrides(raw, existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : []), edges);

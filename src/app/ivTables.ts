@@ -3,7 +3,7 @@
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
 import { SPECIES, inseparableForms, sameStatsName, storageForm, type SpeciesRow } from '../data';
-import { CAPS, spreadName, type Rule } from './state';
+import { CAPS, inLeague, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
 const n = (x: number) => x.toLocaleString('en-US');
@@ -57,7 +57,7 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
     const extra = r.bestBuddy ? ruleKeepers(s, r).filter((iv) => !seen.has(iv.join('/'))) : [];
     const topN = Math.floor(Number(r.topN) || 0);
     return {
-      name: spreadName(rules, ri).replace(/^\w+/, '$& League'),
+      name: spreadName(rules, ri).replace(/^\w+/, inLeague),
       rule: ruleText(r),
       rows: ranked(s, r, regular, r.maxLevel),
       buddy: ranked(s, r, extra, r.maxLevel + 1),

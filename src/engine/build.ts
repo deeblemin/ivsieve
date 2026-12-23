@@ -27,10 +27,15 @@ export interface BuildOptions {
   guards: string[];
   extraTerms: string[];   // e.g. ["age0"]
   maxLen: number;
+  /** Characters a string takes once it is written for the player, where that differs from its English length. It must add
+   * up: the size of "a,b" is that of "a", one for the comma, and that of "b". */
+  size?: (text: string) => number;
   /** Base stats of every form a dex number can be under these form terms. Enables CP refinement. */
   formBases?: (dex: number, formTerms: string[]) => BaseStats[];
   /** The forms each Pokedex number comes in (regions and size classes; genders are added as needed). Lets entries whose form terms differ share one string. */
   forms?: (dex: number) => Form[];
+  /** Regions whose form of a Pokedex number can Mega Evolve. Without it, no string carries the Mega Evolved protection. */
+  megas?: (dex: number) => readonly string[];
   /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
   keeperLevels?: KeeperLevels;
   /** With CP refinement, give each Pokedex number in a family its own groups (more precise, longer). */
@@ -50,6 +55,7 @@ export interface BuildResult {
   refined: boolean;       // whether CP terms were added
 }
 
+const sizeOf = (o: BuildOptions, text: string) => (o.size ? o.size(text) : text.length);
 const dimsOf = (o: BuildOptions) => (o.useStars ? 4 : 3);
 const fullRestriction = (o: BuildOptions): Range[] => Array.from({ length: dimsOf(o) }, () => FULL);
 
@@ -110,7 +116,12 @@ function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
         const cap = capOf(g.levelCaps, iv);
         for (const b of bases) {
           const t = statTable(b), row = ivIndex(iv) * n;
-          for (const L of levelsFor(levels, iv)) if (L <= cap) { const li = Math.round((L - 1) * 2); Kcp.add(t.cp[row + li]); Khp.add(t.hp[row + li]); }
+          for (const L of levelsFor(levels, iv)) if (L <= cap) {
+            const at = row + Math.round((L - 1) * 2), cp2 = t.otherCp.get(at), hp2 = t.otherHp.get(at);
+            Kcp.add(t.cp[at]); Khp.add(t.hp[at]);
+            if (cp2) Kcp.add(cp2);
+            if (hp2) Khp.add(hp2);
+          }
         }
       }
       const b0 = bases[0];
@@ -144,7 +155,7 @@ function refine(groups: Group[], budget: number, o: BuildOptions): boolean {
         const idx = order.slice(firstAtLeast(lo), hi === Infinity ? order.length : firstAtLeast(hi + 1));
         if (!idx.length) continue;
         const text = hi === Infinity ? `${kind}${lo}-` : lo === hi ? `${kind}${lo}` : `${kind}${lo}-${hi}`;
-        cands.push({ g: gi, text, items: idx, cost: text.length + 1, gain: idx.length });
+        cands.push({ g: gi, text, items: idx, cost: sizeOf(o, text) + 1, gain: idx.length });
       }
     }
   });
@@ -187,10 +198,28 @@ function describe(r: readonly Range[]): string {
   return t.length ? `only Pokemon matching ${t.join(' & ')}` : 'all';
 }
 
+/**
+ * The protection terms for one paste. "mega0" (never Mega Evolved) also leaves out every Pokemon that can't Mega Evolve,
+ * so it is written per Pokedex number that has a Mega ("!6,mega0"), letting its other regional forms through, and
+ * Shadow ones when the player sorts those: neither can Mega Evolve.
+ */
+function guardTail(scope: readonly number[], o: BuildOptions): string[] {
+  const shadows = o.guards.includes('!shadow') ? [] : ['shadow'];
+  return o.guards.flatMap((g) => {
+    if (g !== 'mega0') return [g];
+    return scope.flatMap((dex) => {
+      const can = o.megas?.(dex) ?? [];
+      if (!can.length) return [];
+      const others = [...new Set((o.forms?.(dex) ?? []).map((f) => f.region))].filter((r) => !can.includes(r));
+      return [[`!${dex}`, 'mega0', ...others, ...shadows].join(',')];
+    });
+  });
+}
+
 /** Build one entry's pieces, splitting the IV space until each piece fits maxLen. */
 function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[], state: { refined: boolean }): Piece[] {
   const scope = [e.scope.join(','), ...(e.formTerms ?? [])].join('&');
-  const tail = [...o.extraTerms, ...o.guards];
+  const tail = [...o.extraTerms, ...guardTail(e.scope, o)];
   const out: Piece[] = [];
   const rec = (r: Range[]) => {
     const bg = boxGroups(boxes, r);
@@ -201,8 +230,9 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
       : bg.map((g) => ({ ...g, prefix: [], dexes: e.scope, formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] }));
     const assemble = () => [scope, ...restrictionTerms(r), ...groups.map(groupText), ...tail].join('&');
     let text = assemble();
-    if (text.length <= o.maxLen) {
-      if (refine(groups, o.maxLen - text.length, o)) { state.refined = true; text = assemble(); }
+    const size = sizeOf(o, text);
+    if (size <= o.maxLen) {
+      if (refine(groups, o.maxLen - size, o)) { state.refined = true; text = assemble(); }
       out.push({ text, note: `${e.label}: transfers ${describe(r)} that cannot be keepers` });
       return;
     }
@@ -210,7 +240,7 @@ function buildEntry(e: Entry, boxes: Box[], o: BuildOptions, warnings: string[],
     let width = 0;
     r.forEach(([lo, hi], i) => { if (hi - lo > width) { width = hi - lo; dim = i; } });
     if (dim < 0) {
-      warnings.push(`${e.label}: a piece is ${text.length} characters even after splitting; raise the length limit or turn off extra terms.`);
+      warnings.push(`${e.label}: a piece is ${size} characters even after splitting; raise the length limit or turn off extra terms.`);
       return;
     }
     const [lo, hi] = r[dim];
@@ -234,12 +264,12 @@ export function mergeOverlapping(entries: Entry[], forms?: (dex: number) => Form
     for (let i = groups.length - 1; i >= 0; i--) {
       if (groups[i].scope.some((d) => cur.scope.includes(d))) {
         const g = groups.splice(i, 1)[0];
-        const seen = new Set(g.keepers.map((k) => k.join(',')));
+        const seen = new Set(g.keepers.map((k) => k.join(','))), curSeen = new Set(cur.keepers.map((k) => k.join(',')));
         const keepers = [...g.keepers, ...cur.keepers.filter((k) => !seen.has(k.join(',')))];
         // a keeper of either entry is protected up to the higher of its two caps
-        const capIn = (x: Entry, k: IV) => (x.keepers.some((y) => y.join(',') === k.join(',')) ? capOf(x.levelCaps, k) : -Infinity);
+        const capIn = (x: Entry, has: Set<string>, k: IV) => (has.has(k.join(',')) ? capOf(x.levelCaps, k) : -Infinity);
         const levelCaps: Record<string, number> = {};
-        for (const k of keepers) { const c = Math.max(capIn(g, k), capIn(cur, k)); if (Number.isFinite(c)) levelCaps[k.join(',')] = c; }
+        for (const k of keepers) { const c = Math.max(capIn(g, seen, k), capIn(cur, curSeen, k)); if (Number.isFinite(c)) levelCaps[k.join(',')] = c; }
         cur = {
           label: `${g.label} + ${cur.label}`,
           scope: [...new Set([...g.scope, ...cur.scope])],
@@ -317,8 +347,10 @@ function combined(es: { e: Entry; box: Box[] }[], o: BuildOptions) {
       for (const g of bg) groups.push({ ...g, prefix: [`!${dex}`], dexes: [dex], formTerms: e.formTerms ?? [], keepers: e.keepers, levelCaps: e.levelCaps, extra: [] });
     }
   }
-  const scope = [...new Set(es.flatMap(({ e }) => e.scope))].join(',');
-  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...o.extraTerms, ...o.guards].join('&');
+  const dexes = [...new Set(es.flatMap(({ e }) => e.scope))];
+  const scope = dexes.join(',');
+  const tail = [...o.extraTerms, ...guardTail(dexes, o)];
+  const assemble = () => [scope, ...fixed, ...groups.map(groupText), ...tail].join('&');
   return { groups, assemble };
 }
 
@@ -326,23 +358,26 @@ export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
   const warnings: string[] = [];
   const entries = mergeOverlapping(input, o.forms);
   const boxes = entries.map((e) => coverCells(e.keepers.map((iv) => cellOf(iv, o.useStars)), dimsOf(o)));
+  // Nothing to transfer: every bar combination could hide a keeper, or every IV is one at any level.
+  const allKept = entries.map((e, i) => boxGroups(boxes[i], fullRestriction(o)) === null
+    || (e.keepers.length >= ALL_IVS.length && !Object.values(e.levelCaps ?? {}).some(Number.isFinite)));
   entries.forEach((e, i) => {
     if (e.keepers.length === 0) warnings.push(`${e.label}: no IV combination meets these requirements, so every one of them would be transferred.`);
-    if (boxGroups(boxes[i], fullRestriction(o)) === null)
+    if (allKept[i])
       warnings.push(`${e.label}: every appraisal combination could hide a keeper, so nothing can be transferred safely.`);
   });
   const state = { refined: false };
   const items = entries.map((e, i) => ({ e, box: boxes[i], i }));
-  const transferable = items.filter((x) => boxGroups(x.box, fullRestriction(o)) !== null);
+  const transferable = items.filter((x) => !allKept[x.i]);
 
   // Pack species into shared pastes: first fit, largest first, up to pack x maxLen before CP and HP terms.
   const cap = Math.floor((o.pack ?? 1) * o.maxLen);
-  const sizeAlone = new Map(transferable.map((x) => [x, combined([x], o)!.assemble().length]));
+  const sizeAlone = new Map(transferable.map((x) => [x, sizeOf(o, combined([x], o)!.assemble())]));
   const bins: (typeof transferable)[] = [];
   const alone: typeof transferable = [];
   for (const x of [...transferable].sort((a, b) => sizeAlone.get(b)! - sizeAlone.get(a)!)) {
     if (sizeAlone.get(x)! > Math.max(cap, 0) || cap <= 0) { alone.push(x); continue; }
-    const bin = bins.find((b) => combined([...b, x], o)!.assemble().length <= cap);
+    const bin = bins.find((b) => sizeOf(o, combined([...b, x], o)!.assemble()) <= cap);
     if (bin) bin.push(x); else bins.push([x]);
   }
   const out: { order: number; pieces: Piece[] }[] = [];
@@ -351,7 +386,7 @@ export function buildTransfer(input: Entry[], o: BuildOptions): BuildResult {
     bin.sort((a, b) => a.i - b.i);
     const c = combined(bin, o)!;
     let text = c.assemble();
-    if (refine(c.groups, o.maxLen - text.length, o)) { state.refined = true; text = c.assemble(); }
+    if (refine(c.groups, o.maxLen - sizeOf(o, text), o)) { state.refined = true; text = c.assemble(); }
     out.push({ order: bin[0].i, pieces: [{ text, note: `${bin.map((x) => x.e.label).join(', ')} in one string` }] });
   }
   for (const x of alone) out.push({ order: x.i, pieces: buildEntry(x.e, x.box, o, warnings, state) });
