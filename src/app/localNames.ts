@@ -25,6 +25,28 @@ export function regionFirst(name: string): string | null {
   return !m ? null : m[2] ? `${m[1]} ${m[2]}` : `${m[3]} ${m[1]}`;
 }
 
+/**
+ * A Mega the game's text has no name for yet is named the way that language names the others: "Mega-Dragoran" as
+ * "Mega-Bisaflor", with the game's own name used as soon as it has one. Learned from the names it has, so no language or
+ * Mega is listed here. Without enough to go by, a Mega stays in English.
+ */
+export function withMegas(names: Names): Names {
+  const megas = PICKABLE.flatMap((s) => { const kind = /_mega(_[a-z])?$/.exec(s.id)?.[0]; return s.mega && kind && names.b[s.dex] ? [{ s, kind, base: names.b[s.dex] }] : []; });
+  const ways = new Map<string, Map<string, number>>();
+  for (const { s, kind, base } of megas) {
+    const [before, after, more] = (names.w[s.id] ?? '').split(base);
+    if (after === undefined || more !== undefined) continue;
+    const of = ways.get(kind) ?? new Map<string, number>(), way = JSON.stringify([before, after]);
+    ways.set(kind, of.set(way, (of.get(way) ?? 0) + 1));
+  }
+  const w = { ...names.w };
+  for (const { s, kind, base } of megas) {
+    const best = [...(ways.get(kind) ?? [])].sort((a, b) => b[1] - a[1])[0];
+    if (!w[s.id] && best) { const [before, after] = JSON.parse(best[0]) as string[]; w[s.id] = before + base + after; }
+  }
+  return { ...names, w };
+}
+
 let loaded = '';
 
 /** Use this game language's names (English, or a language without a names file, clears them). Resolves once set. */
@@ -33,7 +55,7 @@ export async function loadNames(lang: string): Promise<void> {
   const file = FILES.get(`../data/names/names-${lang}.json`);
   const names = typeof file === 'function' ? await file() : null; // English and unknown languages have none
   loaded = lang;
-  setNames(names);
+  setNames(names && withMegas(names));
   setShadowWord(LANGUAGES[lang]?.terms.shadow);
   if (!names) { setLocalSearch(null); return; }
   // Every picked entry under its shown name, and under each of its forms' names.

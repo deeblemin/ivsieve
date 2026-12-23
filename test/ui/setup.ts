@@ -31,7 +31,13 @@ export async function reopen(search = '') {
     add.apply(this, args);
     if (!(this instanceof Element)) listening.push(() => this.removeEventListener(args[0], args[1], args[2]));
   };
-  try { await boot(search); } finally { EventTarget.prototype.addEventListener = add; }
+  // The window's own version of it (the test runner puts one there), or the pages opened before would go on answering its events.
+  const win: EventTarget = window, onWindow = win.addEventListener;
+  win.addEventListener = (...args: Parameters<typeof add>) => {
+    onWindow.apply(win, args);
+    listening.push(() => win.removeEventListener(args[0], args[1], args[2]));
+  };
+  try { await boot(search); } finally { EventTarget.prototype.addEventListener = add; win.addEventListener = onWindow; }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

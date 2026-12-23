@@ -202,3 +202,77 @@ describe('the attack types', () => {
     expect(pieces()).toEqual([]);
   }, 30_000);
 });
+
+describe('a page that was never changed', () => {
+  it('is not taken for a link after another tab saved a setup', async () => {
+    await open();
+    own(medicham);
+    await open(location.hash);
+    expect($('.shared-note')).toBeNull();
+    expect($<HTMLInputElement>('#sp-0').value).toBe('Medicham');
+  }, 30_000);
+  it('while the same settings from someone else still are a link', async () => {
+    own(medicham);
+    await open(`#s=${encodeState(example())}`);
+    expect($('.shared-note')).not.toBeNull();
+  }, 30_000);
+});
+
+describe('Undo', () => {
+  const two: State = { ...example(), targets: [card('umbreon'), card('medicham')] };
+  it('stays while what is typed changes nothing yet, and ends with the first change', async () => {
+    own(two);
+    await open();
+    await click('[data-del="1"]');
+    const box = $<HTMLInputElement>('#sp-0');
+    type(box, 'L');
+    await settle();
+    expect($('#toast').hidden).toBe(false);
+    type(box, 'Lanturn');
+    await settle();
+    expect($('#toast').hidden).toBe(true);
+  }, 30_000);
+});
+
+describe('a species box just picked in', () => {
+  it('never selects what was typed right after a tap', async () => {
+    own(medicham);
+    await open(); await openCard();
+    const box = $<HTMLInputElement>('#sp-0');
+    box.focus();
+    type(box, 'Umbreon');
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    box.click();
+    type(box, 'L'); box.setSelectionRange(1, 1);
+    await new Promise((r) => setTimeout(r, 20));
+    expect([box.selectionStart, box.selectionEnd]).toEqual([1, 1]);
+  }, 30_000);
+});
+
+describe('own search terms', () => {
+  it('that turn a protection around are asked about, and used as typed once the player says so', async () => {
+    own(medicham);
+    await open();
+    await set('#o-extra', '!@3move');
+    expect(pieces()).toEqual([]);
+    expect($('#result').textContent).toContain('would select only those');
+    await click('[data-only-out="!@3move"]');
+    expect($<HTMLInputElement>('#o-extra').value).toBe('@3move');
+    expect(pieces().length).toBeGreaterThan(0);
+    await set('#o-extra', '!buddy0');
+    await click('[data-only-ok="!buddy0"]');
+    expect(pieces().every((x) => x.endsWith('&!buddy0'))).toBe(true);
+  }, 30_000);
+  it('are said to be as typed only when they are', async () => {
+    own(medicham);
+    await open();
+    await set('#o-extra', '!hatched&@3move');
+    const said = () => $$('#result .hint').map((x) => x.textContent!).find((x) => x.includes('Your own search terms'))!;
+    expect(said()).not.toContain('as you typed them');
+    expect(said()).toContain('“@3move” is written as “!@3normal&');
+    expect(said()).not.toContain('“!hatched” is written');
+    await set('#o-extra', '!hatched');
+    expect(said()).toContain('(!hatched) are added as you typed them');
+  }, 30_000);
+});

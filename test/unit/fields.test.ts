@@ -99,6 +99,9 @@ describe('extra search terms', () => {
     expect(onlyTerms('buddy0&MEGA0&!traded&traded,!shiny')).toEqual([]);
   });
   it('turns them around, or says it can not', () => {
+    // The page's own two "never" terms, turned around: asked about. Nothing else with a "!" is second-guessed, in any language.
+    for (const t of ['!buddy0', '!@3move', '!@move']) expect([onlyTerms(t), onlyTerms(leftOut(t)!)]).toEqual([[t], []]);
+    expect(onlyTerms('!mega0&!buddy1-&!@3fire&!kumpel0&!buddy0,shiny&!#x')).toEqual([]);
     expect(leftOut('#pvp')).toBe('!#pvp');
     expect(leftOut('hatched,shiny')).toBe('!hatched&!shiny');
     expect(leftOut('4attack')).toBeNull();

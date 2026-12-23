@@ -56,8 +56,9 @@ const ownAddresses = (): OwnAddresses => { try { const v = JSON.parse(get(KEYS.o
 
 /** The address this tab gave the open setup: a reload or a restored tab with it is that setup, not someone's link. */
 export function rememberAddress(link: string, setup: string) {
-  if (get(KEYS.address, 'sessionStorage') === link) return;
+  if (isTabAddress(link) && (!setup || addressOf(link))) return;
   set(KEYS.address, link, 'sessionStorage');
+  if (!setup) return; // the example, never changed: this tab's own address, but no setup's
   const d = digest(link), rest = ownAddresses().filter(([x]) => x !== d);
   set(KEYS.own, JSON.stringify([...rest, [d, setup]].slice(-OWN_MAX)));
 }

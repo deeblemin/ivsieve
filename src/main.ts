@@ -10,7 +10,7 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere } from './app/plan';
@@ -158,7 +158,8 @@ function boot(): State {
   const h = new URLSearchParams(location.hash.slice(1)).get('s') ?? '';
   // This tab's own address, after a reload or when a phone brings the tab back: the setup itself, not a link to it.
   const own0 = tab && isTabAddress(h) ? store && setupById(store, tab) : null;
-  if (!own0) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
+  const unused = !tab && isTabAddress(h); // the example, never changed here: nothing to come back to
+  if (!own0 && !unused) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
   const strange = linked?.targets.filter((t) => t.species && !byId.has(t.species)).length ?? 0;
   if (strange) trimmed.push(`${strange === 1 ? 'One species in this link isn\'t' : `${strange} species in this link aren't`} in our data, so ${strange === 1 ? 'its card is' : 'their cards are'} blank. Ask whoever shared it which ${strange === 1 ? 'one it is' : 'ones they are'}.`);
   const dev = deviceLang();
@@ -307,8 +308,11 @@ function save() {
     if (sharedPending) keepShared(true); else persist();
   }
   // Only settings the device really has: after a failed save, a reload must read them from the address.
-  if (onScreen() && canStore) rememberAddress(link, openId); else forgetAddress();
+  if ((onScreen() || isExampleHere()) && canStore) rememberAddress(link, openId); else forgetAddress();
 }
+
+/** The example as a first visit shows it: not a setup, and not from a link. */
+const isExampleHere = () => !openId && !sharedPending && !linkNote && !deletedName && canonical(state) === canonical(example());
 
 /** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). */
 function keepShared(auto = false) {
@@ -568,6 +572,8 @@ let undoTimer = 0;
 type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number };
 /** What Undo puts back: the open setup's settings, or a deleted setup. Cleared by the next change. */
 let undoState: Undo | null = null;
+/** The settings Undo was offered on: other settings end it. */
+let undoKey = '';
 function withUndo(message: string, change: () => void) {
   const back = snapshot(state), ask = askFresh;
   const open = state.targets.map(isOpen);
@@ -576,7 +582,7 @@ function withUndo(message: string, change: () => void) {
   showUndo(message, { kind: 'state', back, ask, view, open });
 }
 function showUndo(message: string, undo: Undo) {
-  undoState = undo;
+  undoState = undo; undoKey = JSON.stringify(state);
   const toast = document.getElementById('toast')!;
   toast.querySelector('span')!.textContent = message;
   $('#undo-rename').hidden = true;
@@ -904,7 +910,9 @@ const onlyThese = answered('ivsieve-only-ok');
 const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
 function onlyHtml(asks: string[]): string {
   return asks.map((t) => {
-    const out = leftOut(t);
+    const out = leftOut(t), meant = turnedAround(t);
+    if (meant) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. Without the “!” it already leaves out Pokémon that ${meant === 'buddy0' ? 'have ever been your buddy' : 'have a second charged attack'}. With it, the strings would select <b>only</b> those.${state.guardsOff.includes(meant) ? '' : ' They are also kept under What to keep, so the strings would find nothing.'}</p>
+      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
     return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude, without a “!”. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
       <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
   }).join('');
@@ -1197,10 +1205,18 @@ function changedHtml(lang: string): string {
 /** The open setup's game language and word fixes, for a new or reset setup. */
 const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 
+/** "A changed word needs checking: shiny (glossy). Marked as not working: lucky (lucky)": never one for the other. */
+function leftSay(lang: string, kind: string, { open, wrong }: { open: string[]; wrong: string[] }, short = true): string {
+  const named = (ws: string[]) => (short && ws.length > 6 ? '' : `: ${wordNames(lang, ws)}`);
+  return [
+    open.length ? `${open.length === 1 ? `A ${kind} word needs` : `${open.length} ${kind} words need`} checking${named(open)}` : '',
+    wrong.length ? `${wrong.length > 6 ? `${wrong.length} words marked` : 'Marked'} as not working${named(wrong)}` : '',
+  ].filter(Boolean).join('. ');
+}
 const leftText = () => {
   if (langNow() === 'english') {
     const g = langStanding(), n = g.open.length + g.wrong.length;
-    if (n) return `${n === 1 ? 'A changed word needs' : `${n} changed words need`} checking: ${wordNames('english', [...g.open, ...g.wrong])}`;
+    if (n) return leftSay('english', 'changed', g, false);
     const done = askNow().length - progress().open.length - progress().wrong.length;
     return done ? `${done} of ${askNow().length} words checked (optional in English)` : 'Built in, and checked on a device. Checking is optional.';
   }
@@ -1209,9 +1225,8 @@ const leftText = () => {
     const added = g.open.filter((w) => ADDED_SINCE[langNow()]?.includes(w) && !isFix(langNow(), w)).length;
     const twin = twinCheck(langNow());
     if (twin && g.open.includes(twin) && n === 1) return `One word needs checking, to tell ${langName(langNow())} from the game's other version: ${wordNames(langNow(), [twin])}`;
-    const named = (ws: string[]) => (ws.length > 6 ? '' : `: ${wordNames(langNow(), ws)}`);
-    const kind = twin && g.open.includes(twin) ? 'new or changed' : !added ? 'changed' : added === n ? 'new' : 'new or changed';
-    if (n) return `${n === 1 ? `A ${kind} word needs` : `${n} ${kind} words need`} checking${named([...g.open, ...g.wrong])}`;
+    const kind = twin && g.open.includes(twin) ? 'new or changed' : !added ? 'changed' : added === g.open.length ? 'new' : 'new or changed';
+    if (n) return leftSay(langNow(), kind, g);
     const done = askNow().length - g.unchecked.length;
     return done ? `${done} of ${askNow().length} words checked (optional, as in English)` : 'No words checked on this device yet (optional)';
   }
@@ -1318,14 +1333,14 @@ function reloadIfStale(where: StaleWhere): boolean {
   try {
     const last = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null') as { t?: number } | null;
     if (Date.now() - +(last?.t ?? 0) < 60_000) return false;
-    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY), build: buildId() }));
+    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY), build: buildId(), typed: typedFor && [state.targets.indexOf(typedFor.t), typedFor.typed] }));
   } catch { return false; }
   location.reload();
   return true;
 }
 /** After such a reload: back to where the player was, with a note saying why the page reloaded. */
 function returnAfterReload() {
-  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean; build?: string } | null = null;
+  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean; build?: string; typed?: [number, string] | null } | null = null;
   try { r = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null'); } catch { /* ignore */ }
   if (!r || r.back || Date.now() - +(r.t ?? 0) > 60_000) return;
   try { sessionStorage.setItem(STALE_KEY, JSON.stringify({ ...r, back: true })); } catch { /* ignore */ }
@@ -1334,7 +1349,9 @@ function returnAfterReload() {
     langNote = note;
     renderOpts();
     const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
-    if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
+    // A name was typed before its language was chosen: back to it, to look it up now.
+    if (r.typed && lookUpTyped(...r.typed)) window.scrollTo(0, +(r.y ?? 0));
+    else if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
   } else {
     window.scrollTo(0, +(r.y ?? 0));
     if (r.where === 'words') openWordPanel();
@@ -1357,7 +1374,7 @@ function withPanel(f: (m: Panel) => void) {
     m.init({
       words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, extraNow, readWords, wordIn, meaningOf, wordNames, isFix,
       needed: () => [...langStanding().open, ...langStanding().wrong], ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
-      canTrust, isTrusted, refreshWordsMeta, closed: closedWordPanel,
+      canTrust, isTrusted, closed: closedWordPanel,
     });
     panel = m;
     f(m);
@@ -1377,17 +1394,11 @@ function closedWordPanel() {
 }
 
 const reportWorksHtml = (lang: string, ready: boolean) => (ready ? ` Every word checked? <a id="report-works" href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a>, so others can rely on them too.` : '');
-function refreshWordsMeta() {
-  const left = document.getElementById('words-left');
-  if (left) left.textContent = leftText();
+/** What the page and the open word check say about the words, from the answers as they are now. */
+function refreshWords() {
   const status = document.getElementById('words-status');
   if (status) { const ready = langStanding().ready, en = langNow() === 'english' || isTrusted(langNow()); status.className = ready ? (en ? 'hint' : 'ok') : 'warn'; status.textContent = `${ready && !en ? '✓ ' : ''}${leftText()}`; }
-  const reset = document.getElementById('words-reset-wrap');
-  if (reset) reset.hidden = !hasFixes();
-  const works = document.getElementById('report-works-wrap');
-  if (works) works.innerHTML = reportWorksHtml(langNow(), progress().ready);
-  const link = document.getElementById('report-fix') as HTMLAnchorElement | null;
-  if (link) link.href = reportUrl(langNow());
+  panel?.redraw();
 }
 
 /* ---------- computing (in a worker when available) ---------- */
@@ -1465,7 +1476,7 @@ function compute() {
   shownKey = ''; // the strings on screen are for the previous settings until the new ones arrive
   jobKey = inputKey();
   $('#result').classList.remove('stale');
-  refreshWordsMeta(); // which words need checking depends on the species (genders and sizes)
+  refreshWords(); // which words need checking depends on the species (genders and sizes)
   const { entries, targets, warnings } = plan(state);
   const bad = new Set(settingProblems(state).map((p) => p.ti));
   targets.forEach((tp, i) => {
@@ -1709,7 +1720,8 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow').map(([, l]) => l);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
-  const own = typed.length ? `<p class="hint">Your own search terms (<span translate="no">${esc(listNames(typed.map(shownOwn)))}</span>) are added as you typed them, so check that they do what you want. The percentage doesn't count them.</p>` : '';
+  const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
+  const own = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
@@ -1992,6 +2004,19 @@ const saveAndCompute = () => { save(); draw(); compute(); };
 let namesLang = 'english';
 /** While the page puts focus back after drawing, the species box shouldn't act as if the player had tapped it. */
 let restoringFocus = false;
+/** Keeps a typed name on its card until the game language's names are here (see namesLoaded). False if that card is gone. */
+function lookUpTyped(i: number, typed: string): boolean {
+  const t = state.targets[i];
+  if (!t) return false;
+  typedFor = { t, typed };
+  showCard(i, true);
+  const el = document.getElementById(`sp-${i}`) as HTMLInputElement | null;
+  if (el) el.value = typed;
+  setNote(t, `Game language: ${esc(langName(langNow()))}. Looking for "${esc(typed)}"…`);
+  return true;
+}
+/** Its names couldn't load: what was typed is still to be looked up (once they are here), and the card says so. */
+const namesMissing = (typed: string, lang: string) => `The ${esc(langName(lang))} names couldn't load, so "${esc(typed)}" can't be looked up yet. It will be once you're back online, or type the English name.`;
 /** With the game language's names in: a setup name the page gave takes them too, and everything is drawn again. */
 /** A name typed before its language was chosen: read again once that language's names are here. */
 let typedFor: { t: Target; typed: string } | null = null;
@@ -2037,6 +2062,7 @@ function refresh(now = false) {
     if (namesLang !== lang || reloadIfStale(pickedLang ? 'lang' : 'page')) return;
     // Offline: English names for now, and another try once back online.
     namesWait = true;
+    if (typedFor) setNote(typedFor.t, namesMissing(typedFor.typed, lang), true);
     langNote = `Species names will switch to ${langName(lang)} next time you're online.`;
     refresh(true);
   }); }
@@ -2055,13 +2081,15 @@ document.addEventListener('input', (e) => {
   if (el.id === 'theme') return setTheme(el.value);
   if (el.id === 'setup-pick') return openSetup(el.value);
   if (el.id === 'setup-name') { clearTimeout(renameTimer); renameTimer = window.setTimeout(flushRename, 400); return; }
-  if (undoState) clearUndo();
+  // Once whatever this input changes is in the settings: letters that change nothing yet leave Undo there.
+  if (undoState) queueMicrotask(() => { if (undoKey !== JSON.stringify(state)) clearUndo(); });
   // A Japanese or Chinese keyboard may type full-width digits and signs: read them as the plain ones they look like.
   if (el instanceof HTMLInputElement && (el.inputMode === 'numeric' || el.inputMode === 'decimal' || el.id === 'o-extra')) {
     if ((e as InputEvent).isComposing) return; // mid-word: compositionend brings it back here
     const v = halfWidth(el.value), at = el.selectionStart;
     if (v !== el.value) { el.value = v; if (v.length >= (at ?? 0)) el.setSelectionRange(at, at); }
   }
+  if (el.dataset.k === 'speciesName') typedFor = null; // typed anew since
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
@@ -2104,11 +2132,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
     writeWords(answer(readWords(), lang, w, v, state.words));
-    const fix = el.closest('.word-row')?.querySelector('.word-fix') as HTMLElement | null;
-    if (fix) fix.hidden = v !== 'wrong' && !state.words[w];
-    const cmp = el.closest('.word-row')?.querySelector('.w-compare') as HTMLDetailsElement | null;
-    if (cmp && v === 'wrong') cmp.open = true;
-    refreshWordsMeta();
+    refreshWords();
     announce(`Saved. ${leftText()}.`);
     return refresh();
   }
@@ -2117,7 +2141,7 @@ document.addEventListener('input', (e) => {
     if (markField(el, wordProblem(v, w, langNow(), state.words))) { badWords.add(w); return later(); }
     badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
-    panel?.refreshWordRow(w);
+    refreshWords();
     return later();
   }
   if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(true); } // the protection under Options, and what cards say of it, follow
@@ -2329,8 +2353,8 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.useLang) { const lang = usableLang(b.dataset.useLang); leavingLang(); langNote = ''; pickedLang = true; namesWait = false; setWords(lang, confirmedWords(lang));
     const el = b.closest('.card')?.querySelector<HTMLInputElement>('[data-k=speciesName]');
-    typedFor = el ? { t: state.targets[+el.dataset.t!], typed: el.value } : null;
-    if (el) setNote(typedFor!.t, `Game language: ${esc(langName(lang))}. Looking for "${esc(el.value)}"…`);
+    typedFor = null;
+    if (el) lookUpTyped(+el.dataset.t!, el.value);
     refresh(true);
     return announce(`Game language: ${langName(lang)}.`);
   }
@@ -2405,8 +2429,7 @@ document.addEventListener('click', (e) => {
     // Same count in both languages, and the player says so: the same answer as ticking "Finds what it says".
     const w = b.dataset.cmarkOk;
     writeWords(answer(readWords(), langNow(), w, 'ok', state.words));
-    panel?.refreshWordRow(w);
-    refreshWordsMeta();
+    refreshWords();
     announce(`Saved. ${leftText()}.`);
     return refresh();
   }
@@ -2490,9 +2513,14 @@ function showSuggestions(el: HTMLInputElement) {
   setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1);
 }
 
+/** Selects a box's text once the tap has placed the caret, unless something was typed meanwhile: that would be replaced by the next letter. */
+function selectSoon(el: HTMLInputElement, then?: () => void) {
+  const v = el.value;
+  setTimeout(() => { if (el.value === v) el.select(); then?.(); });
+}
 /** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
 let justPicked: HTMLInputElement | null = null;
-document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { const el = justPicked; setTimeout(() => el.select()); showSuggestions(el); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
+document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { selectSoon(justPicked); showSuggestions(justPicked); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
 /** Cards whose species was typed as "Shadow …": the choice that asks for is made elsewhere, so it is offered right there. */
 const typedShadow = new WeakSet<Target>();
 function shadowHint(t: Target, i: number): string {
@@ -2585,9 +2613,7 @@ document.addEventListener('compositionend', (e) => { const el = e.target as HTML
 // again (a half-typed "azu" left behind gets its suggestions back).
 document.addEventListener('focusin', (e) => {
   const el = e.target as HTMLInputElement;
-  // Select only if nothing was typed meanwhile, or the first letter typed would be selected and replaced by the next.
-  const v = el.value;
-  if (el.dataset?.k === 'speciesName' && !restoringFocus) setTimeout(() => { if (el.value === v) el.select(); if (document.activeElement === el && el.value.trim()) showSuggestions(el); }, 0);
+  if (el.dataset?.k === 'speciesName' && !restoringFocus) selectSoon(el, () => { if (document.activeElement === el && el.value.trim()) showSuggestions(el); });
 });
 
 document.addEventListener('toggle', (e) => {
@@ -2641,6 +2667,7 @@ function followOthers() {
   // The word check's answers are read from the device each time they're used: strings built on other answers are out of date.
   if (news) drafts = {};
   // Also while there are none (they wait for a word that was checked in the other tab): what counts is what was last worked out.
+  panel?.follow();
   if (news || jobKey !== inputKey()) refresh(true); else renderSetups();
 }
 /** What tabs share: a change to any of these in another tab is followed here. */
