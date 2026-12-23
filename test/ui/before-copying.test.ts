@@ -22,20 +22,29 @@ describe('beside the strings', () => {
     expect($('#result .each summary').textContent).toMatch(/^Left to check, by species: /);
     expect($$('#result .each li').length).toBeGreaterThan(5);
   }, 60_000);
-  it('says old and traded ones are included, and limits the days or keeps traded ones in a tap', async () => {
-    expect($('#before').textContent).toContain('Pokémon of any age, traded ones too');
-    $<HTMLButtonElement>('#before [data-turn-on="!traded"]').click();
-    await settle();
-    expect(pieces().every((p) => p.includes('!traded'))).toBe(true);
-    expect($<HTMLInputElement>('[data-guard-on="!traded"]').checked).toBe(true);
-    $<HTMLButtonElement>('#before [data-days]').click();
-    await settle();
+  const keep = (term: string) => $<HTMLInputElement>(`#before [data-guard-on^="${term}"]`);
+  const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
+  it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
+    const offered = () => $$('#before li').length;
+    const all = offered();
+    expect($('#before').textContent).toContain('Pokémon of any age');
+    await days();
     expect(pieces().every((p) => p.includes('age0-2'))).toBe(true);
-  }, 60_000);
-  it('keeps ones already built for a league', async () => {
-    $$<HTMLButtonElement>('#before [data-turn-on]').find((b) => b.dataset.turnOn!.startsWith('cp'))!.click();
+    expect(offered()).toBe(all);
+    for (const term of ['!traded', 'cp']) {
+      tick(keep(term), true);
+      await settle();
+      expect(offered()).toBe(all);
+      expect(keep(term).checked).toBe(true);
+      expect($<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`).checked).toBe(true);
+    }
+    expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-') && p.includes('age0-2'))).toBe(true);
+    await days();
+    expect(pieces().some((p) => p.includes('age'))).toBe(false);
+    expect(keep('!traded').checked).toBe(true);
+    tick(keep('!traded'), false);
     await settle();
-    expect(pieces().every((p) => p.includes('cp-1449,cp1501-2449,cp2501-'))).toBe(true);
+    expect(pieces().some((p) => p.includes('!traded'))).toBe(false);
   }, 60_000);
 });
 

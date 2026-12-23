@@ -21,7 +21,7 @@ describe('what a link loses to the limits', () => {
   it('reports a day count over the maximum', () => {
     const report: string[] = [];
     expect(migrate({ ...example(), catchDays: 99999 }, report).catchDays).toBe(MAX_DAYS);
-    expect(report).toEqual(['"Caught in the last … days" was 99999, more than the 3,650 this page goes up to, so it is 3,650.']);
+    expect(report).toEqual(['"Caught within (days)" was 99999, more than the 3,650 this page goes up to, so it is 3,650.']);
   });
   it('cuts extra protections only between terms, and says so', () => {
     const report: string[] = [];

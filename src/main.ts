@@ -394,6 +394,8 @@ function markField(el: HTMLInputElement, problem: string | null): boolean {
   let note = label?.querySelector<HTMLElement>('.field-err') ?? null;
   if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }
   if (note) { note.textContent = problem ?? ''; note.hidden = !problem; }
+  const grid = el.closest('.grid');
+  grid?.classList.toggle('noted', !!grid.querySelector('.field-err:not([hidden])')); // the row's boxes line up from the top while a message is under one
   return !!problem;
 }
 
@@ -951,7 +953,7 @@ const FRESH_ASK = '“None of them have been powered up” was ticked for earlie
 function renderSession(fresh = false) {
   paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
-    <label>Only Pokémon caught in the last … days<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
+    <label>Caught within (days)<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
     <label>Shadow Pokémon<select id="o-shadows">${opt('none', 'Leave out', shadowsOf(state))}${opt('both', 'Include', shadowsOf(state))}${opt('only', 'Only these', shadowsOf(state))}</select></label>
   </div>
   <p class="hint" id="o-days-hint">${daysHint()}</p>
@@ -1624,12 +1626,16 @@ function coverHtml(): string {
 /** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
 const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? l : l[0].toLowerCase() + l.slice(1));
 
-/** What the strings can take that a player may not expect, right where they copy them, each with a tap to change it. */
+/** What the strings can take that a player may not expect, right where they copy them. Each choice stands on its own and stays in
+ * place once made, so one tap never hides another choice, and any of them can be taken back here. */
 function beforeHtml(): string {
   const leagues = new Set(state.targets.flatMap((t) => t.rules.map((r) => r.league)));
-  const built = (leagues.has('great') || leagues.has('ultra')) && !state.guardsOn.includes(BUILT);
-  return `<ul class="tight before" id="before">${state.catchDays ? '' : `<li>These go through Pokémon of any age${state.guardsOn.includes(TRADED) ? '' : ', traded ones too'}. Only clearing recent catches? <button type="button" class="ghost small" data-days="3">Only the last 3 days</button>${state.guardsOn.includes(TRADED) ? '' : ` <button type="button" class="ghost small" data-turn-on="${esc(TRADED)}">Keep traded ones</button>`}</li>`}
-    ${built ? `<li>Already built some for Great or Ultra League? They can be selected if their IVs aren't among the best. <button type="button" class="ghost small" data-turn-on="${esc(BUILT)}">Keep CP 1,450–1,500 and 2,450–2,500</button></li>` : ''}</ul>`;
+  const keep = (term: string, label: string) => `<li>${check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), label)}</li>`;
+  return `<ul class="before" id="before"><li>${state.catchDays
+    ? `These only go through Pokémon caught in the last ${daysText()}. <button type="button" class="ghost small" data-days="0">Any age</button>`
+    : 'These go through Pokémon of any age. Only clearing recent catches? <button type="button" class="ghost small" data-days="3">Only the last 3 days</button>'}</li>
+    ${keep(TRADED, 'Keep traded Pokémon')}
+    ${leagues.has('great') || leagues.has('ultra') ? keep(BUILT, 'Keep ones already built for Great or Ultra League (CP 1,450–1,500 and 2,450–2,500)') : ''}</ul>`;
 }
 
 /** Evolutions of the same Pokémon that aren't on the list: these strings take their keepers too, and a later string can't bring them back. */
@@ -2004,8 +2010,8 @@ document.addEventListener('input', (e) => {
   if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(); }
   if (el.dataset.guardOn) {
     const g = el.dataset.guardOn;
-    state.guardsOn = el.checked ? [...state.guardsOn, g] : state.guardsOn.filter((x) => x !== g);
-    return refresh();
+    state.guardsOn = [...state.guardsOn.filter((x) => x !== g), ...(el.checked ? [g] : [])];
+    return refresh(true); // it is both under Options and beside the strings
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
@@ -2250,8 +2256,12 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'guards-seen') { knowGuards(); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; saidFor = null; if (onScreen()) sayFresh(openId, true); return refresh(true); }
-  if (b.dataset.days) { state.catchDays = +b.dataset.days; refresh(true); return announce(`Only Pokémon caught in the last ${daysText()} now. Change it above, under Which catches are you sorting?`); }
-  if (b.dataset.turnOn) { state.guardsOn = [...new Set([...state.guardsOn, b.dataset.turnOn])]; refresh(true); return announce('Those stay now. Change it under Options, Never transfer Pokémon that are….'); }
+  if (b.dataset.days) {
+    state.catchDays = +b.dataset.days; daysBad = false;
+    if (!state.catchDays) state.fresh = askFresh = false;
+    refresh(true);
+    return announce(state.catchDays ? `Only Pokémon caught in the last ${daysText()} now.` : 'Pokémon of any age now.');
+  }
   if (b.id === 'raid-ok') { raidOk.add(strongElsewhere(state).map((s) => s.id)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.dataset.onlyOut) {
     const out = leftOut(b.dataset.onlyOut);
