@@ -27,10 +27,11 @@ describe('beside the strings', () => {
   it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
     const offered = () => $$('#before :is(input, [data-days])').length;
     const all = offered();
-    // The line above the choices says what the strings now take, whichever were made and in whatever order.
+    // The line beside the age button speaks only of age: each checkbox says its own part, so no other choice can leave it stale.
     const agrees = () => {
-      const says = $('#before .age p').textContent!, has = (t: string) => pieces().every((p) => p.includes(t));
-      expect(says).toBe(`${has('age0-2') ? 'Only Pokémon caught in the last 3 days' : 'Pokémon of any age'}${has('!traded') ? ', except traded ones' : ', traded or not'}.`);
+      const recent = pieces().every((p) => p.includes('age0-2')), traded = pieces().every((p) => p.includes('!traded'));
+      expect($('#before .age p').textContent).toBe(recent ? 'Only Pokémon caught in the last 3 days.' : 'Pokémon of any age.');
+      expect(keep('!traded').checked).toBe(traded);
     };
     agrees();
     expect($('#before').textContent).toContain('Pokémon of any age');
