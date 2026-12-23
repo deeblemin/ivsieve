@@ -1918,6 +1918,7 @@ function initTheme() {
   try { t = localStorage.getItem(THEME) ?? 'system'; } catch { /* ignore */ }
   applyTheme(t);
   if (!sel) return;
+  sel.disabled = false; // off until now: before the page's script runs it couldn't do anything
   sel.value = ['light', 'dark'].includes(t) ? t : 'system';
   sel.addEventListener('change', () => {
     applyTheme(sel.value);

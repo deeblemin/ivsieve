@@ -81,7 +81,7 @@ addEventListener('error',function(e){if(e.target.type!=='module')return;function
     <h2 class="sr">Your species and rules</h2>
     <div id="setup-bar" class="setup-bar" hidden></div>
     <section id="targets" aria-label="Species and league rules"></section>
-    <button type="button" id="add" class="ghost wide">+ Add another species</button>
+    <button type="button" id="add" class="ghost wide" disabled>+ Add another species</button>
     <p class="hint" id="add-full" hidden>30 species is the most one setup holds. For more, start another setup.</p>
     <section class="session" id="session" aria-labelledby="session-h"></section>
   </div>
@@ -113,7 +113,7 @@ addEventListener('error',function(e){if(e.target.type!=='module')return;function
 <div id="announce" class="sr" role="status" aria-live="polite"></div>
 <div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button><button type="button" id="undo-rename" hidden>Rename it</button><button type="button" id="undo-close" class="x" aria-label="Dismiss">✕</button></div>
 <footer><div class="wrap">
-  <label class="theme">Color theme <select id="theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="theme">Color theme <select id="theme" disabled><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). Evolutions, and search words for other game languages, come from the game's own data files, as published by <a href="https://github.com/PokeMiners">PokeMiners</a>. Pokémon and Pokémon GO are trademarks of their respective owners.</p>
   <p><b>Use at your own risk.</b> IV Sieve is carefully tested, but it may have bugs, and a game update can change how searches work. Transfers can't be undone, so look over what a search selects before you transfer. It is provided as is, without warranty of any kind.</p>
   <p>© 2026 IV Sieve contributors. The code is MIT licensed.</p>
