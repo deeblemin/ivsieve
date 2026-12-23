@@ -64,7 +64,7 @@ for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '15
   await page.addStyleTag({ content: `label{font-size:calc(14px * ${parseInt(text) / 100})!important}` });
   const off = await page.evaluate(() => [...document.querySelectorAll('.grid')].flatMap((g) => {
     const boxes = [...g.querySelectorAll(':scope > label:not(.check)')].map((l) => ({ row: l.getBoundingClientRect(), box: l.querySelector('input,select')!.getBoundingClientRect(), name: l.firstChild!.textContent }));
-    return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.height && b.row.top < a.row.bottom && a.row.top < b.row.bottom && Math.abs(a.box.top - b.box.top) > 1).map((b) => `${a.name} / ${b.name}`));
+    return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.height && b.row.top < a.row.bottom && a.row.top < b.row.bottom && Math.abs(a.box.top - b.box.top) > 1).map((b) => `${a.name} / ${b.name}: ${a.box.top}+${a.box.height}, ${b.box.top}+${b.box.height}`));
   }));
   expect(off).toEqual([]);
 });
