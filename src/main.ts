@@ -1029,6 +1029,7 @@ function renderOpts(fresh = false) {
   const stars = keepsStars(state.extraGuards), typed = typedTerms(state.extraGuards);
   const canaryNow = canaryTerms();
   const choice = lenChoice();
+  const len = esc(n(state.maxLen));
   paint($('#opts'), `<h2>What to keep</h2>
   <p class="hint">For every species here, beside the best for its leagues.</p>
   <div class="grid">
@@ -1058,13 +1059,13 @@ function renderOpts(fresh = false) {
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
   <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones may take more: run the paste test before relying on it.</p>
-    <details class="canary"><summary>Paste test: does your device take ${n(state.maxLen)} characters?</summary>
+    <details class="canary"><summary>Paste test: does your device take ${len} characters?</summary>
       <p>The test finds nothing except by its very last term, <code translate="no">${esc(canaryNow[1])}1-</code>, which finds everything.</p>
       <ul class="tight">
-        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${n(state.maxLen)} characters. This limit is safe.</li>
+        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${len} characters. This limit is safe.</li>
         <li><b>Nothing shows up:</b> the end was cut off. Use a shorter limit.</li>
       </ul>
-      <button type="button" class="copy" data-canary="${state.maxLen}">Copy ${n(state.maxLen)}-character test</button>
+      <button type="button" class="copy" data-canary="1">Copy ${len}-character test</button>
     </details>
   <div class="grid"><label>Color theme<select id="theme">${THEMES.map(([v, l]) => opt(v, l, themeNow())).join('')}</select></label></div>
 `, fresh);
@@ -2258,7 +2259,7 @@ document.addEventListener('click', (e) => {
     return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { noteCopy(openId, text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
-  if (b.dataset.canary) return copyText(canary(+b.dataset.canary, ...canaryTerms()), b, 'Test copied ✓');
+  if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓');
   if (b.dataset.ccopy) {
     const [w, i] = b.dataset.ccopy.split('|');
     return copyText(panel?.samplesOf(langNow(), w)[+i] ?? w, b, 'Copied ✓');
