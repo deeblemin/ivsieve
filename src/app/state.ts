@@ -98,7 +98,10 @@ export const isGameWord = (v: string) => /^[\p{L}\p{M}\p{Zs}\p{Co}+-]{1,60}$/u.t
 
 /** Text fields of a rule (numbers typed by the player, kept as typed). */
 const RULE_TEXT = ['topN', 'cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin', 'topAtkMin'] as const;
+/** The time to build strings sets this one: after a change, about 3 seconds for 30 species in two leagues and 7 for 50, on a
+ * computer (measured Dec 2026); a phone is slower. More species go in another setup. */
 export const MAX_TARGETS = 30;
+/** Three rules for each of the four leagues. More would cost little for one species, but the time adds up over a full list. */
 export const MAX_RULES = 12;
 
 /** A rule with every field present and of the right type, whatever was saved or linked. */

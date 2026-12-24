@@ -26,38 +26,39 @@ describe('above the strings', () => {
 
 describe('good raid Pokémon', () => {
   const extra = () => $<HTMLInputElement>('#o-extra');
-  const here = () => $<HTMLInputElement>('#before [data-stars]'), listed = () => $<HTMLInputElement>('#opts [data-stars]');
+  const listed = () => $<HTMLInputElement>('#opts [data-stars]');
   const kept = () => pieces().every((p) => p.includes('&!3*&!4*'));
-  it('says that only the leagues are judged, and keeps 3 stars or better in one tap, taken back in one', async () => {
-    expect($('#before').textContent).toContain('Keep 3 stars or better, for raids. Only Great League and Ultra League are judged here.');
-    tick(here(), true);
+  it('says they are not kept, until 3 stars or better is on under What to keep', async () => {
+    expect($('#before').textContent).toContain('Not kept: traded and 3 stars or better (for raids). Change what to keep');
+    expect($('#before input')).toBeNull(); // chosen in one place only
+    tick(listed(), true);
     await settle();
     expect(kept()).toBe(true);
-    expect([here().checked, listed().checked]).toEqual([true, true]);
+    expect($('#before').textContent).toContain('Always kept: 3 stars or better, shiny, shadow, costume, Dynamax and');
+    expect($('#before').textContent).toContain('Not kept: traded. ');
     expect(extra().value).toBe(''); // a choice of its own, not something the player typed
     expect($('#result').textContent).not.toContain('Your own search terms');
     expect($('#result .keeps').textContent).toContain('3 stars or better');
     tick(listed(), false);
     await settle();
     expect(kept()).toBe(false);
-    expect([here().checked, listed().checked]).toEqual([false, false]);
-    expect($('#before').textContent).toContain('for raids'); // still said: it is never answered away for good
+    expect($('#before').textContent).toContain('for raids');
   });
   it('stays on, and out of the field, while other terms are typed', async () => {
-    tick(here(), true);
+    tick(listed(), true);
     type(extra(), '!hatched');
     await settle();
     expect(kept() && pieces().every((p) => p.includes('!hatched'))).toBe(true);
     expect(extra().value).toBe('!hatched');
     expect($('#result').textContent).toContain('Your own search terms (!hatched) are added as you typed them');
-    tick(here(), false);
+    tick(listed(), false);
     await settle();
     expect(kept()).toBe(false);
     expect(pieces().every((p) => p.includes('!hatched'))).toBe(true);
     type(extra(), '!3*&!4*'); // typed by hand, as before the checkbox: the same setting
     await settle();
-    expect(here().checked && kept()).toBe(true);
-    tick(here(), false);
+    expect(listed().checked && kept()).toBe(true);
+    tick(listed(), false);
     await settle();
     expect(extra().value).toBe('');
     expect(kept()).toBe(false);
@@ -65,8 +66,8 @@ describe('good raid Pokémon', () => {
   it('is not turned on, or shown as on, when there is no room for it', async () => {
     type(extra(), `!${'a'.repeat(496)}`);
     await settle();
-    tick(here(), true);
-    expect(here().checked).toBe(false);
+    tick(listed(), true);
+    expect(listed().checked).toBe(false);
     await settle();
     expect(kept()).toBe(false);
     type(extra(), '');

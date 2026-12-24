@@ -49,11 +49,22 @@ describe('reading saved setups', () => {
     expect(odd.setups[1].name).toBe('Setup 2');
     expect(odd.current).toBe(odd.setups[0].id);
   });
-  it('keeps at most 20 setups, with unique names', () => {
-    const many = { current: 'a0', setups: Array.from({ length: 25 }, (_, i) => ({ id: `a${i}`, name: 'Same', state: example() })) };
+  it('keeps at most 100 setups, with unique names', () => {
+    const many = { current: 'a0', setups: Array.from({ length: MAX_SETUPS + 5 }, (_, i) => ({ id: `a${i}`, name: 'Same', state: example() })) };
     const s = parseStore(JSON.stringify(many), null).store!;
     expect(s.setups).toHaveLength(MAX_SETUPS);
     expect(new Set(s.setups.map((x) => x.name.toLowerCase())).size).toBe(MAX_SETUPS);
+  });
+  it('leaves a name the player typed alone, whatever it looks like, until they clear it', () => {
+    const en = (id: string) => ({ medicham: 'Medicham', azumarill: 'Azumarill' })[id];
+    const med = withSpecies('medicham'), azu = withSpecies('azumarill');
+    let s = fresh(med, 'Medicham');
+    const id = s.current;
+    s = parseStore(serialize(renameSetup(s, id, 'Medicham (2026)', true)), null).store!;
+    expect(followName(s.setups[0], med, azu, en, [])).toBe('Medicham (2026)');
+    expect(relabelName(s.setups[0], med, en, () => 'Charmina', [])).toBe('Medicham (2026)');
+    s = parseStore(serialize(renameSetup(s, id, 'Medicham')), null).store!;
+    expect(followName(s.setups[0], med, azu, en, [])).toBe('Azumarill');
   });
   it('takes changes an older version of the page saved to the single settings slot', () => {
     const s = three();
@@ -128,27 +139,27 @@ describe('names', () => {
   });
   it('lets a name the page gave follow the species, never one the player typed', () => {
     const azu = withSpecies('azumarill'), med = withSpecies('medicham'), none = withSpecies('');
-    expect(followName('My setup', azu, azu, lookup, [])).toBe('Azumarill'); // the old placeholder takes its species' name
-    expect(followName('My setup', none, none, lookup, [])).toBe('My setup'); // nothing to name it after yet
-    expect(followName('New setup', none, med, lookup, [])).toBe('Medicham');
-    expect(followName('Azumarill (2)', azu, med, lookup, ['Azumarill'])).toBe('Medicham'); // a copy, once changed
-    expect(followName('Azumarill (2)', azu, azu, lookup, ['Azumarill'])).toBe('Azumarill (2)'); // unchanged: kept
-    expect(followName('Azumarill', azu, med, lookup, ['Medicham'])).toBe('Medicham (2)');
-    expect(followName('Shared: Azumarill', azu, med, lookup, [])).toBe('Shared: Medicham');
-    expect(followName('GL sweep', azu, med, lookup, [])).toBe('GL sweep');
+    expect(followName({ name: 'My setup' }, azu, azu, lookup, [])).toBe('Azumarill'); // the old placeholder takes its species' name
+    expect(followName({ name: 'My setup' }, none, none, lookup, [])).toBe('My setup'); // nothing to name it after yet
+    expect(followName({ name: 'New setup' }, none, med, lookup, [])).toBe('Medicham');
+    expect(followName({ name: 'Azumarill (2)' }, azu, med, lookup, ['Azumarill'])).toBe('Medicham'); // a copy, once changed
+    expect(followName({ name: 'Azumarill (2)' }, azu, azu, lookup, ['Azumarill'])).toBe('Azumarill (2)'); // unchanged: kept
+    expect(followName({ name: 'Azumarill' }, azu, med, lookup, ['Medicham'])).toBe('Medicham (2)');
+    expect(followName({ name: 'Shared: Azumarill' }, azu, med, lookup, [])).toBe('Shared: Medicham');
+    expect(followName({ name: 'GL sweep' }, azu, med, lookup, [])).toBe('GL sweep');
     // Its only species removed: back to the placeholder, so the next species picked names it again.
-    expect(followName('Azumarill', azu, none, lookup, [])).toBe('New setup');
-    expect(followName('New setup', none, med, lookup, [])).toBe('Medicham');
-    expect(followName('GL sweep', azu, none, lookup, [])).toBe('GL sweep');
+    expect(followName({ name: 'Azumarill' }, azu, none, lookup, [])).toBe('New setup');
+    expect(followName({ name: 'New setup' }, none, med, lookup, [])).toBe('Medicham');
+    expect(followName({ name: 'GL sweep' }, azu, none, lookup, [])).toBe('GL sweep');
   });
   it('moves a name the page gave in English to the game language, never one the player typed', () => {
     const med = withSpecies('medicham'), azu = withSpecies('azumarill');
     const fr = (id: string) => ({ medicham: 'Charmina', azumarill: 'Azumarill' } as Record<string, string>)[id];
-    expect(followName('Medicham', med, med, fr, [], lookup)).toBe('Charmina');
-    expect(followName('Shared: Medicham', med, med, fr, [], lookup)).toBe('Shared: Charmina');
-    expect(followName('Charmina', med, azu, fr, [], lookup)).toBe('Azumarill');
-    expect(followName('Medicham', med, azu, fr, [], lookup)).toBe('Azumarill');
-    expect(followName('GL sweep', med, med, fr, [], lookup)).toBe('GL sweep');
+    expect(followName({ name: 'Medicham' }, med, med, fr, [], lookup)).toBe('Charmina');
+    expect(followName({ name: 'Shared: Medicham' }, med, med, fr, [], lookup)).toBe('Shared: Charmina');
+    expect(followName({ name: 'Charmina' }, med, azu, fr, [], lookup)).toBe('Azumarill');
+    expect(followName({ name: 'Medicham' }, med, azu, fr, [], lookup)).toBe('Azumarill');
+    expect(followName({ name: 'GL sweep' }, med, med, fr, [], lookup)).toBe('GL sweep');
   });
 });
 
@@ -194,12 +205,12 @@ describe('names in another game language', () => {
   const st: State = { ...example(), targets: [{ species: 'medicham', family: true, rules: [rule('great')] }] };
   const fr = (id: string) => (id === 'medicham' ? 'Charmina' : undefined), en = (id: string) => (id === 'medicham' ? 'Medicham' : undefined);
   it('renames a name the page gave, keeping its prefix and making it unique', () => {
-    expect(relabelName('Charmina', st, fr, en, [])).toBe('Medicham');
-    expect(relabelName('Charmina (2)', st, fr, en, ['Medicham'])).toBe('Medicham (2)');
-    expect(relabelName('Shared: Charmina', st, fr, en, [])).toBe('Shared: Medicham');
+    expect(relabelName({ name: 'Charmina' }, st, fr, en, [])).toBe('Medicham');
+    expect(relabelName({ name: 'Charmina (2)' }, st, fr, en, ['Medicham'])).toBe('Medicham (2)');
+    expect(relabelName({ name: 'Shared: Charmina' }, st, fr, en, [])).toBe('Shared: Medicham');
   });
   it('leaves typed names and placeholders alone', () => {
-    expect(relabelName('My medicham', st, fr, en, [])).toBe('My medicham');
-    expect(relabelName('New setup', { ...st, targets: [] }, fr, en, [])).toBe('New setup');
+    expect(relabelName({ name: 'My medicham' }, st, fr, en, [])).toBe('My medicham');
+    expect(relabelName({ name: 'New setup' }, { ...st, targets: [] }, fr, en, [])).toBe('New setup');
   });
 });

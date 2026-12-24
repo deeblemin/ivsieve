@@ -30,7 +30,6 @@ main{padding-top:20px;padding-bottom:32px}
   .opts{grid-area:opts;margin-top:18px}
   .result{grid-area:result;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
   h1{max-width:none}.top{padding:12px 0 16px}h1{margin:8px 0 6px;font-size:36px}.lede{max-width:none;font-size:16px}
-  .picks{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.picks .ask{grid-column:1/-1}
 }
 /* Before the page is drawn: room for the first card, so what follows doesn't jump. */
 #targets:empty{min-height:640px}
@@ -138,11 +137,9 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .steps{margin:6px 0 10px;font-size:15px}
 .fam:empty{display:none}
 #result-h{margin-bottom:4px}.result .ok{margin:0 0 8px;font-size:15px}#status{margin:0}
-@media (pointer:fine){.picks label.check{min-height:34px}}
 .leagues{margin:12px 0 4px}.leagues p{margin:0;font-weight:500}.leagues p.hint{font-weight:400;margin-top:6px}.leagues .row{margin-top:6px}.leagues button{flex:1 1 auto;padding:0 10px;min-height:44px}
 .leagues button:disabled[aria-pressed=true]{color:var(--ink);border-style:solid}
 .before{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.before h3{font-size:16px}.before p{margin:2px 0 6px}
-.picks label.check.ask{background:var(--plane);margin:4px -12px;padding:6px 12px}
 button.link{border:0;background:none;padding:0;min-height:24px;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
 #two-megas .row{align-items:start}.warn .why{color:var(--ink);margin-top:0;flex:1 1 8em}.warn .why summary{min-height:36px}#two-megas{border-left:4px solid var(--bad);padding-left:12px;margin:10px 0;color:var(--ink)}#two-megas p{margin:0 0 6px}#two-megas p b{color:var(--bad)}
 .opts .part{margin:24px 0 2px;padding-top:16px;border-top:1px solid var(--line)}.list-top{margin:0 0 12px}.as-is{margin:0}.as-is p{margin:0 0 6px}.evo-more{display:flex;flex-wrap:wrap;gap:8px}

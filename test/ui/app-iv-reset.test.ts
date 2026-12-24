@@ -40,7 +40,7 @@ describe('IV tools', () => {
   it('shows each IV\'s rank and stats, best first', () => {
     expect($$('dialog.iv-panel thead tr:last-child th').map((t) => t.textContent)).toEqual(['#', 'IVs', 'CP', 'Lvl', 'Atk', 'Def', 'HP']);
     const rows = $$('dialog.iv-panel tbody tr');
-    const bb = rows.findIndex((tr) => /Also kept as a best buddy \(level 51\)/.test(tr.textContent!));
+    const bb = rows.findIndex((tr) => /Also kept as a best buddy \(up to level 51\)/.test(tr.textContent!));
     const end = bb < 0 ? rows.length : bb; // this species may have no best-buddy-only keeps; the unit tests cover those
     rows.forEach((tr, k) => {
       if (k === bb) return;

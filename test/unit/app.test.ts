@@ -106,8 +106,8 @@ describe('plan', () => {
     const tp = plan(st).targets[0]!;
     const parts = keeperBreakdown(tp);
     expect(parts.reduce((a, p) => a + p.count, 0)).toBe(tp.keepers.length);
-    expect(parts[0]).toEqual({ reason: 'Great top 100', count: 100 });
-    const bb = parts.find((p) => p.reason.includes('best buddy (level 51)'))!;
+    expect(parts[0]).toEqual({ reason: 'Great top 100', count: 100, top: 100 });
+    const bb = parts.find((p) => p.reason.includes('best buddy (up to level 51)'))!;
     expect(bb.count).toBeGreaterThan(0);
     // The extras really are outside the regular top 100 and inside the level-51 one.
     const regular = new Set(ruleKeepers(tp.species, { ...rule('great'), bestBuddy: false }).map((iv) => iv.join('/')));
