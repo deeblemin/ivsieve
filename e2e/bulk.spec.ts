@@ -80,10 +80,17 @@ test('every setup in a long list can be reached by keyboard, clear of the head a
   await page.locator('#setup-manage > summary').click();
   await page.locator('#bulk-copy').click();
   await expect(page.locator('#bulk-link')).toBeEnabled();
-  const covered = await page.locator('.bulk-list input').evaluateAll((all) => all.filter((el) => {
-    (el as HTMLElement).focus();
-    const r = el.getBoundingClientRect();
-    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el;
-  }).length);
-  expect(covered).toBe(0);
+  // Each box is looked at once the page has settled: Safari's engine scrolls to a focused box a moment after the focus.
+  const covered = await page.locator('.bulk-list input').evaluateAll(async (all) => {
+    const out: string[] = [], frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (const [i, el] of all.entries()) {
+      (el as HTMLElement).focus();
+      let top = NaN, still = 0;
+      while (still < 3) { await frame(); const y = el.getBoundingClientRect().y; still = y === top ? still + 1 : 0; top = y; }
+      const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (hit !== el) out.push(`${i} at ${Math.round(r.y)}: ${hit?.className || hit?.tagName}`);
+    }
+    return out;
+  });
+  expect(covered).toEqual([]);
 });
