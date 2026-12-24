@@ -62,7 +62,7 @@ it.each(['#z=5', '#z=5.', '#z=', '#z=hello', '#z=6.eJw', '#s=', '#s=5', '#s=hell
 
 it('opens with its "." written as %2E, or with more after it, as some apps pass links on', async () => {
   const z = await shortLink(encodeState(of('registeel')));
-  for (const hash of [`#z=${z.replace('.', '%2E')}`, `#z=${z}&utm_source=x`, `#utm_source=x&z=${z}`, `#z=${z})`]) {
+  for (const hash of [`#z=${z.replaceAll('.', '%2E')}`, `#z=${z}&utm_source=x`, `#utm_source=x&z=${z}`, `#z=${z})`]) {
     localStorage.clear(); sessionStorage.clear();
     await open(hash);
     expect($('.card h3').textContent, hash).toBe('Registeel');
