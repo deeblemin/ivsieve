@@ -847,7 +847,7 @@ function renderTargets(fresh = false) {
     const twin = s ? state.targets.findIndex((x, k) => k !== i && x.species === s.id) : -1; // allowed (spreads can differ), but said
     return `<div class="card${open ? '' : ' closed'}" data-key="${keyOf(t)}" data-i="${i}">
       <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
-      ${t.species && !s ? '<p class="warn" data-key="unknown">This card\'s species isn\'t in our data, so nothing is sorted for it. Pick one here, or remove the card. If it came with a link, ask whoever shared it which species it is.</p>' : ''}
+      ${t.species && !s ? '<p class="warn">This species isn\'t in our data, so nothing is sorted for it. Pick one here, or remove the card.</p>' : ''}
       <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
       <div id="card-b-${i}" ${part}>
       <div class="combo">
@@ -1666,18 +1666,17 @@ function breakdownHtml(total: number, parts: Reason[]): string {
   const bb = parts.some((p) => p.reason.includes('best buddy'));
   const forms = parts.some((p) => /\)$/.test(p.reason) && !p.reason.includes('best buddy'));
   // A top list that ran long because of ties is shown as its number plus the ties, so "top 100" never reads as 101.
-  let ties = false, edge = false;
+  let ties = false;
   const rows = parts.flatMap(({ reason, count, top }, i) => {
     const row = (k: number) => `<li><b>${n(k)}</b> ${i ? 'more ' : ''}for ${esc(reason)}</li>`;
     if (top === undefined || count <= top) return [row(count)];
-    ties = true; edge ||= / with Atk /.test(reason);
-    return [row(top), `<li><b>${n(count - top)}</b> more tied for ${ordinal(top)} place${/ with Atk /.test(reason) ? ' or reaching the Min Attack only once rounded' : ''}</li>`];
+    ties = true;
+    return [row(top), `<li><b>${n(count - top)}</b> more tied for ${ordinal(top)} place${/ with Atk /.test(reason) ? ' or, once rounded, reaching the Min Attack' : ''}</li>`];
   });
   const notes = [
-    bb ? 'A best buddy is one level higher, which changes which IVs fit under the cap and rank best. So its top list includes IVs that aren\'t in the regular top list, and those are kept too.' : '',
-    ties ? 'Tied IVs have exactly the same stats at their best level, so none of them is worse than the last place and all are kept.' : '',
-    edge ? 'An IV a hair under the Min Attack is shown as reaching it, so it is kept too, without taking the place of one that does.' : '',
-    forms ? 'Forms the search can\'t tell apart add their own keepers.' : '',
+    bb ? 'A best buddy is one level higher, so other IVs fit under the cap and rank best. Those are kept too.' : '',
+    ties ? 'Tied IVs have exactly the same stats at their best level, so all are kept.' : '',
+    forms ? 'Forms a search can\'t tell apart add theirs.' : '',
     'Each IV is counted once, under the first reason it is kept.',
   ].filter(Boolean);
   return `<details class="why-count"><summary>What makes up the ${n(total)} keeper IVs?</summary>

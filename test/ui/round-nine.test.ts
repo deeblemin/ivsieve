@@ -26,7 +26,7 @@ describe('an IV that really meets a limit is kept', () => {
   it('and the list says why it is longer than the number asked for', async () => {
     own(one('medicham', {}, { topAtkMin: '110.1', bestBuddy: false }));
     await open();
-    expect($('#result').textContent).toMatch(/more tied for 100th place or reaching the Min Attack only once rounded/);
+    expect($('#result').textContent).toMatch(/more tied for 100th place or, once rounded, reaching the Min Attack/);
   }, 60_000);
 });
 
