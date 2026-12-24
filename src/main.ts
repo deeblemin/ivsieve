@@ -65,6 +65,8 @@ let drafts = {}, drawnDrafts = drafts;
 let canStore = storageWorks();
 /** The setup an opened address belonged to before (an old bookmark of this device's own page), named in the note about it. */
 let ownLink = '';
+/** The address is that of a setup deleted since. */
+let goneLink = false;
 /** The open setup was saved as "never powered up", some time ago: the page asks whether that is true of the catches there now. */
 let askFresh = false;
 /** What it was said about, for the question. */
@@ -184,7 +186,9 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return opened(match); }
   sharedPending = true;
-  ownLink = setupById(store, addressOf(h) ?? '')?.name ?? '';
+  const mineOnce = addressOf(h);
+  ownLink = setupById(store, mineOnce ?? '')?.name ?? '';
+  goneLink = !!mineOnce && !ownLink;
   linkNote = note(linked);
   return linkNote.state;
 }
@@ -599,7 +603,7 @@ function renderSetupBar() {
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
-    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : goneLink ? '<b>This address has the settings of a setup you deleted.</b> Your saved settings are unchanged.' : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Keep as a new setup</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}

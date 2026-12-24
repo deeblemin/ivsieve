@@ -2,8 +2,8 @@
 /** "Never powered up" when a species is changed to one whose strings take other regional forms, and star ranges typed to leave out. */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { $, reopen as open, settle, tick, type } from './setup';
-import { example, rule, type State } from '../../src/app/state';
-import { fresh, serialize } from '../../src/app/setups';
+import { encodeState, example, rule, type State } from '../../src/app/state';
+import { addSetup, fresh, serialize } from '../../src/app/setups';
 import { byId } from '../../src/app/plan';
 import { SPECIES, coveredCells } from '../../src/data';
 
@@ -66,4 +66,18 @@ it.each([['!3-4*', "The game can't read a range of stars"], ['3*,4*', 'would the
   document.querySelectorAll('#result .piece code[id]').forEach((x) => expect(x.textContent!.split('&')).toEqual(expect.arrayContaining(['!3*', '!4*'])));
   expect($<HTMLInputElement>('[data-stars]').checked).toBe(true); // it stands for them, and the field stays free
   expect($<HTMLInputElement>('#o-extra').value).toBe('');
+}, 60_000);
+
+it('says whose settings an address has once its setup is deleted, not that a link was opened', async () => {
+  const two = addSetup(fresh(one('medicham'), 'Medicham'), one('lanturn'), 'Lanturn').store;
+  localStorage.setItem('ivsieve-setups', serialize(two));
+  await open();
+  const mine = location.hash; // Lanturn's, the one open
+  expect(mine).toContain('#s=');
+  $('#setup-delete').click();
+  await settle();
+  await open(mine);
+  expect($('#setup-bar').textContent).toContain('This address has the settings of a setup you deleted. Your saved settings are unchanged.');
+  await open(`#s=${encodeState(one('skarmory'))}`);
+  expect($('#setup-bar').textContent).toContain('You opened settings from a link.');
 }, 60_000);
