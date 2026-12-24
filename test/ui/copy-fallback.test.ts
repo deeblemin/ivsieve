@@ -11,8 +11,8 @@ describe('fallback copy', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     let copied = '';
     (document as unknown as { execCommand: (c: string) => boolean }).execCommand = vi.fn(() => {
-      copied = document.querySelector<HTMLTextAreaElement>('textarea[readonly]')!.value;
-      (document.querySelector('textarea[readonly]') as HTMLTextAreaElement).focus(); // as selecting does in a browser
+      copied = document.querySelector<HTMLTextAreaElement>('body > textarea')!.value;
+      (document.querySelector('body > textarea') as HTMLTextAreaElement).focus(); // as selecting does in a browser
       return true;
     });
     const btn = $<HTMLButtonElement>('[data-copy="0"]');
@@ -21,7 +21,7 @@ describe('fallback copy', () => {
     await vi.waitFor(() => expect(copied).not.toBe(''));
     expect(copied).toBe($('#p-0').textContent);
     expect(document.activeElement).toBe(btn);
-    expect(document.querySelector('textarea[readonly]')).toBeNull();
+    expect(document.querySelector('body > textarea')).toBeNull();
     expect(btn.textContent).toMatch(/✓/);
   });
 });

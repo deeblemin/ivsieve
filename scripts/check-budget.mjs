@@ -23,7 +23,8 @@ const budgets = [
   // 58 KB since 23 Dec 2026: the third round's fixes (per-form verdicts, notes on what strings take, changed copies).
   // Looked at the same day: nearly all of it is the page itself, in use from the first draw, and the 6 KB cost about 40 ms on slow 4G.
   // 59 KB since 23 Dec 2026: stat limits that stay with the species they were set for (0.1 KB over after the UX review's changes).
-  ['main script', pick(/^index-.*\.js$/), 59 * KB],
+  // 60 KB since 24 Dec 2026: the seventh round's fixes (messages and links shown when they can't be copied or acted on).
+  ['main script', pick(/^index-.*\.js$/), 60 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],

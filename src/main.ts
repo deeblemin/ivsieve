@@ -78,7 +78,8 @@ let maxBad = false;
 let extraBad = false;
 /** "Never powered up" as ticked before the days were cleared, to put back when they're entered again in the same settings. */
 let freshBefore: { st: State; on: boolean } | null = null;
-const badWords = new Set<string>();
+/** What is wrong with a word typed in the word check, by the word it is for. */
+const badWords = new Map<string, string>();
 /** Another game language, or other words for it. What couldn't be read in a word's field goes with the words it was typed over. */
 function setWords(lang: string, words: State['words']) { state.lang = lang; state.words = { ...words }; badWords.clear(); }
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
@@ -319,8 +320,10 @@ function saveNow() { if (unsaved()) save(); }
  * it opens the setup as saved here. */
 function saveLeaving() {
   if (!unsaved()) return;
+  freshRunsOut();
+  const theirs = sharedPending; // someone's link: this tab's address until it is written again, but never one of the setup's own
   saveLang(); saveSetup();
-  if (!linkOpening() && onScreen() && canStore) rememberAddress(new URLSearchParams(address.slice(1)).get('s') ?? '', openId);
+  if (!linkOpening() && onScreen() && canStore) rememberAddress(new URLSearchParams(address.slice(1)).get('s') ?? '', theirs ? '' : openId);
 }
 
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
@@ -459,7 +462,6 @@ function takeExtra(el: HTMLInputElement) {
 /** "Keep 3 stars and better", from any of its checkboxes. The field for other terms never shows the two it stands for. */
 function setStars(on: boolean) {
   const all = withStars(state.extraGuards, on);
-  if (on && extraProblem(all)) { refresh(true); return announce("There's no room left for it among your own search terms. Remove one first."); }
   state.extraGuards = all;
   const el = $<HTMLInputElement>('#o-extra');
   if (!extraBad) el.value = typedTerms(all);
@@ -508,6 +510,22 @@ function restoreOwnLang() {
   const fixes = { ...(d?.fixes ?? {}), ...(c.link.lang !== c.own.lang && fixesBefore ? { [c.link.lang]: fixesBefore } : {}) };
   writeDeviceLang({ lang: c.own.lang, words: { ...c.own.words }, chosen: true, fixes });
   c.using = 'own'; fixesBefore = null;
+}
+
+/** The game language was chosen elsewhere (in the picker, or in another tab) since the note about a link's was drawn: the note
+ * is about the language in use now, which is the player's own. */
+function followChoice() {
+  const c = linkNote?.lang;
+  if (!c || langKey(state) === langKey(c.using === 'link' ? c.link : c.own)) return;
+  if (c.using === 'link' && state.lang === c.link.lang) return; // its language still, with a word fixed since: "Switch back" stays
+  const now = { lang: state.lang, words: { ...state.words } };
+  if (c.using === 'link' && fixesBefore && c.link.lang !== c.own.lang) {
+    writeDeviceLang({ ...now, chosen: true, fixes: { [c.link.lang]: fixesBefore } });
+    langSeen = langKey(state);
+  }
+  fixesBefore = null; confirmReplace = false;
+  c.own = now; c.using = 'own'; c.guess = false;
+  if (langKey(c.link) === langKey(now)) linkNote!.lang = undefined; // the same as the link's: nothing to choose
 }
 
 /** The player's own word fixes that switching to a link's words would replace, as [word, theirs, the link's]. */
@@ -602,8 +620,8 @@ function renderSetupBar() {
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
-type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number };
-/** What Undo puts back: the open setup's settings, or a deleted setup. Cleared by the next change. */
+type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told'; text: string };
+/** What Undo puts back: the open setup's settings, or a deleted setup; or only something said there. Cleared by the next change. */
 let undoState: Undo | null = null;
 /** The settings Undo was offered on: other settings end it. */
 let undoKey = '';
@@ -618,28 +636,42 @@ function showUndo(message: string, undo: Undo) {
   undoState = undo; undoKey = JSON.stringify(state);
   const toast = document.getElementById('toast')!;
   toast.querySelector('span')!.textContent = message;
-  $('#undo-rename').hidden = true;
+  $('#undo').hidden = false; $('#undo-rename').hidden = true; $('#toast-text').hidden = true;
   toast.hidden = false;
   (document.getElementById('undo') as HTMLButtonElement).focus();
   announce(`${message} Undo is available for 10 seconds.`);
   startUndoTimer();
 }
+/** Says something in the same small note, for what has no place of its own on the page. text: something to copy by hand, which
+ * stays until it is closed or no longer true. */
+function tell(message: string, text = '') {
+  undoState = { kind: 'told', text }; undoKey = JSON.stringify(state);
+  const toast = $('#toast'), box = $<HTMLTextAreaElement>('#toast-text');
+  toast.querySelector('span')!.textContent = message;
+  $('#undo').hidden = $('#undo-rename').hidden = true;
+  box.value = text; box.hidden = !text;
+  toast.hidden = false;
+  if (text) { box.focus({ preventScroll: true }); box.select(); }
+  announce(message);
+  startUndoTimer();
+}
 function startUndoTimer() {
   clearTimeout(undoTimer);
+  if (undoState?.kind === 'told' && undoState.text) return;
   undoTimer = window.setTimeout(clearUndo, UNDO_MS);
 }
 function applyUndo() {
   const u = undoState;
   clearUndo();
-  if (!u) return;
+  if (!u || u.kind === 'told') return;
   // The game language and paste limit are the device's, and may have been changed in another tab since: those stay.
   // Say so when there's nothing to put back, rather than "Undone." over a change that stayed.
   if (u.kind === 'state') {
-    if (u.view !== view) return announce("Can't undo: other settings are open now.");
+    if (u.view !== view) return tell("Can't undo: other settings are open now.");
     state = { ...u.back(), ...myLang(), maxLen: deviceLen() }; askFresh = u.ask; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);
-    if (!back || !setupById(back, u.removed.id)) return announce(`Can't undo: there's no room to bring back ${u.removed.name}.`);
+    if (!back || !setupById(back, u.removed.id)) return tell(`Can't undo: there's no room to bring back ${u.removed.name}.`);
     commit(() => back); openSetup(u.removed.id, true);
   }
   announce('Undone.');
@@ -1412,9 +1444,11 @@ function withPanel(f: (m: Panel) => void) {
     });
     panel = m;
     f(m);
-  }, () => { if (!reloadIfStale('words')) announce("Couldn't load the word check. Check your connection and try again."); });
+  }, () => { if (!reloadIfStale('words')) tell("Couldn't load the word check. Check your connection and try again."); });
 }
-const openWordPanel = (focusFirst = true) => withPanel((m) => m.openWordPanel(focusFirst));
+/** Words typed in the word check that can't be read go when it closes or is drawn afresh: they would hold the strings back out of sight. */
+function dropTyped() { if (badWords.size) { badWords.clear(); refresh(); } }
+const openWordPanel = (focusFirst = true) => { dropTyped(); withPanel((m) => m.openWordPanel(focusFirst)); };
 function closeWordPanel() {
   const dlg = document.getElementById('word-panel') as HTMLDialogElement | null;
   if (!dlg?.open) return;
@@ -1422,12 +1456,20 @@ function closeWordPanel() {
 }
 function closedWordPanel() {
   document.documentElement.classList.remove('panel-open');
+  dropTyped();
   try { sessionStorage.removeItem('ivsieve-wordcheck-open'); } catch { /* ignore */ }
   renderOpts();
   (document.getElementById('words-open') as HTMLElement | null)?.focus();
 }
 
 const reportWorksHtml = (lang: string, ready: boolean) => (ready ? ` Every word checked? <a id="report-works" href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a>, so others can rely on them too.` : '');
+/** The word in use was answered for: one typed over it that can't be read is dropped. */
+function forgetTyped(w: string) {
+  const el = document.querySelector<HTMLInputElement>(`[data-word="${w}"]`);
+  if (!badWords.delete(w) || !el) return;
+  el.value = state.words[w] ?? '';
+  markField(el, null);
+}
 /** What the page and the open word check say about the words, from the answers as they are now. */
 function refreshWords() {
   const status = document.getElementById('words-status');
@@ -1537,7 +1579,7 @@ function compute() {
     const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
     if (more && !more.open) more.open = true;
   }
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map((w) => `Game language, the word for ${w}: letters only.`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map(([w, problem]) => `Game language, the word for ${w}: ${lowerFirst(problem)}`)];
   if (where.length) {
     return noStrings(`<p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
       <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`, `No strings yet: ${where.length === 1 ? 'a field needs' : `${where.length} fields need`} fixing.`);
@@ -2052,7 +2094,7 @@ function namesLoaded() {
     const el = document.getElementById(`sp-${i}`) as HTMLInputElement | null;
     if (s && el) pickSpecies(el, s, true); else if (el) setNote(typedFor.t, `Nothing matches "${esc(typedFor.typed)}" in that language either. Check the spelling.`);
   }
-  typedFor = null;
+  typedFor = null; namesWait = false;
   relabelSetups(englishName, speciesName);
   refresh(true);
 }
@@ -2075,6 +2117,7 @@ function draw() {
   const fresh = drawnDrafts !== drafts;
   drawnDrafts = drafts;
   if (fresh) { daysBad = false; maxBad = false; extraBad = false; badWords.clear(); }
+  followChoice();
   restoringFocus = true;
   renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh);
   restoringFocus = false;
@@ -2157,6 +2200,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
     const w = el.dataset.wans, lang = langNow(), v = el.value as Answer;
+    if (v !== 'wrong') forgetTyped(w);
     writeWords(answer(readWords(), lang, w, v, state.words));
     refreshWords();
     announce(`Saved. ${leftText()}.`);
@@ -2164,7 +2208,8 @@ document.addEventListener('input', (e) => {
   }
   if (el.dataset.word) {
     const w = el.dataset.word, v = el.value.trim().toLowerCase();
-    if (markField(el, wordProblem(v, w, langNow(), state.words))) { badWords.add(w); return later(); }
+    const problem = wordProblem(v, w, langNow(), state.words);
+    if (markField(el, problem)) { badWords.set(w, problem!); return later(); }
     badWords.delete(w);
     if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
     refreshWords();
@@ -2200,8 +2245,11 @@ function announce(msg: string) {
 }
 
 const LABEL_MS = 1600;
-function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', '')) {
-  const fail = () => { tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
+/** unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand. */
+function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen = false) {
+  const fail = () => {
+    if (unseen) { tempLabel(b, 'Copy failed', 4000); return tell("Copying didn't work here. Select this and copy it yourself:", text); }
+    tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
   const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); announce(said); };
   // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
   const legacy = () => {
@@ -2257,7 +2305,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'dismiss-example') { firstVisit = false; return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share' || b.id === 'share-full') {
-    return copyText(`${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, b, 'Link copied');
+    return copyText(`${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, b, 'Link copied', undefined, undefined, true);
   }
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
@@ -2342,7 +2390,7 @@ document.addEventListener('click', (e) => {
     return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { noteCopy(slot(), text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
-  if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓');
+  if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓', undefined, undefined, true);
   if (b.dataset.ccopy) {
     const [w, i] = b.dataset.ccopy.split('|');
     return copyText(panel?.samplesOf(langNow(), w)[+i] ?? w, b, 'Copied ✓');
@@ -2454,6 +2502,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.cmarkOk) {
     // Same count in both languages, and the player says so: the same answer as ticking "Finds what it says".
     const w = b.dataset.cmarkOk;
+    forgetTyped(w);
     writeWords(answer(readWords(), langNow(), w, 'ok', state.words));
     refreshWords();
     announce(`Saved. ${leftText()}.`);
@@ -2521,6 +2570,8 @@ function showSuggestions(el: HTMLInputElement) {
   const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
+    // Its language's names aren't here yet: that says nothing about the spelling.
+    if (namesWait && typed.length >= 2) { typedFor = { t, typed }; return setNote(t, namesMissing(typed, langNow()), true); }
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
     const say = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${esc(typed)}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under This device.` : '';
     const phone = phoneLang(navigator.language ?? '');
@@ -2628,7 +2679,7 @@ document.addEventListener('focusout', (e) => {
     setNote(t, (x) => `Still sorting for ${nameNow(x)}.${state.targets.length > 1 ? ' To drop it, use Remove this species.' : ''}`);
   } else if (s && findSpecies(typed) === s && splitShadow(typed).shadow) {
     el.value = displayName(s); // what is said about Shadow ones stays under the box
-  } else if (typed && !findSpecies(typed)) {
+  } else if (typed && !findSpecies(typed) && !(namesWait && typedFor?.t === t)) {
     setNote(t, (x) => (nameNow(x) ? `"${esc(typed)}" isn't a species name, so the tool is still using ${nameNow(x)}. Pick a name from the list.` : `"${esc(typed)}" isn't a species name. Pick a name from the list.`), true);
   }
 });

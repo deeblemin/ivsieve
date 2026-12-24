@@ -116,7 +116,7 @@ addEventListener('error',function(e){if(e.target.type!=='module')return;function
 </main>
 <aside class="bar" id="bar" aria-label="Summary" hidden><span id="bar-text"></span><button type="button" id="bar-go" class="copy">Jump to strings ↓</button></aside>
 <div id="announce" class="sr" role="status" aria-live="polite"></div>
-<div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button><button type="button" id="undo-rename" hidden>Rename it</button><button type="button" id="undo-close" class="x" aria-label="Dismiss">✕</button></div>
+<div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button><button type="button" id="undo-rename" hidden>Rename it</button><textarea id="toast-text" readonly rows="3" aria-label="Text to copy" hidden></textarea><button type="button" id="undo-close" class="x" aria-label="Dismiss">✕</button></div>
 <footer><div class="wrap">
   <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). Evolutions, and search words for other game languages, come from the game's own data files, as published by <a href="https://github.com/PokeMiners">PokeMiners</a>. Pokémon and Pokémon GO are trademarks of their respective owners.</p>
   <p><b>Use at your own risk.</b> IV Sieve is carefully tested, but it may have bugs, and a game update can change how searches work. Transfers can't be undone, so look over what a search selects before you transfer. It is provided as is, without warranty of any kind.</p>

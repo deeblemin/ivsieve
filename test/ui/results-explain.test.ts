@@ -63,13 +63,14 @@ describe('good raid Pokémon', () => {
     expect(extra().value).toBe('');
     expect(kept()).toBe(false);
   }, 60_000);
-  it('is not turned on, or shown as on, when there is no room for it', async () => {
-    type(extra(), `!${'a'.repeat(496)}`);
+  it('takes no room from the player\'s own terms, however long they are', async () => {
+    type(extra(), `!${'a'.repeat(499)}`);
     await settle();
     tick(listed(), true);
-    expect(listed().checked).toBe(false);
     await settle();
-    expect(kept()).toBe(false);
+    expect(listed().checked && kept()).toBe(true);
+    expect(extra().value).toHaveLength(500);
+    tick(listed(), false);
     type(extra(), '');
     await settle();
   });
