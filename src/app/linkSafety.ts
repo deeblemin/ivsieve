@@ -13,9 +13,11 @@ import { ANDROID_SAFE, GUARD_LABELS, example, typedTerms, type State } from './s
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
 export const RESET_PROTECTIONS = false;
 
-const KEEPS: [key: 'keepHundo' | 'keepFunctional' | 'keepNundo', label: string][] = [
+export const KEEPS: [key: 'keepHundo' | 'keepFunctional' | 'keepNundo', label: string][] = [
   ['keepHundo', 'Hundos'], ['keepFunctional', 'Functional hundos'], ['keepNundo', 'Nundos'],
 ];
+/** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
+export const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? l : l[0].toLowerCase() + l.slice(1));
 /** "A", "A and B", "A, B and C". */
 export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 

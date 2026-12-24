@@ -66,3 +66,30 @@ test('two tabs on different setups keep their own', async ({ page, context }) =>
   await page.reload();
   await expect(page.locator('[data-k="topN"]')).toHaveValue('75');
 });
+
+test('new setups start with the player\'s own choices, on this device only', async ({ page, browser }) => {
+  await page.goto('./');
+  await strings(page);
+  await page.locator('.guards-box > summary').click();
+  await page.locator('[data-guard="!xxs"]').uncheck();
+  await page.locator('#starts-save').click();
+  await expect(page.locator('#starts')).toBeFocused();
+  await page.reload();
+  await page.locator('#setup-manage > summary').click();
+  await page.locator('#setup-new').click();
+  await expect(page.locator('#setup-pick option')).toHaveCount(2);
+  await expect(page.locator('[data-guard="!xxs"]')).not.toBeChecked();
+  await page.locator('[data-k="speciesName"]').fill('Registeel');
+  await page.locator('[data-k="speciesName"]').press('Tab');
+  await expect(page.locator('#result')).toContainText('Not kept, as you chose for new setups: XXS.', { timeout: 45_000 });
+  const link = page.url();
+  const other = await browser.newPage(); // another device, where nobody chose anything
+  await open(other, link);
+  await strings(other);
+  await expect(other.locator('[data-guard="!xxs"]')).not.toBeChecked();
+  await expect(other.locator('.shared-note')).toContainText('This link turns off protection for XXS');
+  await other.locator('#setup-manage > summary').click();
+  await other.locator('#setup-new').click();
+  await expect(other.locator('[data-guard="!xxs"]')).toBeChecked();
+  await other.close();
+});
