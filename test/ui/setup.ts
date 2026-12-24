@@ -23,6 +23,7 @@ export async function boot(search = '') {
 let listening: (() => void)[] = [];
 /** Opens the page anew, as a reload or another visit does: what the device keeps stays, everything else starts over. */
 export async function reopen(search = '') {
+  document.querySelector<HTMLElement>('#undo-close')?.click(); // the last page's Undo timer would close this one's note
   listening.forEach((stop) => stop());
   listening = [];
   vi.resetModules();

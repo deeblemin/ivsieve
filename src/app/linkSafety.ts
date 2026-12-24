@@ -8,7 +8,7 @@
  */
 import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, wordsFor } from './i18n';
 import { n } from './num';
-import { ANDROID_SAFE, GUARD_LABELS, example, type State } from './state';
+import { ANDROID_SAFE, GUARD_LABELS, example, typedTerms, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
 export const RESET_PROTECTIONS = false;
@@ -22,7 +22,22 @@ export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice
 type Lang = Pick<State, 'lang' | 'words'>;
 /** When the link's game language differs from the one this device's player already uses: both, and which is on. */
 export interface LangChoice { link: Lang; own: Lang; using: 'own' | 'link'; guess?: boolean } // guess: own is the phone's language, for someone new
-export interface Adjusted { state: State; changed: string[]; carried: string[]; off: string[]; lang?: LangChoice }
+export interface Adjusted { state: State; changed: string[]; carried: string[]; off: string[]; lang?: LangChoice; from: LinkFacts }
+/** What the link held, and whether the player already had a game language: which lines are still true depends on it (see noteLines). */
+interface LinkFacts { lang: string; typed: string; own: boolean }
+
+const FRESH_OFF = '"Never powered up" is off. Turn it on only if it is true of your own catches.';
+const TRANSLATE = 'This link has custom exclusions that may need translating for your game. Please review them under What to keep.';
+/** The link's game language and words, now this device's too. */
+const carriedLine = (now: Lang, own: boolean) => {
+  const line = langLine(now);
+  return line === 'Strings are in English.' ? [] : [`${line}${own ? '' : ' This is now your game language on this device; change it under This device.'}`];
+};
+/** The note's lines that are true of the settings as they are now: one goes once what it is about was changed. */
+export function noteLines({ changed, carried, off, from }: Adjusted, now: State): string[] {
+  const holds = (x: string) => (x === FRESH_OFF ? !now.fresh : x === TRANSLATE ? typedTerms(now.extraGuards) === from.typed && !(from.own && now.lang === from.lang) : true);
+  return [...changed.filter(holds), ...offNote(off, now), ...(carried.length && now.lang === from.lang ? carriedLine(now, from.own) : [])];
+}
 
 /** What the settings leave unprotected though the defaults protect it, by name. */
 const unprotected = (st: State): string[] => [
@@ -59,13 +74,14 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
   const st: State = JSON.parse(JSON.stringify(input));
   const changed: string[] = [];
   const carried: string[] = [];
+  const from: LinkFacts = { lang: st.lang, typed: typedTerms(st.extraGuards), own: !!own };
   if (st.fresh) {
     st.fresh = false;
-    changed.push('"Never powered up" is off. Turn it on only if it is true of your own catches.');
+    changed.push(FRESH_OFF);
   }
   st.maxLen = len; // the device's own: a link never changes it
   // Whatever the sharer typed is in their game's words, or in English: only the player can tell whether it works in theirs.
-  if (st.extraGuards.trim() && (own?.lang ?? phone ?? st.lang) !== st.lang) changed.push('This link has custom exclusions that may need translating for your game. Please review them under What to keep.');
+  if (from.typed.trim() && (own?.lang ?? phone ?? st.lang) !== st.lang) changed.push(TRANSLATE);
   const off = unprotected(st);
   if (off.length && resetProtections) {
     const def = example();
@@ -80,9 +96,9 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
   if (own && langSig(own.lang, own.words) !== langSig(link.lang, link.words)) {
     // The player already uses another language (their game's): keep it, and offer the link's instead.
     st.lang = own.lang; st.words = { ...own.words };
-    return { state: st, changed, carried, off, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
+    return { state: st, changed, carried, off, from, lang: { link, own: { lang: own.lang, words: { ...own.words } }, using: 'own' } };
   }
-  if (!own && phone && st.lang !== 'english' && phone !== st.lang) return { state: st, changed, carried, off, lang: { link, own: { lang: phone, words: {} }, using: 'link', guess: true } };
-  if (st.lang !== 'english' || langLine(link) !== 'Strings are in English.') carried.push(`${langLine(link)}${own ? '' : ' This is now your game language on this device; change it under This device.'}`);
-  return { state: st, changed, carried, off };
+  if (!own && phone && st.lang !== 'english' && phone !== st.lang) return { state: st, changed, carried, off, from, lang: { link, own: { lang: phone, words: {} }, using: 'link', guess: true } };
+  carried.push(...carriedLine(link, !!own));
+  return { state: st, changed, carried, off, from };
 }

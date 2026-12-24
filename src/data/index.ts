@@ -208,7 +208,9 @@ export function kindsOf(s: SpeciesRow): SpeciesRow[][] {
 }
 /** The part of those this form is in. */
 const kindOf = (s: SpeciesRow) => kindsOf(s).find((k) => k.some((x) => x.id === s.id)) ?? [s];
-const groupKey = (x: SpeciesRow) => `${x.dex}|${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
+/** What a search can tell this form apart by, within its number. */
+export const formMark = (x: SpeciesRow) => `${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
+const groupKey = (x: SpeciesRow) => `${x.dex}|${formMark(x)}`;
 let groups: Map<string, SpeciesRow[]> | undefined;
 function groupForms() {
   const m = new Map<string, SpeciesRow[]>();

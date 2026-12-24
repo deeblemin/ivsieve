@@ -314,6 +314,9 @@ function keepersOf(state: State, s: SpeciesRow, rules: Rule[], forms: SpeciesRow
   return kept;
 }
 
+const LIMITS = ['atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin'] as const;
+const hasLimits = (r: Rule) => LIMITS.some((k) => r[k].trim());
+
 /**
  * Turn the user's choices into engine entries: one per chosen species, or one per kind of its forms a search can tell apart.
  * only: work out just that card. Always with the whole list, because other cards can add to its keepers.
@@ -331,7 +334,7 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
     const names = Object.fromEntries(scope.map((d) => [d, displayName(d === stored.dex ? stored : SPECIES.find((x) => x.dex === d)!)]));
     const also = t.family ? eventSources(stored) : null; // Pikachu, on another card: during some events it becomes Alolan Raichu
     t.rules.forEach((r, ri) => {
-      if (ruleKeepers(s, r).length === ALL_IVS.length) warnings.push(`${displayName(s)}, ${inLeague(spreadName(t.rules, ri))}: every IV combination qualifies${r.mode === 'stats' ? ' (no stat limits are set yet)' : ''}, so nothing of this species can be transferred.`);
+      if (ruleKeepers(s, r).length === ALL_IVS.length) warnings.push(`${displayName(s)}, ${inLeague(spreadName(t.rules, ri))}: every IV combination qualifies${r.mode !== 'stats' ? '' : hasLimits(r) ? ' (they all meet the stat limits)' : ' (no stat limits are set yet)'}, so nothing of this species can be transferred.`);
     });
     const kinds = kindsOf(stored).map((forms) => {
       const kept = keepersOf(state, s, t.rules, forms);
