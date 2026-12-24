@@ -28,7 +28,8 @@ const budgets = [
   // 62 KB since 24 Dec 2026: adding several setups from one link, with Undo. What it shows is in its own file (below).
   // 63.5 KB since 24 Dec 2026: short links to one setup, with what reads them (src/app/inflate.ts) before the page starts.
   // 64.5 KB since 24 Dec 2026: the player's own choices for what new setups keep (0.9 KB, in use from the first draw).
-  ['main script', pick(/^index-.*\.js$/), 64.5 * KB],
+  // 65 KB since 24 Dec 2026: a warning about search terms typed without "&", or with a stray comma or "!" (0.3 KB).
+  ['main script', pick(/^index-.*\.js$/), 65 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
