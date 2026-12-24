@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_IVS, ALL_LEVELS, bestStats, cpOf, type BaseStats, type IV } from '../../src/engine';
 import { SPECIES } from '../../src/data';
 import { ivReport, plan, rangeHint, ruleKeepers } from '../../src/app/plan';
+import { MAX_SETUPS } from '../../src/app/setups';
 import { example, rule } from '../../src/app/state';
 import { get, prng } from '../helpers';
 import { cpuMs } from '../timing';
@@ -41,6 +42,11 @@ describe('caching keeps repeat work cheap', () => {
     const a = ruleKeepers(s, rule('great'));
     expect(ruleKeepers(s, { ...rule('great') })).toBe(a);
     expect(ruleKeepers(s, { ...rule('great'), topN: '50' })).not.toBe(a);
+  });
+  it('remembers the keepers of a full list of setups, each compared again at every change', () => {
+    const s = get('azumarill'), rules = Array.from({ length: MAX_SETUPS * 6 }, (_, i) => ({ ...rule('great'), topN: String(i + 1) }));
+    const first = rules.map((r) => ruleKeepers(s, r));
+    expect(rules.every((r, i) => ruleKeepers(s, r) === first[i])).toBe(true);
   });
   it('re-planning an unchanged page is fast', () => {
     const st = example();

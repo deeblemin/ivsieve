@@ -119,6 +119,7 @@ function cleanRule(input: unknown, mode?: Rule['mode'], cut?: () => void): Rule 
 /**
  * What extra protections may hold: what a search can use (letters in any script, digits, spaces, ! & | , ; : - + # @ * . ').
  * Anything else can't be part of a search term, and keeps a link from carrying a web address or other text to show.
+ * "3 stars or better" is kept among them but isn't typed, so its two terms don't count toward the length.
  */
 export const MAX_EXTRA = 500;
 /** The terms typed there, one per "&" or "|". */
@@ -193,8 +194,9 @@ export function migrate(input: unknown, report: string[] = []): State {
     if (dropped) report.push(`${dropped === 1 ? 'An extra protection' : `${dropped} extra protections`} had characters a search can't use, so ${dropped === 1 ? 'it was' : 'they were'} left out. Check them under What to keep.`);
     const ok = kept.join('&');
     // Cut only between terms: half a term could protect something else, or nothing.
-    st.extraGuards = ok.length <= MAX_EXTRA ? ok : ok.slice(0, ok.lastIndexOf('&', MAX_EXTRA) + 1).replace(/&$/, '');
-    if (st.extraGuards !== ok) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under What to keep.`);
+    const typed = typedTerms(ok), fits = typed.length <= MAX_EXTRA ? typed : typed.slice(0, typed.lastIndexOf('&', MAX_EXTRA) + 1).replace(/&$/, '');
+    st.extraGuards = ok.length <= MAX_EXTRA ? ok : keepsStars(ok) ? withStars(fits, true) : fits;
+    if (fits !== typed) report.push(`The extra protections were longer than ${MAX_EXTRA} characters: only the first ones are kept. Check them under What to keep.`);
   }
   if (!st.catchDays) st.fresh = false;
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';

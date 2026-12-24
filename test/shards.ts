@@ -24,6 +24,7 @@ const SECONDS: Record<string, number> = {
   'ui/link-session': 27,
   'unit/pool': 19,
   'unit/costume-forms': 18,
+  'ui/leaving-and-messages': 18,
   'ui/spread-limits': 18,
   'ui/responsiveness': 18,
   'integration/safety-multi-1': 15,

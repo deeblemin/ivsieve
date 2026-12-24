@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
+import { MAX_SETUPS } from '../../src/app/setups';
 import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
 
 beforeEach(() => localStorage.clear());
@@ -30,6 +31,10 @@ describe('what was copied', () => {
     expect(changedSinceCopy('a', after)).not.toBeNull();
     noteCopy('a', 'one', five('one'), after);
     expect(changedSinceCopy('a', after)).toBeNull();
+  });
+  it('is remembered for every setup there can be', () => {
+    for (let i = 0; i < MAX_SETUPS; i++) noteCopy(`s${i}`, '1', ['1'], A, i);
+    expect(changedSinceCopy('s0', keptBy(st({ keepNundo: false })))).toEqual({ added: [] });
   });
   it('names the protections turned on since, and is not said again once seen', () => {
     noteCopy('a', '1', ['1'], keptBy(st({ guardsOff: ['!shiny'] })));

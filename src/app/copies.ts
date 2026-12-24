@@ -4,14 +4,15 @@
  * have been added since. Only short digests are kept. Pure apart from its two storage slots, so it is unit tested.
  */
 import { inUse } from './fields';
+import { MAX_SETUPS } from './setups';
 import { GUARD_LABELS, ONLY_SHADOW, extraTerms, type State } from './state';
 
 const COPIED_KEY = 'ivsieve-copied';
 const KNOWN_KEY = 'ivsieve-guards-known';
 /** How long a "copied" mark stays on a paste: long enough for one round of transfers, over a page the phone reloads. */
 export const MARK_MS = 12 * 60 * 60 * 1000;
-/** Setups remembered, the last copied from first. */
-const MAX_KEPT = 60;
+/** Setups remembered, the last copied from first: all there can be, with room for ones deleted since and for links. */
+const MAX_KEPT = 2 * MAX_SETUPS;
 
 /** What a setup's strings stand for: a string saved in the game is out of date only when this changes. How far back to look,
  * the paste length and other settings give other strings too, but leave the saved ones as good as they were. The same choices give

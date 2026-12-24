@@ -154,7 +154,8 @@ function memo<T>(limit = 300) {
     return v;
   };
 }
-const keeperMemo = memo<IV[]>();
+/** Room for every setup's rules: each change is compared with all of them, and with too little none would be found here. */
+const keeperMemo = memo<IV[]>(3000);
 const hintMemo = memo<string>();
 const scoreMemo = memo<Float64Array>(100);
 
@@ -174,12 +175,13 @@ export function rangeHint(s: SpeciesRow, r: Rule): string {
   return hintMemo(`${s.id}|${r.league}|${r.maxLevel}`, () => computeRangeHint(s, r));
 }
 
+/** The highest bulk product is rounded down like the lowest, so that it can be typed as the least to keep. */
 function computeRangeHint(s: SpeciesRow, r: Rule): string {
   const st = ALL_IVS.map((iv) => bestStats(s.base, iv, CAPS[r.league], r.maxLevel)).filter(Boolean) as NonNullable<ReturnType<typeof bestStats>>[];
   if (!st.length) return 'No IV combination fits under this cap.';
   const f = (k: 'atk' | 'def' | 'hp') => { const v = st.map((x) => x[k]); return `${Math.min(...v).toFixed(k === 'hp' ? 0 : 1)} to ${Math.max(...v).toFixed(k === 'hp' ? 0 : 1)}`; };
   const bulk = st.map((x) => x.def * x.hp);
-  return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${n(Math.floor(Math.min(...bulk)))} to ${n(Math.ceil(Math.max(...bulk)))}.`;
+  return `Possible with levels up to ${r.maxLevel}: Attack ${f('atk')}, Defense ${f('def')}, HP ${f('hp')}, bulk product (Defense × HP) ${n(Math.floor(Math.min(...bulk)))} to ${n(Math.floor(Math.max(...bulk)))}.`;
 }
 
 /** Every spread field that needs fixing: one that can't be read, or that leaves the spread nothing to keep. */

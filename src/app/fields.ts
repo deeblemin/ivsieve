@@ -3,7 +3,7 @@
  * the field says what's wrong and the strings wait until it's fixed. Pure, so it is unit tested.
  */
 import { n as num } from './num';
-import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, rule, spreadName, type Rule, type State } from './state';
+import { EXTRA_OK, MAX_DAYS, MAX_EXTRA, MAX_LEN, MIN_LEN, SHORT, inLeague, rule, spreadName, typedTerms, type Rule, type State } from './state';
 
 type RuleField = keyof Rule & string;
 /** Whole numbers only. */
@@ -56,7 +56,7 @@ export function numberProblem(value: string, whole: boolean): string | null {
 
 /** What's wrong with the extra search terms, or null. The same rules as migrate(), so nothing accepted here is lost on a reload. */
 export const extraProblem = (value: string): string | null => (!EXTRA_OK.test(value) ? "Use only what a search can: letters, digits, spaces and ! & | , ; : - + # @ * . '"
-  : value.length > MAX_EXTRA ? `At most ${MAX_EXTRA} characters: this is ${num(value.length)}.` : null);
+  : typedTerms(value).length > MAX_EXTRA ? `At most ${MAX_EXTRA} characters: this is ${num(typedTerms(value).length)}.` : null);
 
 /** Text from a full-width keyboard (７, ！) as the page and the game read it. */
 export const halfWidth = (value: string) => value.normalize('NFKC');

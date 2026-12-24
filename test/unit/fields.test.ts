@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth, numberProblem, ruleProblems } from '../../src/app/fields';
-import { MAX_EXTRA, example, leftOut, migrate, onlyTerms, rule } from '../../src/app/state';
+import { MAX_EXTRA, decodeState, encodeState, example, leftOut, migrate, onlyTerms, rule, withStars } from '../../src/app/state';
 import { settingProblems } from '../../src/app/plan';
 
 describe('typed numbers', () => {
@@ -93,6 +93,19 @@ describe('extra search terms', () => {
       const kept = migrate({ ...example(), extraGuards: v }).extraGuards === v;
       expect(extraProblem(v) === null, v.slice(0, 20)).toBe(kept);
     }
+  });
+  it('never counts the two that stand for "3 stars or better", typed or loaded', () => {
+    const full = `!${'a'.repeat(MAX_EXTRA - 1)}`, all = withStars(full, true);
+    expect(extraProblem(all)).toBeNull();
+    const report: string[] = [];
+    expect(migrate({ ...example(), extraGuards: all }, report).extraGuards).toBe(all);
+    expect(decodeState(encodeState({ ...example(), extraGuards: all })).extraGuards).toBe(all);
+    const more = withStars(`!tag&${full}`, true);
+    expect(extraProblem(more)).toBe('At most 500 characters: this is 505.');
+    expect(report).toEqual([]);
+    expect(migrate({ ...example(), extraGuards: more }, report).extraGuards).toBe('!tag&!3*&!4*'); // cut between terms, the two still there
+    expect(report).toHaveLength(1);
+    expect(migrate({ ...example(), extraGuards: '!3*&!4*&'.repeat(5000) }).extraGuards).toBe('!3*&!4*'); // no way around the limit
   });
   it('finds terms that would select only what they name', () => {
     expect(onlyTerms('!traded & #pvp|hatched,shiny')).toEqual(['#pvp', 'hatched,shiny']);

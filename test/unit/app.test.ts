@@ -219,6 +219,11 @@ describe('plan', () => {
   it('describes the reachable stat ranges', () => {
     expect(rangeHint(get('azumarill'), rule('great'))).toMatch(/^Possible with levels up to 50: Attack [\d.]+ to [\d.]+, Defense/);
     expect(rangeHint(get('mewtwo'), { ...rule('little') })).toMatch(/Possible|No IV/);
+    // Every highest value it names can be typed as the least to keep.
+    for (const id of ['azumarill', 'lanturn', 'registeel', 'dragonite']) {
+      const r = { ...rule('great'), mode: 'stats' as const, bestBuddy: false }, tops = [...rangeHint(get(id), r).matchAll(/ to ([\d.,]+\d)/g)].slice(-4).map((m) => m[1].replace(/,/g, ''));
+      (['atkMin', 'defMin', 'hpMin', 'bulkMin'] as const).forEach((k, i) => expect(ruleKeepers(get(id), { ...r, [k]: tops[i] }).length, `${id} ${k} ${tops[i]}`).toBeGreaterThan(0));
+    }
   });
   it('ranks a single IV under each rule', () => {
     const s = get('azumarill');
