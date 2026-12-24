@@ -39,10 +39,10 @@ export const GUARD_LABELS: [term: string, label: string][] = [
 /** Terms a player can switch on: what some want kept and others sort. The strings carry them like the player's own terms:
  * they only narrow a search, and nothing relies on them. */
 export const TRADED = '!traded';
-/** Close under a league's cap, where a Pokémon was most likely powered up for that league. */
+/** Close under a league's cap: powered up for that league, or just caught there. A search only sees the CP, so the page says no more than that. */
 export const BUILT = 'cp-1449,cp1501-2449,cp2501-';
 export const ONLY_SHADOW = 'shadow';
-export const OPTIONAL_GUARDS: [term: string, label: string][] = [[TRADED, 'Traded'], [BUILT, 'CP 1,450–1,500 or 2,450–2,500 (built for Great or Ultra League)']];
+export const OPTIONAL_GUARDS: [term: string, label: string][] = [[TRADED, 'Traded'], [BUILT, 'Near the Great or Ultra League CP cap (1,450–1,500 or 2,450–2,500)']];
 const ON_TERMS = [...OPTIONAL_GUARDS.map(([t]) => t), ONLY_SHADOW];
 /** The one way an optional term is switched, always in the same order: the same choices give the same strings, however they were made. */
 export function setOptional(st: Pick<State, 'guardsOn'>, term: string, on: boolean) { st.guardsOn = ON_TERMS.filter((t) => (t === term ? on : st.guardsOn.includes(t))); }

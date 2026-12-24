@@ -52,7 +52,7 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 - **3** (Dec 2026): 5,000 characters per paste by default (it was 4,999); the old default moves up, any other length stays.
 - **4** (Dec 2026): links leave out the paste length (`DEVICE_ONLY` in state.ts), which each device keeps for itself.
   Nothing changes in meaning: the upgrade step does nothing, and a version 3 link's length is ignored as before.
-- **5** (Dec 2026): `guardsOn`, the optional protections switched on (traded; built for a league) and `shadow`, which
+- **5** (Dec 2026): `guardsOn`, the optional protections switched on (traded; near a league's CP cap) and `shadow`, which
   sorts only Shadow Pokémon. The upgrade step sets it empty, as before there were any.
 
 ## Changes that need no new version
