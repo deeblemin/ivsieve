@@ -19,11 +19,14 @@ const USED: Record<Rule['mode'], RuleField[]> = {
   stats: ['cpMin', 'atkMin', 'atkMax', 'defMin', 'defMax', 'hpMin', 'hpMax', 'productMin', 'bulkMin'],
 };
 
+/** Not shown for Master League (see minCp). */
+const hidden = (r: Rule, key: RuleField) => key === 'cpMin' && r.league === 'master';
+
 /** A spread with only the fields it uses: the others keep what was typed there for later, and change nothing. Whatever asks
  * whether two spreads keep the same compares these. */
 export function inUse(r: Rule): Rule {
   const out = { ...rule(r.league), maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, mode: r.mode, ...(r.mode === 'top' ? { rankBy: r.rankBy } : {}) };
-  for (const k of USED[r.mode]) if (k !== 'cpMin' || r.league !== 'master') (out as Record<string, unknown>)[k] = r[k];
+  for (const k of USED[r.mode]) if (!hidden(r, k)) (out as Record<string, unknown>)[k] = r[k];
   return out;
 }
 
@@ -50,6 +53,7 @@ export function boundProblem(value: string, b: Bound): string | null {
 export function numberProblem(value: string, whole: boolean): string | null {
   const v = value.trim();
   if (v === '') return null;
+  if (value.length > 12) return 'Use at most 12 characters.'; // as many as are saved (see cleanRule)
   if (whole) return /^\d+$/.test(v) ? null : 'Use a whole number, digits only (for example 1490).';
   return /^\d+(\.\d+)?$/.test(v) || /^\.\d+$/.test(v) ? null : 'Use a number, with a point for decimals (for example 103.5).';
 }
@@ -77,14 +81,14 @@ export function ruleProblems(state: State, speciesName: (id: string) => string |
     const before = out.length;
     const where = (key: RuleField) => `${speciesName(t.species) ?? 'A species'}, ${inLeague(spreadName(t.rules, ri) || SHORT[r.league])}: ${LABELS[key] ?? key}`;
     for (const key of USED[r.mode]) {
-      if (key === 'cpMin' && r.league === 'master') continue; // not shown for Master League
+      if (hidden(r, key)) continue;
       const value = String(r[key] ?? '');
       const message = key === 'topN' ? boundProblem(value, BOUNDS.topN) : numberProblem(value, WHOLE.has(key));
       if (message) out.push({ ti, ri, key, message, where: where(key) });
     }
     if (out.length > before || !keepsNone(ti, ri)) return;
     // The field to blame: one that alone rules everything out, or else the first that is set.
-    const set = USED[r.mode].filter((key) => key !== 'topN' && !(key === 'cpMin' && r.league === 'master') && String(r[key] ?? '').trim());
+    const set = USED[r.mode].filter((key) => key !== 'topN' && !hidden(r, key) && String(r[key] ?? '').trim());
     const key = set.find((k) => !keepsNone(ti, ri, k)) ?? set[0];
     if (key) out.push({ ti, ri, key, message: `No ${speciesName(t.species) ?? 'Pokémon'} can meet this${set.length > 1 ? ' together with the other limits' : ''}, so nothing would be kept.`, where: where(key) });
   }));

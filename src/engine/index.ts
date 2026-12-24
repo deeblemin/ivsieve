@@ -9,4 +9,3 @@ export * from './build';
 export * from './simulate';
 export * from './verify';
 export { CPMS, cpmAt, ALL_LEVELS } from './cpm';
-export { levelsFor, MIGHTY_MIN_IV, type KeeperLevels } from './levels';
