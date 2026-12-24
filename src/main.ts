@@ -5,9 +5,10 @@ import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
+import { formPasses } from './engine/forms';
 import { byStatsAlone } from './engine/simulate';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
@@ -885,14 +886,11 @@ function renderTargets(fresh = false) {
 /** Names of the earlier evolutions a string covers, one per Pokedex number. */
 function lineNames(s: SpeciesRow): { earlier: string[] } {
   const terms = formTerms(s, lineDex(s));
-  const region = terms.find((t) => !t.startsWith('!')); // a regional line, such as Galarian Zigzagoon to Obstagoon
-  const plain = (x: SpeciesRow) => displayName(x).replace(/ \(.*\)$/, '');
   const nameOf = (dex: number) => {
-    const rows = SPECIES.filter((x) => x.dex === dex);
-    const variant = region && rows.find((x) => variantRegion(x) === region);
-    if (variant) return displayName(variant);
-    const base = rows.find((x) => !/\(/.test(x.name));
-    return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
+    // Only the forms its terms let through: Galarian Linoone for Obstagoon, Super Size Pumpkaboo for Super Size Gourgeist.
+    const rows = SPECIES.filter((x) => x.dex === dex && rowForms(x).some((f) => formPasses(dex, f, terms)));
+    const base = rows.find((x) => !/\(/.test(x.name)) ?? rows[0];
+    return rows.length > 1 ? displayName(base).replace(/ \(.*\)$/, '') : displayName(base); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
   const covered = coveredLine(s);

@@ -38,6 +38,12 @@ it('an earlier evolution of the same form keeps it: the strings take nothing new
   expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
 }, 60_000);
 
+it('names the size of Pumpkaboo a Gourgeist string covers', async () => {
+  own(one('gourgeist_super'));
+  await open();
+  expect($('[data-fam="0"]').textContent).toContain('Also covers Pumpkaboo (Super): it keeps its IVs when it evolves.');
+}, 60_000);
+
 it('covers a species in its own form, and never the same form twice', () => {
   for (const s of SPECIES) {
     const cells = coveredCells(s, true);
