@@ -29,6 +29,7 @@ import {
   KEYS, addressOf, carryFresh, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
 } from './app/setupStore';
 import { adjustForNewcomer, langLine, noteLines, wordDiff, type Adjusted } from './app/linkSafety';
+import { longLink, shortLink } from './app/zip';
 import { n } from './app/num';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, twinWord, usableLang, wordsFor } from './app/i18n';
@@ -52,6 +53,11 @@ let sharedPending = false;
 let keptName = '';
 /** A link that couldn't be read (cut off when copied, for example): said at the top instead of silently ignored. */
 let brokenLink = false;
+// A link in short form becomes the long one it stands for before anything reads the address.
+const [short] = linksIn(location.hash);
+if (short?.kind === 'z') {
+  try { history.replaceState(null, '', `${location.pathname}#s=${longLink(short.value)}`); } catch { brokenLink = true; }
+}
 /** The open setup's name when another tab deleted it: its settings stay on screen until kept or left. */
 let deletedName = '';
 /**
@@ -323,7 +329,7 @@ let address = location.hash;
 /** Another link is being opened over these settings: the page is about to load it, so its address stays. */
 const linkOpening = () => location.hash !== address && LINK.test(location.hash);
 /** An address that opens settings: one setup, or several to add. */
-const LINK = /^#[sb]=/;
+const LINK = /^#[szb]=/;
 /** The page was opened with a link to several setups, not added or closed yet: its address stays, so a reload asks again. */
 let adding = location.hash.startsWith('#b=');
 function saveLang() {
@@ -349,12 +355,27 @@ function saveLeaving() {
   if (!linkOpening() && onScreen() && canStore) rememberAddress(new URLSearchParams(address.slice(1)).get('s') ?? '', theirs ? '' : openId);
 }
 
-/** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
+/** The link to copy: the short form of the settings on screen, made ahead because Safari only lets a tap copy what is ready. */
+let shortOf = '', shortForm = '';
+function makeShort(s: string) {
+  if (s === shortOf) return;
+  shortOf = s; shortForm = '';
+  shortLink(s).then((z) => { if (s === shortOf) shortForm = z; }, () => { /* a browser that can't compress copies the long one */ });
+}
+/** In the moment before the short form is ready, the long one, which opens just the same. */
+function shareLink(): string {
+  const s = encodeState(state);
+  makeShort(s);
+  return `${location.href.split(/[?#]/)[0]}#${shortForm ? `z=${shortForm}` : `s=${s}`}`;
+}
+
+/** Saves after every change. The address always holds the settings (a link that opens them too, longer than the one to share); the device keeps them once they change. */
 function save() {
   freshRunsOut();
   if (linkOpening() || adding) { saveLang(); saveSetup(); return; }
   // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
   const link = encodeState(state);
+  makeShort(link);
   try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
   address = location.hash;
   saveLang();
@@ -528,7 +549,8 @@ function openPastedLink() {
   const input = document.getElementById('link-in') as HTMLTextAreaElement | null;
   const err = document.getElementById('link-err');
   const text = input?.value ?? '', links = linksIn(text), several = links.length > 1 || links[0]?.kind === 'b';
-  const value = links[0]?.value ?? linkValue(text);
+  let value: string | null = links[0]?.value ?? linkValue(text);
+  if (value && links[0]?.kind === 'z') try { value = longLink(value); } catch { value = null; }
   if (!several && (!value || !linkValue(value))) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
   if (err) err.hidden = true;
   flushRename();
@@ -2423,7 +2445,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'dismiss-example') { firstVisit = false; return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share' || b.id === 'share-full') {
-    return copyText(`${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, b, 'Link copied', undefined, undefined, true);
+    return copyText(shareLink(), b, 'Link copied', undefined, undefined, true);
   }
   if (b.id === 'reset') {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);

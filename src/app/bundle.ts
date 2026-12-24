@@ -6,6 +6,7 @@
  */
 import { SCHEMA, compact, decodeState, migrate, readCompact, type PastedLink, type State } from './state';
 import { MAX_SETUPS, cleanName, type Incoming } from './setups';
+import { longLink, toBytes, toText, unzip, zip } from './zip';
 
 export type GameLang = Pick<State, 'lang' | 'words'>;
 /** notes: what didn't fit the page's limits and was left out of that setup. */
@@ -17,35 +18,6 @@ export interface Bundle { setups: Sent[]; lang?: GameLang; more: number }
 export type Unread = 'damaged' | 'newer' | 'browser';
 export class UnreadError extends Error { constructor(readonly why: Unread) { super(why); } }
 
-/** More than the largest list a browser can hold: a small link that unpacks to more than this wasn't made here. */
-const MAX_BYTES = 10_000_000;
-
-async function through(bytes: Uint8Array, by: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const writer = (by.writable as WritableStream<Uint8Array>).getWriter(), reader = (by.readable as ReadableStream<Uint8Array>).getReader();
-  // What goes wrong with these also ends the reading below, which says so.
-  writer.write(bytes).catch(() => {}); writer.close().catch(() => {});
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > MAX_BYTES) { void reader.cancel(); throw new Error('Too large'); }
-    parts.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) { all.set(p, at); at += p.length; }
-  return all;
-}
-
-function toText(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-const toBytes = (text: string) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-
 /** The `b` value of a link holding these setups. */
 export async function packSetups(setups: Incoming[], { lang, words }: GameLang): Promise<string> {
   const data = {
@@ -54,7 +26,7 @@ export async function packSetups(setups: Incoming[], { lang, words }: GameLang):
     ...(Object.keys(words).length ? { w: words } : {}),
   };
   if (typeof CompressionStream === 'undefined') throw new UnreadError('browser');
-  return `${SCHEMA}.${toText(await through(new TextEncoder().encode(JSON.stringify(data)), new CompressionStream('deflate')))}`;
+  return `${SCHEMA}.${toText(await zip(new TextEncoder().encode(JSON.stringify(data))))}`;
 }
 
 /** Characters that show nothing, or turn the text around them: a name from someone else must read as what it is. The two joiners
@@ -68,7 +40,7 @@ export async function unpackSetups(value: string): Promise<Bundle> {
   if (+version > SCHEMA) throw new UnreadError('newer');
   if (typeof DecompressionStream === 'undefined') throw new UnreadError('browser');
   try {
-    const data = JSON.parse(new TextDecoder().decode(await through(toBytes(text), new DecompressionStream('deflate')))) as Record<string, unknown>;
+    const data = JSON.parse(new TextDecoder().decode(await unzip(toBytes(text)))) as Record<string, unknown>;
     const all = (data.s as unknown[]).filter((x) => x && typeof x === 'object') as Record<string, unknown>[];
     if (!all.length) throw new Error('Nothing in it');
     const setups = all.slice(0, MAX_SETUPS).map((x): Sent => {
@@ -92,7 +64,7 @@ export async function readLinks(links: PastedLink[]): Promise<Bundle & { unread:
         const b = await unpackSetups(value);
         out.setups.push(...b.setups); out.more += b.more; langs.push(b.lang!);
       } else {
-        const notes: string[] = [], state = decodeState(value, notes);
+        const notes: string[] = [], state = decodeState(kind === 'z' ? longLink(value) : value, notes);
         out.setups.push({ name: '', state: { ...state, fresh: false }, notes });
         langs.push({ lang: state.lang, words: state.words });
       }
