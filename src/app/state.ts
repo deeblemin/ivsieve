@@ -131,15 +131,19 @@ export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((
  * only traded Pokémon. buddy0, mega0 and @3move (or @move) are the game's own way to say "never a buddy",
  * "never Mega Evolved" and "no second charged attack": with "!" they say the opposite (see turnedAround).
  */
-export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => turnedAround(t) !== null || bangIgnored(t) || (!t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t)));
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => turnedAround(t) !== null || starsApart(t) !== null || bangIgnored(t) || (!t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t)));
 /**
  * "!buddy0" and "!@3move" (or "!@move") as a whole term, which select only what their protection keeps: that protection, else null.
- * Only these two, as this page itself writes them, and those where the game ignores the "!" (see bangIgnored): any other term
+ * Only these two, as this page itself writes them, a range of stars (see starsApart), and those where the game ignores the "!" (see bangIgnored): any other term
  * with a "!" is the player's own, in any language, and is never second-guessed.
  */
 export const turnedAround = (term: string): 'buddy0' | '@3move' | null => (/^!buddy0$/i.test(term) ? 'buddy0' : /^!@3?move$/i.test(term) ? '@3move' : null);
 /** The parts of a term, "," being "or". */
 const orParts = (term: string) => term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
+/** "3-4*": the game can't read a range of stars (device test), so "!3-4*" leaves nothing out. */
+const STAR_RANGE = /^!?([0-4])-([0-4])\*$/;
+/** A term with a "!" on a range of stars, written with each number of stars instead: "!3-4*" becomes "!3*&!4*". Null for any other. */
+export const starsApart = (term: string): string | null => (term.startsWith('!') && STAR_RANGE.test(term) ? leftOut(term.slice(1)) : null);
 /** Appraisal bars ("4attack", in any language) and Megas ("mega1"): the game ignores a "!" on these. */
 const BANG_IGNORED = /^!?(\d(-\d)?[\p{L}\p{M} -]+$|(mega|méga|メガ|메가|超級|เมกา|мега|मेगा)\d)/iu;
 /** Whether a "!" typed here does nothing, so the term selects just what it was meant to leave out. ("!mega0" does no harm.) */
@@ -154,9 +158,12 @@ export const typedTerms = (typed: string): string => (keepsStars(typed) ? extraT
 export const withStars = (typed: string, on: boolean): string => { const rest = extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)); return (on ? [...rest, ...KEEP_STARS] : rest).join('&'); };
 /** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
 export const leftOut = (term: string): string | null => {
-  const meant = turnedAround(term);
+  const meant = turnedAround(term) ?? starsApart(term);
   if (meant) return meant;
-  const parts = orParts(term);
+  const parts = orParts(term).flatMap((x) => {
+    const [, a, b] = STAR_RANGE.exec(x) ?? [];
+    return a ? [0, 1, 2, 3, 4].filter((k) => k >= Math.min(+a, +b) && k <= Math.max(+a, +b)).map((k) => `${k}*`) : [x];
+  });
   return parts.some((x) => BANG_IGNORED.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
 };
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;

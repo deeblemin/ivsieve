@@ -5,12 +5,13 @@ import { ALL_LEVELS } from './engine/cpm';
 import { bestStats } from './engine/stats';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
+import { formPasses } from './engine/forms';
 import { byStatsAlone } from './engine/simulate';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formMark, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere, type Reason } from './app/plan';
@@ -64,6 +65,8 @@ let drafts = {}, drawnDrafts = drafts;
 let canStore = storageWorks();
 /** The setup an opened address belonged to before (an old bookmark of this device's own page), named in the note about it. */
 let ownLink = '';
+/** The address is that of a setup deleted since. */
+let goneLink = false;
 /** The open setup was saved as "never powered up", some time ago: the page asks whether that is true of the catches there now. */
 let askFresh = false;
 /** What it was said about, for the question. */
@@ -183,7 +186,9 @@ function boot(): State {
   const match = matchSetup(store, linked, [tab, store.current]);
   if (match) { openId = match.id; return opened(match); }
   sharedPending = true;
-  ownLink = setupById(store, addressOf(h) ?? '')?.name ?? '';
+  const mineOnce = addressOf(h);
+  ownLink = setupById(store, mineOnce ?? '')?.name ?? '';
+  goneLink = !!mineOnce && !ownLink;
   linkNote = note(linked);
   return linkNote.state;
 }
@@ -271,8 +276,8 @@ function persist(): boolean {
  * is off. held: the terms typed under What to keep, which do the opposite. */
 function letIn(): { days: number; all: Set<string>; held: string[] } {
   const kinds = state.targets.flatMap((t) => {
-    const s = byId.get(t.species), stored = s && storageForm(s);
-    return stored ? (t.family ? lineDex(stored) : [stored.dex]).map((d) => `${d}|${formMark(stored)}`) : [];
+    const s = byId.get(t.species);
+    return s ? coveredCells(storageForm(s), t.family) : [];
   });
   const off = [...state.guardsOff, ...OPTIONAL_GUARDS.map(([g]) => g).filter((g) => !state.guardsOn.includes(g)), ...(shadowsOf(state) === 'only' ? [] : ['not shadow'])];
   return { days: state.catchDays, all: new Set([...kinds, ...off]), held: extraTerms(state.extraGuards) };
@@ -468,8 +473,8 @@ function markField(el: HTMLInputElement, problem: string | null): boolean {
 }
 
 /** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
-function takeExtra(el: HTMLInputElement) {
-  const stars = keepsStars(state.extraGuards), all = stars ? withStars(el.value, true) : el.value;
+function takeExtra(el: HTMLInputElement, stars = keepsStars(state.extraGuards)) {
+  const all = stars ? withStars(el.value, true) : el.value;
   extraBad = markField(el, extraProblem(all));
   if (!extraBad) state.extraGuards = all;
 }
@@ -482,9 +487,9 @@ function setStars(on: boolean) {
   refresh(true);
 }
 function setExtra(terms: string[]) {
-  const el = $<HTMLInputElement>('#o-extra');
-  el.value = typedTerms(terms.join('&'));
-  takeExtra(el);
+  const el = $<HTMLInputElement>('#o-extra'), all = terms.join('&');
+  el.value = typedTerms(all);
+  takeExtra(el, keepsStars(all)); // the field never shows those two, so what it says of them comes from here
   refresh(true);
   if (extraBad) { const more = el.closest('details'); if (more) more.open = true; el.focus(); }
 }
@@ -598,7 +603,7 @@ function renderSetupBar() {
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
-    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : goneLink ? '<b>This address has the settings of a setup you deleted.</b> Your saved settings are unchanged.' : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Keep as a new setup</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
@@ -885,14 +890,11 @@ function renderTargets(fresh = false) {
 /** Names of the earlier evolutions a string covers, one per Pokedex number. */
 function lineNames(s: SpeciesRow): { earlier: string[] } {
   const terms = formTerms(s, lineDex(s));
-  const region = terms.find((t) => !t.startsWith('!')); // a regional line, such as Galarian Zigzagoon to Obstagoon
-  const plain = (x: SpeciesRow) => displayName(x).replace(/ \(.*\)$/, '');
   const nameOf = (dex: number) => {
-    const rows = SPECIES.filter((x) => x.dex === dex);
-    const variant = region && rows.find((x) => variantRegion(x) === region);
-    if (variant) return displayName(variant);
-    const base = rows.find((x) => !/\(/.test(x.name));
-    return base ? displayName(base) : rows.length > 1 ? plain(rows[0]) : displayName(rows[0]); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
+    // Only the forms its terms let through: Galarian Linoone for Obstagoon, Super Size Pumpkaboo for Super Size Gourgeist.
+    const rows = SPECIES.filter((x) => x.dex === dex && rowForms(x).some((f) => formPasses(dex, f, terms)));
+    const base = rows.find((x) => !/\(/.test(x.name)) ?? rows[0];
+    return rows.length > 1 ? displayName(base).replace(/ \(.*\)$/, '') : displayName(base); // "Burmy" for its cloaks, but "Mime (Jr)" as it is
   };
   // Only forms the string's region terms let through: an Alolan Raichu string doesn't cover Pikachu.
   const covered = coveredLine(s);
@@ -1012,6 +1014,8 @@ function onlyHtml(asks: string[]): string {
     const out = leftOut(t), meant = turnedAround(t);
     if (meant) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. Without the “!” it already leaves out Pokémon that ${meant === 'buddy0' ? 'have ever been your buddy' : 'have a second charged attack'}. With it, the strings would select <b>only</b> those.${state.guardsOff.includes(meant) ? '' : ' They are also kept under What to keep, so the strings would find nothing.'}</p>
       <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
+    if (starsApart(t)) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. The game can't read a range of stars, so the strings could select those Pokémon.</p>
+      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out!)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
     return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude${out ? ', without a “!”' : ''}. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
       <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
   }).join('');

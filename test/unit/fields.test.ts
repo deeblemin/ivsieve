@@ -118,6 +118,8 @@ describe('extra search terms', () => {
     expect(onlyTerms('!mega0&!3*&!cp1500-&!age0-3&!25&!distance100-&!hp100')).toEqual([]);
     for (const t of ['!buddy0', '!@3move', '!@move']) expect([onlyTerms(t), onlyTerms(leftOut(t)!)]).toEqual([[t], []]);
     expect(onlyTerms('!mega0&!buddy1-&!@3fire&!kumpel0&!buddy0,shiny&!#x')).toEqual([]);
+    // Nor can it read a range of stars: written out, one by one, it can.
+    for (const [t, out] of [['!3-4*', '!3*&!4*'], ['!0-2*', '!0*&!1*&!2*'], ['0-2*', '!0*&!1*&!2*'], ['!4-3*', '!3*&!4*']]) expect([onlyTerms(t), leftOut(t), onlyTerms(out)]).toEqual([[t], out, []]);
     expect(leftOut('#pvp')).toBe('!#pvp');
     expect(leftOut('hatched,shiny')).toBe('!hatched&!shiny');
     expect(leftOut('4attack')).toBeNull();

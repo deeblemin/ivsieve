@@ -1,6 +1,6 @@
 import raw from './species.json';
 import type { DexInfo } from '../engine/levels';
-import { formKey, formPasses, tellApart, type Form } from '../engine/forms';
+import { cellKey, formKey, formPasses, formsOf, tellApart, type Form } from '../engine/forms';
 
 export interface SpeciesRow {
   id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null;
@@ -65,6 +65,12 @@ export function lineDex(s: SpeciesRow): number[] {
 export function coveredLine(s: SpeciesRow): number[] {
   const line = lineDex(s), terms = formTerms(s, line);
   return line.filter((d) => d === s.dex || formBases(d, terms).length > 0);
+}
+
+/** Every number and form a string for this species covers, each as one key. */
+export function coveredCells(s: SpeciesRow, family: boolean): string[] {
+  const line = family ? lineDex(s) : [s.dex], terms = formTerms(s, line);
+  return line.flatMap((dex) => formsOf(dexInfo(dex), true).filter((form) => formPasses(dex, form, terms)).map((form) => cellKey({ dex, form })));
 }
 
 /** Other forms sharing this dex number but with different base stats (a search by number can't tell them apart). */
@@ -209,7 +215,7 @@ export function kindsOf(s: SpeciesRow): SpeciesRow[][] {
 /** The part of those this form is in. */
 const kindOf = (s: SpeciesRow) => kindsOf(s).find((k) => k.some((x) => x.id === s.id)) ?? [s];
 /** What a search can tell this form apart by, within its number. */
-export const formMark = (x: SpeciesRow) => `${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
+const formMark = (x: SpeciesRow) => `${variantRegion(x)}|${genderOf(x)}|${(x.sizes ?? []).join()}|${costumeOf(x)}`;
 const groupKey = (x: SpeciesRow) => `${x.dex}|${formMark(x)}`;
 let groups: Map<string, SpeciesRow[]> | undefined;
 function groupForms() {
