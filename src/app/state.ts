@@ -81,6 +81,8 @@ export function spreadName(rules: Rule[], ri: number): string {
 }
 
 export const rule = (league: League = 'great'): Rule => ({ league, maxLevel: 50, bestBuddy: true, mode: 'top', rankBy: 'product', topN: '100', cpMin: '', atkMin: '', atkMax: '', defMin: '', defMax: '', hpMin: '', hpMax: '', productMin: '', bulkMin: '', topAtkMin: '' });
+/** The least CP a rule asks for. Master League has none: the page shows no field for it, so one left from another league doesn't count. */
+export const minCp = (r: Rule): number => (r.league === 'master' ? 0 : Number(r.cpMin) || 0);
 export const blankTarget = (): Target => ({ species: '', family: true, rules: [rule('great')] });
 export const EXAMPLE: State = {
   targets: [{ species: 'azumarill', family: true, rules: [rule('great')] }],
@@ -129,13 +131,19 @@ export const extraTerms = (typed: string): string[] => typed.split(/[&|]/).map((
  * only traded Pokémon. buddy0, mega0 and @3move (or @move) are the game's own way to say "never a buddy",
  * "never Mega Evolved" and "no second charged attack": with "!" they say the opposite (see turnedAround).
  */
-export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => turnedAround(t) !== null || (!t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t)));
+export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((t) => turnedAround(t) !== null || bangIgnored(t) || (!t.includes('!') && !/^(buddy0|mega0|@3?move)$/i.test(t)));
 /**
  * "!buddy0" and "!@3move" (or "!@move") as a whole term, which select only what their protection keeps: that protection, else null.
- * Only these two, as this page itself writes them: any other term with a "!" is the player's own, in any language, and is
- * never second-guessed. ("!mega0" does no harm: the game ignores "!" on Mega terms.)
+ * Only these two, as this page itself writes them, and those where the game ignores the "!" (see bangIgnored): any other term
+ * with a "!" is the player's own, in any language, and is never second-guessed.
  */
 export const turnedAround = (term: string): 'buddy0' | '@3move' | null => (/^!buddy0$/i.test(term) ? 'buddy0' : /^!@3?move$/i.test(term) ? '@3move' : null);
+/** The parts of a term, "," being "or". */
+const orParts = (term: string) => term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
+/** Appraisal bars ("4attack", in any language) and Megas ("mega1"): the game ignores a "!" on these. */
+const BANG_IGNORED = /^!?(\d(-\d)?[\p{L}\p{M} -]+$|(mega|méga|メガ|메가|超級|เมกา|мега|मेगा)\d)/iu;
+/** Whether a "!" typed here does nothing, so the term selects just what it was meant to leave out. ("!mega0" does no harm.) */
+export const bangIgnored = (term: string): boolean => orParts(term).some((x) => x.startsWith('!') && !/^!mega0$/i.test(x) && BANG_IGNORED.test(x));
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */
 export const KEEP_STARS = ['!3*', '!4*'];
 /** Whether both are among the player's terms, where they are kept (so links and setups from before the checkbox work with it). */
@@ -148,8 +156,8 @@ export const withStars = (typed: string, on: boolean): string => { const rest = 
 export const leftOut = (term: string): string | null => {
   const meant = turnedAround(term);
   if (meant) return meant;
-  const parts = term.split(/[,;:]/).map((x) => x.trim()).filter(Boolean);
-  return parts.some((x) => /^\d(-\d)?(attack|defense|hp)$|^mega\d/i.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
+  const parts = orParts(term);
+  return parts.some((x) => BANG_IGNORED.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
 };
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
 
@@ -351,11 +359,7 @@ export const guardsFor = (st: State): string[] => GUARD_LABELS.map(([t]) => t).f
 /** The terms the player added to those, optional protections first: they only ever narrow what a string selects. */
 export const ownTerms = (st: Pick<State, 'guardsOn' | 'extraGuards'>): string[] => [...new Set([...st.guardsOn, ...extraTerms(st.extraGuards)])];
 
-/** Whole levels a wild catch, raid, egg or research reward can arrive at. */
-/** Levels a catch that was never powered up can show: whole levels 1 to 35, and, for a possible Mighty Pokémon (IVs of
- * 13 or more in every stat; caught at 35 to 40, or 40 to 45 weather boosted, in GO Wild Area events), every level to 45,
- * halves too in case. One more for each, as the player's current best buddy shows its CP a level higher. */
-export const FRESH_LEVELS = {
-  all: Array.from({ length: 36 }, (_, i) => i + 1),
-  mighty: [...Array.from({ length: 34 }, (_, i) => i + 1), ...Array.from({ length: 24 }, (_, i) => 34.5 + i / 2)],
-} as const;
+/** Levels a catch that was never powered up can show: whole levels 1 to 35, and those of a Mighty Pokémon (caught at 35 to 40,
+ * or 40 to 45 weather boosted, in GO Wild Area events), halves too in case. For every IV: a Mighty Pokémon is caught with 13 or
+ * more in each, but a trade gives it new ones. One more, as the player's current best buddy shows its CP a level higher. */
+export const FRESH_LEVELS: readonly number[] = [...Array.from({ length: 34 }, (_, i) => i + 1), ...Array.from({ length: 24 }, (_, i) => 34.5 + i / 2)];

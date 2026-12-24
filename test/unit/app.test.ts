@@ -84,10 +84,9 @@ describe('state', () => {
     expect(GUARD_LABELS.flatMap(([t]) => t.split('&')).sort()).toEqual([...DEFAULT_GUARDS].sort());
   });
   it('lists whole levels 1 to 35 for fresh catches, and up to 45 for a possible Mighty Pokémon', () => {
-    expect(FRESH_LEVELS.all).toEqual(Array.from({ length: 36 }, (_, i) => i + 1)); // 36: shown by a current best buddy
-    expect(FRESH_LEVELS.mighty.slice(0, 34)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
-    expect(FRESH_LEVELS.mighty.slice(34)).toEqual(Array.from({ length: 24 }, (_, i) => 34.5 + i / 2)); // 34.5 to 46, halves too
-    expect(FRESH_LEVELS.mighty.every((l, i, a) => !i || l > a[i - 1])).toBe(true); // ascending, as the safety check needs
+    expect(FRESH_LEVELS.slice(0, 34)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
+    expect(FRESH_LEVELS.slice(34)).toEqual(Array.from({ length: 24 }, (_, i) => 34.5 + i / 2)); // 34.5 to 46, halves too
+    expect(FRESH_LEVELS.every((l, i, a) => !i || l > a[i - 1])).toBe(true); // ascending, as the safety check needs
   });
 });
 

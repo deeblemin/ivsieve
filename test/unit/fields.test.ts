@@ -113,6 +113,9 @@ describe('extra search terms', () => {
   });
   it('turns them around, or says it can not', () => {
     // The page's own two "never" terms, turned around: asked about. Nothing else with a "!" is second-guessed, in any language.
+    // The game ignores "!" on these, in every language, so they select what they were meant to leave out.
+    for (const t of ['!4attack', '!0-2defense', '!mega1', '!4ataque', '!3-4puntos de salud', '!4angriffs-wert', '!4こうげき', '!メガ1', '4ataque']) expect([onlyTerms(t), leftOut(t)]).toEqual([[t], null]);
+    expect(onlyTerms('!mega0&!3*&!cp1500-&!age0-3&!25&!distance100-&!hp100')).toEqual([]);
     for (const t of ['!buddy0', '!@3move', '!@move']) expect([onlyTerms(t), onlyTerms(leftOut(t)!)]).toEqual([[t], []]);
     expect(onlyTerms('!mega0&!buddy1-&!@3fire&!kumpel0&!buddy0,shiny&!#x')).toEqual([]);
     expect(leftOut('#pvp')).toBe('!#pvp');

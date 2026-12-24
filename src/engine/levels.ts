@@ -24,15 +24,3 @@ export function selectedLevels(texts: readonly string[], dex: number, info: DexI
   const preds = texts.map((t) => compile(t));
   return levels.filter((L) => preds.some((p) => p({ ...plain(dex, info, iv, L, form, base), level: L })));
 }
-
-/**
- * The levels a keeper could be at: a list for every keeper, or, for catches that were never powered up, one list for most
- * IVs and a longer one for IVs of 13 or more in every stat. Mighty Pokémon (from GO Wild Area events) have such IVs and
- * arrive at levels 35 to 45, above the usual wild cap of 35.
- */
-export type KeeperLevels = readonly number[] | { readonly all: readonly number[]; readonly mighty: readonly number[] };
-/** The IV floor of a Mighty Pokémon, in every stat. */
-export const MIGHTY_MIN_IV = 13;
-/** The levels, in ascending order, a keeper with these IVs could be at. */
-export const levelsFor = (k: KeeperLevels, iv: IV): readonly number[] =>
-  'all' in k ? (iv.every((v) => v >= MIGHTY_MIN_IV) ? k.mighty : k.all) : k;

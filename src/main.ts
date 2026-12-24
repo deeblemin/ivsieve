@@ -10,7 +10,7 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formMark, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere, type Reason } from './app/plan';
@@ -728,12 +728,11 @@ const check = (attrs: string, on: boolean, label: string, extra = '') => `<label
 const levelReach = (r: Rule) => (r.bestBuddy ? `up to level ${r.maxLevel + 1} with best buddy` : `up to level ${r.maxLevel}, no best buddy`);
 /** Spreads whose "More options" the player opened (or that opened for a field that can't be read). */
 const moreOpen = new WeakSet<Rule>();
+/** The least CP and Attack a spread asks for: "min CP 1490". */
+const minimums = (r: Rule) => [...(minCp(r) ? [`min CP ${r.cpMin.trim()}`] : []), ...(r.mode === 'top' && r.topAtkMin.trim() ? [`min Attack ${r.topAtkMin.trim()}`] : [])];
 /** What "More options" holds, said while it's closed: "More options: level 50, best buddy, min CP 1,490". */
 function moreLabel(r: Rule): string {
-  const parts = [levelReach(r)];
-  if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
-  if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
-  return `More options: ${parts.join(', ')}`;
+  return `More options: ${[levelReach(r), ...minimums(r)].join(', ')}`;
 }
 function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const r = rules[ri];
@@ -806,9 +805,7 @@ const pinCards = () => state.targets.forEach((t) => cardOpen.set(t, isOpen(t)));
 function spreadSummary(r: Rule): string {
   const parts = [r.mode === 'top' ? `top ${r.topN.trim() || '?'}${r.rankBy === 'bulk' ? ' by bulk' : ''}` : 'stat limits'];
   if (r.maxLevel !== 50 || !r.bestBuddy) parts.push(levelReach(r));
-  if (r.league !== 'master' && r.cpMin.trim()) parts.push(`min CP ${r.cpMin.trim()}`);
-  if (r.mode === 'top' && r.topAtkMin.trim()) parts.push(`min Attack ${r.topAtkMin.trim()}`);
-  return `${SHORT[r.league]}: ${parts.join(', ')}`;
+  return `${SHORT[r.league]}: ${[...parts, ...minimums(r)].join(', ')}`;
 }
 function cardSummary(t: Target, keepers?: number, left?: number | null): string {
   return [t.rules.map(spreadSummary).join(' · '), [keepers === undefined ? '' : `${n(keepers)} keeper IVs`, left === undefined || left === null ? '' : `${(left * 100).toFixed(0)}% left to check`, t.family ? '' : 'earlier evolutions not covered'].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
@@ -1015,7 +1012,7 @@ function onlyHtml(asks: string[]): string {
     const out = leftOut(t), meant = turnedAround(t);
     if (meant) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. Without the “!” it already leaves out Pokémon that ${meant === 'buddy0' ? 'have ever been your buddy' : 'have a second charged attack'}. With it, the strings would select <b>only</b> those.${state.guardsOff.includes(meant) ? '' : ' They are also kept under What to keep, so the strings would find nothing.'}</p>
       <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
-    return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude, without a “!”. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
+    return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude${out ? ', without a “!”' : ''}. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
       <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
   }).join('');
 }
@@ -1743,9 +1740,9 @@ function levelRuns(ls: number[]): string {
 const levelsHit = (forms: readonly SpeciesRow[], iv: IV, levels: readonly number[]) => [...new Set(forms.flatMap((st) => selectedLevels(modelPieces, st.dex, dexInfo(st.dex), iv, st.base, rowForms(st)[0], levels)))].sort((a, b) => a - b);
 /** How far the strings protect a keeper: at any level, or only while it is under its league's cap. */
 function keptText(forms: readonly SpeciesRow[], iv: IV, cap: number): string {
-  if (state.catchDays && state.fresh) return 'The strings never select it at a level it can be caught at.';
-  if (cap >= 51 || !upToDate() || !levelsHit(forms, iv, ALL_LEVELS.filter((L) => L > cap)).length) return 'The strings never select it.';
-  return `The strings never select it up to level ${cap}. Above that it is over the league's CP cap, so it can't be used there, and they may select it.`;
+  const fresh = state.catchDays && state.fresh, never = `The strings never select it${fresh ? ' at a level it can be caught at' : ''}`;
+  if (cap >= 51 || !upToDate() || !levelsHit(forms, iv, (fresh ? FRESH_LEVELS : ALL_LEVELS).filter((L) => L > cap)).length) return `${never}.`;
+  return `${never}${fresh ? ',' : ''} up to level ${cap}. Above that it is over the league's CP cap, so it can't be used there, and they may select it.`;
 }
 /** Whether the strings shown now would transfer a non-keeper with these IVs, at whole levels up to 40. */
 function transferText(forms: readonly SpeciesRow[], iv: IV): string {
@@ -1825,8 +1822,8 @@ let shownNames: string[] = [];
  * A default protection that is off here is a warning, since the player may expect it.
  */
 function coverHtml(): { sum: string; stays: string; off: string; full: string } {
-  const least = (label: string, v: string) => (v.trim() ? `, ${label} ${n(Number(v))}+` : '');
-  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', r.topAtkMin)}`}${r.league === 'master' ? '' : least('CP', r.cpMin)}`;
+  const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
+  const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', Number(r.topAtkMin))}`}${least('CP', minCp(r))}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const named = each.length > 4 ? [...each.slice(0, 4), `${each.length - 4} more`] : each;
@@ -1989,7 +1986,7 @@ function show(res: JobResult) {
   const reviewText = tr([dexes.join(','), ...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
   extraCopies = [reviewText, `#${REVIEW_TAG}`];
   const left = o.check.leftoverShare * 100;
-  const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35 (up to 45 with 13 or more in every IV, as a Mighty Pokémon can be)' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
+  const levelsText = `${input.keeperLevels ? 'at any whole level from 1 to 35 (up to 45, as a Mighty Pokémon can be)' : 'at any level from 1 to 51'} while it is under its league's CP cap`;
   shownFor = { id: res.id, left, pieces: pieces.length };
   const all = [...o.result.warnings, ...warnings, ...(o.check.blind ?? []).map((label) => blindText(label, input))];
   const lstNow = plain ? null : langStanding();

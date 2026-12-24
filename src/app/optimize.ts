@@ -1,4 +1,4 @@
-import { blindEntries, buildTransfer, keeperCheck, leftover, verify, ALL_LEVELS, type KeeperLevels, type BuildResult, type Entry, type Verification } from '../engine';
+import { blindEntries, buildTransfer, keeperCheck, leftover, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo } from '../data';
 import { translateOwn, translateWith } from './translate';
 import { configsFor, outcomeOf, pickNext, type Candidate, type Config, type Outcome, type Prefer } from './strategy';
@@ -11,7 +11,7 @@ export interface OptimizeInput {
   own?: string[];          // terms the player typed, added after those; nothing here relies on what they say
   extraTerms: string[];    // e.g. ["age0"]
   maxLen: number;
-  keeperLevels?: KeeperLevels;
+  keeperLevels?: readonly number[];
   /** "pastes" (default): fewest pastes, then fewest left. "left": fewest left to check, even if that takes more pastes. */
   prefer?: Prefer;
   /** Game language words (English word -> that language). Strings are built in English and sized by their translated length. */

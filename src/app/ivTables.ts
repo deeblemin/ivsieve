@@ -4,7 +4,7 @@ import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
 import { SPECIES, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../data';
 import { n } from './num';
-import { CAPS, inLeague, spreadName, type Rule } from './state';
+import { CAPS, inLeague, minCp, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -30,14 +30,14 @@ export interface SpreadTable {
 
 const ruleText = (r: Rule) => (r.mode === 'top'
   ? `top ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''}${Number(r.topAtkMin) > 0 ? `, Attack ${r.topAtkMin}+` : ''}`
-  : 'your stat limits') + `${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}, up to level ${r.maxLevel}`;
+  : 'your stat limits') + `${minCp(r) ? `, CP ${r.cpMin}+` : ''}, up to level ${r.maxLevel}`;
 
 /** Each IV with its rank under the rule at level L (1 + how many score higher, so ties share a rank), best first. */
 function ranked(s: SpeciesRow, r: Rule, ivs: IV[], L: number): IvRow[] {
   const cap = CAPS[r.league];
   const by = r.mode === 'top' ? r.rankBy : 'product';
   const top = r.mode === 'top';
-  const sorted = scoresAt(s, cap, L, by, top ? Number(r.topAtkMin) || 0 : 0, top ? Number(r.cpMin) || 0 : 0);
+  const sorted = scoresAt(s, cap, L, by, top ? Number(r.topAtkMin) || 0 : 0, top ? minCp(r) : 0);
   const all = scoresAt(s, cap, L, by);
   return ivs.flatMap((iv) => {
     const stats = bestStats(s.base, iv, cap, L);

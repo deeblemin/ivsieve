@@ -6,7 +6,7 @@ import { judgedBy, union, usesGender, type Entry } from '../engine/judge';
 import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, megasOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, inLeague, rule, shadowsOf, spreadName, type Rule, type State } from './state';
+import { CAPS, GUARD_LABELS, SHORT, inLeague, minCp, rule, shadowsOf, spreadName, type Rule, type State } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
 import { n } from './num';
 import { inUse, ruleProblems, type FieldProblem } from './fields';
@@ -139,7 +139,7 @@ const bound = (min: string, max: string): Bound | undefined => {
   return b.min === undefined && b.max === undefined ? undefined : b;
 };
 export function specOf(r: Rule): KeeperSpec {
-  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, ''), bulk: bound(r.bulkMin, ''), cp: bound(r.cpMin, '') };
+  return { cap: CAPS[r.league], maxLevel: r.maxLevel, bestBuddy: r.bestBuddy, atk: bound(r.atkMin, r.atkMax), def: bound(r.defMin, r.defMax), hp: bound(r.hpMin, r.hpMax), product: bound(r.productMin, ''), bulk: bound(r.bulkMin, ''), cp: bound(String(minCp(r) || ''), '') };
 }
 
 /** Small memo for the expensive per-rule work, so typing and toggling stay fast. */
@@ -167,7 +167,7 @@ export function ruleKeepers(s: SpeciesRow, r: Rule): IV[] {
 }
 
 function computeRuleKeepers(s: SpeciesRow, r: Rule): IV[] {
-  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy, Number(r.cpMin) || 0, Number(r.topAtkMin) || 0);
+  if (r.mode === 'top') return topKeepers(s.base, CAPS[r.league], r.maxLevel, r.bestBuddy, Math.max(0, Math.floor(Number(r.topN) || 0)), r.rankBy, minCp(r), Number(r.topAtkMin) || 0);
   return keepers(s.base, specOf(r));
 }
 
@@ -297,7 +297,7 @@ function keepersOf(state: State, s: SpeciesRow, rules: Rule[], forms: SpeciesRow
   const several = pickedForms(stored).some((f) => !sameStats(f, stored));
   const pick = SPECIES.find((x) => x.id === s.id) ?? s;
   const capsFor = (f: SpeciesRow, r: Rule) => (iv: IV) => levelCapFor(f, r, iv);
-  const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
+  const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${minCp(r) ? `, CP ${r.cpMin}+` : ''}`;
   // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
   const own = several ? ` (${sameStatsName(here ? pick : first, s)})` : '';
   rules.forEach((r, ri) => add(ruleKeepers(first, r.bestBuddy ? { ...r, bestBuddy: false } : r), `${spreadName(rules, ri)}${desc(r)}${own}`, capsFor(first, r), r.mode === 'top' ? Math.floor(Number(r.topN)) : undefined));
@@ -416,17 +416,17 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
     const cap = CAPS[r.league], league = SHORT[r.league];
     const by = r.mode === 'top' ? r.rankBy : 'product';
     const minAtk = r.mode === 'top' ? Number(r.topAtkMin) || 0 : 0;
-    const minCp = r.mode === 'top' ? Number(r.cpMin) || 0 : 0;
+    const leastCp = r.mode === 'top' ? minCp(r) : 0;
     const at = (L: number): RuleReport => {
       const me = bestStats(s.base, iv, cap, L);
       if (!me) return { league, by, rank: 0, of: 0, cp: 0, level: 0 };
       const facts = { league, by, cp: me.cp, level: me.level };
       if (asTyped(me.atk, minAtk) < minAtk) return { ...facts, rank: 0, of: 0, shortAtk: { atk: me.atk, min: minAtk } };
-      if (me.cp < minCp) return { ...facts, rank: 0, of: 0, shortCp: { cp: me.cp, min: minCp } };
-      const sorted = scoresAt(s, cap, L, by, minAtk, minCp);
+      if (me.cp < leastCp) return { ...facts, rank: 0, of: 0, shortCp: { cp: me.cp, min: leastCp } };
+      const sorted = scoresAt(s, cap, L, by, minAtk, leastCp);
       const rank = rankIn(sorted, by === 'bulk' ? me.def * me.hp : me.product);
-      return { ...facts, rank, of: Math.max(rank, sorted.length), ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}),
-        ...(by === 'bulk' || minAtk || minCp ? { plain: rankIn(scoresAt(s, cap, L, 'product'), me.product) } : {}) };
+      return { ...facts, rank, of: Math.max(rank, sorted.length), ...(minAtk ? { amongAtk: minAtk } : {}), ...(leastCp ? { amongCp: leastCp } : {}),
+        ...(by === 'bulk' || minAtk || leastCp ? { plain: rankIn(scoresAt(s, cap, L, 'product'), me.product) } : {}) };
     };
     const own = at(r.maxLevel);
     if (!r.bestBuddy) return own;

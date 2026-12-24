@@ -3,7 +3,7 @@ import { coverCells, type Box, type Range } from './cover';
 import { ALL_LEVELS, CPMS } from './cpm';
 import { tellApart, dexTerms, type Cell } from './forms';
 import { basesOf, capOf, judge, type Case, type Entry, type Group, type InfoOf } from './judge';
-import { levelsFor, megaCount, type KeeperLevels } from './levels';
+import { megaCount } from './levels';
 import { ALL_IVS, ivIndex, ivSet, statTable } from './stats';
 import { coreOf, type Piece } from './piece';
 import { FULL, boxGroups, restrictionTerms, type BoxGroup } from './writer';
@@ -29,8 +29,8 @@ export interface BuildOptions {
   ownSize?: number;
   /** Spend spare characters on CP and HP terms (default: yes). */
   refine?: boolean;
-  /** Levels a keeper could be at. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
-  keeperLevels?: KeeperLevels;
+  /** Levels a keeper could be at, ascending. Default: every level 1 to 51. Narrower only in "fresh catches" mode. */
+  keeperLevels?: readonly number[];
   /** Give each Pokedex number its own terms (more precise CP and HP terms, longer) rather than writing them once for all judged alike. */
   perDex?: boolean;
   /**
@@ -113,7 +113,7 @@ function refine(groups: Clause[], budget: number, o: BuildOptions): boolean {
       const t = statTable(b);
       ks.forEach((iv, k) => {
         const row = ivIndex(iv) * n;
-        for (const L of levelsFor(levels, iv)) if (L <= caps[k]) {
+        for (const L of levels) if (L <= caps[k]) {
           const at = row + Math.round((L - 1) * 2), cp2 = t.otherCp.get(at), hp2 = t.otherHp.get(at);
           Kcp[t.cp[at]] = 1; Khp[t.hp[at]] = 1;
           if (cp2) Kcp[cp2] = 1;
@@ -217,7 +217,7 @@ function drafter(o: BuildOptions) {
     const kept = groups.flatMap((g) => [...g.out, ...g.cases.filter((c) => !sorts.some((x) => x.c === c)).flatMap((c) => c.cells)]).filter((c) => dexes.has(c.dex));
     const tail = [...o.extraTerms, ...guardTail(sorted, o)];
     // The words that keep other forms out; a protection may say it already ("!costume").
-    const fixed = tellApart(kept, sorted).map((x) => x.words.join(',')).filter((t) => !tail.includes(t));
+    const fixed = [...new Set(tellApart(kept, sorted).map((x) => x.words.join(',')))].filter((t) => !tail.includes(t));
     const clauses = sorts.flatMap(({ c, boxes }) => {
       const parts = o.perDex ? [...new Set(c.cells.map((x) => x.dex))].flatMap((d) => tellApart(c.cells.filter((x) => x.dex === d), sorted)) : tellApart(c.cells, sorted);
       return parts.flatMap(({ cells, words }) => boxes.map((b) => ({ ...b, words, cells, judged: c, extra: [] })));

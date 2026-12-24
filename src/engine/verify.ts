@@ -1,6 +1,6 @@
 import { ALL_LEVELS, CPMS } from './cpm';
 import { compile, stage } from './simulate';
-import { levelsFor, plain, type DexInfo, type KeeperLevels } from './levels';
+import { plain, type DexInfo } from './levels';
 import { basesOf, capOf, judgedBy, usesGender, type Entry, type InfoOf } from './judge';
 
 export { selectedLevels, type DexInfo } from './levels';
@@ -33,7 +33,7 @@ function formsFor(x: { formTerms?: string[] }, dex: number, info: DexInfo, gende
 const gendered = (entries: Entry[], pieces: Piece[]) => usesGender(entries, pieces.map(coreOf));
 
 /** Brute force: no keeper of any entry, at any level, in any Pokedex number it covers, may match any piece. */
-export function verify(entries: Entry[], pieces: Piece[], infoOf: InfoOf, keeperLevels: KeeperLevels = ALL_LEVELS, guards: readonly string[] = []): Verification {
+export function verify(entries: Entry[], pieces: Piece[], infoOf: InfoOf, keeperLevels: readonly number[] = ALL_LEVELS, guards: readonly string[] = []): Verification {
   const { failures, stopped } = keeperCheck(entries, pieces, infoOf, keeperLevels);
   const left = leftover(entries, pieces, infoOf, guards);
   return { ok: failures.length === 0, failures, leftoverShare: stopped ? NaN : left.share, each: left.each, blind: blindEntries(entries, pieces, infoOf) };
@@ -81,10 +81,10 @@ export function blindEntries(entries: Entry[], pieces: Piece[], infoOf: InfoOf):
  * without the builder's own idea of who is judged by what (judge.ts).
  * Stops early (stopped) after 21 of them, or at the first excluded form a piece would transfer.
  */
-export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, keeperLevels: KeeperLevels = ALL_LEVELS): { failures: string[]; stopped: boolean } {
+export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, keeperLevels: readonly number[] = ALL_LEVELS): { failures: string[]; stopped: boolean } {
   const preds = pieces.map((p) => compile(coreOf(p)));
   const usesLevel = pieces.some((p) => /(^|[&,!])(cp|hp)\d/.test(coreOf(p)));
-  const levelsOf = (iv: IV) => (usesLevel ? levelsFor(keeperLevels, iv) : [20]);
+  const levels = usesLevel ? keeperLevels : [20];
   const failures: string[] = [];
   const genders = gendered(entries, pieces);
   // A form one entry leaves out may still be another entry's to judge (Stunfisk and Galarian Stunfisk together).
@@ -99,7 +99,7 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, k
       const caps = e.keepers.map((iv) => (usesLevel ? capOf(e.levelCaps, iv) : Infinity));
       for (const f of covered) for (const base of basesOf(info, f)) for (const [ki, iv] of e.keepers.entries()) {
         const m = plain(dex, info, iv, 20, f, base); // one Pokemon, shown at each level's CP and HP in turn
-        for (const L of levelsOf(iv)) {
+        for (const L of levels) {
           if (L > caps[ki]) break; // past its league's CP cap: no longer a keeper (levels ascend)
           let hit = -1;
           // Every CP and HP the game could show for it: near a whole number, either side.
