@@ -95,8 +95,22 @@ export function statTable(b: BaseStats): StatTable {
   return t;
 }
 
-/**
- * A stat as the page shows it (Attack and Defense to one decimal). Limits are compared with this, so an IV whose
- * table row reads "Attack 135.0" passes "Attack at least 135". Rounding only ever lets more IVs through, so it's safe.
- */
+/** A stat as the page shows it (Attack and Defense to one decimal). */
 export const atShown = (v: number) => Math.round(v * 10) / 10;
+
+const scales = new Map<number, number>();
+/** 10 for a limit with one decimal, 100 for two, and so on. */
+function scaleOf(limit: number): number {
+  let s = scales.get(limit);
+  if (s === undefined) { s = 10 ** (String(limit).split('.')[1]?.length ?? 0); if (scales.size >= 500) scales.clear(); scales.set(limit, s); }
+  return s;
+}
+/**
+ * A stat, rounded as a limit it is compared with was typed: 94.82 is compared with two decimals, 105 with those the page shows
+ * (Attack and Defense: one, so a table row reading "Attack 105.0" passes "at least 105"; products: none). Never coarser than the
+ * limit: a stat of 94.823 shown as 94.8 does reach 94.82. So whatever really meets a limit always passes.
+ */
+export function asTyped(v: number, limit: number, shownDecimals: 0 | 1 = 1): number {
+  const s = Math.max(shownDecimals ? 10 : 1, scaleOf(limit));
+  return s > 1e6 ? v : Math.round(v * s) / s; // past six decimals, as it is: rounding would be up to chance
+}

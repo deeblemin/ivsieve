@@ -279,11 +279,14 @@ function letIn(): { days: number; all: Set<string>; held: string[] } {
 }
 /** The catches "never powered up" was said about. Other settings bring their own. */
 let saidFor: { st: State; of: ReturnType<typeof letIn> } | null = null;
+/** Said about what the strings can select now. Noted as soon as it is said, or settings that say it come on screen: by the next
+ * save, a moment later, they may have been changed already. */
+const noteSaid = () => { saidFor = { st: state, of: letIn() }; };
 /** Whether the settings now take in catches it wasn't said about: more days, other species or forms, or ones that were protected. */
 function freshWidened(): boolean {
   const now = letIn();
-  if (!saidFor || saidFor.st !== state) saidFor = { st: state, of: now };
-  const { days, all, held } = saidFor.of;
+  if (!saidFor || saidFor.st !== state) noteSaid();
+  const { days, all, held } = saidFor!.of;
   return now.days > days || [...now.all].some((x) => !all.has(x)) || held.some((t) => !now.held.includes(t));
 }
 /** "Never powered up" was said about other catches by now (an earlier batch, or fewer of them): no edit carries it on, it is asked again. */
@@ -296,6 +299,7 @@ function freshRunsOut(): boolean {
   askWhy = widened ? 'fewer' : 'earlier';
   return askFresh = true;
 }
+noteSaid();
 /** The page opened on someone's settings, not on this device's own or the example. */
 const byLink = !!linkNote && canonical(state) !== canonical(withDevice(example()));
 // A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
@@ -384,6 +388,7 @@ function openSetup(id: string, quiet = false) {
   const latest = readStore();
   const from = latest && setupById(latest, id) ? latest : store!; // the newest version of it, unless another tab just deleted it
   state = opened(setupById(from, id)!);
+  noteSaid();
   savedKey = canonical(state);
   store = from;
   commit((now) => ({ ...(setupById(now, id) ? now : from), current: id }));
@@ -645,6 +650,7 @@ let undoSaid = '';
 /** Shown in the same note, to copy by hand: made from the settings, so it goes when they change. Undo stays beside it. */
 let toCopy = '';
 function withUndo(message: string, change: () => void) {
+  freshRunsOut(); // a change from a moment ago may have ended it: Undo must not bring it back
   const back = snapshot(state), ask = askFresh;
   const open = state.targets.map(isOpen);
   change();
@@ -697,7 +703,7 @@ function applyUndo() {
   // Say so when there's nothing to put back, rather than "Undone." over a change that stayed.
   if (u.kind === 'state') {
     if (u.view !== view) return tell("Can't undo: other settings are open now.");
-    state = { ...u.back(), ...myLang(), maxLen: deviceLen() }; askFresh = u.ask; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
+    state = { ...u.back(), ...myLang(), maxLen: deviceLen() }; noteSaid(); askFresh = u.ask; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);
     if (!back || !setupById(back, u.removed.id)) return tell(`Can't undo: there's no room to bring back ${u.removed.name}.`);
@@ -841,6 +847,7 @@ function renderTargets(fresh = false) {
     const twin = s ? state.targets.findIndex((x, k) => k !== i && x.species === s.id) : -1; // allowed (spreads can differ), but said
     return `<div class="card${open ? '' : ' closed'}" data-key="${keyOf(t)}" data-i="${i}">
       <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
+      ${t.species && !s ? '<p class="warn">This species isn\'t in our data, so nothing is sorted. Pick another, or remove the card.</p>' : ''}
       <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
       <div id="card-b-${i}" ${part}>
       <div class="combo">
@@ -1175,6 +1182,7 @@ function renderOpts(fresh = false) {
   <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
     ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
+    ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
     <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
@@ -1664,12 +1672,12 @@ function breakdownHtml(total: number, parts: Reason[]): string {
     const row = (k: number) => `<li><b>${n(k)}</b> ${i ? 'more ' : ''}for ${esc(reason)}</li>`;
     if (top === undefined || count <= top) return [row(count)];
     ties = true;
-    return [row(top), `<li><b>${n(count - top)}</b> more tied for ${ordinal(top)} place</li>`];
+    return [row(top), `<li><b>${n(count - top)}</b> more tied for ${ordinal(top)} place${/ with Atk /.test(reason) ? ' or, once rounded, reaching the Min Attack' : ''}</li>`];
   });
   const notes = [
-    bb ? 'A best buddy is one level higher, which changes which IVs fit under the cap and rank best. So its top list includes IVs that aren\'t in the regular top list, and those are kept too.' : '',
-    ties ? 'Tied IVs have exactly the same stats at their best level, so none of them is worse than the last place and all are kept.' : '',
-    forms ? 'Forms the search can\'t tell apart add their own keepers.' : '',
+    bb ? 'A best buddy is one level higher, so other IVs fit under the cap and rank best. Those are kept too.' : '',
+    ties ? 'Tied IVs have exactly the same stats at their best level, so all are kept.' : '',
+    forms ? 'Forms a search can\'t tell apart add theirs.' : '',
     'Each IV is counted once, under the first reason it is kept.',
   ].filter(Boolean);
   return `<details class="why-count"><summary>What makes up the ${n(total)} keeper IVs?</summary>
@@ -1756,15 +1764,14 @@ function ending(text: string): string {
 }
 
 /**
- * Why the strings select none of a species: a protection that every one of its forms the strings cover runs into
- * (Super Size Gourgeist are all XXL), named with where to change it; otherwise a general pointer.
+ * Why the strings select none of a species: costumes are protected and every one counts as one (Armored Mewtwo), with where to
+ * change it; otherwise a general pointer.
  */
 function blindText(label: string, input: OptimizeInput): string {
-  const e = input.entries.find((x) => x.label === label);
-  const hit = e?.formTerms?.map((t) => GUARD_LABELS.find(([g]) => g.split('&').includes(`!${t}`) && input.guards.includes(g))).find(Boolean);
-  return hit
-    ? `These strings can't select any ${label}: every one ${hit[0] === '!costume' ? 'counts as a costume in the game' : `is ${hit[1]}`}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under What to keep (it applies to every species).`
-    : `These strings can't select any ${label}, so every one stays. Check What to keep, and your own search terms there.`;
+  const none = `These strings can't select any ${label}`;
+  return input.guards.includes('!costume') && input.entries.some((x) => x.label === label && x.formTerms?.includes('costume'))
+    ? `${none}: every one counts as a costume in the game, and you protect Costume Pokémon. To sort them, turn off Costume under What to keep (for every species).`
+    : `${none}, so every one stays. Check What to keep, and your own search terms there.`;
 }
 
 let shownPieces: string[] = []; // as copied: in the game's language
@@ -1941,9 +1948,10 @@ function show(res: JobResult) {
       <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`, "No strings: they didn't pass the safety check.");
   }
   const pieces = o.result.pieces;
-  if (!pieces.length) { // every IV is kept, or every form protected: numbers, and steps for pasting, would read as a perfect result
+  const hidden = !!o.check.blind?.length && o.check.leftoverShare >= 1; // every form left to sort is protected: these strings find nothing
+  if (!pieces.length || hidden) { // or every IV is kept: numbers, and steps for pasting, would read as something to transfer
     const blind = (o.check.blind ?? []).map((label) => blindText(label, input));
-    return noStrings(`<p class="warn"><b>Nothing to transfer.</b> ${o.check.leftoverShare > 0 ? 'No search can pick out the few these settings don\'t keep without risking a keeper' : 'These settings keep every Pokémon they cover'}, so there is no string to paste.</p>
+    return noStrings(`<p class="warn"><b>Nothing to transfer.</b> ${o.check.leftoverShare > 0 && !hidden ? 'No search can pick out the few these settings don\'t keep without risking a keeper' : 'These settings keep every Pokémon they cover'}, so there is no string to paste.</p>
       ${[...warnings, ...o.result.warnings.filter((w) => !warnings.some((x) => x.startsWith(w.split(':')[0]))), ...blind].map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${blind.length ? '' : '<p class="hint">To sort them, keep fewer IVs: a smaller number, or stricter stat limits.</p>'}`, 'Nothing to transfer with these settings.');
   }
@@ -2278,7 +2286,7 @@ document.addEventListener('input', (e) => {
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
-  if (el.id === 'o-fresh') { askFresh = false; saidFor = null; freshBefore = null; sayFresh(slot(), el.checked); }
+  if (el.id === 'o-fresh') { askFresh = false; noteSaid(); freshBefore = null; sayFresh(slot(), el.checked); }
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
@@ -2522,7 +2530,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
-  if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; saidFor = null; sayFresh(slot(), true); return refresh(true); }
+  if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
     setDays(+b.dataset.days); daysBad = false;
     refresh(true);
@@ -2778,7 +2786,7 @@ function followOthers() {
       if (step === 'rewrite') persist();
       if (step === 'follow') {
         if (undoState?.kind === 'state') clearUndo(); // its settings were replaced; a deleted setup can still come back
-        state = opened(own); savedKey = canonical(state);
+        state = opened(own); noteSaid(); savedKey = canonical(state);
         news = true;
       }
       if (step !== 'keep') see();
