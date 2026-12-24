@@ -22,40 +22,28 @@ describe('beside the strings', () => {
     expect($('#result .each summary').textContent).toMatch(/^Left to check, by species: /);
     expect($$('#result .each li').length).toBeGreaterThan(5);
   }, 60_000);
-  const keep = (term: string) => $<HTMLInputElement>(`#before [data-guard-on^="${term}"]`);
+  const keep = (term: string) => $<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`);
   const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
-  it('offers each choice on its own: making one leaves the others in place, and each can be taken back', async () => {
-    const offered = () => $$('#before :is(input, [data-days])').length;
-    const all = offered();
-    // The line beside the age button speaks only of age: each checkbox says its own part, so no other choice can leave it stale.
-    const agrees = () => {
-      const recent = pieces().every((p) => p.includes('age0-2')), traded = pieces().every((p) => p.includes('!traded'));
-      expect($('#before .age p').textContent).toBe(recent ? 'Only Pokémon caught in the last 3 days.' : 'Pokémon of any age.');
-      expect(keep('!traded').checked).toBe(traded);
-    };
-    agrees();
-    expect($('#before').textContent).toContain('Pokémon of any age');
+  it('says the ages they cover, and changes it there', async () => {
+    expect($('#before .age p').textContent).toBe('Pokémon of any age.');
     await days();
     expect(pieces().every((p) => p.includes('age0-2'))).toBe(true);
-    agrees();
-    expect(offered()).toBe(all);
-    for (const term of ['!traded', 'cp']) {
-      tick(keep(term), true);
-      await settle();
-      expect(offered()).toBe(all);
-      agrees();
-      expect(keep(term).checked).toBe(true);
-      expect($<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`).checked).toBe(true);
-    }
-    expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-') && p.includes('age0-2'))).toBe(true);
+    expect($('#before .age p').textContent).toBe('Only Pokémon caught in the last 3 days.');
     await days();
     expect(pieces().some((p) => p.includes('age'))).toBe(false);
-    expect(keep('!traded').checked).toBe(true);
-    agrees();
-    tick(keep('!traded'), false);
-    await settle();
-    expect(pieces().some((p) => p.includes('!traded'))).toBe(false);
-    agrees();
+  }, 60_000);
+  it('only says what is kept, in step with the choices under What to keep, and leads there', async () => {
+    const said = () => $('#before').textContent!;
+    expect($('#before input')).toBeNull();
+    expect(said()).toContain('Not kept: traded');
+    for (const term of ['!traded', 'cp']) { tick(keep(term), true); await settle(); }
+    expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-'))).toBe(true);
+    expect(said()).toMatch(/Always kept: traded, CP 1,450–1,500 or 2,450–2,500 .*, shiny, shadow, costume, Dynamax and/);
+    expect(said()).not.toContain('Not kept: traded');
+    for (const term of ['!traded', 'cp']) { tick(keep(term), false); await settle(); }
+    expect(said()).toContain('Not kept: traded');
+    $('#go-keep').click();
+    expect($<HTMLDetailsElement>('.guards-box').open).toBe(true);
   }, 60_000);
 });
 

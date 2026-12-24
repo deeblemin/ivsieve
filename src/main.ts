@@ -1715,8 +1715,12 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
   const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => (g === BUILT ? l : lowerFirst(short(l))));
   if (keepsStars(state.extraGuards)) on.push(STARS_LABEL);
-  // Named first: the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
-  const first = ['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l));
+  // Named first: what the player switched on, then the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
+  const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === (g === BUILT ? o : lowerFirst(short(o)))));
+  const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
+  const shown = 4 + chosen.length;
+  // Good raid Pokémon are not PvP keepers: said for strong species only.
+  const notKept = [...(state.guardsOn.includes(TRADED) ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow').map(([, l]) => l);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
@@ -1725,7 +1729,7 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
-  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > 5 ? [...names.slice(0, 4), `${names.length - 4} more`] : names))}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}`,
+  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}`,
   off: off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : '',
   full: `<details class="keeps"><summary>Everything that stays</summary><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
@@ -1740,21 +1744,13 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
 /** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
 const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? l : l[0].toLowerCase() + l.slice(1));
 
-/** What the strings can take that a player may not expect, right where they copy them. Each choice stands on its own and stays in
- * place once made, so one tap never hides another choice, and any of them can be taken back here. */
+/** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen
+ * in one place, under What to keep: here it's only said, with the way there, so the strings stay near the top. */
 function beforeHtml(cover: ReturnType<typeof coverHtml>): string {
-  const leagues = new Set(state.targets.flatMap((t) => t.rules.map((r) => r.league)));
-  const keep = (term: string, label: string) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), label);
-  // Good raid Pokémon are not PvP keepers: said for strong species, beside the choice that keeps them.
-  const stars = keepsStars(state.extraGuards), strong = !stars && strongElsewhere(state).length > 0;
-  const raid = strong ? `<b>Keep 3 stars or better, for raids.</b> Only ${listNames([...leagues].map((l) => inLeague(SHORT[l])))} ${leagues.size === 1 ? 'is' : 'are'} judged here.` : 'Keep 3 stars or better';
   return `<div class="before" id="before" role="group" aria-labelledby="before-h"><h3 id="before-h">What these can transfer</h3>
     ${cover.sum}
     <div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}.` : 'Pokémon of any age.'}</p>
     <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : 3}">${state.catchDays ? 'Any age' : 'Only the last 3 days'}</button></div>
-    <div class="picks">${check('data-stars="1"', stars, raid).replace('class="check', strong ? 'class="ask check' : 'class="check')}
-    ${keep(TRADED, 'Keep traded')}
-    ${leagues.has('great') || leagues.has('ultra') ? keep(BUILT, 'Keep ones built for Great or Ultra League') : ''}</div>
     ${cover.stays}</div>`;
 }
 

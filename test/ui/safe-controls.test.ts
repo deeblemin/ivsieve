@@ -42,11 +42,10 @@ describe('before Copy', () => {
     tick($<HTMLInputElement>('[data-guard="!shiny"]'), false);
     await settle();
     const copy = $('[data-copy]'), before = (el: Element) => !!(el.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING);
-    for (const el of [...$$('#result .warn'), ...$$('#before input, #before [data-days]')]) {
+    for (const el of [...$$('#result .warn'), ...$$('#before [data-days], #go-keep')]) {
       expect(before(el) || el.closest('.piece')).toBeTruthy();
       expect(el.closest('details'), el.textContent!).toBeNull();
     }
-    expect($$('#before input')).toHaveLength(3);
     expect($('.warn').textContent).toContain('Not protected in this setup: Shiny');
   });
 });
