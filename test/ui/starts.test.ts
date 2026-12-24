@@ -18,10 +18,13 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 it('is offered only once a choice differs, and then every new setup starts that way', async () => {
   await start();
   expect($('#starts-save')).toBeNull();
+  type($<HTMLSelectElement>('#o-shadows'), 'both'); await settle();
+  expect($('#starts-save')).toBeNull(); // about these catches
   await guard('!xxs', false);
+  expect($('#starts').textContent).toBe('Use these choices for new setups (not kept: XXS)');
   $('#starts-save').focus();
   await click('#starts-save');
-  expect(document.activeElement?.id).toBe('starts-clear');
+  expect(document.activeElement?.id).toBe('starts'); // not a button, which a second press would use
   expect($('#toast span').textContent).toContain('not kept: XXS');
   expect($('#opts').textContent).toContain('New setups on this device start with these choices.');
   await click('#setup-new');
@@ -30,12 +33,28 @@ it('is offered only once a choice differs, and then every new setup starts that 
   type($<HTMLInputElement>('[data-k="speciesName"]'), 'Registeel');
   await settle();
   expect(pieces().join()).not.toContain('xxs');
-  expect($('#result').textContent).toContain('Not protected in this setup: XXS.');
+  expect($('#result').textContent).toContain('Not kept, as you chose for new setups: XXS.');
+  await guard('!lucky', false);
+  expect($('#result .warn').textContent).toBe('Not protected in this setup: Lucky. Change it under What to keep.');
+  await guard('!lucky', true);
   await click('#starts-clear');
   expect(last().guardsOff).toEqual(['!xxs']); // this setup stays as it is
   await click('#setup-new');
   expect(last().guardsOff).toEqual([]);
-  expect($('#starts-save')).toBeNull();
+  expect($('#starts')).toBeNull();
+}, 60_000);
+
+it('favorites and tags always warn, as this page tells players to protect keepers with them', async () => {
+  await start(of('medicham', { guardsOff: ['!favorite', '!xxs'] }), JSON.stringify({ schema: 5, guardsOff: ['!favorite', '!xxs'] }));
+  expect($('#result .warn').textContent).toContain('Not protected in this setup: Favorited.');
+}, 60_000);
+
+it('follows what another tab chose', async () => {
+  await start();
+  localStorage.setItem('ivsieve-starts', XXS_OFF);
+  window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-starts' }));
+  expect($('#starts').textContent).toContain('start with other choices (not kept: XXS)');
+  expect($('#reset').textContent).toBe('Reset this setup to your own choices');
 }, 60_000);
 
 it('a setup that differs from them can change them or go back to the site\'s, and says which they are', async () => {
@@ -79,8 +98,9 @@ it('setups added from one link keep what they were sent with', async () => {
   await start(of('medicham'), XXS_OFF);
   const b = await packSetups([{ name: '', state: of('registeel') }, { name: '', state: of('lanturn', { guardsOff: ['!shiny'] }) }], { lang: 'english', words: {} });
   await reopen(`#b=${b}`);
-  for (let i = 0; i < 200 && !$('dialog[open]'); i++) await new Promise((r) => setTimeout(r, 10));
-  $$<HTMLButtonElement>('dialog[open] button').find((x) => /^Add/.test(x.textContent!))!.click();
+  const add = () => $$<HTMLButtonElement>('dialog[open] button').find((x) => /^Add/.test(x.textContent!) && !x.disabled);
+  for (let i = 0; i < 1000 && !add(); i++) await new Promise((r) => setTimeout(r, 10)); // its code loads, then it reads the link
+  add()!.click();
   await settle();
   expect(saved().setups.map((x) => x.state.guardsOff)).toEqual([[], [], ['!shiny']]);
 }, 60_000);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What new setups keep on this device: read, compared and described, and what "Start fresh" makes of it. */
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, writeStarts } from '../../src/app/starts';
 import { BUILT, ONLY_SHADOW, SCHEMA, TRADED, example, setShadows, type State } from '../../src/app/state';
 
@@ -29,12 +29,31 @@ it('falls back to the site\'s defaults when what is saved is damaged, and drops 
   expect(readStarts()).toEqual({ ...startsOf(example()), guardsOff: ['!xxs'], extraGuards: '!hatched' });
 });
 
-it('never carries over sorting only Shadow Pokémon, which is about one batch', () => {
-  const only = st({}); setShadows(only, 'only');
-  expect(sameStarts(startsOf(only), example())).toBe(true);
-  const both = startsOf(st({ guardsOff: ['!shadow'] }));
-  expect(startsOf(only, both).guardsOff).toEqual(['!shadow']);
-  expect(startsOf(only, both).guardsOn).not.toContain(ONLY_SHADOW);
+it('never carries over which Shadow Pokémon are sorted, which is about one batch', () => {
+  for (const to of ['only', 'both'] as const) {
+    const s = st({}); setShadows(s, to);
+    expect(sameStarts(s, example())).toBe(true);
+    expect(startsOf(s)).toEqual(startsOf(example()));
+  }
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA, guardsOff: ['!shadow', '!xxs'], guardsOn: [ONLY_SHADOW] }));
+  expect(readStarts()).toMatchObject({ guardsOff: ['!xxs'], guardsOn: [] });
+});
+
+it('choices saved by an earlier settings version go through its defaults and upgrade steps, as a link of that version does', () => {
+  // Version 4 had no guardsOn: its upgrade step sets it empty, whatever is there.
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: 4, guardsOff: ['!xxs'], guardsOn: [TRADED] }));
+  expect(readStarts()).toEqual({ ...startsOf(example()), guardsOff: ['!xxs'] });
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA + 1, guardsOff: ['!xxs'] })); // a newer page's
+  expect(readStarts()?.guardsOff).toEqual(['!xxs']);
+});
+
+it('lasts for the visit where the device can\'t save it, and says so', async () => {
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+  expect(writeStarts(startsOf(st({ guardsOff: ['!xxs'] })))).toBe(false);
+  expect(readStarts()?.guardsOff).toEqual(['!xxs']);
+  set.mockRestore();
+  expect(writeStarts(null)).toBe(true);
+  expect(readStarts()).toBeNull();
 });
 
 it('compares what is kept, not the order it was chosen in', () => {
@@ -44,7 +63,7 @@ it('compares what is kept, not the order it was chosen in', () => {
 
 it('says how it differs', () => {
   expect(describeStarts(startsOf(st({ guardsOff: ['!xxs', '!favorite'], keepNundo: false, guardsOn: [TRADED, BUILT], extraGuards: '!hatched&!3*&!4*' }))))
-    .toBe('not kept: favorited, XXS and nundos; also kept: traded, near the Great or Ultra League CP cap and 3 stars or better; with your own search terms');
+    .toBe('not kept: favorited, XXS and nundos; also kept: traded, near the Great or Ultra League CP cap and 3 stars or better; with your search terms !hatched');
 });
 
 it('starting fresh never keeps less than before, whatever new setups start with', () => {
@@ -52,8 +71,9 @@ it('starting fresh never keeps less than before, whatever new setups start with'
   const now = st({ guardsOff: ['!xxs', '!shiny'], keepHundo: false, guardsOn: [BUILT], extraGuards: '!eggsonly' });
   expect(restart(now, start)).toMatchObject({ guardsOff: ['!xxs'], keepHundo: true, keepNundo: true, guardsOn: [TRADED, BUILT], extraGuards: '!eggsonly&!hatched' });
   const only = st({}); setShadows(only, 'only');
-  expect(restart(only, start)).toMatchObject({ guardsOff: ['!shadow'], guardsOn: [TRADED] });
+  expect(restart(only, start)).toMatchObject({ guardsOff: [], guardsOn: [TRADED] });
   expect(restart(only)).toMatchObject({ guardsOff: [], guardsOn: [] });
   const long = `!${'a'.repeat(495)}`;
   expect(restart(st({ extraGuards: long }), start).extraGuards).toBe(long);
+  expect(restart(st({ extraGuards: long }), startsOf(st({ extraGuards: '!3*&!4*' }))).extraGuards).toBe(`${long}&!3*&!4*`); // stars don't count
 });

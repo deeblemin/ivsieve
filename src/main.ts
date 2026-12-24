@@ -623,7 +623,7 @@ function setupActionsHtml(): string {
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it. "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     ${several ? `<div><button type="button" id="bulk-copy" class="ghost">Copy several setups</button>
       <p class="hint">In one link, with their names: to move them to another device, back them up, or post them.</p></div>` : ''}
-    <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
+    <div><button type="button" id="reset" class="ghost">Reset this setup to ${own ? 'your own choices' : 'defaults'}</button></div>
   </div>`;
 }
 
@@ -1229,13 +1229,13 @@ const canaryTerms = (): [cp: string, hp: string] => { const w = wordsFor(langNow
 /** Under What to keep: makes the choices there what new setups on this device start with, and takes that back. Nothing is said
  * while they are the site's defaults, nor over settings from a link the player hasn't kept: those are someone else's choices. */
 function startsHtml(): string {
-  const own = readStarts(), start = own ?? example(), same = sameStarts(startsOf(state, start), start);
+  const own = readStarts(), here = startsOf(state), same = sameStarts(here, own ?? example());
   if (sharedPending || (!own && same)) return '';
   const button = (id: string, label: string) => `<button type="button" class="link" id="${id}">${label}</button>`;
-  if (!own) return `<p class="hint">${button('starts-save', 'Start new setups with these choices too')}</p>`;
-  const back = button('starts-clear', "Start them with the site's defaults");
-  return `<p class="hint">${same ? `New setups on this device start with these choices. ${back}`
-    : `New setups on this device start with other choices (${esc(describeStarts(own))}). ${sameStarts(state, example()) ? back : `${button('starts-save', 'Start them with these')} · ${back}`}`}</p>`;
+  // What would be saved is named first: one of these may have been switched off for one batch only.
+  const save = same || sameStarts(here, example()) ? '' : `${button('starts-save', 'Use these choices for new setups')} (${esc(describeStarts(here))})`;
+  const now = own ? `New setups on this device start with ${same ? 'these choices' : `other choices (${esc(describeStarts(own))})`}. ` : '';
+  return `<p class="hint" id="starts" tabindex="-1">${now}${save}${own ? `${save ? ' · ' : ''}${button('starts-clear', "Use the site's defaults for new setups")}` : ''}</p>`;
 }
 
 function renderOpts(fresh = false) {
@@ -1942,15 +1942,20 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   // Good raid Pokémon are not PvP keepers: said for strong species only.
   const notKept = [...(state.guardsOn.includes(TRADED) ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
   const names = [...first, ...on.filter((l) => !first.includes(l))];
-  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow'), ...KEEPS.filter(([k]) => !state[k])].map(([, l]) => l);
+  // What the player chose for every new setup is said plainly, so that a warning stays worth reading. Favorites and tags always
+  // warn: this page tells players to protect a keeper with them.
+  const own = readStarts(), chose = (t: string) => own?.guardsOff.includes(t) && t !== '!favorite' && t !== '!#';
+  const lost = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow'), lostIvs = KEEPS.filter(([k]) => !state[k]);
+  const off = [...lost.filter(([g]) => !chose(g)), ...lostIvs.filter(([k]) => !own || own[k])].map(([, l]) => l);
+  const asChosen = [...lost.filter(([g]) => chose(g)), ...lostIvs.filter(([k]) => own && !own[k])].map(([, l]) => lowerFirst(l));
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
-  const own = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
+  const ownTyped = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
-  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}`,
-  off: off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : '',
+  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}`,
+  off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(listNames(asChosen))}.</p>` : ''}`,
   full: `<details class="keeps"><summary>Everything that stays</summary><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
       <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
@@ -2475,13 +2480,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.id === 'starts-save' || b.id === 'starts-clear') {
-    const saving = b.id === 'starts-save';
-    writeStarts(saving ? startsOf(state, readStarts() ?? undefined) : null);
+    const kept = writeStarts(b.id === 'starts-save' ? startsOf(state) : null), own = readStarts();
     renderSetups();
-    const own = readStarts();
-    tell(`New setups on this device now start with ${own ? `these choices (${describeStarts(own)})` : "the site's defaults"}. The ones you have stay as they are.`);
-    // The button pressed is gone: on to the one that takes it back.
-    (document.getElementById(saving ? 'starts-clear' : 'starts-save') as HTMLElement | null)?.focus({ preventScroll: true });
+    tell(`New setups on this device now start with ${own ? `these choices (${describeStarts(own)})` : "the site's defaults"}${kept ? '' : ', for this visit'}. The ones you have stay as they are.`);
+    // To the line that says so, not its button: pressing the key again must not take it back.
+    (document.getElementById('starts') ?? $('.guards-box > summary')).focus({ preventScroll: true });
     return;
   }
   if (b.id === 'undo-rename') {
