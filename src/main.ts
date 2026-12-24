@@ -1192,7 +1192,7 @@ const STARS_LABEL = '3 stars or better';
 function guardCount(): string {
   const short = (l: string) => lowerFirst(l.replace(/ \(.*\)$/, ''));
   const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => short(l)),
-    ...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g)).map(([g, l]) => (g === BUILT ? 'built for Great or Ultra' : short(l))), ...(keepsStars(state.extraGuards) ? [] : [STARS_LABEL])];
+    ...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g)).map(([, l]) => short(l)), ...(keepsStars(state.extraGuards) ? [] : [STARS_LABEL])];
   const all = GUARD_LABELS.length + OPTIONAL_GUARDS.length + 1;
   return `${all - off.length} on${off.length ? `, ${off.length} off: ${off.length > 4 ? `${off.slice(0, 3).join(', ')} and ${off.length - 3} more` : listNames(off)}` : ''}`;
 }
@@ -1215,6 +1215,7 @@ function renderOpts(fresh = false) {
   <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
   <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
+    ${state.guardsOn.includes(BUILT) ? '<p class="hint">Near a CP cap goes by CP alone, so it also keeps ones that just happened to be caught there.</p>' : ''}
     ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
     ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
@@ -1892,10 +1893,10 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const named = each.length > 4 ? [...each.slice(0, 4), `${each.length - 4} more`] : each;
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
-  const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => (g === BUILT ? l : lowerFirst(short(l))));
+  const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => lowerFirst(g === BUILT ? l : short(l)));
   if (keepsStars(state.extraGuards)) on.push(STARS_LABEL);
   // Named first: what the player switched on, then the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
-  const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === (g === BUILT ? o : lowerFirst(short(o)))));
+  const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === lowerFirst(g === BUILT ? o : short(o))));
   const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
   const shown = 4 + chosen.length;
   // Good raid Pokémon are not PvP keepers: said for strong species only.

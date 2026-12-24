@@ -42,7 +42,7 @@ describe('what was copied', () => {
     acceptChange('a', A);
     expect(changedSinceCopy('a', A)).toBeNull();
   });
-  it('counts keeping traded or league-built ones: a saved string knows nothing of it', () => {
+  it('counts keeping traded ones or ones near a CP cap: a saved string knows nothing of it', () => {
     noteCopy('a', '1', ['1'], A);
     expect(changedSinceCopy('a', keptBy(st({ guardsOn: ['!traded'] })))).not.toBeNull();
   });

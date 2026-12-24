@@ -38,8 +38,9 @@ describe('beside the strings', () => {
     expect(said()).toContain('Not kept: traded');
     for (const term of ['!traded', 'cp']) { tick(keep(term), true); await settle(); }
     expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-'))).toBe(true);
-    expect(said()).toMatch(/Always kept: traded, CP 1,450–1,500 or 2,450–2,500 .*, shiny, shadow, costume, Dynamax and/);
+    expect(said()).toMatch(/Always kept: traded, near the Great or Ultra League CP cap \(1,450–1,500 or 2,450–2,500\), shiny, shadow, costume, Dynamax and/);
     expect(said()).not.toContain('Not kept: traded');
+    expect($('#opts').textContent).toContain('just happened to be caught there');
     for (const term of ['!traded', 'cp']) { tick(keep(term), false); await settle(); }
     expect(said()).toContain('Not kept: traded');
     $('#go-keep').click();
