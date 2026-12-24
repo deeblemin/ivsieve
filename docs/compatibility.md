@@ -9,6 +9,10 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   means, and the defaults that links leave out. It is 5 today.
 - **Links.** `#s=5.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
+- **Links to several setups.** `#b=5.<data>` (`src/app/bundle.ts`): the settings version, a dot, and zlib-compressed JSON as
+  URL-safe base64. The JSON is `{ s: [...], l, w }`: each setup as in a link of its own, plus `n`, its name if the player typed
+  one; then the game language and word fixes, once. The zlib checksum refuses a link that was cut off or changed. "Never
+  powered up" is never in it. A new shape needs a new letter in the address, as pages that don't know it ignore it.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
 - **Reading either one** goes through the same steps:
@@ -73,7 +77,8 @@ change any default (including the example setup). Steps:
 4. **Record the fields.** Add the new version's field lists and frozen defaults to the maps in
    `test/unit/compat.test.ts`.
 5. **Add fixtures.** Generate `test/fixtures/links-v<n+1>.json` and `setups-v<n+1>.json` with the new release, and
-   register them in `LINKS` and `SAVED` in the compat test. Never edit an older fixture: the test runs each one
+   register them in `LINKS` and `SAVED` in the compat test. The same for `bundles-v<n+1>.json` (links to several setups) and
+   `BUNDLES` in `test/unit/bundle.test.ts`. Never edit an older fixture: the test runs each one
    through the upgrade steps and expects exactly that result.
 6. **Update `compact`** to diff against the new defaults and write `2.`.
 

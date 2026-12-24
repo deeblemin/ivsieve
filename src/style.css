@@ -192,7 +192,7 @@ main:focus{outline:none}
 #setup-manage[open]{border:1px solid var(--line);border-radius:8px;padding:0 12px 10px}
 #setup-manage .row{margin-top:8px}
 .shared-note{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--plane)}.shared-note p{margin:0 0 8px}
-.open-link{margin-top:12px}.open-link .row input{flex:1;min-width:0}
+.open-link{margin-top:12px}.open-link .row textarea{flex:1 1 200px;min-width:0}
 input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}.field-err{display:block;color:var(--bad);font-size:13px;margin-top:4px}
 
 .word-panel{width:100%;max-width:720px;height:100%;max-height:100%;margin:0 auto;padding:0 16px 24px;border:0;background:var(--bg);color:var(--ink)}
@@ -200,6 +200,10 @@ input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--ba
 .wp-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:8px}
 .wp-head h2{margin:0;font-size:1.15rem}
 .checked-words{margin-top:12px}.checked-words>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.bulk-list{list-style:none;margin:8px 0 12px;padding:0}.bulk-list li{border-bottom:1px solid var(--line);padding:4px 0}.bulk-list label.check{align-items:start;padding:8px 0}.bulk-list input{margin-top:2px}.bulk-list label>span{display:grid;min-width:0;overflow-wrap:anywhere}.bulk-list li:last-child{border:0}.bulk-list .warn{margin:0 0 8px 32px;font-size:14px}.bulk-list b{font-weight:500}.bulk-list .hint{margin:0 0 8px 32px}
+.bulk-foot{position:sticky;bottom:-24px;margin-bottom:-24px;padding:8px 0 24px;background:var(--bg);border-top:1px solid var(--line)}.bulk-foot p{margin:4px 0 8px}.bulk-foot .row{margin:0}.bulk-foot .copy{flex:1 1 auto}.bulk-foot textarea{width:100%;margin-top:8px}
+.bulk{scroll-padding:72px 0 160px} /* a box reached by keyboard stops clear of the head and the foot, which stay in view */
+@media (max-height:480px){.bulk{scroll-padding-bottom:8px}.bulk-foot{position:static}}
 html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .w-compare{margin-top:8px}.w-compare>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .w-compare .lc-pair{display:grid;grid-template-columns:1fr;gap:6px 12px;margin:6px 0 10px}

@@ -35,6 +35,7 @@ const SECONDS: Record<string, number> = {
   'ui/setups': 12,
   'ui/results-explain': 12,
   'ui/species-box': 12,
+  'ui/bulk': 25,
   'ui/collapse': 10,
   'ui/more-options': 10,
 };

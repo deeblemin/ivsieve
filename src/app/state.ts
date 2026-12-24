@@ -346,10 +346,14 @@ export function decodeState(s: string, report?: string[]): State {
   // A link copied out of a sentence or a chat often picks up a ")" or "." at its end: never part of a link.
   const m = /^(\d{1,4})\.([A-Za-z0-9_-]*)$/.exec(s.trim().replace(/[).,;:!?'"\]>]+$/, ''));
   if (!m) throw new Error('Not a settings link');
-  const v = Number(m[1]);
+  return readCompact(Number(m[1]), JSON.parse(unb64(m[2])), report);
+}
+
+/** Settings as compact wrote them in settings version v, as settings of today. Throws on a version this release doesn't know. */
+export function readCompact(v: number, compacted: unknown, report?: string[]): State {
   const expand = EXPANDERS[v];
   if (!expand || v > SCHEMA) throw new Error(`Unknown settings version ${v}`);
-  return migrate(upgradeState(expand(JSON.parse(unb64(m[2]))), v), report);
+  return migrate(upgradeState(expand(compacted), v), report);
 }
 
 /** The settings part of a pasted link (a whole address, or just its "1.…" value), if it opens as settings. */
@@ -358,6 +362,13 @@ export function linkValue(text: string): string | null {
   const m = /[#&]s=([^&#\s]+)/.exec(t) ?? /^(\d{1,4}\.[A-Za-z0-9_-]+)$/.exec(t);
   if (!m) return null;
   try { decodeState(m[1]); return m[1]; } catch { return null; }
+}
+
+/** Every link in a pasted text, once each: "s" holds one setup, "b" several (see bundle.ts). */
+export interface PastedLink { kind: 's' | 'b'; value: string }
+export function linksIn(text: string): PastedLink[] {
+  const found = [...text.matchAll(/[#&]([sb])=(\d{1,4}\.[A-Za-z0-9_-]*)/g)].map((m) => ({ kind: m[1] as PastedLink['kind'], value: m[2] }));
+  return found.filter((x, i) => found.findIndex((y) => y.kind === x.kind && y.value === x.value) === i);
 }
 
 /** Terms AND-ed onto every string to protect Pokemon the user never wants transferred; the player's own come after these. */

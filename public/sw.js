@@ -9,9 +9,9 @@ const SLOW_MS = 3000;
 // first loaded) and the older font format (every supported browser uses woff2).
 const LATER = /\/names-[^/]*\.js$|\.woff$/;
 
-// Parts the page works without until they are opened (the IV tables, the word check): fetched with the rest, but one that
+// Parts the page works without until they are opened (the IV tables, the word check, copying and adding several setups): fetched with the rest, but one that
 // doesn't arrive never holds a new release back.
-const EXTRA = /\/(?:ivTables|wordPanel)-[^/]*\.js$/;
+const EXTRA = /\/(?:ivTables|wordPanel|bulkPanel)-[^/]*\.js$/;
 
 const scope = () => new URL('./', self.registration.scope).href;
 const listOf = (html) => {

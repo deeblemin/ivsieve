@@ -219,3 +219,49 @@ export function matchSetup(store: Store, st: State, prefer: (string | null | und
   for (const id of prefer) { const s = id ? byId(store, id) : undefined; if (s && canonical(s.state) === key) return s; }
   return store.setups.find((s) => canonical(s.state) === key);
 }
+
+/* ---------- several setups at once (see bundle.ts) ---------- */
+
+/** The name the player gave a setup, or '' for one the page gave: that one is given again, in the language of whoever gets it. */
+export function ownName({ name, typed }: Named, st: State, speciesName: (id: string) => string | undefined, englishName: (id: string) => string | undefined): string {
+  if (typed) return name;
+  const bare = name.replace(/ \(\d+\)$/, '').replace(/^Shared: /, '');
+  if (bare === 'My setup' || bare === 'New setup') return '';
+  return [speciesName, englishName].some((f) => isGiven(name.replace(/ \(\d+\)$/, ''), `Shared: ${autoBase(st, f)}`) || isGiven(bare, autoBase(st, f))) ? '' : name;
+}
+
+/** What a setup asks for, whoever has it: "never powered up" is about one player's catches, so it is never sent and never tells two apart. */
+export const sentKey = (st: State) => canonical({ ...st, fresh: false });
+
+/** An untouched example the player never named: it gives up its place to the first setup added. */
+const placeholder = (store: Store | null) => (store && isUntouchedExample(store) && !store.setups[0].typed ? store.setups[0] : null);
+/** How many more setups fit. */
+export const roomFor = (store: Store | null) => MAX_SETUPS - (store && !placeholder(store) ? store.setups.length : 0);
+
+/** A setup to add, its settings already checked (migrate): a name the player typed, or '' to name it after its species. */
+export interface Incoming { name: string; state: State }
+
+/**
+ * Adds setups to the list, as many as fit, and never changes one that is there. An untouched example has nothing to keep:
+ * the first setup takes its place. Which one is open is left to the caller, unless there was none.
+ */
+export function addSetups(store: Store | null, list: Incoming[], speciesName: (id: string) => string | undefined): { store: Store | null; added: Setup[] } {
+  const example = placeholder(store);
+  const kept = store && !example ? store.setups : [];
+  const names = new Set(kept.map((s) => s.name));
+  const added = list.slice(0, MAX_SETUPS - kept.length).map(({ name, state }, i): Setup => {
+    const given = cleanName(name), nm = given ? uniqueName(given, names) : autoName(state, speciesName, names);
+    names.add(nm);
+    const as = i === 0 && example ? { id: example.id, rev: (example.rev ?? 0) + 1 } : { id: newId(), rev: 1 };
+    return { ...as, name: nm, state, ...(given ? { typed: true as const } : {}) };
+  });
+  if (!added.length) return { store, added };
+  return { store: { v: 1, current: kept.length ? store!.current : added[0].id, setups: [...kept, ...added] }, added };
+}
+
+/** Takes added setups out again (undo), except any changed since. before: the list from before, for when nothing else is left. */
+export function removeAdded(store: Store, added: Setup[], before: Store | null): Store {
+  const setups = store.setups.filter((s) => { const a = added.find((x) => x.id === s.id); return !a || canonical(a.state) !== canonical(s.state); });
+  if (!setups.length) return before ?? fresh(example(), 'My setup');
+  return { ...store, current: setups.some((s) => s.id === store.current) ? store.current : setups[0].id, setups };
+}

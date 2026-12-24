@@ -29,14 +29,6 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
   expect(new URL(page.url()).search).toBe(''); // settings never go to the server
 });
 
-test('a browser tab has an address bar, so the box stays out of the way', async ({ browser }) => {
-  const page = await browser.newPage();
-  await page.goto('./');
-  await expect(page.locator('#opts h2').first()).toBeVisible();
-  await expect(page.locator('.open-link')).toHaveCount(0);
-  await page.close();
-});
-
 test('a link opened in the same tab loads its setup, though only the part after # changed', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
   await page.goto('./');

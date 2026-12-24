@@ -46,7 +46,7 @@ describe('before Copy', () => {
       expect(before(el) || el.closest('.piece')).toBeTruthy();
       expect(el.closest('details'), el.textContent!).toBeNull();
     }
-    expect($('.warn').textContent).toContain('Not protected in this setup: Shiny');
+    expect($('#result .warn').textContent).toContain('Not protected in this setup: Shiny');
   });
 });
 
