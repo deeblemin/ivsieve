@@ -66,10 +66,10 @@ describe('"never powered up" is asked again however quickly the changes follow e
 });
 
 it('strings that can\'t select anything are not offered', async () => {
-  own(one('gourgeist_super'));
+  own(one('mewtwo_armored'));
   await open();
   expect($('#result').textContent).toContain('Nothing to transfer.');
-  expect($('#result').textContent).toMatch(/XXL/); // and why
+  expect($('#result').textContent).toMatch(/costume/); // and why
   expect(document.querySelector('[data-copy]')).toBeNull();
 }, 60_000);
 

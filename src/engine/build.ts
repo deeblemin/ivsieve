@@ -189,11 +189,13 @@ const textOf = (d: Draft) => [d.scope, ...d.fixed, ...d.limits, ...d.clauses.map
 /**
  * The protection terms for one paste. "mega0" (never Mega Evolved) also leaves out every Pokemon that can't Mega Evolve,
  * so it is written for those with a Mega only ("!6,mega0"), letting other numbers and regional forms through, and
- * Shadow ones when the player sorts those: none can Mega Evolve.
+ * Shadow ones when the player sorts those: none can Mega Evolve. "!xxl" would hide a form that is XXL by definition (Super
+ * Size Gourgeist), so where one is sorted its number is let through ("!xxl,711"): its other sizes are never XXL.
  */
 function guardTail(sorted: readonly Cell[], o: BuildOptions): string[] {
   const shadows = o.guards.includes('!shadow') ? [] : ['shadow'];
-  return o.guards.flatMap((g) => (g !== 'mega0' ? g.split('&') : tellApart(sorted.filter((c) => megaCount(o.infoOf(c.dex), c.form)), sorted).map((x) => [...x.words, 'mega0', ...shadows].join(','))));
+  const xxl = sorted.filter((c) => c.form.size === 'xxl').map((c) => c.dex);
+  return o.guards.flatMap((g) => (g === '!xxl' ? [[g, ...dexTerms(xxl)].join(',')] : g !== 'mega0' ? g.split('&') : tellApart(sorted.filter((c) => megaCount(o.infoOf(c.dex), c.form)), sorted).map((x) => [...x.words, 'mega0', ...shadows].join(','))));
 }
 
 /** A builder for one set of options: remembers each case's boxes, which the packing asks for again and again. */

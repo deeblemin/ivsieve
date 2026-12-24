@@ -41,7 +41,7 @@ export function verify(entries: Entry[], pieces: Piece[], infoOf: InfoOf, keeper
 
 /**
  * Entries the strings can't select a single non-keeper of, in any form or wild level they cover. Whatever the cause
- * (XXL protection on a Super Size Gourgeist, a typed term that leaves out the very form sorted), the player should hear it
+ * (costume protection on an Armored Mewtwo, a typed term that leaves out the very form sorted), the player should hear it
  * rather than see a high "left to check". Stops at the first Pokémon a string selects, so it's quick unless blind.
  */
 export function blindEntries(entries: Entry[], pieces: Piece[], infoOf: InfoOf): string[] {
@@ -132,7 +132,8 @@ export function keeperCheck(entries: Entry[], pieces: Piece[], infoOf: InfoOf, k
  */
 export function leftover(entries: Entry[], pieces: Piece[], infoOf: InfoOf, guards: readonly string[] = []): Leftover {
   const n = CPMS.length;
-  const shields = guards.filter((g) => g !== 'mega0').map((g) => compile(g));
+  const shields = guards.filter((g) => g !== 'mega0' && g !== '!xxl') // the builder lets forms that are always XXL through
+    .map((g) => compile(g));
   const unions = new Map<string, Uint8Array>();
   const byDex = new Map<number, { left: number; total: number; for: number[] }[]>();
   let hidden = false;

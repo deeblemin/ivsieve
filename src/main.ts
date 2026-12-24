@@ -847,7 +847,7 @@ function renderTargets(fresh = false) {
     const twin = s ? state.targets.findIndex((x, k) => k !== i && x.species === s.id) : -1; // allowed (spreads can differ), but said
     return `<div class="card${open ? '' : ' closed'}" data-key="${keyOf(t)}" data-i="${i}">
       <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
-      ${t.species && !s ? '<p class="warn">This species isn\'t in our data, so nothing is sorted for it. Pick one here, or remove the card.</p>' : ''}
+      ${t.species && !s ? '<p class="warn">This species isn\'t in our data, so nothing is sorted. Pick another, or remove the card.</p>' : ''}
       <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
       <div id="card-b-${i}" ${part}>
       <div class="combo">
@@ -1182,6 +1182,7 @@ function renderOpts(fresh = false) {
   <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
     <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
     ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
+    ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
     <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
@@ -1763,15 +1764,14 @@ function ending(text: string): string {
 }
 
 /**
- * Why the strings select none of a species: a protection that every one of its forms the strings cover runs into
- * (Super Size Gourgeist are all XXL), named with where to change it; otherwise a general pointer.
+ * Why the strings select none of a species: costumes are protected and every one counts as one (Armored Mewtwo), with where to
+ * change it; otherwise a general pointer.
  */
 function blindText(label: string, input: OptimizeInput): string {
-  const e = input.entries.find((x) => x.label === label);
-  const hit = e?.formTerms?.map((t) => GUARD_LABELS.find(([g]) => g.split('&').includes(`!${t}`) && input.guards.includes(g))).find(Boolean);
-  return hit
-    ? `These strings can't select any ${label}: every one ${hit[0] === '!costume' ? 'counts as a costume in the game' : `is ${hit[1]}`}, and you protect ${hit[1]} Pokémon. To sort them, turn off ${hit[1]} under What to keep (it applies to every species).`
-    : `These strings can't select any ${label}, so every one stays. Check What to keep, and your own search terms there.`;
+  const none = `These strings can't select any ${label}`;
+  return input.guards.includes('!costume') && input.entries.some((x) => x.label === label && x.formTerms?.includes('costume'))
+    ? `${none}: every one counts as a costume in the game, and you protect Costume Pokémon. To sort them, turn off Costume under What to keep (for every species).`
+    : `${none}, so every one stays. Check What to keep, and your own search terms there.`;
 }
 
 let shownPieces: string[] = []; // as copied: in the game's language
