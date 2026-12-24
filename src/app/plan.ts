@@ -1,5 +1,5 @@
 // Direct imports, not the engine's index: the page loads this, and the string builder stays out of its script.
-import { atShown, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
+import { asTyped, bestStats, cpsOf, ALL_IVS } from '../engine/stats';
 import { ALL_LEVELS } from '../engine/cpm';
 import { keepers, topKeepers, functionalHundos, HUNDO, NUNDO } from '../engine/keepers';
 import { judgedBy, union, usesGender, type Entry } from '../engine/judge';
@@ -393,11 +393,12 @@ export interface RuleReport {
   buddy?: { rank: number; cp: number; level: number };
 }
 
-/** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them. */
+/** Every IV's score at one level, sorted from best to worst (cached). With minAtk and minCp, only IVs reaching them (minAtk
+ * unrounded, so that a rank never counts an IV that takes no place in the top N). */
 export function scoresAt(s: SpeciesRow, cap: number | null, L: number, by: 'product' | 'bulk', minAtk = 0, minCp = 0): Float64Array {
   return scoreMemo(`${s.id}|${cap}|${L}|${by}|${minAtk}|${minCp}`, () => {
     const v: number[] = [];
-    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && atShown(b.atk) >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
+    for (const o of ALL_IVS) { const b = bestStats(s.base, o, cap, L); if (b && b.atk >= minAtk && b.cp >= minCp) v.push(by === 'bulk' ? b.def * b.hp : b.product); }
     return Float64Array.from(v).sort().reverse();
   });
 }
@@ -420,10 +421,11 @@ export function ivReport(s: SpeciesRow, rules: Rule[], iv: IV): RuleReport[] {
       const me = bestStats(s.base, iv, cap, L);
       if (!me) return { league, by, rank: 0, of: 0, cp: 0, level: 0 };
       const facts = { league, by, cp: me.cp, level: me.level };
-      if (atShown(me.atk) < minAtk) return { ...facts, rank: 0, of: 0, shortAtk: { atk: me.atk, min: minAtk } };
+      if (asTyped(me.atk, minAtk) < minAtk) return { ...facts, rank: 0, of: 0, shortAtk: { atk: me.atk, min: minAtk } };
       if (me.cp < minCp) return { ...facts, rank: 0, of: 0, shortCp: { cp: me.cp, min: minCp } };
       const sorted = scoresAt(s, cap, L, by, minAtk, minCp);
-      return { ...facts, rank: rankIn(sorted, by === 'bulk' ? me.def * me.hp : me.product), of: sorted.length, ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}),
+      const rank = rankIn(sorted, by === 'bulk' ? me.def * me.hp : me.product);
+      return { ...facts, rank, of: Math.max(rank, sorted.length), ...(minAtk ? { amongAtk: minAtk } : {}), ...(minCp ? { amongCp: minCp } : {}),
         ...(by === 'bulk' || minAtk || minCp ? { plain: rankIn(scoresAt(s, cap, L, 'product'), me.product) } : {}) };
     };
     const own = at(r.maxLevel);

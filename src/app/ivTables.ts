@@ -21,8 +21,10 @@ export interface SpreadTable {
   rows: IvRow[];
   /** Kept only as a best buddy (one level higher), best first. */
   buddy: IvRow[];
-  /** How many of the regular rows are past the top N because they tie the last place. */
+  /** How many of the regular rows are past the top N: they tie the last place or, with a minimum Attack (edge), reach that only
+   * once rounded. */
   tied: number;
+  edge: boolean;
   buddyLevel: number;
 }
 
@@ -62,6 +64,7 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
       rows: ranked(s, r, regular, r.maxLevel),
       buddy: ranked(s, r, extra, r.maxLevel + 1),
       tied: r.mode === 'top' && regular.length > topN ? regular.length - topN : 0,
+      edge: r.mode === 'top' && Number(r.topAtkMin) > 0,
       buddyLevel: r.maxLevel + 1,
     };
   });
@@ -72,7 +75,7 @@ const row = ({ iv, rank, stats: b }: IvRow) =>
 
 const countOf = (t: SpreadTable) => t.rows.length + t.buddy.length;
 function ruleLine(t: SpreadTable): string {
-  const more = [t.tied ? `${n(t.tied)} more tied for last place` : '', t.buddy.length ? `${n(t.buddy.length)} more as a best buddy` : ''].filter(Boolean).join(', ');
+  const more = [t.tied ? `${n(t.tied)} more tied for last place${t.edge ? ' or reaching the Min Attack only once rounded' : ''}` : '', t.buddy.length ? `${n(t.buddy.length)} more as a best buddy` : ''].filter(Boolean).join(', ');
   return `${t.rule}${more ? ` (${more})` : ''}`;
 }
 
