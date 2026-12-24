@@ -937,7 +937,7 @@ function renderTargets(fresh = false) {
         <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
       </details>
       </div>
-      ${many ? `<div class="row end" ${part}><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${s ? esc(displayName(s)) : 'this species'}">Remove this species</button></div>` : ''}
+      ${many ? `<div class="row end" ${part}><button type="button" class="ghost" data-del="${i}" aria-label="Remove this species${s ? `: ${esc(displayName(s))}` : ''}">Remove this species</button></div>` : ''}
     </div>`;
   }), fresh);
   state.targets.forEach(drawNote);
