@@ -364,10 +364,10 @@ export function linkValue(text: string): string | null {
   try { decodeState(m[1]); return m[1]; } catch { return null; }
 }
 
-/** Every link in a pasted text, once each: "s" holds one setup, "b" several (see bundle.ts). */
-export interface PastedLink { kind: 's' | 'b'; value: string }
+/** Every link in a pasted text, once each: "s" holds one setup, "z" one in short form (see zip.ts), "b" several (see bundle.ts). */
+export interface PastedLink { kind: 's' | 'z' | 'b'; value: string }
 export function linksIn(text: string): PastedLink[] {
-  const found = [...text.matchAll(/[#&]([sb])=(\d{1,4}\.[A-Za-z0-9_-]*)/g)].map((m) => ({ kind: m[1] as PastedLink['kind'], value: m[2] }));
+  const found = [...text.matchAll(/[#&]([szb])=(\d{1,4}\.[A-Za-z0-9_-]*)/g)].map((m) => ({ kind: m[1] as PastedLink['kind'], value: m[2] }));
   return found.filter((x, i) => found.findIndex((y) => y.kind === x.kind && y.value === x.value) === i);
 }
 

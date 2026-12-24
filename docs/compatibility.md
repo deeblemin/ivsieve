@@ -9,6 +9,9 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   means, and the defaults that links leave out. It is 5 today.
 - **Links.** `#s=5.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
+- **Short links to one setup.** `#z=5.<data>` (`src/app/zip.ts`): exactly what the `s` link holds, zlib-compressed. "Copy a link to
+  this setup" gives this one. On opening, the page unpacks it and puts the `s` form in the address, so every later step is the
+  same. The zlib checksum refuses a link that was cut off or changed. Pages from before it (24 Dec 2026) ignore it.
 - **Links to several setups.** `#b=5.<data>` (`src/app/bundle.ts`): the settings version, a dot, and zlib-compressed JSON as
   URL-safe base64. The JSON is `{ s: [...], l, w }`: each setup as in a link of its own, plus `n`, its name if the player typed
   one; then the game language and word fixes, once. The zlib checksum refuses a link that was cut off or changed. "Never
@@ -78,7 +81,7 @@ change any default (including the example setup). Steps:
    `test/unit/compat.test.ts`.
 5. **Add fixtures.** Generate `test/fixtures/links-v<n+1>.json` and `setups-v<n+1>.json` with the new release, and
    register them in `LINKS` and `SAVED` in the compat test. The same for `bundles-v<n+1>.json` (links to several setups) and
-   `BUNDLES` in `test/unit/bundle.test.ts`. Never edit an older fixture: the test runs each one
+   `BUNDLES` in `test/unit/bundle.test.ts`, and `short-links-v<n+1>.json` and `SHORT` in `test/unit/zip.test.ts`. Never edit an older fixture: the test runs each one
    through the upgrade steps and expects exactly that result.
 6. **Update `compact`** to diff against the new defaults and write `2.`.
 

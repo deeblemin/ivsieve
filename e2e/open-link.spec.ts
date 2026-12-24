@@ -36,3 +36,26 @@ test('a link opened in the same tab loads its setup, though only the part after 
   await page.goto('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
 });
+
+test('a copied link is short, and opens the setup on another device', async ({ page, browser }) => {
+  await page.goto('./');
+  const name = page.locator('[data-k="speciesName"]');
+  await name.fill('Registeel'); await name.press('Tab');
+  await expect(page.locator('.card h3')).toHaveText('Registeel');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t; } } }); });
+  await page.locator('#setup-manage > summary').click();
+  const copied = async () => { await page.locator('#share').click(); return page.evaluate(() => (window as unknown as { copied: string }).copied); };
+  await expect.poll(copied).toMatch(/#z=\d+\.[\w-]+$/);
+  const link = await copied(), device = await browser.newContext(), other = await device.newPage();
+  await other.goto('./');
+  await expect(other.locator('.card h3')).toHaveText('Azumarill');
+  await other.goto(link); // in the open page: only the part after # changes
+  await expect(other.locator('.card h3')).toHaveText('Registeel');
+  expect(new URL(other.url()).hash).toBe(new URL(page.url()).hash); // the address keeps the long form
+  await other.reload();
+  await expect(other.locator('.card h3')).toHaveText('Registeel');
+  await other.goto(link.slice(0, -6));
+  await expect(other.locator('.shared-note')).toContainText("couldn't be read");
+  await expect(other.locator('.card h3')).toHaveText('Registeel');
+  await device.close();
+});
