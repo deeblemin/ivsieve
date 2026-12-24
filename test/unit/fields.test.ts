@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth, numberProblem, ruleProblems } from '../../src/app/fields';
-import { MAX_EXTRA, decodeState, encodeState, example, leftOut, migrate, onlyTerms, rule, withStars } from '../../src/app/state';
+import { MAX_EXTRA, decodeState, encodeState, example, leftOut, looseOr, extraTerms, migrate, onlyTerms, rule, withStars } from '../../src/app/state';
 import { settingProblems } from '../../src/app/plan';
 
 describe('typed numbers', () => {
@@ -124,6 +124,13 @@ describe('extra search terms', () => {
     expect(leftOut('hatched,shiny')).toBe('!hatched&!shiny');
     expect(leftOut('4attack')).toBeNull();
     expect(onlyTerms(leftOut('hatched,shiny')!)).toEqual([]);
+  });
+  it('warns about an "or" that most likely protects less than was meant, and no other', () => {
+    for (const [t, out] of [['!traded,!hatched', '!traded&!hatched'], ['!3*;!4*', '!3*&!4*'], ['!3*,4*', '!3*&!4*'], ['!3-4* : !0*', '!3*&!4*&!0*'], ['!intercambiado,!#pvp,!cp1500-', '!intercambiado&!#pvp&!cp1500-'], ['!buddy0,!shiny', 'buddy0&!shiny']]) {
+      expect([looseOr(t), leftOut(t), onlyTerms(t)], t).toEqual([true, out, []]);
+      expect(extraTerms(out).some(looseOr)).toBe(false);
+    }
+    for (const t of ['!traded', '!traded,', '!3*', '!shadow,4*', '!traded,hatched', 'buddy0,!shiny', 'traded,hatched', '!shiny,!shiny', '!4attack,!4defense']) expect(looseOr(t), t).toBe(false);
   });
   it('reads full-width digits and signs', () => { expect(halfWidth('１４９０！')).toBe('1490!'); });
 });

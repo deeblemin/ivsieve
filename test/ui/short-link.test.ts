@@ -54,6 +54,22 @@ it('says so when it was cut off, and shows the player\'s own settings', async ()
   expect(location.hash).toMatch(/^#s=/);
 }, 60_000);
 
+it.each(['#z=5', '#z=5.', '#z=', '#z=hello', '#z=6.eJw', '#s=', '#s=5', '#s=hello'])('says so for %s too, however little of the link is left', async (hash) => {
+  await open(hash);
+  expect($('.shared-note').textContent).toContain("This link couldn't be read");
+  expect(location.hash).not.toBe(hash);
+}, 60_000);
+
+it('opens with its "." written as %2E, or with more after it, as some apps pass links on', async () => {
+  const z = await shortLink(encodeState(of('registeel')));
+  for (const hash of [`#z=${z.replaceAll('.', '%2E')}`, `#z=${z}&utm_source=x`, `#utm_source=x&z=${z}`, `#z=${z})`]) {
+    localStorage.clear(); sessionStorage.clear();
+    await open(hash);
+    expect($('.card h3').textContent, hash).toBe('Registeel');
+    expect(document.querySelector('.shared-note')?.textContent ?? '').not.toContain("couldn't be read");
+  }
+}, 60_000);
+
 it('can be pasted, alone or with others, and is refused when cut', async () => {
   await open();
   const z = await shortLink(encodeState(of('registeel')));
