@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth, numberProblem, ruleProblems } from '../../src/app/fields';
-import { MAX_EXTRA, decodeState, encodeState, example, leftOut, looseOr, extraTerms, migrate, onlyTerms, rule, withStars } from '../../src/app/state';
+import { MAX_EXTRA, decodeState, encodeState, example, leftOut, looseOr, extraTerms, migrate, onlyTerms, rule, tidied, withStars } from '../../src/app/state';
 import { settingProblems } from '../../src/app/plan';
 
 describe('typed numbers', () => {
@@ -131,6 +131,14 @@ describe('extra search terms', () => {
       expect(extraTerms(out).some(looseOr)).toBe(false);
     }
     for (const t of ['!traded', '!traded,', '!3*', '!shadow,4*', '!traded,hatched', 'buddy0,!shiny', 'traded,hatched', '!shiny,!shiny', '!4attack,!4defense']) expect(looseOr(t), t).toBe(false);
+  });
+  it('writes a term with a slip in its signs as most likely meant, and leaves any other alone', () => {
+    for (const [t, out] of [['!traded !hatched', '!traded&!hatched'], ['!3*!4*', '!3*&!4*'], ['!traded,', '!traded'], [',!traded', '!traded'], ['!traded,,!hatched', '!traded,!hatched'], ['! traded', '!traded'], ['!!traded', '!traded'],
+      ['!shadow,4* !traded', '!shadow,4*&!traded'], ['traded !hatched', 'traded&!hatched'], ['!traded, !hatched !#pvp', '!traded, !hatched&!#pvp'], ['!!buddy0', '!buddy0']]) {
+      expect([tidied(t), leftOut(t), looseOr(t)], t).toEqual([out, out, false]);
+      expect(extraTerms(out).map(tidied).filter(Boolean), t).toEqual([]);
+    }
+    for (const t of ['!traded', '!traded, !hatched', '!shadow,4*', "!farfetch'd", '!mr. mime', '!#raid night', '!puntos de salud100-', 'traded', 'traded,', 'buddy0', '!3-4*', '!cp-1500', '!', '!4attack,!4defense,']) expect(tidied(t), t).toBeNull();
   });
   it('reads full-width digits and signs', () => { expect(halfWidth('１４９０！')).toBe('1490!'); });
 });

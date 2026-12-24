@@ -3,7 +3,8 @@
  * true of the settings as they are now. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { $, openWords, pieces, reopen as open, settle, tick, type } from './setup';
-import { decodeState, encodeState, example, keepsStars, rule, type State } from '../../src/app/state';
+import { decodeState, linksIn, encodeState, example, keepsStars, rule, type State } from '../../src/app/state';
+import { longLink } from '../../src/app/zip';
 import { MAX_SETUPS, addSetup, fresh, serialize, type Store } from '../../src/app/setups';
 
 let loads = true;
@@ -125,8 +126,8 @@ describe('what couldn\'t be done', () => {
     await click('#share');
     const box = $<HTMLTextAreaElement>('#toast-text');
     expect([$('#toast').hidden, box.hidden, $('#undo').hidden]).toEqual([false, false, true]);
-    expect(box.value).toMatch(/#s=/);
-    expect(decodeState(box.value.split('#s=')[1]).targets[0].species).toBe('medicham');
+    const [link] = linksIn(box.value); // the short form, or the long one in the moment before that is ready
+    expect(decodeState(link.kind === 'z' ? longLink(link.value) : link.value).targets[0].species).toBe('medicham');
     expect(document.activeElement).toBe(box);
     type($('#o-days'), '4');
     await settle();

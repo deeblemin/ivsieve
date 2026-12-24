@@ -156,9 +156,20 @@ export const keepsStars = (typed: string) => KEEP_STARS.every((t) => extraTerms(
 export const typedTerms = (typed: string): string => (keepsStars(typed) ? extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)).join('&') : typed);
 /** The player's terms with those two switched on or off. */
 export const withStars = (typed: string, on: boolean): string => { const rest = extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)); return (on ? [...rest, ...KEEP_STARS] : rest).join('&'); };
+/**
+ * A term with a slip in its signs, written as most likely meant: "&" left out ("!traded !hatched", "!3*!4*"), a comma with nothing
+ * beside it ("!traded,"), "!!" or a space after "!". No search word has a "!" in it. Null for any other term, and where the game
+ * ignores the "!" (asked about already). Like looseOr, only a warning.
+ */
+export const tidied = (term: string): string | null => {
+  if (!term.includes('!') || bangIgnored(term)) return null;
+  const out = term.replace(/![!\s]+/g, '!').replace(/([^\s,;:!])\s*!/g, '$1&!').split('&')
+    .map((x) => (orParts(x).length < x.split(/[,;:]/).length ? orParts(x).filter((y) => y !== '!').join(',') : x.trim())).filter((x) => /[^!]/.test(x)).join('&');
+  return out && out !== term ? out : null;
+};
 /** The same term, leaving out what it finds: "traded,hatched" (or "!traded,!hatched") becomes "!traded&!hatched". Null where the game ignores "!". */
 export const leftOut = (term: string): string | null => {
-  const meant = turnedAround(term) ?? starsApart(term);
+  const meant = turnedAround(term) ?? starsApart(term) ?? tidied(term);
   if (meant) return meant;
   const parts = orParts(term).flatMap((x) => {
     const [, a, b] = STAR_RANGE.exec(x) ?? [];
@@ -173,7 +184,7 @@ export const leftOut = (term: string): string | null => {
  */
 export const looseOr = (term: string): boolean => {
   const parts = orParts(term), bangs = parts.filter((x) => x.startsWith('!')).length;
-  return new Set(parts).size > 1 && bangs > 0 && (bangs === parts.length || parts.every((x) => /^!?[0-4](-[0-4])?\*$/.test(x))) && leftOut(term) !== null;
+  return !tidied(term) && new Set(parts).size > 1 && bangs > 0 && (bangs === parts.length || parts.every((x) => /^!?[0-4](-[0-4])?\*$/.test(x))) && leftOut(term) !== null;
 };
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
 
