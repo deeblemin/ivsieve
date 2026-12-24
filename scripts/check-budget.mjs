@@ -27,7 +27,8 @@ const budgets = [
   // 60.5 KB since 24 Dec 2026: the tenth round's fixes (terms where the game ignores "!", numbers too long to save).
   // 62 KB since 24 Dec 2026: adding several setups from one link, with Undo. What it shows is in its own file (below).
   // 63.5 KB since 24 Dec 2026: short links to one setup, with what reads them (src/app/inflate.ts) before the page starts.
-  ['main script', pick(/^index-.*\.js$/), 63.5 * KB],
+  // 64.5 KB since 24 Dec 2026: the player's own choices for what new setups keep (0.9 KB, in use from the first draw).
+  ['main script', pick(/^index-.*\.js$/), 64.5 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],

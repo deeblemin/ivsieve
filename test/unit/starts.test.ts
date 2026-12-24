@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+/** What new setups keep on this device: read, compared and described, and what "Start fresh" makes of it. */
+import { beforeEach, expect, it } from 'vitest';
+import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, writeStarts } from '../../src/app/starts';
+import { BUILT, ONLY_SHADOW, SCHEMA, TRADED, example, setShadows, type State } from '../../src/app/state';
+
+const st = (x: Partial<State>): State => ({ ...example(), ...x });
+beforeEach(() => localStorage.clear());
+
+it('holds every setting under What to keep: a new setting must be put on one side or the other', () => {
+  const others = ['targets', 'catchDays', 'fresh', 'maxLen', 'prefer', 'lang', 'words'];
+  expect([...Object.keys(startsOf(example())), ...others].sort()).toEqual(Object.keys(example()).sort());
+});
+
+it('is read back as it was saved, and is nothing while it equals the site\'s defaults', () => {
+  expect(readStarts()).toBeNull();
+  writeStarts(startsOf(st({ guardsOff: ['!xxs'], guardsOn: [TRADED], keepNundo: false, extraGuards: '!hatched' })));
+  expect(readStarts()).toEqual({ keepHundo: true, keepFunctional: true, keepNundo: false, guardsOff: ['!xxs'], guardsOn: [TRADED], extraGuards: '!hatched' });
+  writeStarts(startsOf(example()));
+  expect(readStarts()).toBeNull();
+});
+
+it('falls back to the site\'s defaults when what is saved is damaged, and drops what it doesn\'t know', () => {
+  for (const bad of ['', '{', '[]', '"x"', '5', '{}', '{"schema":0,"guardsOff":["!xxs"]}', '{"schema":"5","guardsOff":["!xxs"]}', `{"schema":${SCHEMA},"guardsOff":"!xxs"}`]) {
+    localStorage.setItem(STARTS_KEY, bad);
+    expect(readStarts(), bad).toBeNull();
+  }
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA, guardsOff: ['!xxs', '!madeup'], targets: [{ species: 'mewtwo' }], fresh: true, extraGuards: '!hatched&<b>' }));
+  expect(readStarts()).toEqual({ ...startsOf(example()), guardsOff: ['!xxs'], extraGuards: '!hatched' });
+});
+
+it('never carries over sorting only Shadow Pokémon, which is about one batch', () => {
+  const only = st({}); setShadows(only, 'only');
+  expect(sameStarts(startsOf(only), example())).toBe(true);
+  const both = startsOf(st({ guardsOff: ['!shadow'] }));
+  expect(startsOf(only, both).guardsOff).toEqual(['!shadow']);
+  expect(startsOf(only, both).guardsOn).not.toContain(ONLY_SHADOW);
+});
+
+it('compares what is kept, not the order it was chosen in', () => {
+  expect(sameStarts(st({ guardsOff: ['!xxs', '!xxl'], extraGuards: '!a&!b' }), st({ guardsOff: ['!xxl', '!xxs'], extraGuards: '!b & !a' }))).toBe(true);
+  expect(sameStarts(st({ extraGuards: '!a' }), example())).toBe(false);
+});
+
+it('says how it differs', () => {
+  expect(describeStarts(startsOf(st({ guardsOff: ['!xxs', '!favorite'], keepNundo: false, guardsOn: [TRADED, BUILT], extraGuards: '!hatched&!3*&!4*' }))))
+    .toBe('not kept: favorited, XXS and nundos; also kept: traded, near the Great or Ultra League CP cap and 3 stars or better; with your own search terms');
+});
+
+it('starting fresh never keeps less than before, whatever new setups start with', () => {
+  const start = startsOf(st({ guardsOff: ['!xxs', '!shadow'], keepNundo: false, guardsOn: [TRADED], extraGuards: '!hatched' }));
+  const now = st({ guardsOff: ['!xxs', '!shiny'], keepHundo: false, guardsOn: [BUILT], extraGuards: '!eggsonly' });
+  expect(restart(now, start)).toMatchObject({ guardsOff: ['!xxs'], keepHundo: true, keepNundo: true, guardsOn: [TRADED, BUILT], extraGuards: '!eggsonly&!hatched' });
+  const only = st({}); setShadows(only, 'only');
+  expect(restart(only, start)).toMatchObject({ guardsOff: ['!shadow'], guardsOn: [TRADED] });
+  expect(restart(only)).toMatchObject({ guardsOff: [], guardsOn: [] });
+  const long = `!${'a'.repeat(495)}`;
+  expect(restart(st({ extraGuards: long }), start).extraGuards).toBe(long);
+});

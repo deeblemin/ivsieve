@@ -28,7 +28,8 @@ import { startAnalytics } from './app/analytics';
 import {
   KEYS, addressOf, carryFresh, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
 } from './app/setupStore';
-import { adjustForNewcomer, langLine, noteLines, wordDiff, type Adjusted } from './app/linkSafety';
+import { KEEPS, adjustForNewcomer, langLine, lowerFirst, noteLines, unprotected, wordDiff, type Adjusted } from './app/linkSafety';
+import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, writeStarts } from './app/starts';
 import { longLink, shortLink } from './app/zip';
 import { n } from './app/num';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
@@ -431,6 +432,8 @@ function openSetup(id: string, quiet = false) {
   if (!quiet) announce(`Opened ${st.name}.`);
 }
 
+/** What a setup starts from here: the example, keeping what the player chose for new setups on this device. */
+const anew = (): State => ({ ...example(), ...readStarts() });
 function newSetup(copy: boolean) {
   saveNow();
   if (!store) persist(); // the settings so far become the first setup
@@ -439,7 +442,7 @@ function newSetup(copy: boolean) {
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = onScreen();
   if (cur) { const nm = followName(cur, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
-  const st: State = copy ? migrate(state) : { ...example(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
+  const st: State = copy ? migrate(state) : { ...anew(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   pendingCopy = copy ? onScreen()?.name ?? '' : '';
   let id = '';
@@ -607,11 +610,13 @@ function fixesLost(): [string, string, string][] {
 /** Save, share and reset: in one place at the top of the page, folded. */
 function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
+  const own = readStarts();
   const cur = onScreen(); // never a setup other than the one on screen (a link waiting to be kept isn't one yet)
   return `<div class="setup-actions">
     <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
       <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
-    <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button></div>
+    <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button>${own ? `
+      <p class="hint">Blank and reset setups start with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
     <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
       <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
@@ -1221,6 +1226,18 @@ function guardCount(): string {
 /** The two words the paste test is written with, in the game's language. */
 const canaryTerms = (): [cp: string, hp: string] => { const w = wordsFor(langNow(), state.words); return [w.cp, w.hp]; };
 
+/** Under What to keep: makes the choices there what new setups on this device start with, and takes that back. Nothing is said
+ * while they are the site's defaults, nor over settings from a link the player hasn't kept: those are someone else's choices. */
+function startsHtml(): string {
+  const own = readStarts(), start = own ?? example(), same = sameStarts(startsOf(state, start), start);
+  if (sharedPending || (!own && same)) return '';
+  const button = (id: string, label: string) => `<button type="button" class="link" id="${id}">${label}</button>`;
+  if (!own) return `<p class="hint">${button('starts-save', 'Start new setups with these choices too')}</p>`;
+  const back = button('starts-clear', "Start them with the site's defaults");
+  return `<p class="hint">${same ? `New setups on this device start with these choices. ${back}`
+    : `New setups on this device start with other choices (${esc(describeStarts(own))}). ${sameStarts(state, example()) ? back : `${button('starts-save', 'Start them with these')} · ${back}`}`}</p>`;
+}
+
 function renderOpts(fresh = false) {
   const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const stars = keepsStars(state.extraGuards), typed = typedTerms(state.extraGuards);
@@ -1243,6 +1260,7 @@ function renderOpts(fresh = false) {
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
     <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   </details>
+  ${startsHtml()}
   ${state.targets.length > 1 ? `<div class="grid">
     <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
   </div>
@@ -1924,7 +1942,7 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   // Good raid Pokémon are not PvP keepers: said for strong species only.
   const notKept = [...(state.guardsOn.includes(TRADED) ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
   const names = [...first, ...on.filter((l) => !first.includes(l))];
-  const off = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow').map(([, l]) => l);
+  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow'), ...KEEPS.filter(([k]) => !state[k])].map(([, l]) => l);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
   const own = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
@@ -1942,9 +1960,6 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
       <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></details>` };
 }
-
-/** "Favorited" as "favorited" mid-sentence; XXL and Dynamax stay as they are. */
-const lowerFirst = (l: string) => (/^(?:[A-Z]{2}|Dynamax|Gigantamax)/.test(l) ? l : l[0].toLowerCase() + l.slice(1));
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen
  * in one place, under What to keep: here it's only said, with the way there, so the strings stay near the top. */
@@ -2435,10 +2450,8 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'start-fresh') {
     // Only ever protects as much or more than before: a protection turned off for the last batch doesn't carry over unseen.
-    withUndo('Species cleared, and every usual protection is on.', () => {
-      state = { ...state, targets: [blankTarget()], fresh: false, guardsOff: [], keepHundo: true, keepFunctional: true, keepNundo: true };
-      setShadows(state, 'none'); askFresh = false;
-    });
+    const next = { ...restart(state), targets: [blankTarget()], fresh: false }, off = unprotected(next).map(lowerFirst);
+    withUndo(off.length ? `Species cleared. Still not kept, as you chose for new setups: ${listNames(off)}.` : 'Species cleared, and every usual protection is on.', () => { state = next; askFresh = false; });
     return;
   }
   if (b.id === 'try-again') { flushRename(); return location.reload(); }
@@ -2452,12 +2465,23 @@ document.addEventListener('click', (e) => {
     if (tip) setStored(KEYS.tip, '1');
     const cur = store && setupById(store, openId);
     const tipText = tip ? ' Tip: "Copy to a new setup" at the top of the page keeps more than one.' : '';
-    withUndo(`This setup was reset to defaults.${tipText}`, () => { drafts = {}; askFresh = false; state = { ...example(), ...myLang(), maxLen: state.maxLen }; });
+    const own = readStarts(), done = own ? `This setup was reset, with your own choices for new setups (${describeStarts(own)}).` : 'This setup was reset to defaults.';
+    withUndo(`${done}${tipText}`, () => { drafts = {}; askFresh = false; state = { ...anew(), ...myLang(), maxLen: state.maxLen }; });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
     if (cur && followName(cur, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
-      $('#toast span').textContent = `This setup was reset to defaults. It kept its name, “${cur.name}”.${tipText}`;
+      $('#toast span').textContent = `${done} It kept its name, “${cur.name}”.${tipText}`;
       $('#undo-rename').hidden = false;
     }
+    return;
+  }
+  if (b.id === 'starts-save' || b.id === 'starts-clear') {
+    const saving = b.id === 'starts-save';
+    writeStarts(saving ? startsOf(state, readStarts() ?? undefined) : null);
+    renderSetups();
+    const own = readStarts();
+    tell(`New setups on this device now start with ${own ? `these choices (${describeStarts(own)})` : "the site's defaults"}. The ones you have stay as they are.`);
+    // The button pressed is gone: on to the one that takes it back.
+    (document.getElementById(saving ? 'starts-clear' : 'starts-save') as HTMLElement | null)?.focus({ preventScroll: true });
     return;
   }
   if (b.id === 'undo-rename') {
@@ -2893,7 +2917,7 @@ function followOthers() {
   if (news || jobKey !== inputKey()) refresh(true); else renderSetups();
 }
 /** What tabs share: a change to any of these in another tab is followed here. */
-const FOLLOWED = new Set<string>([KEYS.setups, LANG_KEY, LEN_KEY, WORDS_KEY, CHECK_HERE_KEY, THEME, CAP_KEY, ONLY_KEY]);
+const FOLLOWED = new Set<string>([KEYS.setups, LANG_KEY, LEN_KEY, WORDS_KEY, CHECK_HERE_KEY, THEME, CAP_KEY, ONLY_KEY, STARTS_KEY]);
 window.addEventListener('storage', (e) => { if (e.key === null || FOLLOWED.has(e.key)) followOthers(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted) { followOthers(); save(); } }); // its address too: see saveLeaving
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') followOthers(); else saveNow(); }); // a phone may drop a hidden page without another word
