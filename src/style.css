@@ -109,8 +109,8 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .bar button{flex:0 1 auto}
 /* At 200% zoom, or with large text, the button goes under the text instead of over it. */
 .bar{flex-wrap:wrap}#bar-text{flex:1 1 8em}
-/* Tabbing to a field never leaves it behind the bar. */
-html{scroll-padding-bottom:88px}@media (max-width:280px){html{scroll-padding-bottom:130px}}
+/* Tabbing to a field never leaves it behind the bar, which takes up to 119px where its text wraps (screens under 360px). */
+html{scroll-padding-bottom:88px}@media (max-width:359px){html{scroll-padding-bottom:130px}}
 .bar.away{display:none}
 footer{background:var(--plane);padding:18px 0 calc(18px + env(safe-area-inset-bottom));font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:480px){
