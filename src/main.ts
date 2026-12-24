@@ -7,7 +7,7 @@ import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
 import { byStatsAlone } from './engine/simulate';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, earlierDex, formBases, formMark, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, variantRegion, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
   blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
@@ -27,7 +27,7 @@ import { startAnalytics } from './app/analytics';
 import {
   KEYS, addressOf, carryFresh, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
 } from './app/setupStore';
-import { adjustForNewcomer, langLine, offNote, wordDiff, type Adjusted } from './app/linkSafety';
+import { adjustForNewcomer, langLine, noteLines, wordDiff, type Adjusted } from './app/linkSafety';
 import { n } from './app/num';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, twinWord, usableLang, wordsFor } from './app/i18n';
@@ -161,8 +161,6 @@ function boot(): State {
   const own0 = tab && isTabAddress(h) ? store && setupById(store, tab) : null;
   const unused = !tab && isTabAddress(h); // the example, never changed here: nothing to come back to
   if (!own0 && !unused) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
-  const strange = linked?.targets.filter((t) => t.species && !byId.has(t.species)).length ?? 0;
-  if (strange) trimmed.push(`${strange === 1 ? 'One species in this link isn\'t' : `${strange} species in this link aren't`} in our data, so ${strange === 1 ? 'its card is' : 'their cards are'} blank. Ask whoever shared it which ${strange === 1 ? 'one it is' : 'ones they are'}.`);
   const dev = deviceLang();
   langSeen = langKey(dev);
   // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
@@ -269,13 +267,24 @@ function persist(): boolean {
   see();
   return true;
 }
-/** The catches "never powered up" was said about: how far back, and which species. Other settings bring their own. */
-let saidFor: { st: State; days: number; dexes: Set<number> } | null = null;
-const sorted = () => state.targets.flatMap((t) => { const s = byId.get(t.species); return s ? (t.family ? lineDex : (x: SpeciesRow) => [x.dex])(storageForm(s)) : []; });
-/** Whether the settings now take in catches it wasn't said about: more days, or other species. */
+/** What the strings can select, as a list that only grows when they can select more: each species and form, each protection that
+ * is off. held: the terms typed under What to keep, which do the opposite. */
+function letIn(): { days: number; all: Set<string>; held: string[] } {
+  const kinds = state.targets.flatMap((t) => {
+    const s = byId.get(t.species), stored = s && storageForm(s);
+    return stored ? (t.family ? lineDex(stored) : [stored.dex]).map((d) => `${d}|${formMark(stored)}`) : [];
+  });
+  const off = [...state.guardsOff, ...OPTIONAL_GUARDS.map(([g]) => g).filter((g) => !state.guardsOn.includes(g)), ...(shadowsOf(state) === 'only' ? [] : ['not shadow'])];
+  return { days: state.catchDays, all: new Set([...kinds, ...off]), held: extraTerms(state.extraGuards) };
+}
+/** The catches "never powered up" was said about. Other settings bring their own. */
+let saidFor: { st: State; of: ReturnType<typeof letIn> } | null = null;
+/** Whether the settings now take in catches it wasn't said about: more days, other species or forms, or ones that were protected. */
 function freshWidened(): boolean {
-  if (!saidFor || saidFor.st !== state) saidFor = { st: state, days: state.catchDays, dexes: new Set(sorted()) };
-  return state.catchDays > saidFor.days || sorted().some((d) => !saidFor!.dexes.has(d));
+  const now = letIn();
+  if (!saidFor || saidFor.st !== state) saidFor = { st: state, of: now };
+  const { days, all, held } = saidFor.of;
+  return now.days > days || [...now.all].some((x) => !all.has(x)) || held.some((t) => !now.held.includes(t));
 }
 /** "Never powered up" was said about other catches by now (an earlier batch, or fewer of them): no edit carries it on, it is asked again. */
 function freshRunsOut(): boolean {
@@ -553,6 +562,12 @@ function setupActionsHtml(): string {
   </div>`;
 }
 
+/** Species from a link that aren't in the data here, while their cards are still on the list. */
+function unknownSpecies(): string[] {
+  const k = state.targets.filter((t) => t.species && !byId.has(t.species)).length;
+  return k ? [`${k === 1 ? 'One species in this link isn\'t' : `${k} species in this link aren't`} in our data, so ${k === 1 ? 'its card is' : 'their cards are'} blank. Ask whoever shared it which ${k === 1 ? 'one it is' : 'ones they are'}.`] : [];
+}
+
 /** Everything about setups, and what Options and the strings say of them (one may take another's keepers). */
 function renderSetups() { renderSetupBar(); renderOpts(); if (shown && upToDate()) show(shown); }
 /** The setups line (a picker with 2 or more), and the note about a shared link. */
@@ -574,7 +589,7 @@ function renderSetupBar() {
       : `This link is set up for ${esc(langName(choice.link.lang))}. You're still using your game language, ${esc(langName(choice.own.lang))}.`}</p>
       ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `${choice.guess ? 'My game is in' : 'Switch back to'} ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
       ${usingLink || fixesOnly ? '' : '<p class="meta">This changes it for every setup on this device.</p>'}</div>` : '';
-  const items = linkNote ? [...linkNote.changed, ...offNote(linkNote.off, state), ...linkNote.carried] : [];
+  const items = linkNote ? [...unknownSpecies(), ...noteLines(linkNote, state)] : [];
   const about = items.length || langAsk
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
@@ -620,11 +635,15 @@ function renderSetupBar() {
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
-type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told'; text: string };
+type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' };
 /** What Undo puts back: the open setup's settings, or a deleted setup; or only something said there. Cleared by the next change. */
 let undoState: Undo | null = null;
 /** The settings Undo was offered on: other settings end it. */
 let undoKey = '';
+/** What Undo was offered with. */
+let undoSaid = '';
+/** Shown in the same note, to copy by hand: made from the settings, so it goes when they change. Undo stays beside it. */
+let toCopy = '';
 function withUndo(message: string, change: () => void) {
   const back = snapshot(state), ask = askFresh;
   const open = state.targets.map(isOpen);
@@ -633,7 +652,7 @@ function withUndo(message: string, change: () => void) {
   showUndo(message, { kind: 'state', back, ask, view, open });
 }
 function showUndo(message: string, undo: Undo) {
-  undoState = undo; undoKey = JSON.stringify(state);
+  undoState = undo; undoKey = JSON.stringify(state); undoSaid = message; toCopy = '';
   const toast = document.getElementById('toast')!;
   toast.querySelector('span')!.textContent = message;
   $('#undo').hidden = false; $('#undo-rename').hidden = true; $('#toast-text').hidden = true;
@@ -645,19 +664,29 @@ function showUndo(message: string, undo: Undo) {
 /** Says something in the same small note, for what has no place of its own on the page. text: something to copy by hand, which
  * stays until it is closed or no longer true. */
 function tell(message: string, text = '') {
-  undoState = { kind: 'told', text }; undoKey = JSON.stringify(state);
+  const undo = text && undoState && undoState.kind !== 'told' ? undoState : null;
+  undoState = undo ?? { kind: 'told' }; undoKey = JSON.stringify(state); toCopy = text;
+  if (undo) message = `${message.replace(/:$/, '.')} Undo still takes back your last change.`;
   const toast = $('#toast'), box = $<HTMLTextAreaElement>('#toast-text');
   toast.querySelector('span')!.textContent = message;
-  $('#undo').hidden = $('#undo-rename').hidden = true;
+  $('#undo').hidden = !undo; $('#undo-rename').hidden = true;
   box.value = text; box.hidden = !text;
   toast.hidden = false;
   if (text) { box.focus({ preventScroll: true }); box.select(); }
   announce(message);
   startUndoTimer();
 }
+/** The settings changed under a text to copy, in another tab for example: it goes. A setup deleted here can still come back. */
+function dropStaleText() {
+  if (!toCopy || undoKey === JSON.stringify(state)) return;
+  if (undoState?.kind !== 'delete') return clearUndo();
+  toCopy = ''; $('#toast-text').hidden = true;
+  $('#toast span').textContent = undoSaid;
+  startUndoTimer();
+}
 function startUndoTimer() {
   clearTimeout(undoTimer);
-  if (undoState?.kind === 'told' && undoState.text) return;
+  if (toCopy) return;
   undoTimer = window.setTimeout(clearUndo, UNDO_MS);
 }
 function applyUndo() {
@@ -678,7 +707,7 @@ function applyUndo() {
 }
 function clearUndo() {
   clearTimeout(undoTimer);
-  undoState = null;
+  undoState = null; toCopy = '';
   const toast = document.getElementById('toast');
   if (!toast || toast.hidden) return;
   const hadFocus = toast.contains(document.activeElement);
@@ -1099,7 +1128,7 @@ function setDays(days: number) {
   if (!days) state.fresh = false;
   if (had && !days) freshBefore = { st: state, on: ticked }; else if (!had && days) state.fresh = freshBefore?.st === state && freshBefore.on;
 }
-const freshAsk = () => (askWhy === 'fewer' ? 'You said none had been powered up before you added more days or species.' : 'Last time, you said none of your catches had been powered up.');
+const freshAsk = () => (askWhy === 'fewer' ? 'You said none had been powered up before you let these strings select more Pokémon.' : 'Last time, you said none of your catches had been powered up.');
 function renderSession(fresh = false) {
   paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
   <div class="grid">
@@ -1469,6 +1498,16 @@ function forgetTyped(w: string) {
   if (!badWords.delete(w) || !el) return;
   el.value = state.words[w] ?? '';
   markField(el, null);
+}
+/** The one way a typed word is taken. One refused before may be fine now: it was the word for this meaning, for example. */
+function takeWord(w: string, v: string) {
+  if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
+  for (const other of [...badWords.keys()]) {
+    const el = document.querySelector<HTMLInputElement>(`[data-word="${other}"]`);
+    if (!el || !badWords.has(other)) continue;
+    const typed = el.value.trim().toLowerCase(), problem = wordProblem(typed, other, langNow(), state.words);
+    if (markField(el, problem)) badWords.set(other, problem!); else { badWords.delete(other); takeWord(other, typed); }
+  }
 }
 /** What the page and the open word check say about the words, from the answers as they are now. */
 function refreshWords() {
@@ -1902,6 +1941,12 @@ function show(res: JobResult) {
       <p>To let us know so it can be fixed: <a href="${esc(failureReportUrl('Safety check failed', detail))}" target="_blank" rel="noopener">Report it on GitHub</a> <span class="meta">(opens a pre-filled issue with these settings, so we can reproduce it)</span></p>`, "No strings: they didn't pass the safety check.");
   }
   const pieces = o.result.pieces;
+  if (!pieces.length) { // every IV is kept, or every form protected: numbers, and steps for pasting, would read as a perfect result
+    const blind = (o.check.blind ?? []).map((label) => blindText(label, input));
+    return noStrings(`<p class="warn"><b>Nothing to transfer.</b> ${o.check.leftoverShare > 0 ? 'No search can pick out the few these settings don\'t keep without risking a keeper' : 'These settings keep every Pokémon they cover'}, so there is no string to paste.</p>
+      ${[...warnings, ...o.result.warnings.filter((w) => !warnings.some((x) => x.startsWith(w.split(':')[0]))), ...blind].map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+      ${blind.length ? '' : '<p class="hint">To sort them, keep fewer IVs: a smaller number, or stricter stat limits.</p>'}`, 'Nothing to transfer with these settings.');
+  }
   const words = input.words!, plain = plainEnglish();
   const tr = (t: string) => translateWith(t, words);
   if (!plain) {
@@ -2118,6 +2163,7 @@ function draw() {
   drawnDrafts = drafts;
   if (fresh) { daysBad = false; maxBad = false; extraBad = false; badWords.clear(); }
   followChoice();
+  dropStaleText();
   restoringFocus = true;
   renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh);
   restoringFocus = false;
@@ -2211,7 +2257,7 @@ document.addEventListener('input', (e) => {
     const problem = wordProblem(v, w, langNow(), state.words);
     if (markField(el, problem)) { badWords.set(w, problem!); return later(); }
     badWords.delete(w);
-    if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
+    takeWord(w, v);
     refreshWords();
     return later();
   }

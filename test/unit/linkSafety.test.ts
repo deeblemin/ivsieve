@@ -4,7 +4,8 @@ import { ANDROID_SAFE, example, type State } from '../../src/app/state';
 
 describe('settings from someone else\'s link', () => {
   it('leaves default settings alone and says nothing', () => {
-    expect(adjustForNewcomer(example())).toEqual({ state: example(), changed: [], carried: [], off: [] });
+    const { state, changed, carried, off } = adjustForNewcomer(example());
+    expect({ state, changed, carried, off }).toEqual({ state: example(), changed: [], carried: [], off: [] });
   });
   it('turns "never powered up" off: it describes the sharer\'s catches', () => {
     const st = { ...example(), catchDays: 7, fresh: true };

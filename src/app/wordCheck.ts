@@ -14,8 +14,10 @@ export type Answer = 'ok' | 'none' | 'wrong';
  * already the one for another meaning (the strings would then search for the wrong thing). */
 export function wordProblem(v: string, w: string, lang: string, fixes: Record<string, string>): string | null {
   if (!v || isGameWord(v)) {
-    const other = v ? WORD_LIST.find(([k]) => k !== w && wordsFor(lang, fixes)[k] === v) : undefined;
-    return other ? `“${v}” is already the word for ${other[1]}. Each meaning needs its own word.` : null;
+    // An empty field means the default word, which the player may have given to another meaning meanwhile.
+    const word = v || (LANGUAGES[lang]?.terms[w] ?? ''), now = v ? wordsFor(lang, fixes) : fixes;
+    const other = WORD_LIST.find(([k]) => k !== w && now[k] === word);
+    return other ? `“${word}” is already the word for ${other[1]}. Each meaning needs its own word.` : null;
   }
   if (/^-|-$/.test(v)) return "A word can't start or end with -. Hyphens only go inside a word.";
   if (v.startsWith("+")) return "A word can't start with +: the game reads that as a search for a family.";

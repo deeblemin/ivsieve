@@ -70,8 +70,10 @@ self.addEventListener('install', (e) => {
     try { if (await savePage(scope(), await fetch(scope(), { cache: 'no-cache' })) === 'saved') await prune(); } catch { /* saved on the next visit instead */ }
   })());
 });
+// Taking over the open pages is not waited for: Firefox can't do it while one of them is being left and opened again, which
+// itself waits for this to finish, so both hung until the browser gave up a minute later.
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => { self.clients.claim().catch(() => {}); }),
 ));
 
 /**
