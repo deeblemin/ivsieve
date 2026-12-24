@@ -11,7 +11,7 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, linksIn, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, looseOr, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, linksIn, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere, type Reason } from './app/plan';
@@ -1061,7 +1061,7 @@ function answered(key: string) {
 }
 /** Species and leagues to sort for as they are, under the cap. */
 const CAP_KEY = 'ivsieve-under-cap-ok', underCap = answered(CAP_KEY);
-/** Extra search terms meant to select only what they find. */
+/** Extra search terms meant as typed: to select only what they find, or with their "or" (see looseOr). */
 const ONLY_KEY = 'ivsieve-only-ok', onlyThese = answered(ONLY_KEY);
 /** Extra terms without a "!", which select only what they find: asked about before any string is written with them. */
 const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
@@ -1929,10 +1929,12 @@ function coverHtml(): { sum: string; stays: string; off: string; full: string } 
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
   const own = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
+  const loose = typed.filter((t) => looseOr(t) && !onlyThese.read().has(t)).map((t) => `<div class="evo-ask"><p class="warn">In ${code(t)}, the “${/[,;:]/.exec(t)![0]}” means “or”, so these strings can still select Pokémon that match just one of ${code(listNames(leftOut(t)!.replace(/!/g, '').split('&')))}.</p>
+      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave out every match (${esc(leftOut(t)!)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`).join('');
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
-  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}`,
+  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${own}${loose}`,
   off: off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : '',
   full: `<details class="keeps"><summary>Everything that stays</summary><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>

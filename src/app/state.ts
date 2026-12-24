@@ -135,7 +135,7 @@ export const onlyTerms = (typed: string): string[] => extraTerms(typed).filter((
 /**
  * "!buddy0" and "!@3move" (or "!@move") as a whole term, which select only what their protection keeps: that protection, else null.
  * Only these two, as this page itself writes them, a range of stars (see starsApart), and those where the game ignores the "!" (see bangIgnored): any other term
- * with a "!" is the player's own, in any language, and is never second-guessed.
+ * with a "!" is the player's own, in any language, and is used as typed (looseOr only adds a warning).
  */
 export const turnedAround = (term: string): 'buddy0' | '@3move' | null => (/^!buddy0$/i.test(term) ? 'buddy0' : /^!@3?move$/i.test(term) ? '@3move' : null);
 /** The parts of a term, "," being "or". */
@@ -156,15 +156,24 @@ export const keepsStars = (typed: string) => KEEP_STARS.every((t) => extraTerms(
 export const typedTerms = (typed: string): string => (keepsStars(typed) ? extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)).join('&') : typed);
 /** The player's terms with those two switched on or off. */
 export const withStars = (typed: string, on: boolean): string => { const rest = extraTerms(typed).filter((t) => !KEEP_STARS.includes(t)); return (on ? [...rest, ...KEEP_STARS] : rest).join('&'); };
-/** The same term, leaving out what it finds: "traded,hatched" becomes "!traded&!hatched". Null where the game ignores "!". */
+/** The same term, leaving out what it finds: "traded,hatched" (or "!traded,!hatched") becomes "!traded&!hatched". Null where the game ignores "!". */
 export const leftOut = (term: string): string | null => {
   const meant = turnedAround(term) ?? starsApart(term);
   if (meant) return meant;
   const parts = orParts(term).flatMap((x) => {
     const [, a, b] = STAR_RANGE.exec(x) ?? [];
-    return a ? [0, 1, 2, 3, 4].filter((k) => k >= Math.min(+a, +b) && k <= Math.max(+a, +b)).map((k) => `${k}*`) : [x];
+    return a ? [0, 1, 2, 3, 4].filter((k) => k >= Math.min(+a, +b) && k <= Math.max(+a, +b)).map((k) => `!${k}*`) : [turnedAround(x) ?? `!${x.replace(/^!/, '')}`];
   });
-  return parts.some((x) => BANG_IGNORED.test(x)) ? null : parts.map((x) => `!${x}`).join('&');
+  return parts.some((x) => BANG_IGNORED.test(x)) ? null : parts.join('&');
+};
+/**
+ * Whether a term most likely protects less than was meant: "," is "or", so "!traded,!hatched" leaves out only what is both, and
+ * "!3*,!4*" nothing at all. Said beside the strings, never in their way. Only where every part has a "!", or all are numbers of
+ * stars ("!3*,4*"): "!shadow,4*" is how players write "Shadows only with 4 stars". Needs no word of any language.
+ */
+export const looseOr = (term: string): boolean => {
+  const parts = orParts(term), bangs = parts.filter((x) => x.startsWith('!')).length;
+  return new Set(parts).size > 1 && bangs > 0 && (bangs === parts.length || parts.every((x) => /^!?[0-4](-[0-4])?\*$/.test(x))) && leftOut(term) !== null;
 };
 export const EXTRA_OK = /^[\p{L}\p{M}\p{N} !&|,;:+#@*.'-]*$/u;
 
