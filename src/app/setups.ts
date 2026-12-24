@@ -4,8 +4,10 @@
  */
 import { example, migrate, SCHEMA, upgradeState, UPGRADES, type State } from './state';
 
-/** rev counts the changes to a setup, so tabs can tell which of two versions is newer. None: written by an older release. */
-export interface Setup { id: string; name: string; state: State; rev?: number }
+/** rev counts the changes to a setup, so tabs can tell which of two versions is newer. None: written by an older release.
+ * typed: the player typed its name, so it stays whatever it looks like. Otherwise the page gave it, and it follows the species. */
+export interface Setup { id: string; name: string; state: State; rev?: number; typed?: true }
+type Named = Pick<Setup, 'name' | 'typed'>;
 /** In memory, settings are always the current SCHEMA; on the device the list also records which SCHEMA wrote it. */
 export interface Store { v: 1; current: string; setups: Setup[] }
 
@@ -17,7 +19,8 @@ export function loadState(raw: unknown, from: number, ver: Versions = CURRENT): 
 export interface Versions { steps: typeof UPGRADES; to: number }
 const CURRENT: Versions = { steps: UPGRADES, to: SCHEMA };
 
-export const MAX_SETUPS = 20;
+/** Enough to never be in the way, and far from what a browser stores for a site (a setup takes about 2 KB of some 5 MB). */
+export const MAX_SETUPS = 100;
 export const MAX_NAME = 40;
 const ID = /^[a-z0-9-]{1,40}$/;
 
@@ -75,7 +78,7 @@ export function parseStore(raw: string | null, legacy: string | null, ver: Versi
     seen.add(id);
     const name = uniqueName(cleanName(s.name) || `Setup ${setups.length + 1}`, names);
     names.add(name);
-    setups.push({ id, name, state: loadState(s.state, schema, ver), ...(Number.isSafeInteger(s.rev) && s.rev! >= 0 ? { rev: s.rev } : {}) });
+    setups.push({ id, name, state: loadState(s.state, schema, ver), ...(Number.isSafeInteger(s.rev) && s.rev! >= 0 ? { rev: s.rev } : {}), ...(s.typed === true ? { typed: true } : {}) });
   }
   if (!setups.length) return { store: legacyState ? fresh(legacyState) : null, corrupt, schema };
   const cur = (data as Store).current;
@@ -143,7 +146,8 @@ function autoBase(st: State, speciesName: (id: string) => string | undefined): s
  * A name the page gave (the first setup's "My setup", "New setup", or one taken from its species) follows the
  * species as they change, until the player types their own. Returns the name to keep.
  */
-export function followName(name: string, prev: State, next: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, englishName?: (id: string) => string | undefined): string {
+export function followName({ name, typed }: Named, prev: State, next: State, speciesName: (id: string) => string | undefined, taken: Iterable<string>, englishName?: (id: string) => string | undefined): string {
+  if (typed) return name;
   const bare = name.replace(/ \(\d+\)$/, '');
   // A name the page gave in English (before the game language's names loaded) also counts as given, and follows.
   const was = autoBase(prev, speciesName), now = autoBase(next, speciesName), wasEn = englishName ? autoBase(prev, englishName) : was;
@@ -164,10 +168,10 @@ export function followName(name: string, prev: State, next: State, speciesName: 
  * A name the page gave from the species in one language ("from"), given again in another ("to"): switching the game
  * language renames every setup still named after its species. Other names stay as they are.
  */
-export function relabelName(name: string, st: State, from: (id: string) => string | undefined, to: (id: string) => string | undefined, taken: Iterable<string>): string {
+export function relabelName({ name, typed }: Named, st: State, from: (id: string) => string | undefined, to: (id: string) => string | undefined, taken: Iterable<string>): string {
   const bare = name.replace(/ \(\d+\)$/, '');
   const was = autoBase(st, from);
-  if (was === 'New setup') return name;
+  if (typed || was === 'New setup') return name;
   for (const prefix of ['', 'Shared: ']) if (isGiven(bare, prefix + was)) return autoName(st, to, taken, prefix);
   return name;
 }
@@ -179,12 +183,12 @@ export function addSetup(store: Store, st: State, name: string): { store: Store;
   return { store: { ...store, current: id, setups: [...store.setups, setup] }, id };
 }
 
-/** Renames a setup; an empty name keeps the old one. */
-export function renameSetup(store: Store, id: string, name: string): Store {
+/** Renames a setup; an empty name keeps the old one. typed: by the player, not by the page. */
+export function renameSetup(store: Store, id: string, name: string, typed = false): Store {
   const clean = cleanName(name);
   if (!clean) return store;
   const others = store.setups.filter((s) => s.id !== id).map((s) => s.name);
-  return { ...store, setups: store.setups.map((s) => (s.id === id ? changed({ ...s, name: uniqueName(clean, others) }) : s)) };
+  return { ...store, setups: store.setups.map((s) => (s.id === id ? changed({ ...s, name: uniqueName(clean, others), typed: typed || undefined }) : s)) };
 }
 
 /** Removes a setup and opens the one before it (or the new first). The last setup can't be deleted. */

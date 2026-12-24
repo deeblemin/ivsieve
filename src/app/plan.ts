@@ -243,6 +243,7 @@ export interface Kept {
   keepers: IV[];
   why: Map<string, string[]>;   // the reasons each is kept, the most important first
   caps: Map<string, number>;    // the highest level each is protected at (Infinity: any)
+  tops: Map<string, number>;    // how many a reason that is a top list asks for, before ties
 }
 /** The keepers of a species on the list, over all its forms. */
 export interface TargetPlan extends Kept {
@@ -253,11 +254,12 @@ export interface TargetPlan extends Kept {
 }
 
 /** Collects keepers with their reasons. */
-function keptList(): Kept & { add(ivs: readonly IV[], tag: string, capFor?: (iv: IV) => number): void } {
-  const why = new Map<string, string[]>(), caps = new Map<string, number>(), ks: IV[] = [];
+function keptList(): Kept & { add(ivs: readonly IV[], tag: string, capFor?: (iv: IV) => number, top?: number): void } {
+  const tops = new Map<string, number>(), why = new Map<string, string[]>(), caps = new Map<string, number>(), ks: IV[] = [];
   return {
-    keepers: ks, why, caps,
-    add(ivs, tag, capFor = () => Infinity) {
+    keepers: ks, why, caps, tops,
+    add(ivs, tag, capFor = () => Infinity, top = undefined) {
+      if (top !== undefined) tops.set(tag, top);
       for (const iv of ivs) {
         const k = iv.join('/'), had = why.get(k);
         if (!had) { why.set(k, [tag]); ks.push(iv); } else if (!had.includes(tag)) had.push(tag);
@@ -296,9 +298,9 @@ function keepersOf(state: State, s: SpeciesRow, rules: Rule[], forms: SpeciesRow
   const desc = (r: Rule) => `${r.mode === 'top' ? ` top ${r.topN}${r.rankBy === 'bulk' ? ' bulk' : ''}${Number(r.topAtkMin) > 0 ? ` with Atk ${r.topAtkMin}+` : ''}` : ' custom'}${Number(r.cpMin) > 0 ? `, CP ${r.cpMin}+` : ''}`;
   // With forms picked together, say which form each count is for: "Great top 100 (Giratina (Altered))".
   const own = several ? ` (${sameStatsName(here ? pick : first, s)})` : '';
-  rules.forEach((r, ri) => add(ruleKeepers(first, r.bestBuddy ? { ...r, bestBuddy: false } : r), `${spreadName(rules, ri)}${desc(r)}${own}`, capsFor(first, r)));
+  rules.forEach((r, ri) => add(ruleKeepers(first, r.bestBuddy ? { ...r, bestBuddy: false } : r), `${spreadName(rules, ri)}${desc(r)}${own}`, capsFor(first, r), r.mode === 'top' ? Math.floor(Number(r.topN)) : undefined));
   // A best buddy is one level higher, which changes which IVs fit and rank best, so it adds its own keepers.
-  rules.forEach((r, ri) => { if (r.bestBuddy) add(ruleKeepers(first, r), `${spreadName(rules, ri)}${desc(r)}${own} as a best buddy (level ${r.maxLevel + 1})`, capsFor(first, r)); });
+  rules.forEach((r, ri) => { if (r.bestBuddy) add(ruleKeepers(first, r), `${spreadName(rules, ri)}${desc(r)}${own} as a best buddy (up to level ${r.maxLevel + 1})`, capsFor(first, r)); });
   // The search can't tell these forms apart, so also keep what would be a keeper for them under the same rule.
   rules.forEach((r, ri) => { for (const o of others) add(ruleKeepers(o, r), `${spreadName(rules, ri)} (${sameStatsName(o, s)})`, capsFor(o, r)); });
   if (state.keepHundo) add([HUNDO], 'Hundo');
@@ -338,25 +340,27 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
     });
     if (kinds.length === 1) return { species: s, ...kinds[0], kinds };
     const all = keptList();
-    for (const k of kinds) for (const [key, tags] of k.why) for (const tag of tags) all.add([key.split('/').map(Number) as unknown as IV], tag, () => k.caps.get(key)!);
-    return { species: s, keepers: all.keepers, why: all.why, caps: all.caps, kinds };
+    for (const k of kinds) for (const [key, tags] of k.why) for (const tag of tags) all.add([key.split('/').map(Number) as unknown as IV], tag, () => k.caps.get(key)!, k.tops.get(tag));
+    return { species: s, keepers: all.keepers, why: all.why, caps: all.caps, tops: all.tops, kinds };
   });
   return { entries, targets, owners, warnings };
 }
 
+/** Why IVs are kept, and how many of them. top: the length of a top list, so any more than that are tied for its last place. */
+export interface Reason { reason: string; count: number; top?: number }
 /** How many keepers each reason adds, counting every IV once under its first (most important) reason. counted: IVs already
  * counted, for a species with more than one card. */
-export function keeperBreakdown(tp: TargetPlan, counted = new Set<string>()): { reason: string; count: number }[] {
+export function keeperBreakdown(tp: TargetPlan, counted = new Set<string>()): Reason[] {
   const counts = new Map<string, number>();
   for (const [iv, tags] of tp.why) {
     if (counted.has(iv)) continue;
     counted.add(iv);
     counts.set(tags[0], (counts.get(tags[0]) ?? 0) + 1);
   }
-  return [...counts].map(([reason, count]) => ({ reason, count }));
+  return [...counts].map(([reason, count]) => ({ reason, count, top: tp.tops.get(reason) }));
 }
 /** The keepers of all the cards, by reason and in all: each IV of a species once, however many cards it has. */
-export function keeperTotals(targets: readonly (TargetPlan | null)[]): { total: number; breakdown: { reason: string; count: number }[] } {
+export function keeperTotals(targets: readonly (TargetPlan | null)[]): { total: number; breakdown: Reason[] } {
   const tps = targets.filter((tp): tp is TargetPlan => !!tp), counted = new Map<string, Set<string>>();
   const breakdown = tps.flatMap((tp) => {
     const seen = counted.get(tp.species.id) ?? new Set<string>();

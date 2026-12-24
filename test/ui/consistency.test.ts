@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** What the page says and keeps must follow from the settings as they are now: not from the order they were made in, from what
  * was on screen before, or from which tab or link they came through. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { $, $$, openWords, pieces, reopen as open, settle, tick, type } from './setup';
-import { BUILT, TRADED, encodeState, example, rule, type State } from '../../src/app/state';
-import { addSetup, fresh, serialize, type Store } from '../../src/app/setups';
+import { BUILT, TRADED, decodeState, encodeState, example, rule, type State } from '../../src/app/state';
+import { MAX_SETUPS, addSetup, fresh, serialize, type Store } from '../../src/app/setups';
 import { wordsToAsk } from '../../src/app/wordCheck';
 import { LANGUAGES, TYPES_AT_ONCE, translate } from '../../src/app/i18n';
 import { TYPES } from '../../src/app/translate';
@@ -20,6 +20,7 @@ const card = (species: string, ...rules: State['targets'][0]['rules']) => ({ spe
 const medicham: State = { ...example(), targets: [card('medicham')] };
 const copy = async () => { $<HTMLButtonElement>('[data-copy="0"]').click(); await new Promise((r) => setTimeout(r, 50)); };
 const changed = () => !!$('#changed-copy')?.textContent.includes('You changed what these strings keep');
+const note = () => $('.shared-note')?.textContent ?? '';
 const openCard = async () => { const t = $('[data-toggle="0"][aria-expanded="false"]'); if (t) { t.click(); await settle(); } };
 
 beforeEach(() => {
@@ -275,4 +276,138 @@ describe('own search terms', () => {
     await set('#o-extra', '!hatched');
     expect(said()).toContain('(!hatched) are added as you typed them');
   }, 30_000);
+});
+
+describe('another tab', () => {
+  const two = () => {
+    const a = own(medicham, 'Medicham'), b = addSetup(a, { ...example(), targets: [card('lanturn')] }, 'Lanturn');
+    const list = { ...b.store, current: a.current };
+    localStorage.setItem('ivsieve-setups', serialize(list));
+    return { list, id: a.current, other: b.id };
+  };
+  const full = (list: Store): Store => ({ ...list, setups: [...list.setups, ...Array.from({ length: MAX_SETUPS - list.setups.length }, (_, i) => ({ id: `x${i}`, name: `Extra ${i}`, state: example() }))] });
+  it('chose a game language: Undo here leaves it', async () => {
+    own({ ...example(), targets: [card('medicham'), card('lanturn')] });
+    await open();
+    await click('[data-del="1"]');
+    await elsewhere('ivsieve-lang', JSON.stringify({ lang: 'german', words: {}, chosen: true }));
+    expect($<HTMLSelectElement>('#o-lang').value).toBe('german');
+    await click('#undo');
+    expect(saved().setups[0].state.targets).toHaveLength(2);
+    expect($<HTMLSelectElement>('#o-lang').value).toBe('german');
+    expect(JSON.parse(localStorage.getItem('ivsieve-lang')!).lang).toBe('german');
+  }, 60_000);
+  it('deleted the open setup, then brought it back: the note goes', async () => {
+    const { list, id, other } = two();
+    await open();
+    await openCard();
+    await elsewhere('ivsieve-setups', serialize({ ...list, current: other, setups: list.setups.filter((x) => x.id !== id) }));
+    expect(note()).toContain('was deleted in another tab');
+    await elsewhere('ivsieve-setups', serialize(list));
+    expect(note()).toBe('');
+    await set('[data-k="topN"]', '55');
+    expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'Lanturn']);
+    expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('55');
+  }, 60_000);
+  it('deleted it and filled the list: never says it is saved, offers a link, and saves it once there is room', async () => {
+    const { list, id, other } = two();
+    await open();
+    await openCard();
+    const gone = full({ ...list, current: other, setups: list.setups.filter((x) => x.id !== id) });
+    await elsewhere('ivsieve-setups', serialize(gone));
+    expect(note()).toContain('but not saved. You have 100 setups');
+    expect($('#deleted-keep')).toBeNull();
+    expect($('#share-full')).not.toBeNull();
+    await set('[data-k="topN"]', '55');
+    expect(note()).toContain('but not saved');
+    expect(localStorage.getItem('ivsieve-setups')).not.toContain('"topN":"55"');
+    await elsewhere('ivsieve-setups', serialize({ ...gone, setups: gone.setups.slice(0, -1) }));
+    await click('#deleted-keep');
+    expect(note()).toBe('');
+    expect(saved().setups.at(-1)!.state.targets[0].rules[0].topN).toBe('55');
+  }, 60_000);
+  it('chose a theme, or answered a question: this one follows', async () => {
+    own({ ...example(), targets: [card('ralts')] });
+    await open();
+    expect(pieces()).toHaveLength(0);
+    await elsewhere('ivsieve-theme', 'dark');
+    expect([document.documentElement.dataset.theme, $<HTMLSelectElement>('#theme').value]).toEqual(['dark', 'dark']);
+    await elsewhere('ivsieve-under-cap-ok', JSON.stringify(['ralts|great']));
+    expect(pieces().length).toBeGreaterThan(0);
+  }, 60_000);
+  it('has nothing to do with a link opened when the list is full: a link keeps it, with the changes made to it', async () => {
+    localStorage.setItem('ivsieve-setups', serialize(full(two().list)));
+    await open(`#s=${encodeState({ ...example(), targets: [card('skarmory')] })}`);
+    await openCard();
+    expect(note()).toContain('copy a link to it, delete a setup');
+    expect($('#shared-keep')).toBeNull();
+    await set('[data-k="topN"]', '44');
+    expect($('#share-full')).not.toBeNull();
+    expect(decodeState(location.hash.slice(3)).targets[0].rules[0].topN).toBe('44');
+    expect(saved().setups).toHaveLength(MAX_SETUPS);
+  }, 60_000);
+});
+
+describe('a change made just before', () => {
+  it('leaving the page, hiding it or opening another setup is saved', async () => {
+    const a = own(medicham, 'Medicham'), b = addSetup(a, { ...example(), targets: [card('lanturn')] }, 'Lanturn');
+    localStorage.setItem('ivsieve-setups', serialize({ ...b.store, current: a.current }));
+    await open();
+    await openCard();
+    const topN = () => saved().setups[0].state.targets[0].rules[0].topN;
+    type($('[data-k="topN"]'), '61');
+    const was = location.hash;
+    window.dispatchEvent(new Event('pagehide'));
+    expect([topN(), location.hash]).toEqual(['61', was]);
+    await open(was); // a reload brings back the address from before the change: it is still this setup
+    expect(note()).toBe('');
+    await openCard();
+    expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('61');
+    type($('[data-k="topN"]'), '62');
+    const see = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    see.mockRestore();
+    expect(topN()).toBe('62');
+    type($('[data-k="topN"]'), '63');
+    type($<HTMLSelectElement>('#setup-pick'), b.id);
+    await settle();
+    expect(topN()).toBe('63');
+  }, 60_000);
+  it('opening a link over it is saved, and the link still opens', async () => {
+    own(medicham);
+    await open();
+    await openCard();
+    type($('[data-k="topN"]'), '64');
+    const link = `#s=${encodeState({ ...example(), targets: [card('skarmory')] })}`;
+    history.replaceState(null, '', `/${link}`);
+    window.dispatchEvent(new Event('pagehide'));
+    await settle();
+    expect(location.hash).toBe(link);
+    expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('64');
+  }, 60_000);
+});
+
+describe('setup names after a link in another language', () => {
+  it('come back in the language of the player, with the settings', async () => {
+    const a = own({ ...example(), targets: [card('dragonite')] }, 'Dragonite'), b = addSetup(a, medicham, 'Medicham');
+    localStorage.setItem('ivsieve-setups', serialize(b.store));
+    localStorage.setItem('ivsieve-lang', JSON.stringify({ lang: 'english', words: {}, chosen: true }));
+    await open(`#s=${encodeState({ ...example(), targets: [card('lanturn')], lang: 'german' })}`);
+    const names = () => saved().setups.map((x) => x.name);
+    await click('#link-lang');
+    await vi.waitFor(() => expect(names()).toEqual(['Dragoran', 'Meditalis']), { timeout: 5000 });
+    await click('#shared-back');
+    expect(names()).toEqual(['Dragonite', 'Medicham']);
+  }, 60_000);
+});
+
+describe('the breakdown of the keeper IVs', () => {
+  it('counts ties apart from the top list, also with several species', async () => {
+    own({ ...example(), targets: [card('registeel'), card('medicham')] });
+    await open();
+    const rows = $$('.why-count li').map((x) => x.textContent);
+    const at = rows.indexOf('100 more for Medicham: Great top 100');
+    expect(at).toBeGreaterThan(0);
+    expect(rows[at + 1]).toBe('1 more tied for 100th place');
+  }, 60_000);
 });

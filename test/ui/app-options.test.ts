@@ -95,7 +95,7 @@ describe('keeper count breakdown', () => {
     await settle();
     expect($('.why-count').textContent).toMatch(/138 keeper IVs/);
     expect($('.why-count').textContent).toMatch(/100 for Great top 100/);
-    expect($('.why-count').textContent).toMatch(/35 more for Great top 100 as a best buddy \(level 51\)/);
+    expect($('.why-count').textContent).toMatch(/35 more for Great top 100 as a best buddy \(up to level 51\)/);
     expect($('.why-count').textContent).toMatch(/A best buddy is one level higher/);
     expect(sum()).toBe(+$('.facts div:nth-child(3) b').textContent!.replace(/,/g, ''));
     tick($('[data-t="0"][data-r="0"][data-k="bestBuddy"]'), false);

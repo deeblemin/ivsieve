@@ -150,14 +150,14 @@ describe('named setups', () => {
     expect(saved().setups.map((x) => x.name)).toContain('Another');
   });
 
-  it('limits the list to 20', async () => {
+  it('limits the list to 100', async () => {
     const s = saved();
-    while (s.setups.length < 20) s.setups.push({ id: `x${s.setups.length}`, name: `Extra ${s.setups.length}`, state: example() });
+    while (s.setups.length < 100) s.setups.push({ id: `x${s.setups.length}`, name: `Extra ${s.setups.length}`, state: example() });
     localStorage.setItem('ivsieve-setups', JSON.stringify(s));
     window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-setups' }));
     await flush();
     expect($<HTMLButtonElement>('#setup-new').disabled).toBe(true);
-    expect($('#setup-manage').textContent).toMatch(/You have 20 setups/);
+    expect($('#setup-manage').textContent).toMatch(/You have 100 setups/);
   });
 
   it('escapes names', async () => {
