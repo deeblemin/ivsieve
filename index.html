@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#ececE8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem('ivsieve-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
-addEventListener('error',function(e){if(e.target.type!=='module')return;function show(){var b=document.getElementById('load-failed');if(b){b.hidden=false;b.querySelector('button').onclick=function(){location.reload()}}}if(document.readyState==='loading')addEventListener('DOMContentLoaded',show);else show()},true)</script>
+addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.test(e.filename);if(!old&&e.target.type!=='module')return;function show(){var b=document.getElementById('load-failed');if(b){b.hidden=false;document.documentElement.className='failed';if(old)b.querySelector('p').textContent="IV Sieve couldn't start in this browser. Update the browser, or open this page in another one.";b.querySelector('button').onclick=function(){location.reload()}}}if(document.readyState==='loading')addEventListener('DOMContentLoaded',show);else show()},true)</script>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">

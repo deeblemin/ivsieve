@@ -30,8 +30,13 @@ export async function packSetups(setups: Incoming[], { lang, words }: GameLang):
 }
 
 /** Characters that show nothing, or turn the text around them: a name from someone else must read as what it is. The two joiners
- * stay where they are part of the writing: inside an emoji (a family is three joined), and in Arabic and Indic scripts. */
-const HIDDEN = /[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]|(?<![\p{Emoji_Modifier}\p{Extended_Pictographic}\ufe0f\p{Script=Arabic}\p{M}])[\u200c\u200d]|[\u200c\u200d](?![\p{Extended_Pictographic}\p{Script=Arabic}\p{Script=Devanagari}])/gu;
+ * stay where they are part of the writing: inside an emoji (a family is three joined), and in Arabic and Indic scripts.
+ * Looks around each joiner by hand: a lookbehind in the pattern stops this whole file from loading in Safari before 16.4. */
+const HIDDEN = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
+const JOINS_AFTER = /[\p{Emoji_Modifier}\p{Extended_Pictographic}\ufe0f\p{Script=Arabic}\p{M}]$/u;
+const JOINS_BEFORE = /^[\p{Extended_Pictographic}\p{Script=Arabic}\p{Script=Devanagari}]/u;
+const showAll = (name: string) => name.replace(HIDDEN, (c, at: number) =>
+  (/[\u200c\u200d]/.test(c) && JOINS_AFTER.test(name.slice(Math.max(0, at - 2), at)) && JOINS_BEFORE.test(name.slice(at + 1, at + 3)) ? c : ''));
 
 /** Reads a `b` value. Throws UnreadError. Every setting passes the same checks as in any link. */
 export async function unpackSetups(value: string): Promise<Bundle> {
@@ -46,7 +51,7 @@ export async function unpackSetups(value: string): Promise<Bundle> {
     const setups = all.slice(0, MAX_SETUPS).map((x): Sent => {
       const notes: string[] = [];
       const state = readCompact(+version, x, notes);
-      return { name: cleanName(typeof x.n === 'string' ? x.n.replace(HIDDEN, '') : ''), state: { ...state, fresh: false }, notes };
+      return { name: cleanName(typeof x.n === 'string' ? showAll(x.n) : ''), state: { ...state, fresh: false }, notes };
     });
     const { lang, words } = migrate({ lang: data.l, words: data.w });
     return { setups, lang: { lang, words }, more: all.length - setups.length };

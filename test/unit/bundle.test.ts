@@ -1,4 +1,5 @@
 /** Several setups in one link: what goes in comes out, whatever was damaged or crafted is refused or cleaned. */
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import bundles5 from '../fixtures/bundles-v5.json';
@@ -107,6 +108,9 @@ describe('a crafted link', () => {
   });
   it.each(['\u{1F468}\u200d\u{1F469}\u200d\u{1F467} family', '\u2764\ufe0f\u200d\u{1F525} GL', '\u{1F469}\u{1F3FD}\u200d\u{1F680}', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645', '\u0915\u094d\u200d\u0937'])('keeps the joiners that are part of the writing in a name (%s)', async (name) => {
     expect((await unpackSetups(await packSetups([{ name, state: of('medicham') }], ENGLISH))).setups[0].name).toBe(name);
+  });
+  it('has no lookbehind in its patterns, which would stop the file from loading in Safari before 16.4', () => {
+    expect(readFileSync('src/app/bundle.ts', 'utf8')).not.toMatch(/\(\?<[!=]/);
   });
   it.each(['a\u200db', 'a\u200cb', '\u200dab', 'ab\u200d'])('takes out joiners that only hide in a name', async (name) => {
     expect((await unpackSetups(craft({ s: [{ n: name, t: [] }] }))).setups[0].name).toBe('ab');
