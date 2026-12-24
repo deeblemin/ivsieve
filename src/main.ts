@@ -53,11 +53,12 @@ let sharedPending = false;
 let keptName = '';
 /** A link that couldn't be read (cut off when copied, for example): said at the top instead of silently ignored. */
 let brokenLink = false;
-// A link in short form becomes the long one it stands for before anything reads the address.
-const [short] = linksIn(location.hash);
-if (short?.kind === 'z') {
-  try { history.replaceState(null, '', `${location.pathname}#s=${longLink(short.value)}`); } catch { brokenLink = true; }
-}
+// A link in short form becomes the long one it stands for before anything reads the address. What isn't one, or a link cut off
+// right after its "=", is said to be unreadable like any other damaged link (see boot).
+const given = new URLSearchParams(location.hash.slice(1)), zipped = given.has('s') ? null : given.get('z');
+if (zipped) {
+  try { history.replaceState(null, '', `${location.pathname}#s=${longLink(linksIn(`#z=${zipped}`)[0].value)}`); } catch { brokenLink = true; }
+} else brokenLink = /^#[sz]=$/.test(location.hash);
 /** The open setup's name when another tab deleted it: its settings stay on screen until kept or left. */
 let deletedName = '';
 /**
