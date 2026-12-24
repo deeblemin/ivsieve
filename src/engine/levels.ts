@@ -1,6 +1,6 @@
 // What the IV checker needs from the search model, apart from the string builder (so the page can load without it).
 import { compile, type Mon } from './simulate';
-import { flagsOf, type Form } from './forms';
+import { GENDERS, flagsOf, mentionsGender, type Form } from './forms';
 import { cpOf, hpOf } from './stats';
 import type { BaseStats, IV } from './types';
 
@@ -19,8 +19,10 @@ export const plain = (dex: number, info: DexInfo, iv: IV, level: number, form: F
   };
 };
 
-/** The levels (of those given) at which any of these strings would select a plain Pokémon with these IVs. */
+/** The levels (of those given) at which any of these strings would select a plain Pokémon with these IVs: of either gender,
+ * where the strings sort them apart and the form is both. */
 export function selectedLevels(texts: readonly string[], dex: number, info: DexInfo, iv: IV, base: BaseStats, form: Form, levels: readonly number[]): number[] {
   const preds = texts.map((t) => compile(t));
-  return levels.filter((L) => preds.some((p) => p({ ...plain(dex, info, iv, L, form, base), level: L })));
+  const kinds = form.gender || !mentionsGender(texts) ? [form] : GENDERS.map((gender) => ({ ...form, gender }));
+  return levels.filter((L) => kinds.some((f) => { const mon = { ...plain(dex, info, iv, L, f, base), level: L }; return preds.some((p) => p(mon)); }));
 }

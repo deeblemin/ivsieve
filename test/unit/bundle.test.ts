@@ -105,6 +105,12 @@ describe('a crafted link', () => {
     const { setups } = await unpackSetups(craft({ s: [{ n: '\u202eevil\u200b  \n name', t: [] }, { n: 'x'.repeat(500), t: [] }, { n: { a: 1 }, t: [] }] }));
     expect(setups.map((x) => x.name)).toEqual(['evil name', 'x'.repeat(40), '']);
   });
+  it.each(['\u{1F468}\u200d\u{1F469}\u200d\u{1F467} family', '\u2764\ufe0f\u200d\u{1F525} GL', '\u{1F469}\u{1F3FD}\u200d\u{1F680}', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645', '\u0915\u094d\u200d\u0937'])('keeps the joiners that are part of the writing in a name (%s)', async (name) => {
+    expect((await unpackSetups(await packSetups([{ name, state: of('medicham') }], ENGLISH))).setups[0].name).toBe(name);
+  });
+  it.each(['a\u200db', 'a\u200cb', '\u200dab', 'ab\u200d'])('takes out joiners that only hide in a name', async (name) => {
+    expect((await unpackSetups(craft({ s: [{ n: name, t: [] }] }))).setups[0].name).toBe('ab');
+  });
   it('gets a word that carries search syntax refused', async () => {
     expect((await unpackSetups(craft({ s: [{ t: [] }], l: 'spanish', w: { shiny: 'x,4*', lucky: 'suertudo' } }))).lang).toEqual({ lang: 'spanish', words: { lucky: 'suertudo' } });
   });
