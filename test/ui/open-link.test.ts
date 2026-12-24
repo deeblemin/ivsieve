@@ -16,15 +16,15 @@ describe('opening a pasted link in the installed app', () => {
     expect(box.textContent).toMatch(/can't open links itself/);
   });
   it('explains when the text is not a link to a setup', () => {
-    $<HTMLInputElement>('#link-in').value = 'https://example.com/';
+    $<HTMLTextAreaElement>('#link-in').value = 'https://example.com/';
     $<HTMLButtonElement>('#link-open').click();
     expect($('#link-err').hidden).toBe(false);
   });
   it('opens a real link', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {}); // jsdom can't navigate, and says so
     const v = encodeState({ ...example(), maxLen: 3000 });
-    $<HTMLInputElement>('#link-in').value = `https://ivsieve.com/#s=${v}`;
-    $<HTMLInputElement>('#link-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    $<HTMLTextAreaElement>('#link-in').value = `https://ivsieve.com/#s=${v}`;
+    $('#link-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect($('#link-err').hidden).toBe(true);
     errors.mockRestore();
   });

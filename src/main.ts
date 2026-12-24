@@ -11,7 +11,7 @@ import type { IV } from './engine/types';
 import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, earlierDex, formBases, formTerms, genderOf, kindsOf, lineDex, megasOf, pickedForms, rowForms, sizesOf, regionOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_DAYS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEAGUES, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, onlyTerms, turnedAround, starsApart, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, isGameWord, linkValue, example, guardsFor, linksIn, migrate, rule, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, evolutionStages, laterForms, otherBranches, shortOfCap, topCp, topLevel, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere, type Reason } from './app/plan';
@@ -21,8 +21,8 @@ import type { Job, JobResult } from './app/worker';
 import { Pool, solve } from './app/pool';
 import { keepingFocus, paint } from './app/paint';
 import {
-  MAX_NAME, MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup, reconcile,
-  cleanName, followName, relabelName, renameSetup, restoreSetup, uniqueName, updateSetup, type Setup, type Store,
+  MAX_NAME, MAX_SETUPS, addSetup, addSetups, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup, reconcile,
+  cleanName, followName, relabelName, removeAdded, renameSetup, restoreSetup, uniqueName, updateSetup, type Incoming, type Setup, type Store,
 } from './app/setups';
 import { startAnalytics } from './app/analytics';
 import {
@@ -112,8 +112,9 @@ function readDeviceLang(): DeviceLang | null {
     return { lang: m.lang, words: m.words, chosen: v.chosen !== false, fixes };
   } catch { return null; }
 }
-function writeDeviceLang(d: DeviceLang) {
-  const fixes = { ...(readDeviceLang()?.fixes ?? {}), ...d.fixes };
+/** whole: exactly this, as it was before (Undo), rather than on top of the fixes kept for other languages. */
+function writeDeviceLang(d: DeviceLang, whole = false) {
+  const fixes = { ...(whole ? {} : readDeviceLang()?.fixes ?? {}), ...d.fixes };
   if (Object.keys(d.words).length) fixes[d.lang] = { ...d.words }; else delete fixes[d.lang];
   d = { ...d, fixes };
   try { localStorage.setItem(LANG_KEY, JSON.stringify(d)); sessionLang = null; } catch { sessionLang = d; }
@@ -320,7 +321,11 @@ function saveSetup() {
 /** The part of the address after "#" as this page opened or last wrote it. */
 let address = location.hash;
 /** Another link is being opened over these settings: the page is about to load it, so its address stays. */
-const linkOpening = () => location.hash !== address && location.hash.startsWith('#s=');
+const linkOpening = () => location.hash !== address && LINK.test(location.hash);
+/** An address that opens settings: one setup, or several to add. */
+const LINK = /^#[sb]=/;
+/** The page was opened with a link to several setups, not added or closed yet: its address stays, so a reload asks again. */
+let adding = location.hash.startsWith('#b=');
 function saveLang() {
   // The game language is the device's: a change to it here, or following someone's link as a newcomer, sets it. One made
   // in another tab since is left alone (this tab is about to follow it).
@@ -347,7 +352,7 @@ function saveLeaving() {
 /** Saves after every change. The address always holds the settings (that's the share link); the device keeps them once they change. */
 function save() {
   freshRunsOut();
-  if (linkOpening()) { saveLang(); saveSetup(); return; }
+  if (linkOpening() || adding) { saveLang(); saveSetup(); return; }
   // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
   const link = encodeState(state);
   try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
@@ -451,6 +456,25 @@ function flushRename(leaving = false) {
   renderSetups();
 }
 
+/** Adds setups from a link beside the ones here, and opens the first. lang: the link's game language, if the player took it. */
+function addSent(list: Incoming[], lang: Pick<State, 'lang' | 'words'> | null) {
+  flushRename(); saveNow();
+  const before = readStore() ?? store, was = openId, langBefore = lang ? { ...deviceLang() } : null;
+  const other = !!lang && lang.lang !== state.lang;
+  if (other) { leavingLang(); langNote = ''; namesWait = false; }
+  if (lang) { setWords(lang.lang, lang.words); saveLang(); }
+  let added: Setup[] = [];
+  // In a language just switched to, whose names aren't here yet, species have their English names until they are.
+  const add = (now: Store | null) => { const r = addSetups(now, list, other ? englishName : speciesName); added = r.added; return r.store; };
+  if (before) commit((now) => add(now)!); else { store = add(null); commit((now) => now); }
+  if (!added.length) { refresh(true); return tell(`Nothing was added: you have ${MAX_SETUPS} setups, the most this page keeps.`); }
+  // Settings on screen that aren't saved as a setup stay there: opening another would lose them.
+  const stays = sharedPending || !!deletedName;
+  if (stays) { renderSetups(); refresh(true); } else openSetup(added[0].id, true);
+  const left = list.length - added.length;
+  showUndo(`Added ${added.length === 1 ? `“${added[0].name}”` : `${added.length} setups`}${left ? `; ${left} didn't fit` : ''}.${stays ? ' Keep or leave the settings on screen to get to your setups.' : added.length > 1 ? ' Switch between them in the Setup list at the top.' : ''}${canStore ? '' : " This browser isn't saving them."}`, { kind: 'added', setups: added, before, open: was, lang: langBefore });
+}
+
 function deleteOpenSetup() {
   if (!store) return;
   const r = deleteSetup(readStore() ?? store, openId);
@@ -501,12 +525,14 @@ function installed(): boolean {
 
 /** Opens a pasted link the way tapping it would (the page reloads with it, so a link to a new setup gets the usual note). */
 function openPastedLink() {
-  const input = document.getElementById('link-in') as HTMLInputElement | null;
+  const input = document.getElementById('link-in') as HTMLTextAreaElement | null;
   const err = document.getElementById('link-err');
-  const value = linkValue(input?.value ?? '');
-  if (!value) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
+  const text = input?.value ?? '', links = linksIn(text), several = links.length > 1 || links[0]?.kind === 'b';
+  const value = links[0]?.value ?? linkValue(text);
+  if (!several && (!value || !linkValue(value))) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
   if (err) err.hidden = true;
   flushRename();
+  if (several) { saveNow(); return withBulk((m) => m.openAdd(links)); }
   // Only the part after "#" changes, which on its own doesn't reload the page: reload it.
   history.replaceState(null, '', `${location.pathname}#s=${value}`);
   location.reload();
@@ -568,6 +594,8 @@ function setupActionsHtml(): string {
       <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
       <details class="link-about"><summary>What someone sees when they open it</summary>
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it. "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
+    ${several ? `<div><button type="button" id="bulk-copy" class="ghost">Copy several setups</button>
+      <p class="hint">In one link, with their names: to move them to another device, back them up, or post them.</p></div>` : ''}
     <div><button type="button" id="reset" class="ghost">Reset this setup to defaults</button></div>
   </div>`;
 }
@@ -630,12 +658,12 @@ function renderSetupBar() {
       ${nameHtml}
       ${setupActionsHtml()}
       ${cur && several ? `<div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(cur.name)}"</button></div>` : ''}
-      ${installed() ? `<details class="open-link"><summary>Open a link copied from elsewhere</summary>
-        <p class="hint">For a setup someone shared, or a backup link. Opened from a home screen icon, this app can't open links itself, so paste one here.</p>
-        <div class="row"><input id="link-in" type="url" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a setup"><button type="button" id="link-open" class="ghost">Open</button></div>
+      <details class="open-link"><summary>Add setups from a link</summary>
+        <p class="hint">Paste a link to one setup or several, or the whole message it came in.${installed() ? " Opened from a home screen icon, this app can't open links itself." : ''}</p>
+        <div class="row"><textarea id="link-in" rows="2" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to one setup or several"></textarea><button type="button" id="link-open" class="ghost">Open</button></div>
         <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
-      </details>` : ''}
-      <p class="meta">Setups are saved in this browser on this device only. A link to a setup keeps a backup.</p>
+      </details>
+      <p class="meta">Setups are saved in this browser on this device only. A link keeps a backup.</p>
     </details>
     ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}`;
   keepingFocus(() => { paint(bar, note + picker); bar.hidden = false; });
@@ -645,7 +673,8 @@ function renderSetupBar() {
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 let undoTimer = 0;
-type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' };
+type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' }
+  | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null };
 /** What Undo puts back: the open setup's settings, or a deleted setup; or only something said there. Cleared by the next change. */
 let undoState: Undo | null = null;
 /** The settings Undo was offered on: other settings end it. */
@@ -709,6 +738,10 @@ function applyUndo() {
   if (u.kind === 'state') {
     if (u.view !== view) return tell("Can't undo: other settings are open now.");
     state = { ...u.back(), ...myLang(), maxLen: deviceLen() }; noteSaid(); askFresh = u.ask; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
+  } else if (u.kind === 'added') {
+    if (u.lang) { if (u.lang.lang !== state.lang) leavingLang(); writeDeviceLang(u.lang, true); setWords(u.lang.lang, u.lang.words); langSeen = langKey(u.lang); }
+    commit((now) => removeAdded(now, u.setups, u.before));
+    if (sharedPending || deletedName) { renderSetups(); refresh(true); } else openSetup(setupById(store!, u.open) ? u.open : store!.current, true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);
     if (!back || !setupById(back, u.removed.id)) return tell(`Can't undo: there's no room to bring back ${u.removed.name}.`);
@@ -1484,6 +1517,33 @@ function withPanel(f: (m: Panel) => void) {
     f(m);
   }, () => { if (!reloadIfStale('words')) tell("Couldn't load the word check. Check your connection and try again."); });
 }
+/** Nothing here says what this player's game language is: no setup of their own, and the language the page starts with. */
+const newHere = () => (!store || isUntouchedExample(store)) && state.lang === 'english' && !Object.keys(state.words).length;
+/** Copying and adding several setups: its own code, loaded the first time it is needed. */
+type Bulk = typeof import('./app/bulkPanel');
+let bulk: Bulk | null = null;
+function withBulk(f: (m: Bulk) => void) {
+  if (bulk) return f(bulk);
+  import('./app/bulkPanel').then((m) => {
+    m.init({
+      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName,
+      address: () => location.href.split(/[?#]/)[0],
+      copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
+      add: addSent,
+      closed: (mode, added) => {
+        const byAddress = adding;
+        if (adding) { adding = false; save(); }
+        if (!added) (byAddress ? $('#app') : document.getElementById(mode === 'copy' ? 'bulk-copy' : 'link-in'))?.focus({ preventScroll: byAddress });
+      },
+    });
+    bulk = m;
+    f(m);
+  }, () => {
+    if (reloadIfStale('page')) return;
+    tell(`Couldn't ${adding ? 'open the setups in this link. Check your connection, then open the link' : 'load this part of the page. Check your connection, then try'} again.`);
+    if (adding) { adding = false; save(); } // the page goes on without them, so its address is its own again
+  });
+}
 /** Words typed in the word check that can't be read go when it closes or is drawn afresh: they would hold the strings back out of sight. */
 function dropTyped() { if (badWords.size) { badWords.clear(); refresh(); } }
 const openWordPanel = (focusFirst = true) => { dropTyped(); withPanel((m) => m.openWordPanel(focusFirst)); };
@@ -1589,7 +1649,7 @@ function builderFailed(job: Job) {
     <button type="button" class="ghost" id="try-again">Try again</button>`, "Couldn't load the strings.");
 }
 // A link opened in this same tab changes only the part after "#", which doesn't reload the page by itself.
-window.addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { flushRename(); location.reload(); } });
+window.addEventListener('hashchange', () => { if (LINK.test(location.hash)) { flushRename(); location.reload(); } });
 // The skip link would replace the settings in the address with "#result": move to the strings without it.
 document.querySelector('a.skip')?.addEventListener('click', (e) => { e.preventDefault(); jumpToStrings(); });
 
@@ -2151,6 +2211,7 @@ function namesLoaded() {
   typedFor = null; namesWait = false;
   relabelSetups(englishName, speciesName);
   refresh(true);
+  bulk?.follow();
 }
 /** Every setup still named after its species by the page (in the "from" names) is named again in the "to" names. */
 function relabelSetups(from: (id: string) => string | undefined, to: (id: string) => string | undefined) {
@@ -2300,9 +2361,10 @@ function announce(msg: string) {
 }
 
 const LABEL_MS = 1600;
-/** unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand. */
-function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen = false) {
+/** unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand (by the caller, if it says how). */
+function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen: boolean | (() => void) = false) {
   const fail = () => {
+    if (typeof unseen === 'function') return unseen();
     if (unseen) { tempLabel(b, 'Copy failed', 4000); return tell("Copying didn't work here. Select this and copy it yourself:", text); }
     tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
   const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); announce(said); };
@@ -2310,7 +2372,7 @@ function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () 
   const legacy = () => {
     const ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.append(ta); ta.select();
+    (b.closest('dialog') ?? document.body).append(ta); ta.select(); // nothing outside an open panel can be selected
     let done = false;
     try { done = document.execCommand('copy'); } catch { done = false; }
     ta.remove();
@@ -2384,6 +2446,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.id === 'undo' && undoState) return applyUndo();
+  if (b.id === 'bulk-copy') { flushRename(); saveNow(); return withBulk((m) => m.openCopy()); }
   if (b.id === 'setup-save' || b.id === 'setup-dup') return newSetup(true);
   if (b.id === 'setup-new') return newSetup(false);
   if (b.id === 'setup-delete') return deleteOpenSetup();
@@ -2763,10 +2826,11 @@ refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
 let reopen = false;
 try { reopen = sessionStorage.getItem('ivsieve-wordcheck-open') === langNow(); } catch { /* ignore */ }
-if (reopen) openWordPanel();
+if (reopen && !adding) openWordPanel(); // one panel at a time
 // Where the word check is likely needed, fetch its code once the page has settled, so it opens at once (and offline).
 else if (langNow() !== 'english' || !langStanding().ready) setTimeout(() => withPanel(() => {}), 3000);
 returnAfterReload();
+if (adding) withBulk((m) => m.openAdd(linksIn(address)));
 
 /**
  * Keeps this tab in step with what other tabs saved (or what they saved while this page sat in the background or in the
@@ -2802,6 +2866,7 @@ function followOthers() {
   if (news) drafts = {};
   // Also while there are none (they wait for a word that was checked in the other tab): what counts is what was last worked out.
   panel?.follow();
+  bulk?.follow();
   if (news || jobKey !== inputKey()) refresh(true); else renderSetups();
 }
 /** What tabs share: a change to any of these in another tab is followed here. */

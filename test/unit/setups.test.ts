@@ -3,7 +3,7 @@ import { prng } from '../helpers';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId, canonical, cleanName, deleteSetup, followName, fresh, isUntouchedExample, matchSetup,
   parseStore, renameSetup, restoreSetup, sameSettings, serialize, uniqueName, updateSetup, type Store,
-  relabelName,
+  relabelName, addSetups, ownName, removeAdded,
 } from '../../src/app/setups';
 import { example, migrate, rule, type State } from '../../src/app/state';
 
@@ -212,5 +212,49 @@ describe('names in another game language', () => {
   it('leaves typed names and placeholders alone', () => {
     expect(relabelName({ name: 'My medicham' }, st, fr, en, [])).toBe('My medicham');
     expect(relabelName({ name: 'New setup' }, { ...st, targets: [] }, fr, en, [])).toBe('New setup');
+  });
+});
+
+describe('several setups at once', () => {
+  const inc = (name: string, ...ids: string[]) => ({ name, state: withSpecies(...ids) });
+  it('adds them after the ones here, which stay as they are, and keeps the open one open', () => {
+    const s = three(), { store, added } = addSetups(s, [inc('GL', 'lanturn'), inc('', 'medicham'), inc('gl', 'bastiodon'), inc('', 'medicham', 'lanturn')], lookup);
+    expect(store!.setups.slice(0, 3)).toEqual(s.setups);
+    expect(store!.current).toBe(s.current);
+    expect(added.map((x) => x.name)).toEqual(['GL', 'Medicham (2)', 'gl (2)', 'Medicham, Lanturn']);
+    expect(added.map((x) => x.typed)).toEqual([true, undefined, true, undefined]);
+    expect(new Set(store!.setups.map((x) => x.id)).size).toBe(7);
+    expect(removeAdded(store!, added, s)).toEqual(s);
+  });
+  it('fills the list and no further', () => {
+    let s = three();
+    while (s.setups.length < MAX_SETUPS - 2) s = addSetup(s, withSpecies('lanturn'), 'L').store;
+    const r = addSetups(s, [inc('a', 'medicham'), inc('b', 'medicham'), inc('c', 'medicham')], lookup);
+    expect([r.added.length, r.store!.setups.length]).toEqual([2, MAX_SETUPS]);
+    expect(addSetups(r.store, [inc('d', 'medicham')], lookup)).toEqual({ store: r.store, added: [] });
+  });
+  it('starts the list on a new device, and takes the place of the untouched example, under its id', () => {
+    const none = addSetups(null, [inc('A', 'medicham'), inc('B', 'lanturn')], lookup);
+    expect(none.store!.current).toBe(none.added[0].id);
+    const ex = fresh(example(), 'Azumarill'), r = addSetups(ex, [inc('A', 'medicham'), inc('B', 'lanturn')], lookup);
+    expect(r.store!.setups.map((x) => x.name)).toEqual(['A', 'B']);
+    expect(r.store!.setups[0]).toMatchObject({ id: ex.current, rev: 2 });
+    expect(removeAdded(r.store!, r.added, ex)).toEqual(ex);
+    expect(removeAdded(none.store!, none.added, null).setups).toHaveLength(1); // never an empty list
+    const named = renameSetup(ex, ex.current, 'Mine', true); // named by the player: worth keeping
+    expect(addSetups(named, [inc('A', 'medicham')], lookup).store!.setups.map((x) => x.name)).toEqual(['Mine', 'A']);
+  });
+  it('is undone without losing a setup changed since', () => {
+    const s = three(), r = addSetups(s, [inc('A', 'lanturn'), inc('B', 'bastiodon')], lookup);
+    const later = updateSetup(renameSetup(r.store!, r.added[0].id, 'A2'), r.added[1].id, withSpecies('registeel'));
+    expect(removeAdded(later, r.added, s).setups.map((x) => x.name)).toEqual(['Azumarill', 'Medicham', 'Registeel', 'B'].map((x, i) => (i ? x : 'My setup')));
+  });
+  it('sends only names the player gave', () => {
+    const own = (name: string, st: State, typed?: true) => ownName({ name, typed }, st, (id) => ({ medicham: 'Meditalis' })[id] ?? lookup(id), lookup);
+    for (const nm of ['My setup', 'New setup (2)', 'Medicham', 'Meditalis', 'Meditalis (3)', 'Shared: Medicham', 'Shared: Meditalis (2)']) expect(own(nm, withSpecies('medicham')), nm).toBe('');
+    expect(own('GL sweep', withSpecies('medicham'))).toBe('GL sweep'); // typed in a release that didn't note it
+    expect(own('Medicham', withSpecies('medicham'), true)).toBe('Medicham');
+    const long = withSpecies('azumarill', 'medicham', 'registeel', 'lanturn', 'bastiodon');
+    expect(own(autoName(long, lookup, [], 'Shared: '), long)).toBe('');
   });
 });

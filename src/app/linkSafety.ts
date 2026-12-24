@@ -40,7 +40,7 @@ export function noteLines({ changed, carried, off, from }: Adjusted, now: State)
 }
 
 /** What the settings leave unprotected though the defaults protect it, by name. */
-const unprotected = (st: State): string[] => [
+export const unprotected = (st: State): string[] => [
   ...GUARD_LABELS.filter(([t]) => st.guardsOff.includes(t)).map(([, label]) => label.replace(/ \(.*\)$/, '')),
   ...KEEPS.filter(([k]) => !st[k]).map(([, label]) => label),
 ];

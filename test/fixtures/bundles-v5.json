@@ -1,0 +1,418 @@
+[
+  {
+    "name": "every version 5 link",
+    "link": "5.eJytUk1u00AUvkrzVWI1RbabAJ0dFQIkoBygyuLZ85yMMrZHM-M2wcoGzsEBuuQMPUovgsax04ZIhQW7eX_fz5vXwUNed6gh8YltOEnkycOPnw_ff0Eg9CVvudDsIUHf2oqcNgbb-VZ0z9VFt2vZ42bP4FasdLGkCgIlVdpsIEsyngVc3-moXl1uIJG3ZhXnG_s2rL7oCJ4m5y9nkQ-GadEyJIwOwTAEKlp_5hs2kNNEIGcfLlulnqAf415BIpslg8FHiY4X2gdmg1HUnq41wVFka1QMfaDgIVDYncBsmiQQoFHwGNAaEucQUFwOVrIh6kvpDAJLO7rcBY8V6xrVFmHgSHuOaGNIvEmSYxOlofz-Lr-_OzZRkQ_s4sRcoKBQLN_RxkO-Flgx249trZr93mLmfVsXQTc1mYP01UHjoiWn_NeyhLzGxC91vYHA5BRzAV4HRx_6BkhMTu2NfTEJjhSr3h6X7OJnchnwl2M7vLTp_7ng-V5-3avfSyvsWTqdXojCprMkPct27yy-cajk1T8qOV4UqeYWfygYs7HfxEOzVGu_hMAtZIfddiXyCEp1YGy3vwFYT0No",
+    "lang": {
+      "lang": "spanish",
+      "words": {
+        "shiny": "brillante"
+      }
+    },
+    "setups": [
+      {
+        "name": "Kept 0: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "Kept 2: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "medicham",
+              "family": false,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": "103.5"
+                },
+                {
+                  "league": "little",
+                  "maxLevel": 40,
+                  "bestBuddy": false,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "250",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "registeel",
+              "family": true,
+              "rules": [
+                {
+                  "league": "ultra",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "stats",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "2400",
+                  "atkMin": "0",
+                  "atkMax": "3",
+                  "defMin": "12",
+                  "defMax": "15",
+                  "hpMin": "10",
+                  "hpMax": "15",
+                  "productMin": "2100",
+                  "bulkMin": "28000",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "flabébé",
+              "family": true,
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 7,
+          "fresh": true,
+          "maxLen": 5000,
+          "keepHundo": false,
+          "keepFunctional": false,
+          "keepNundo": false,
+          "guardsOff": [
+            "!shiny",
+            "!#"
+          ],
+          "guardsOn": [],
+          "extraGuards": "!#pvp&!traded",
+          "prefer": "left",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "spanish",
+          "words": {
+            "shiny": "variocolor",
+            "lucky": "con suerte"
+          }
+        }
+      },
+      {
+        "name": "Kept 4: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [
+            "!traded",
+            "cp-1449,cp1501-2449,cp2501-"
+          ],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "Kept 6: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [
+            "!shadow"
+          ],
+          "guardsOn": [
+            "shadow"
+          ],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      }
+    ]
+  }
+]

@@ -25,13 +25,16 @@ const budgets = [
   // 59 KB since 23 Dec 2026: stat limits that stay with the species they were set for (0.1 KB over after the UX review's changes).
   // 60 KB since 24 Dec 2026: the seventh round's fixes (messages and links shown when they can't be copied or acted on).
   // 60.5 KB since 24 Dec 2026: the tenth round's fixes (terms where the game ignores "!", numbers too long to save).
-  ['main script', pick(/^index-.*\.js$/), 60.5 * KB],
+  // 62 KB since 24 Dec 2026: adding several setups from one link, with Undo. What it shows is in its own file (below).
+  ['main script', pick(/^index-.*\.js$/), 62 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
   // The word check panel, loaded the first time it opens.
   // 5 KB since 23 Dec 2026: the attack types, checked with one search.
   ['word check', pick(/^wordPanel-.*\.js$/), 5 * KB],
+  // Copying and adding several setups, loaded the first time it is needed.
+  ['several setups', pick(/^bulkPanel-.*\.js$/), 5.5 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.
