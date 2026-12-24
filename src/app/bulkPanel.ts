@@ -5,7 +5,7 @@ import { LANGUAGES, langName, langSig, usableLang } from './i18n';
 import { langLine, list, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
-import { MAX_SETUPS, addSetups, autoName, ownName, roomFor, sentKey, type Incoming, type Store } from './setups';
+import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, type Incoming, type Store } from './setups';
 import { SHORT, typedTerms, type PastedLink, type State } from './state';
 
 export interface BulkPage {
@@ -116,16 +116,25 @@ function langHtml(): string {
   return `<div class="bulk-lang"><label class="check"><input type="checkbox" id="bulk-lang"${useLang ? ' checked' : ''}> <span>${fixes ? "Also use this link's word fixes" : `Also switch my game language to ${esc(langName(to.lang))}`}</span></label>
     <p class="hint">${fixes ? `This link ${esc(wordDiff(to, own))}.` : `These setups come from a game in ${esc(langName(to.lang))}. Yours is set to ${esc(langName(own.lang))}.`} This changes it for every setup on this device.${loses ? ' It replaces your own word fixes for that language.' : ''}${useLang ? ` ${esc(langLine(to))}` : ''}</p></div>`;
 }
+/** The setup in the link that this one only repeats: the same settings with no other name, as when a message has a link to one
+ * setup and a link to several with that one among them. -1 if none: two names for the same settings are two setups. */
+let twins: number[] = [];
+function findTwin(key: string, i: number): number {
+  const same = [...keys.keys()].filter((j) => keys[j] === key), { name } = sent[i];
+  const first = name ? same.find((j) => sent[j].name === name)! : same.find((j) => sent[j].name) ?? same[0];
+  return first === i ? -1 : first;
+}
 /** The setups as they would be named beside the ones here, by their place in the link. */
 function namesIfAdded(): Map<number, string> {
   const at = [...ticked].sort((a, b) => a - b);
   return new Map(addSetups(p.store(), at.map((i) => sent[i]), p.speciesName).added.map((x, k) => [at[k], x.name]));
 }
-/** The names of the setups here by what they ask for. Worked out again only when the list changes: every tick draws the panel. */
+/** The names of the setups here by what they ask for, but for an example that gives up its place: it won't be here.
+ * Worked out again only when the list changes: every tick draws the panel. */
 let here: { of: Store | null; names: Map<string, string> } | null = null;
 function namesHere(): Map<string, string> {
   const of = p.store();
-  if (!here || here.of !== of) here = { of, names: new Map((of?.setups ?? []).map((x) => [sentKey(x.state), x.name])) };
+  if (!here || here.of !== of) here = { of, names: new Map((placeholder(of) ? [] : of?.setups ?? []).map((x) => [sentKey(x.state), x.name])) };
   return here.names;
 }
 function addHtml(): string {
@@ -137,7 +146,7 @@ function addHtml(): string {
     const plain = x.name || autoName(x.state, p.speciesName, []), name = names.get(i) ?? plain, same = have.get(keys[i]);
     const off = unprotected(x.state), unknown = x.state.targets.filter((t) => t.species && !p.speciesName(t.species)).length;
     return row(String(i), ticked.has(i), name, x.state, [
-      ...(same ? [`You already have this one${same === plain ? '' : `, as “${same}”`}.`] : name !== plain && x.name ? [`You have another “${plain}”, so this one gets a number.`] : []),
+      ...(same ? [`You already have this one${same === plain ? '' : `, as “${same}”`}.`] : twins[i] >= 0 ? [`Twice in what you opened: the same as “${names.get(twins[i]) ?? (sent[twins[i]].name || plain)}”.`] : name !== plain && x.name ? [`You have another “${plain}”, so this one gets a number.`] : []),
       ...(unknown ? [`${unknown === 1 ? 'One species isn\'t' : `${unknown} species aren't`} in our data, so ${unknown === 1 ? 'its card is' : 'their cards are'} blank.`] : []),
       ...(typedTerms(x.state.extraGuards).trim() && sentLang?.lang !== lang ? ['Has custom exclusions that may need translating for your game. Check them under What to keep.'] : []),
       ...x.notes,
@@ -236,9 +245,10 @@ export function openAdd(links: PastedLink[]) {
       ...(b.unread ? [`${b.unread === 1 ? 'One link' : `${b.unread} links`} couldn't be read, so ${b.unread === 1 ? 'its setups are' : 'their setups are'} missing here.`] : []),
       ...(b.more ? [`${many(b.more, 'more setup')} didn't fit: a device keeps ${MAX_SETUPS} at most.`] : []),
     ];
-    // Ticked: all that are new here, as far as they fit.
+    // Ticked: all that are new here, once each, as far as they fit.
     keys = sent.map((x) => sentKey(x.state));
-    ticked = new Set([...sent.keys()].filter((i) => !namesHere().has(keys[i])).slice(0, roomFor(p.store())));
+    twins = keys.map(findTwin);
+    ticked = new Set([...sent.keys()].filter((i) => !namesHere().has(keys[i]) && twins[i] < 0).slice(0, roomFor(p.store())));
     useLang = !p.lang().chosen && !!offered();
     draw();
   }, (e) => { if (mine === turn) { reading = false; failed = e instanceof UnreadError ? e.why : 'damaged'; draw(); } });

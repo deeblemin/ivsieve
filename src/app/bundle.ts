@@ -57,8 +57,9 @@ export async function packSetups(setups: Incoming[], { lang, words }: GameLang):
   return `${SCHEMA}.${toText(await through(new TextEncoder().encode(JSON.stringify(data)), new CompressionStream('deflate')))}`;
 }
 
-/** Characters that show nothing, or turn the text around them: a name from someone else must read as what it is. */
-const HIDDEN = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
+/** Characters that show nothing, or turn the text around them: a name from someone else must read as what it is. The two joiners
+ * stay where they are part of the writing: inside an emoji (a family is three joined), and in Arabic and Indic scripts. */
+const HIDDEN = /[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]|(?<![\p{Emoji_Modifier}\p{Extended_Pictographic}\ufe0f\p{Script=Arabic}\p{M}])[\u200c\u200d]|[\u200c\u200d](?![\p{Extended_Pictographic}\p{Script=Arabic}\p{Script=Devanagari}])/gu;
 
 /** Reads a `b` value. Throws UnreadError. Every setting passes the same checks as in any link. */
 export async function unpackSetups(value: string): Promise<Bundle> {

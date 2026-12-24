@@ -239,7 +239,7 @@ describe('several setups at once', () => {
     const ex = fresh(example(), 'Azumarill'), r = addSetups(ex, [inc('A', 'medicham'), inc('B', 'lanturn')], lookup);
     expect(r.store!.setups.map((x) => x.name)).toEqual(['A', 'B']);
     expect(r.store!.setups[0]).toMatchObject({ id: ex.current, rev: 2 });
-    expect(removeAdded(r.store!, r.added, ex)).toEqual(ex);
+    expect(removeAdded(r.store!, r.added, ex)).toEqual({ ...ex, setups: [{ ...ex.setups[0], rev: 3 }] }); // back as the newest version, for other tabs
     expect(removeAdded(none.store!, none.added, null).setups).toHaveLength(1); // never an empty list
     const named = renameSetup(ex, ex.current, 'Mine', true); // named by the player: worth keeping
     expect(addSetups(named, [inc('A', 'medicham')], lookup).store!.setups.map((x) => x.name)).toEqual(['Mine', 'A']);

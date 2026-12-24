@@ -29,10 +29,12 @@ export function newId(): string {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** The start of a text, never ending in half of an emoji. */
+const start = (s: string, max: number) => s.slice(0, max).replace(/[\ud800-\udbff]$/, '');
 /** A name as shown and saved: no control characters, single spaces, at most 40 characters. */
 export function cleanName(name: unknown): string {
   // eslint-disable-next-line no-control-regex
-  return String(name ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+  return start(String(name ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim(), MAX_NAME).trim();
 }
 
 /** Settings written the same way whatever order fields, protections or words were set in, for comparing. */
@@ -114,7 +116,7 @@ export const byId = (store: Store, id: string) => store.setups.find((s) => s.id 
 /** A name that fits, cut after a whole word with "…" when it has to be. */
 function shorten(name: string, max: number): string {
   if (name.length <= max) return name;
-  const cut = name.slice(0, max - 1), at = cut.lastIndexOf(' ');
+  const cut = start(name, max - 1), at = cut.lastIndexOf(' ');
   return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s,(&]+$/, '')}…`;
 }
 /** Whether a setup's name is this one, as given by the page: whole, or cut to fit (by this release or an earlier one, which left out the "…"). */
@@ -234,7 +236,7 @@ export function ownName({ name, typed }: Named, st: State, speciesName: (id: str
 export const sentKey = (st: State) => canonical({ ...st, fresh: false });
 
 /** An untouched example the player never named: it gives up its place to the first setup added. */
-const placeholder = (store: Store | null) => (store && isUntouchedExample(store) && !store.setups[0].typed ? store.setups[0] : null);
+export const placeholder = (store: Store | null) => (store && isUntouchedExample(store) && !store.setups[0].typed ? store.setups[0] : null);
 /** How many more setups fit. */
 export const roomFor = (store: Store | null) => MAX_SETUPS - (store && !placeholder(store) ? store.setups.length : 0);
 
@@ -259,9 +261,11 @@ export function addSetups(store: Store | null, list: Incoming[], speciesName: (i
   return { store: { v: 1, current: kept.length ? store!.current : added[0].id, setups: [...kept, ...added] }, added };
 }
 
-/** Takes added setups out again (undo), except any changed since. before: the list from before, for when nothing else is left. */
+/** Takes added setups out again (undo), except any changed or named by the player since. before: the list from before, for when
+ * nothing else is left. An example that comes back counts as changed once more, or another tab would save the setup that took
+ * its place over it (see reconcile). */
 export function removeAdded(store: Store, added: Setup[], before: Store | null): Store {
-  const setups = store.setups.filter((s) => { const a = added.find((x) => x.id === s.id); return !a || canonical(a.state) !== canonical(s.state); });
-  if (!setups.length) return before ?? fresh(example(), 'My setup');
+  const setups = store.setups.filter((s) => { const a = added.find((x) => x.id === s.id); return !a || canonical(a.state) !== canonical(s.state) || (!!s.typed && s.name !== a.name); });
+  if (!setups.length) return before ? { ...before, setups: before.setups.map((s) => changed(s, byId(store, s.id)?.rev)) } : fresh(example(), 'My setup');
   return { ...store, current: setups.some((s) => s.id === store.current) ? store.current : setups[0].id, setups };
 }
