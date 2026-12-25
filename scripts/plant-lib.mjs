@@ -120,6 +120,17 @@ export function recording(src, sites, idOf) {
   return out + src.slice(at);
 }
 
+/** Groups of up to `size` mistakes that can be planted at the same time: none touches another in its group. */
+export function together(list, size) {
+  const groups = [];
+  const clash = (a, b) => a.file === b.file && a.start <= b.end && b.start <= a.end;
+  for (const m of list) {
+    const g = groups.find((g) => g.length < size && !g.some((o) => clash(o, m)));
+    if (g) g.push(m); else groups.push([m]);
+  }
+  return groups;
+}
+
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 /** Code in a line of Markdown, whatever backticks it has. */
 const code = (s) => { const fence = '`'.repeat(Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length)) + 1); return fence.length > 1 ? `${fence} ${s} ${fence}` : `\`${s}\``; };

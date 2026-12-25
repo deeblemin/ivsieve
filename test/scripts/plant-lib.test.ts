@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { inScope, mistakes, newOnes, recording, report } from '../../scripts/plant-lib.mjs';
+import { inScope, mistakes, newOnes, recording, report, together } from '../../scripts/plant-lib.mjs';
 
 type Mistake = { file: string; start: number; end: number; text: string; kind: string; line: number; was: string; now: string; site: string };
 const plant = (src: string, file = 'src/a.ts'): Mistake[] => mistakes(file, src).found;
@@ -61,6 +61,15 @@ describe('recording what runs', () => {
     const never = 'function unused() { return 1 < 2; } start(3);';
     const n = mistakes('src/a.ts', never);
     expect(run(`const start = () => {}; ${recording(never, n.sites, (s: { start: number }) => String(s.start))}`).ran.has('20')).toBe(false);
+  });
+});
+
+describe('planting several at once', () => {
+  it('never puts two in the same piece of code, and leaves none out', () => {
+    const at = (start: number, end: number, file = 'a') => ({ file, start, end });
+    const list = [at(0, 9), at(2, 3), at(9, 12), at(20, 21), at(0, 9, 'b'), at(30, 31)];
+    expect(together(list, 3)).toEqual([[list[0], list[3], list[4]], [list[1], list[2], list[5]]]);
+    expect(together([], 3)).toEqual([]);
   });
 });
 

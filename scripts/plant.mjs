@@ -8,7 +8,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { inScope, mistakes, newOnes, recording, report } from './plant-lib.mjs';
+import { inScope, mistakes, newOnes, recording, report, together } from './plant-lib.mjs';
 
 const { values: opt } = parseArgs({ options: { since: { type: 'string' }, shard: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '300' }, out: { type: 'string', default: 'plant-results' }, report: { type: 'boolean' }, runner: { type: 'boolean' } } });
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1e9 });
@@ -92,41 +92,84 @@ export default mergeConfig(base, { test: { setupFiles: ['./plant-setup.ts'] } })
   const order = (j) => { const c = caught.get(j.file) ?? {}, score = (t) => ((c[t] ?? 0) + 0.3) / (tests.get(t).seconds + 0.6); return j.tests.sort((a, b) => score(b) - score(a)); };
   const deadline = started + +opt.minutes * 60_000, total = queue.length;
   let finished = 0;
+  const settled = (job, by) => {
+    if (by === undefined) result.untried++;
+    else if (by) { result.caught++; const c = caught.get(job.file) ?? {}; c[by] = (c[by] ?? 0) + 1; caught.set(job.file, c); }
+    else { result.gaps.push(keep(job)); console.log(`Not noticed by ${job.tests.length} test files: ${job.file}:${job.line} ${job.was.slice(0, 100)} -> ${job.now.slice(0, 100)}`); }
+    if (++finished % 50 === 0 || finished === total) console.log(`${finished} of ${total} settled, ${Math.round((Date.now() - started) / 60_000)} min`);
+  };
+  /** Runs `work` on each item of `list`, one at a time in each copy of the code. */
+  const copies = Array.from({ length: Math.min(availableParallelism(), total) }, (_, i) => testRunner(copy(String(i)), sources, tests));
+  const share = (list, work) => Promise.all(copies.map(async (run) => { for (let item; (item = list.shift());) await work(item, run); }));
 
-  await Promise.all(Array.from({ length: Math.min(availableParallelism(), total) }, async (_, i) => {
-    const dir = copy(String(i));
-    let child;
-    const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ } child = undefined; };
-    process.on('exit', () => child && stop());
-    /** The test file that noticed, 'time' for one that never ended, or nothing. */
-    const attempt = (job) => new Promise((settle, fail) => {
-      child ??= fork(fileURLToPath(import.meta.url), ['--runner'], { cwd: dir, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-      let clock;
-      const end = (f, v) => { clearTimeout(clock); child?.removeAllListeners(); f(v); };
-      child.on('message', (m) => {
-        clearTimeout(clock);
-        if ('trying' in m) clock = setTimeout(() => { stop(); end(settle, 'time'); }, 60_000 + tests.get(m.trying).seconds * 8000);
-        else if (m.error) end(fail, new Error(m.error));
-        else end(settle, m.noticed);
-      });
-      child.on('exit', (code) => { child = undefined; end(fail, new Error(`a test runner stopped (${code})`)); });
-      child.send({ file: job.file, planted: sources.get(job.file).slice(0, job.start) + job.text + sources.get(job.file).slice(job.end), tests: order(job) });
-    });
-    for (let job; (job = queue.shift());) {
-      if (Date.now() > deadline) { result.untried++; continue; }
-      let by;
-      // A mistake can bring the runner itself down (by using up its memory); once more, to tell that from a hiccup.
-      try { by = await attempt(job); } catch (e) { if (child) stop(); console.warn(`${job.file}:${job.line}: ${e.message}`); try { by = await attempt(job); } catch { if (child) stop(); by = 'crash'; } }
-      writeFileSync(join(dir, job.file), sources.get(job.file));
-      if (by) { result.caught++; const c = caught.get(job.file) ?? {}; c[by] = (c[by] ?? 0) + 1; caught.set(job.file, c); }
-      else { result.gaps.push(keep(job)); console.log(`Not noticed by ${job.tests.length} test files: ${job.file}:${job.line} ${job.was.slice(0, 100)} -> ${job.now.slice(0, 100)}`); }
-      if (++finished % 50 === 0 || finished === total) console.log(`${finished} of ${total} tried, ${Math.round((Date.now() - started) / 60_000)} min`);
+  // First each mistake alone, against the tests likeliest to notice it, for up to 45 seconds of them.
+  const left = [];
+  await share(queue, async (job, run) => {
+    if (Date.now() > deadline) return settled(job, undefined);
+    order(job);
+    let n = 0;
+    for (let s = 0; n < job.tests.length && (n < 3 || s < 45); n++) s += tests.get(job.tests[n]).seconds;
+    const { by } = await run([job], job.tests.slice(0, n));
+    if (by || n === job.tests.length) settled(job, by);
+    else left.push({ ...job, rest: job.tests.slice(n) });
+  });
+  // Most of those left will pass everything, and page tests take minutes in all, so the rest of the tests see several planted at once.
+  const groups = together(left, Math.max(1, Math.min(8, Math.ceil(left.length / copies.length))));
+  if (left.length) console.log(`${left.length} got past the likeliest tests; the other tests see them in ${groups.length} groups.`);
+  await share(groups, async (group, run) => {
+    let list = [...new Set(group.flatMap((j) => j.rest))].sort((a, b) => tests.get(a).seconds - tests.get(b).seconds);
+    while (group.length) {
+      if (Date.now() > deadline) return group.forEach((j) => settled(j, undefined));
+      const { by, at } = await run(group, list);
+      if (!by) return group.forEach((j) => settled(j, null));
+      // Which of them was it? The tests before this one passed with all of them planted.
+      const innocent = [];
+      for (const j of group) {
+        const alone = at && (await run([j], [at])).by;
+        if (alone) settled(j, alone); else innocent.push(j);
+      }
+      if (innocent.length === group.length) { // only together, so each has to be tried alone
+        for (const j of group) settled(j, Date.now() > deadline ? undefined : (await run([j], j.rest)).by);
+        return;
+      }
+      group = innocent;
+      list = list.slice(list.indexOf(at) + 1);
     }
-    if (child) stop();
-  }));
+  });
+  copies.forEach((run) => run.stop());
   result.planted -= result.untried;
   console.log(`Planted ${result.planted}: ${result.caught} noticed, ${result.gaps.length} not${result.untried ? `, ${result.untried} not tried` : ''}.`);
   done();
+}
+
+/** Starts a process that plants mistakes in its own copy of the code and runs tests there, and starts it anew if it hangs or stops. */
+function testRunner(dir, sources, tests) {
+  let child;
+  const stop = () => { try { if (child) process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ } child = undefined; };
+  process.on('exit', stop);
+  /** What noticed (by: a test file, 'time' if it never ended, 'crash' if it broke the runner, or null) and during which test file (at). */
+  const run = async (jobs, files) => {
+    const planted = {};
+    for (const j of [...jobs].sort((a, b) => b.start - a.start)) { const s = planted[j.file] ?? sources.get(j.file); planted[j.file] = s.slice(0, j.start) + j.text + s.slice(j.end); }
+    const once = () => new Promise((settle) => {
+      child ??= fork(fileURLToPath(import.meta.url), ['--runner'], { cwd: dir, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      let clock, at;
+      const end = (by, broken) => { clearTimeout(clock); child?.removeAllListeners(); if (broken) stop(); settle({ by, at }); };
+      child.on('message', (m) => {
+        clearTimeout(clock);
+        if (m.trying) { at = m.trying; clock = setTimeout(() => end('time', true), 60_000 + tests.get(at).seconds * 8000); }
+        else if (m.error) { console.warn(`${jobs[0].file}:${jobs[0].line}: ${m.error}`); end('crash', true); }
+        else end(m.noticed);
+      });
+      child.on('exit', () => end('crash', true));
+      child.send({ planted, tests: files });
+    });
+    let result = await once();
+    if (result.by === 'crash') result = await once(); // to tell a mistake that breaks the runner (by using up its memory) from a hiccup
+    for (const f of Object.keys(planted)) writeFileSync(join(dir, f), sources.get(f)); // a stopped process leaves its mistakes behind
+    return result;
+  };
+  return Object.assign(run, { stop });
 }
 
 /** A separate process, in its own copy of the code: plants what it is sent and runs the tests until one fails. */
@@ -134,11 +177,11 @@ async function runner() {
   const { createVitest } = await import('vitest/node');
   const root = process.cwd();
   const vitest = await createVitest('test', { root, watch: false, pool: 'forks', maxWorkers: 1, fileParallelism: false, reporters: [{}], bail: 1, coverage: { enabled: false } });
-  process.on('message', async ({ file, planted, tests }) => {
+  process.on('message', async ({ planted, tests }) => {
     try {
-      const path = join(root, file), real = readFileSync(path, 'utf8');
-      writeFileSync(path, planted);
-      vitest.invalidateFile(path);
+      const real = {}, write = (files) => { for (const [f, text] of Object.entries(files)) { writeFileSync(join(root, f), text); vitest.invalidateFile(join(root, f)); } };
+      for (const f in planted) real[f] = readFileSync(join(root, f), 'utf8');
+      write(planted);
       let noticed = null;
       for (const t of tests) {
         process.send({ trying: t });
@@ -150,8 +193,7 @@ async function runner() {
         if (!ran) throw new Error(`${t} did not run`);
         if (!ran.ok() || unhandledErrors.length) { noticed = t; break; }
       }
-      writeFileSync(path, real);
-      vitest.invalidateFile(path);
+      write(real);
       process.send({ noticed });
     } catch (e) { process.send({ error: String(e?.stack ?? e) }); }
   });
