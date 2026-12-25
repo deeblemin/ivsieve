@@ -357,12 +357,19 @@ export const changeProblems = (species, old) => [...sanityProblems(species, old)
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
 
-/** Days the copy of the game's own data may go unchanged before someone should look: it normally changes every week or two. */
+/** Days a copy of the game's own data or text may go unchanged before someone should look: it normally changes every week or two. */
 export const GAME_DATA_DAYS = 45;
 /** A sentence about how old our source's copy of the game's data is (its upload time, in milliseconds), or null while it's recent. */
 export function staleGameData(timestamp, now = Date.now()) {
   const t = Number(String(timestamp).trim());
   if (!(t > 0)) return "The game data's timestamp couldn't be read, so its age is unknown.";
   const days = Math.floor((now - t) / 86_400_000);
-  return days <= GAME_DATA_DAYS ? null : `The copy of the game's data used here is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). New evolutions, gender rules, sizes and search words since then are missing here.`;
+  return days <= GAME_DATA_DAYS ? null : `The copy of the game's data used here is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). New evolutions, gender rules, sizes and forms since then are missing here.`;
+}
+/** The same for the game's text, which comes from another source: new names stay in English, and changed search words go unseen. */
+export function staleGameText(timestamp, now = Date.now()) {
+  const t = Number(String(timestamp).trim());
+  if (!(t > 0)) return "The date of the game's text couldn't be read, so its age is unknown.";
+  const days = Math.floor((now - t) / 86_400_000);
+  return days <= GAME_DATA_DAYS ? null : `The copy of the game's text used here is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). Species added since then show in English in every language, and a search word the game has changed would go unnoticed.`;
 }

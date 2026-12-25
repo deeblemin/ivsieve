@@ -3,14 +3,19 @@
 // Also builds src/data/names/<language>.json: species names in each game language (see names-lib.mjs).
 // Usage: node scripts/build-terms.mjs [--names-only]   (--names-only: the daily refresh; search words stay as they are,
 // since a changed word needs checking in the game before it is used)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { GAME_MASTER, getJson, textUrl } from './game-sources.mjs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { staleGameText } from './data-lib.mjs';
+import { GAME_MASTER, getJson, textTime, textUrl } from './game-sources.mjs';
 import { HELD_BACK, LANGUAGES, termsFor, textMap } from './terms-lib.mjs';
 import { gameForms, nameKeys, namesFor } from './names-lib.mjs';
 
 const out = { source: 'Pokémon GO text assets via sora10pls/holoholo-text', built: new Date().toISOString().slice(0, 10), languages: {} };
 const rows = JSON.parse(readFileSync(new URL('../src/data/species.json', import.meta.url), 'utf8'));
 const forms = gameForms(await getJson(GAME_MASTER));
+// The copy could stop being updated: the refresh opens an issue when it is far behind the game.
+const stale = staleGameText(textTime());
+if (stale) console.warn(stale);
+if (stale && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `stale=${stale}\n`);
 let keys;
 const namesDir = new URL('../src/data/names/', import.meta.url);
 mkdirSync(namesDir, { recursive: true });

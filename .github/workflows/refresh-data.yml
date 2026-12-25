@@ -28,6 +28,7 @@ jobs:
         run: node scripts/build-data.mjs --source=${{ inputs.source || 'pvpoke' }}
       # Species names in each game language, from the game's text (search words are left alone: see build-terms.mjs).
       - name: Build species names
+        id: names
         run: node scripts/build-terms.mjs --names-only
       - name: Check for changes
         id: diff
@@ -85,6 +86,19 @@ jobs:
             const recent = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'all', since, per_page: 100 });
             if (!recent.some((i) => i.title === title && !i.pull_request))
               await github.rest.issues.create({ ...context.repo, title, body: `${process.env.STALE}\n\nLook for a source that is still updated and change it in scripts/game-sources.mjs. Until then, add what is missing by hand to src/data/overrides.json or src/app/evolve.ts. Stats are not affected: they come from pvpoke.` });
+      - name: Open an issue for old game text
+        if: steps.names.outputs.stale
+        uses: actions/github-script@v9
+        env:
+          STALE: ${{ steps.names.outputs.stale }}
+        with:
+          script: |
+            // One issue, open or closed in the last 60 days, as for the game data above.
+            const title = "The game's text has not been updated for a while";
+            const since = new Date(Date.now() - 60 * 86400000).toISOString();
+            const recent = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'all', since, per_page: 100 });
+            if (!recent.some((i) => i.title === title && !i.pull_request))
+              await github.rest.issues.create({ ...context.repo, title, body: `${process.env.STALE}\n\nLook for a source that is still updated and change it in scripts/game-sources.mjs. The strings keep working meanwhile: they use Pokédex numbers and the search words already saved here.` });
       - name: Open an issue on failure
         if: failure()
         uses: actions/github-script@v9
