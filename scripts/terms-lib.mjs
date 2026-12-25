@@ -49,6 +49,7 @@ export const TERM_KEYS = {
   special: ['filter_key_special_move'], // written as @special
   buddy: ['buddy_level_0', 'general_buddy'], // written with a level, as buddy0 (never been a buddy); the game has no search key for it, so this is the word for Buddy
   candyxl: ['filter_key_candyxl'],
+  adventureeffect: ['filter_key_field_effect'],
   mega: ['filter_key_mega_level'], // written with a level, as mega0 (never Mega Evolved)
   // numbers and appraisal
   age: ['filter_key_age'],

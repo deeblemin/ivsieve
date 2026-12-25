@@ -8,7 +8,7 @@ export interface Language { name: string; terms: Record<string, string>; notes: 
 export const LANGUAGES: Record<string, Language> = Object.assign(Object.create(null), TERMS.languages);
 export const TERMS_BUILT = TERMS.built;
 /** The default protections (same as the engine's DEFAULT_GUARDS; a test keeps them in step), here so the check page stays small. */
-export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', '!candyxl', '@3move', 'mega0'];
+export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', '!adventureeffect', 'buddy0', '!candyxl', '@3move', 'mega0'];
 
 /** Rewrites an English search string into one of the game's languages, using the built-in word table. */
 export function translate(text: string, lang: string): string {
@@ -19,7 +19,7 @@ export function translate(text: string, lang: string): string {
 /** Languages confirmed on a device with the language check, and when. */
 export const VERIFIED: Record<string, string> = { english: 'built in', spanish: 'December 2026' };
 /** Words added since a language's device check (genders and sizes): asked here even when its default words are trusted. */
-export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026), candyxl (22 Dec 2026), traded and the 18 types (23 Dec 2026): checked on a device
+export const ADDED_SINCE: Record<string, readonly string[]> = { spanish: ['mega', 'adventureeffect'] }; // Spanish's gender and size words (20 Dec 2026), buddy (21 Dec 2026), candyxl (22 Dec 2026), traded and the 18 types (23 Dec 2026): checked on a device
 
 /**
  * A language trusted without a check that shares its name with another (Español for Spain and for Latin America): the word to
@@ -42,7 +42,8 @@ export const WORD_LIST: [word: string, meaning: string][] = [
   ['alola', 'Alola'], ['galar', 'Galar'], ['hisui', 'Hisui'], ['paldea', 'Paldea'], ['male', 'male'], ['female', 'female'],
   ['xs', 'XS'], ['xl', 'XL'], ['mega', 'Mega Level (before a level, 0 to 4)'], ['candyxl', 'above level 40 (needs Candy XL)'],
   ['steel', 'Steel type'], ['ghost', 'Ghost type'], ['flying', 'Flying type'], ['traded', 'traded'],
-  ...TYPES.filter((t) => !['steel', 'ghost', 'flying'].includes(t)).map((t): [string, string] => [t, `${t[0].toUpperCase()}${t.slice(1)} type`]), // new words go last: old answers are read by position
+  ...TYPES.filter((t) => !['steel', 'ghost', 'flying'].includes(t)).map((t): [string, string] => [t, `${t[0].toUpperCase()}${t.slice(1)} type`]),
+  ['adventureeffect', 'has an Adventure Effect'], // new words go last: old answers are read by position
 ];
 
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
@@ -76,6 +77,7 @@ export const WORD_INFO: Record<string, { group: Group; samples: string[]; finds:
   shadow: { group: 'Protections', samples: ['shadow'], finds: 'Your Shadow Pokémon (purple flames)' },
   purified: { group: 'Protections', samples: ['purified'], finds: 'Pokémon you purified from Shadow' },
   special: { group: 'Protections', samples: ['@special'], finds: "Pokémon that know a move they can't normally learn now (Community Day, event or Elite TM moves)" },
+  adventureeffect: { group: 'Protections', samples: ['adventureeffect'], finds: 'Pokémon whose special attack has an Adventure Effect, such as Origin Forme Dialga and Palkia' },
   buddy: { group: 'Protections', samples: ['buddy0'], finds: 'Pokémon that have never been your buddy. Your buddy, and any Pokémon that was one before, should not appear' },
   mega: { group: 'Protections', samples: ['mega0'], finds: 'Pokémon that could Mega Evolve but never have. Any you have Mega Evolved should not appear' },
   candyxl: { group: 'Protections', samples: ['candyxl'], finds: 'Pokémon above level 40, where power-ups take Candy XL. None yet? Check again when you power one up past 40' },
