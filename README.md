@@ -29,6 +29,8 @@ npm run data       # rebuild src/data/species.json from pvpoke (evolutions and p
 
 After each release, the `live` job in `.github/workflows/ci.yml` waits until [ivsieve.com](https://ivsieve.com/) serves the files built from that commit, then opens it in a browser, builds a string and copies it. If that fails it opens an issue, and closes it once a later check passes. The check never loads the visit counter, so it isn't counted as a visit.
 
+On the 1st of each month, `.github/workflows/plant-mistakes.yml` plants small mistakes, one at a time, in code written or changed since the last run, and opens an issue listing those no test noticed. Code that only moved to another file is not new. To try it on your own changes: `node scripts/plant.mjs --since=main`.
+
 Shared links and saved setups carry a settings version so they keep working after updates. Before changing any setting, its default or what it means, read [docs/compatibility.md](docs/compatibility.md): `test/unit/compat.test.ts` fails until the change is versioned.
 
 ## Credits

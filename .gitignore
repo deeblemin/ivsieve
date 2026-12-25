@@ -7,3 +7,5 @@ playwright-report/
 .vitest/
 sweep-report/
 live-report.txt
+plant-results/
+plant-report.md

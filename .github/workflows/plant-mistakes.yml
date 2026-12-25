@@ -1,0 +1,113 @@
+name: Plant mistakes
+# Once a month: plants small mistakes, one at a time, in the code written or changed since the last run,
+# and opens an issue with those the tests don't notice (scripts/plant.mjs). The site and the code stay as they are.
+run-name: Plant mistakes${{ inputs.since && format(' since {0}', inputs.since) || '' }}
+on:
+  schedule:
+    - cron: '23 11 1 * *' # the 1st, 3:23 AM Pacific
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Check code that is new since this commit (empty: since the last monthly run)'
+        default: ''
+      minutes:
+        description: 'Minutes each machine may take'
+        default: '300'
+permissions:
+  contents: read
+  actions: read
+concurrency: plant-mistakes
+jobs:
+  since:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      since: ${{ steps.since.outputs.since }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the commit to compare with
+        id: since
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          # The commit of the last run that finished. A run by hand with its own `since` has another title, and doesn't count.
+          if [ -z "$SINCE" ]; then
+            SINCE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/plant-mistakes.yml/runs?branch=main&status=success&per_page=100" --jq '[.workflow_runs[] | select(.display_title == "Plant mistakes")][0].head_sha // empty')
+          fi
+          # The first time: the commit that added this file. The code before it was checked in #31, #33 and #46.
+          if [ -z "$SINCE" ]; then SINCE=$(git log --diff-filter=A --format=%H -- .github/workflows/plant-mistakes.yml | tail -1); fi
+          SINCE=$(git rev-parse --verify "$SINCE^{commit}")
+          echo "since=$SINCE" >> "$GITHUB_OUTPUT"
+          echo "Checking code that is new since $SINCE"
+
+  plant:
+    needs: since
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: node scripts/plant.mjs --since="$SINCE" --shard=${{ matrix.shard }}/4 --minutes="$MINUTES"
+        env:
+          SINCE: ${{ needs.since.outputs.since }}
+          MINUTES: ${{ inputs.minutes || '300' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plant-${{ matrix.shard }}
+          path: plant-results/
+          retention-days: 90
+
+  report:
+    needs: [since, plant]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: needs.plant.result == 'success'
+        run: npm ci
+      - if: needs.plant.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: plant-*
+          path: plant-results/
+          merge-multiple: true
+      - if: needs.plant.result == 'success'
+        run: node scripts/plant.mjs --report
+      - name: Open an issue for what the tests missed, or for a run that failed
+        uses: actions/github-script@v9
+        env:
+          FAILED: ${{ needs.plant.result != 'success' }}
+        with:
+          script: |
+            const fs = require('fs');
+            const run = `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const failed = process.env.FAILED === 'true';
+            if (!failed && !fs.existsSync('plant-report.md')) return core.info('The tests noticed every mistake planted in new code.');
+            const title = failed ? 'The monthly planted-mistake check failed' : 'Mistakes planted in new code got past the tests';
+            const body = failed ? `It could not finish, so nothing was checked. The next run covers the same code again.\n\n${run}` : `${fs.readFileSync('plant-report.md', 'utf8')}\n\n${run}`;
+            // One open issue at a time: a later run that finds something adds a comment to it instead of a new issue.
+            const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            const same = open.find((i) => i.title === title && !i.pull_request);
+            if (same) await github.rest.issues.createComment({ ...context.repo, issue_number: same.number, body });
+            else await github.rest.issues.create({ ...context.repo, title, body });
