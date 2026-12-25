@@ -43,8 +43,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   saved setups and imports must never be read with them: what a link leaves out is always the frozen default of its version. A
   new setting under What to keep belongs in `Starts` too (`test/unit/starts.test.ts` fails until it is sorted).
 - **Answers for this device.** localStorage `ivsieve-fresh-ok` says when "never powered up" was last ticked for a setup
-  (it holds for 12 hours, then is asked again). `ivsieve-under-cap-ok` and `ivsieve-only-ok` list the questions
-  already answered. Losing any of them only asks again. None are part of a link. (Older releases also wrote
+  (it holds for 12 hours, then is asked again). `ivsieve-under-cap-ok`, `ivsieve-only-ok` and
+  `ivsieve-tag-names-ok` list the questions already answered. Losing any of them only asks again. None are part of a link. (Older releases also wrote
   `ivsieve-raid-ok`; nothing reads it now, so the raid note always shows where it applies.)
 - **What was copied.** localStorage `ivsieve-copied` holds, per setup, short digests of the strings last copied, when, and
   of what they keep (species, spreads and protections); `ivsieve-guards-known` lists the protections this player has been told about. They let the

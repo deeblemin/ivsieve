@@ -95,5 +95,7 @@ function answered(key: string) {
 
 /** Species and leagues to sort for as they are, under the cap. */
 export const CAP_KEY = 'ivsieve-under-cap-ok', underCap = answered(CAP_KEY);
+/** Search words that none of the player's tags in the game is named like (see tagNamesHtml). */
+export const TAGS_KEY = 'ivsieve-tag-names-ok', tagNames = answered(TAGS_KEY);
 /** Extra search terms meant as typed: to select only what they find, or with their "or" (see looseOr). */
 export const ONLY_KEY = 'ivsieve-only-ok', onlyThese = answered(ONLY_KEY);

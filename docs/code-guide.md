@@ -30,6 +30,9 @@ error, never a guess.
 - **It is only as right as that copy of the search.** If a game update changes how searches work, the check won't know.
 - **It tests ordinary Pokémon.** Shiny, lucky, favorite and the rest are kept by terms such as `!shiny`, added to every
   string while that protection is on. Tests cover those terms; the check on the page doesn't.
+- **It can't see your tags.** A tag in the game with the same name as a search word breaks that word: with a tag named “shadow”,
+  `!shadow` may leave no Shadow out, even if nothing has the tag. No string can work around it, so the page lists the words and asks
+  you to check your tags once (`tagNamesHtml` in `src/app/beforeCopying.ts`).
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with

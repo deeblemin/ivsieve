@@ -2,7 +2,7 @@
 import { displayName } from '../data';
 import { coreOf } from '../engine/piece';
 import { byStatsAlone } from '../engine/simulate';
-import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, twoMegasHtml } from './beforeCopying';
+import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, tagNamesHtml, twoMegasHtml } from './beforeCopying';
 import { bar } from './bottomBar';
 import { cardSummary, listNames } from './cardText';
 import { copiedLately } from './copies';
@@ -109,6 +109,7 @@ export function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper under its CP cap is selected.</p>
     ${cover.off}${langWarn}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     ${clashHtml()}
+    ${tagNamesHtml(texts)}
     ${twoMegasHtml(input.entries, dexes, tr)}
     ${branchHtml()}${changedCopyHtml()}
     ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${askAtCopy ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}

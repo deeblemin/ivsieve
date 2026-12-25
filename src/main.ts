@@ -1,6 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
+import { bareWords } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -11,8 +12,8 @@ import { dropRules, setSpecies } from './app/cards';
 import { acceptChange, keptBy, knowGuards, noteCopy } from './app/copies';
 import { copyText } from './app/copyText';
 import {
-  CAP_KEY, CHECK_HERE_KEY, confirmedWords, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, underCap, writeDeviceLang, writeDeviceLen,
-  writeWords,
+  CAP_KEY, CHECK_HERE_KEY, confirmedWords, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, tagNames, underCap, writeDeviceLang,
+  writeDeviceLen, writeWords,
 } from './app/device';
 import { $, announce, esc, focusQuietly, markField } from './app/dom';
 import { askLeagues } from './app/evolve';
@@ -431,6 +432,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
+  if (b.id === 'tags-ok') { tagNames.add(bareWords(shownPieces)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return announce('Noted. Keep these names free when you make new tags.'); }
   if (b.id === 'fresh-yes') { state.fresh = true; setAskFresh(false); noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
     setDays(+b.dataset.days); setDaysBad(false);

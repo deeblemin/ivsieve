@@ -3,7 +3,7 @@ import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../
 import { room } from './cardNotes';
 import { lineNames, listNames, orList, prose } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
-import { onlyThese } from './device';
+import { onlyThese, tagNames } from './device';
 import { esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
 import { shownOwn } from './gameLang';
@@ -123,6 +123,22 @@ export function clashHtml(): string {
   if (!hit.length) return '';
   const names = hit.slice(0, 3).map((x) => `“${esc(x.name)}” (${esc(displayName(x.species))})`);
   return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
+}
+
+/** The search words in these strings that stand alone ("!shiny", "galar"), as the game shows them: a tag can have the same name. */
+export const bareWords = (texts: readonly string[]): string[] => [...new Set(texts.flatMap((t) => t.split(/[&|,;:]/)).map((t) => t.trim().replace(/^!/, '').toLowerCase()))].filter((t) => /^[^\d@#+*-][^\d@#*]*$/.test(t));
+
+/**
+ * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
+ * left none of them out (device test, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks, once for each word.
+ */
+export function tagNamesHtml(texts: readonly string[]): string {
+  const ask = bareWords(texts).filter((w) => !tagNames.read().has(w));
+  if (!ask.length) return '';
+  const one = ask.length === 1;
+  return `<div class="warn" id="tag-names"><p><b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b> Rename or delete it, even if no Pokémon has it. It can turn off the search word it is named like, and these strings could then transfer Pokémon you want to keep. Capital letters make no difference.</p>
+      <p translate="no">${esc(ask.join(', '))}</p>
+      <div class="row"><button type="button" class="ghost small" id="tags-ok">I have no such tag</button></div></div>`;
 }
 
 /**
