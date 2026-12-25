@@ -23,6 +23,7 @@ describe('names a tag can break', () => {
     const all = tagRisks([`${TYPES.map((t) => `!@3${t}`).join('&')}&!@special&!6`]);
     expect([...all.keys()]).toEqual(['special', '@type', '@number']);
     expect(Object.assign(document.createElement('p'), { innerHTML: all.get('@type')!.html }).textContent).toBe('any type (such as fairy or 3fairy)');
+    expect(tagRisks(['!6,1hp&!99&!6,2hp']).get('@number')!.names).toEqual(['6', '99']);
     expect(all.get('@type')!.names).toEqual(TYPES.flatMap((t) => [t, `3${t}`]));
   });
 });
@@ -50,7 +51,7 @@ describe('the question about tags', () => {
     vi.mocked(navigator.clipboard.writeText).mockClear();
     expect(search.split(',').sort()).toEqual([...new Set([...tagRisks(pieces()).values()].flatMap((r) => r.names))].map((x) => `#${x}`).sort());
     for (const w of ['#shadow', '#special', '#fairy', '#3fairy']) expect(search.split(',')).toContain(w);
-    expect($('#tag-names').textContent).toContain('It misses numbers and tags no Pokémon has');
+    expect($('#tag-names').textContent).toContain('It misses tags no Pokémon has');
     expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer
   });
   it('copies with the same tap that answers it, and is not asked again', async () => {

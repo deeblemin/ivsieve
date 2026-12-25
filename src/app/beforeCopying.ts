@@ -140,7 +140,7 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const risks = new Map<string, Risk>();
   for (const t of terms) {
     const x = name(t);
-    if (/^!\d+$/.test(t)) risks.set('@number', { html: `any number (such as ${says(x)})`, names: [] });
+    if (/^!\d+$/.test(t)) risks.set('@number', { html: `any number (such as ${says(x)})`, names: [...(risks.get('@number')?.names ?? []), x] });
     else if (!types.includes(t) && (/^!@\d\D+$/.test(t) || /^[^\d@#+*-][^\d@#*]*$/.test(x))) risks.set(x, { html: says(x), names: [x] });
   }
   if (types.length) {
@@ -161,15 +161,16 @@ export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tag
  * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183" (device
  * tests, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks, once for each word. It asks
  * in place of the Copy button that was tapped: that can't be missed, and takes no room before or after. The tag search is
- * quicker than reading the game's list of tags, which is where an empty tag or a number shows.
+ * quicker than reading the game's list of tags, but misses empty tags. It has only the numbers in these strings: all 1,025 are more
+ * than Android takes in one paste.
  */
 export function tagNamesHtml(i: number): string {
-  const ask = tagsToAsk(shownPieces).map(([, r]) => r), names = [...new Set(ask.flatMap((r) => r.names))], one = ask.length === 1 && names.length === 1;
+  const ask = tagsToAsk(shownPieces).map(([, r]) => r), names = [...new Set(ask.flatMap((r) => r.names))], number = ask.some((r) => /^\d+$/.test(r.names[0])), one = names.length === 1 && !number;
   extraCopies[3] = names.map((x) => `#${x}`).join(',');
   return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
       <div id="tag-names-w"><p class="names">${risksHtml(ask)}</p>
-      <p class="hint">If so, rename or delete it first: it can stop that word from protecting anything.${names.length ? ` <b>Quick check:</b> this search finds Pokémon with such a tag. It misses ${one ? '' : 'numbers and '}tags no Pokémon has, so look for those in your list of tags.` : ' That is so even if no Pokémon has the tag.'}</p></div>
-      ${names.length ? '<div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>' : ''}
+      <p class="hint">If so, rename or delete it first: it can stop that word from protecting anything. <b>Quick check:</b> this search finds Pokémon with such a tag. It misses tags no Pokémon has${number ? ' and the numbers of other species' : ''}, so look for those in your list of tags.</p></div>
+      <div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 
