@@ -43,9 +43,13 @@ export async function reopen(search = '') {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The page saves and builds after a frame and then a task (afterPaint in main.ts): waits for the same, so for any it has asked for already. */
+const painted = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
+
 /** Wait for debounced input and the background computation to finish. */
 export async function settle() {
   await sleep(300);
+  await painted(); // on a busy machine the 300 ms can be over before the page got its turn, with nothing saved yet
   for (let i = 0; i < 600; i++) {
     const r = document.querySelector('#result')!;
     if (!r.classList.contains('busy') && !r.classList.contains('stale')) return; // stale: a change is waiting to be built
