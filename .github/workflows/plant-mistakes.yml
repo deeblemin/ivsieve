@@ -3,6 +3,8 @@ name: Plant mistakes
 # and opens an issue with those the tests don't notice (scripts/plant.mjs). The site and the code stay as they are.
 run-name: Plant mistakes${{ inputs.since && format(' since {0}', inputs.since) || '' }}
 on:
+  push:
+    branches: [claude/project-thread-q82pfb]
   schedule:
     - cron: '23 11 1 * *' # the 1st, 3:23 AM Pacific
   workflow_dispatch:
@@ -31,7 +33,7 @@ jobs:
         id: since
         env:
           GH_TOKEN: ${{ github.token }}
-          SINCE: ${{ inputs.since }}
+          SINCE: 707c0b2
         run: |
           # The commit of the last run that finished. A run by hand with its own `since` has another title, and doesn't count.
           if [ -z "$SINCE" ]; then
@@ -106,6 +108,7 @@ jobs:
             if (!failed && !fs.existsSync('plant-report.md')) return core.info('The tests noticed every mistake planted in new code.');
             const title = failed ? 'The monthly planted-mistake check failed' : 'Mistakes planted in new code got past the tests';
             const body = failed ? `It could not finish, so nothing was checked. The next run covers the same code again.\n\n${run}` : `${fs.readFileSync('plant-report.md', 'utf8')}\n\n${run}`;
+            core.info(`WOULD OPEN: ${title}\n\n${body}`); await core.summary.addRaw(body).write(); return;
             // One open issue at a time: a later run that finds something adds a comment to it instead of a new issue.
             const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
             const same = open.find((i) => i.title === title && !i.pull_request);
