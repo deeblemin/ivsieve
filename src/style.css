@@ -142,7 +142,7 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .leagues button:disabled[aria-pressed=true]{color:var(--ink);border-style:solid}
 .before{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.before h3{font-size:16px}.before p{margin:2px 0 6px}
 button.link{border:0;background:none;padding:0;min-height:24px;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
-#two-megas .row{align-items:start}.warn .why{color:var(--ink);margin-top:0;flex:1 1 8em}.warn .why summary{min-height:36px}#two-megas,#tag-names{border-left:4px solid var(--bad);padding-left:12px;margin:10px 0;color:var(--ink)}#two-megas p,#tag-names p{margin:0 0 6px}#two-megas p b,#tag-names p b{color:var(--bad)}
+#tag-names{outline-offset:6px}#two-megas .row{align-items:start}.warn .why{color:var(--ink);margin-top:0;flex:1 1 8em}.warn .why summary{min-height:36px}#two-megas{border-left:4px solid var(--bad);padding-left:12px;margin:10px 0;color:var(--ink)}#two-megas p{margin:0 0 6px}#two-megas p b{color:var(--bad)}
 .list-top{margin:0 0 12px}.as-is{margin:0}.as-is p{margin:0 0 6px}.evo-more{display:flex;flex-wrap:wrap;gap:8px}
 @keyframes flash{0%{background:var(--acc);color:#111}100%{background:var(--bg)}}
 .bar.flash{animation:flash 1.2s ease-out}

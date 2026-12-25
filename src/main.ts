@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { bareWords } from './app/beforeCopying';
+import { bareWords, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -48,7 +48,7 @@ import {
   type State,
 } from './app/state';
 import { canary } from './app/strategy';
-import { extraCopies, inputKey, jobKey, setAskAtCopy, shown, shownNames, shownPieces, upToDate } from './app/strings';
+import { extraCopies, inputKey, jobKey, setAskAtCopy, setTagAsk, shown, shownNames, shownPieces, upToDate } from './app/strings';
 import { applyTheme, setTheme, THEME, themeNow } from './app/theme';
 import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, undoKey, undoState, undoTimer, withUndo } from './app/undo';
 import { answer, answerOf, changedSince, WORD_INFO, wordProblem, WORDS_KEY, type Answer } from './app/wordCheck';
@@ -335,10 +335,20 @@ document.addEventListener('click', (e) => {
   }
   // A page left open: "never powered up" may have been said about an earlier batch by now.
   if (b.dataset.copy && freshRunsOut()) { setAskAtCopy(true); refresh(true); return; }
-  if ((b.dataset.copy || b.dataset.xcopy) && !upToDate()) {
+  if ((b.dataset.copy || b.dataset.xcopy || b.dataset.tagsOk) && !upToDate()) {
     // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
     markStale(); refresh();
     return announce('Strings are updating. Copy again in a second.');
+  }
+  if (b.dataset.tagsOk) { // answered, and copied with the same tap
+    tagNames.add(bareWords(shownPieces)); setTagAsk(null); show(shown!);
+    const copy = $<HTMLButtonElement>(`[data-copy="${b.dataset.tagsOk}"]`);
+    focusQuietly(copy); return copy.click();
+  }
+  if (b.dataset.copy && tagsToAsk(shownPieces).length) {
+    setTagAsk(+b.dataset.copy); show(shown!);
+    const ask = $('#tag-names');
+    ask.scrollIntoView({ block: 'nearest' }); return focusQuietly(ask);
   }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;
@@ -432,7 +442,6 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
-  if (b.id === 'tags-ok') { tagNames.add(bareWords(shownPieces)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return announce('Noted. Keep these names free when you make new tags.'); }
   if (b.id === 'fresh-yes') { state.fresh = true; setAskFresh(false); noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
     setDays(+b.dataset.days); setDaysBad(false);

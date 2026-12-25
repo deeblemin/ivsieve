@@ -39,6 +39,12 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Duplicate' }).click();
     await expect(page.locator('#setup-pick')).toBeVisible();
   },
+  // The first copy, which asks about the player's tags before it copies.
+  'first-copy': async (page) => {
+    await page.goto('./');
+    await settled(page);
+    await page.locator('[data-copy="0"]').click();
+  },
   'copy-several': async (page) => {
     await SCENES['two-setups'](page);
     if (!await page.locator('#bulk-copy').isVisible()) await openSetups(page);

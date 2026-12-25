@@ -2,9 +2,9 @@
 import { displayName } from '../data';
 import { coreOf } from '../engine/piece';
 import { byStatsAlone } from '../engine/simulate';
-import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, tagNamesHtml, twoMegasHtml } from './beforeCopying';
+import { bareWords, beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, tagNamesHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
 import { bar } from './bottomBar';
-import { cardSummary, listNames } from './cardText';
+import { cardSummary, listNames, orList } from './cardText';
 import { copiedLately } from './copies';
 import { restoreLabel, tempLabel } from './copyText';
 import { isTrusted, readWords } from './device';
@@ -22,7 +22,7 @@ import { askFresh, firstVisit, state } from './session';
 import { ANDROID_SAFE, shadowsOf } from './state';
 import {
   askAtCopy, compares, jobId, jobKey, lastInput, setAskAtCopy, setExtraCopies, setLastInput, setModelPieces, setShown, setShownEach, setShownKey, setShownNames,
-  setShownPieces, setShownUserTerms, shown, shownEach,
+  setShownPieces, setShownUserTerms, shown, shownEach, tagAsk,
 } from './strings';
 import { standing, usedWords, WORD_INFO } from './wordCheck';
 import { englishFixes, fixesIn, gateWords, isFix, langStanding, plainEnglish, wordNames } from './wordsNeeded';
@@ -109,7 +109,6 @@ export function show(res: JobResult) {
     <p class="ok">✓ Checked: no keeper under its CP cap is selected.</p>
     ${cover.off}${langWarn}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
     ${clashHtml()}
-    ${tagNamesHtml(texts)}
     ${twoMegasHtml(input.entries, dexes, tr)}
     ${branchHtml()}${changedCopyHtml()}
     ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${askAtCopy ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
@@ -119,7 +118,7 @@ export function show(res: JobResult) {
       ${pieces.length > 1 ? `<p class="meta">${esc(p.note)}</p>` : ''}${batch}
       <button type="button" class="sr" tabindex="-1" data-past="${i}">Skip the string text, to its Copy button</button>
       <code translate="no" id="p-${i}" tabindex="0" role="group" aria-label="${pieces.length > 1 ? `String ${i + 1}` : 'The string'}, ${n(texts[i].length)} characters">${esc(texts[i])}</code>
-      <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
+      ${tagAsk === i && tagsToAsk(texts).length ? tagNamesHtml(i) : `<button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>`}
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
@@ -150,7 +149,8 @@ export function show(res: JobResult) {
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
-      <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p></details>
+      <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
+      <p class="meta">The page can't see your tags. In the game, don't name one <span translate="no">${esc(orList(bareWords(texts)))}</span>: these strings use those words, and a tag can stop them from working.</p></details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

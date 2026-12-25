@@ -128,17 +128,20 @@ export function clashHtml(): string {
 /** The search words in these strings that stand alone ("!shiny", "galar"), as the game shows them: a tag can have the same name. */
 export const bareWords = (texts: readonly string[]): string[] => [...new Set(texts.flatMap((t) => t.split(/[&|,;:]/)).map((t) => t.trim().replace(/^!/, '').toLowerCase()))].filter((t) => /^[^\d@#+*-][^\d@#*]*$/.test(t));
 
+/** Those among them the player hasn't been asked about. */
+export const tagsToAsk = (texts: readonly string[]) => bareWords(texts).filter((w) => !tagNames.read().has(w));
+
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out (device test, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks, once for each word.
+ * left none of them out (device test, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks,
+ * once for each word. It asks in place of the Copy button that was tapped: that can't be missed, and takes no room before or after.
  */
-export function tagNamesHtml(texts: readonly string[]): string {
-  const ask = bareWords(texts).filter((w) => !tagNames.read().has(w));
-  if (!ask.length) return '';
-  const one = ask.length === 1;
-  return `<div class="warn" id="tag-names"><p><b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b> Rename or delete it, even if no Pokémon has it. It can turn off the search word it is named like, and these strings could then transfer Pokémon you want to keep. Capital letters make no difference.</p>
-      <p translate="no">${esc(ask.join(', '))}</p>
-      <div class="row"><button type="button" class="ghost small" id="tags-ok">I have no such tag</button></div></div>`;
+export function tagNamesHtml(i: number): string {
+  const ask = tagsToAsk(shownPieces), one = ask.length === 1;
+  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b></p>
+      <div id="tag-names-w"><p translate="no">${esc(ask.join(', '))}</p>
+      <p class="hint">If so, rename or delete it first, even if no Pokémon has it: it can stop that word from protecting anything.</p></div>
+      <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 
 /**
