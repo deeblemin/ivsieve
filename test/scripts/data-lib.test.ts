@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 // @ts-expect-error plain JS module without types
-import { applyCostumes, applyEvolutions, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
+import { applyCostumes, applyEvolutions, buildSpecies, changeProblems, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -170,5 +171,40 @@ describe('species that can never be transferred', () => {
     const { species, problems } = applyStays(many, gameStays(many.map((s: Row & { dex?: number }, i: number) => t(i + 10, `X${i}`))));
     expect(species).toEqual(many);
     expect(problems).toHaveLength(1);
+  });
+});
+
+/**
+ * Real rows for a few dozen species that need special care, through every step at once. The steps have tests of their own above, but
+ * mistakes planted in how they fit together, and in what they read from the real files, passed those (Dec 2026).
+ */
+describe('the whole table, from real data', () => {
+  const read = (f: string) => JSON.parse(readFileSync(new URL(`../fixtures/${f}`, import.meta.url), 'utf8'));
+  const data = read('game-data.json'), want = read('game-data-species.json');
+  const include = { ditto: 'in the game', shedinja: 'in the game' };
+  const find = (rows: { id: string }[], id: string) => rows.find((r) => r.id === id);
+  it('is what it was when a person last looked, from either source', () => {
+    const { species, problems, notes } = buildSpecies('pvpoke', data.pvpoke, data.game, { include });
+    expect(species).toEqual(want.pvpoke);
+    expect([problems, notes]).toEqual([[], []]);
+    const other = buildSpecies('pokeminers', data.game, data.game);
+    expect(other.species).toEqual(want.pokeminers);
+    expect(other.problems).toEqual([]);
+  });
+  it('gives the forms the search tells apart the same ids and marks from either source', () => {
+    const a = buildSpecies('pvpoke', data.pvpoke, data.game, { include }).species, b = buildSpecies('pokeminers', data.game, data.game).species;
+    for (const id of ['meowth_alolan', 'meowth_galarian', 'wooper_paldean', 'tauros_blaze', 'nidoran_female', 'nidoran_male', 'mewtwo_armored', 'meowstic_female', 'gourgeist_super', 'rotom_fan', 'wormadam_trash', 'charizard_mega_x']) {
+      const facts = (r: object | undefined) => r && { ...r, name: '', family: '', fromForms: undefined };
+      expect(facts(find(b, id)), id).toEqual(facts(find(a, id)));
+    }
+  });
+  it('is refused when it loses what the last one had', () => {
+    const old = want.pvpoke as Row[];
+    const few = /only \d+ species/;
+    expect(changeProblems(old, old)).toEqual([expect.stringMatching(few)]);
+    const lost = (k: string) => changeProblems(old.map((r) => ({ ...r, [k]: undefined })), old).filter((p: string) => !few.test(p)).join();
+    expect(lost('needs')).toMatch(/needing a gender changed: was froslass:female/);
+    expect(lost('costume')).toMatch(/costume forms .*was mewtwo_armored; now $/);
+    expect(changeProblems(old, old.map((r) => ({ ...r, needs: undefined })))).toHaveLength(1); // a table from before genders were read
   });
 });

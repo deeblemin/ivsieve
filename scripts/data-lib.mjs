@@ -50,6 +50,13 @@ export function gameFamilies(gm) {
 /** Gives every row its number's family from the game's data, where the game has one. */
 export const applyFamilies = (species, families) => species.map((s) => ({ ...s, family: families.get(s.dex) ?? s.family }));
 
+/**
+ * The game's name for a form as the id used here, which is pvpoke's. The site reads a form's region and gender from its id
+ * (src/data/index.ts): under the game's own "meowth_alola", Alolan Meowth would pass for the original.
+ */
+const siteId = (id, dex) => id.replace(/_alola$/, '_alolan').replace(/^tauros_paldea_/, 'tauros_').replace(/_paldea$/, '_paldean')
+  .replace(/^mewtwo_a$/, 'mewtwo_armored').replace(/^nidoran$/, dex === 29 ? 'nidoran_female' : 'nidoran_male');
+
 /** PokeMiners game master -> species rows (fallback source), with Mega and Primal forms from tempEvoOverrides. */
 export function fromPokeminersJson(gm) {
   const out = [];
@@ -58,7 +65,7 @@ export function fromPokeminersJson(gm) {
     const s = t.data?.pokemonSettings;
     const m = /^V(\d{4})_POKEMON_(.+)$/.exec(t.templateId ?? '');
     if (!s || !m || !s.stats?.baseAttack || /_(NORMAL|MEGA|MEGA_X|MEGA_Y|PRIMAL)$/.test(m[2])) continue;
-    const id = m[2].toLowerCase();
+    const id = siteId(m[2].toLowerCase(), +m[1]);
     const row = { id, name: title(id), dex: +m[1], base: { atk: s.stats.baseAttack, def: s.stats.baseDefense, hp: s.stats.baseStamina }, family: s.familyId ?? null, types: [s.type, s.type2].filter(Boolean).map((t) => t.replace('POKEMON_TYPE_', '').toLowerCase()) };
     out.push(row);
     for (const o of s.tempEvoOverrides ?? []) {
@@ -313,6 +320,30 @@ export function costumeProblems(species, old) {
   const key = (rows) => rows.filter((s) => s.costume).map((s) => s.id).sort().join(', ');
   return key(species) === key(old) ? [] : [`costume forms with their own stats changed: was ${key(old)}; now ${key(species)}`];
 }
+
+/**
+ * The whole species table from the two downloads: `gm` from the source of the stats ("pvpoke" or "pokeminers"), `game` from
+ * PokeMiners, whichever that is. problems: reasons to refuse it. notes: worth a look, but safe.
+ */
+export function buildSpecies(source, gm, game, { include = {}, overrides = [] } = {}) {
+  // What evolves into what, and families, always come from the game's own data.
+  const edges = gameEvolutions(game);
+  const raw = applyFamilies(source === 'pokeminers' ? fromPokeminersJson(gm) : selectSpecies(fromPvpokeJson(gm), edges, include), gameFamilies(game));
+  const evolved = applyEvolutions(applyOverrides(raw, overrides), edges);
+  // So do the size classes of forms told apart by size (Pumpkaboo's pumpkin sizes).
+  const sized = applySizes(evolved.species, gameSizes(game));
+  // And the gender an evolution needs (only female Snorunt become Froslass), and which form becomes which (Burmy's cloaks).
+  const detailed = applyEvolutionDetails(sized.species, gameGenderNeeds(game), gameEvolutionForms(game));
+  // And the forms the search counts as costumes that have their own stats (Armored Mewtwo).
+  const costumed = applyCostumes(detailed, gameCostumes(game));
+  // And the types that tell forms with different stats apart (Rotom's).
+  const typed = applyTypes(costumed);
+  // And those the game never lets go (Mew).
+  const kept = applyStays(typed.species, gameStays(game));
+  return { species: kept.species, problems: evolved.problems, notes: [...sized.problems, ...typed.problems, ...kept.problems] };
+}
+/** Reasons to refuse a table that replaces the one from `old`. */
+export const changeProblems = (species, old) => [...sanityProblems(species, old), ...genderNeedsProblems(species, old), ...costumeProblems(species, old)];
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
 

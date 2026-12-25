@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_IVS, HUNDO, NUNDO, asTyped, atShown, bestStats, functionalHundos, keepers, qualifies, topKeepers } from '../../src/engine';
+import type { BestStats, Bound } from '../../src/engine/types';
 import { get } from '../helpers';
 
 const key = (iv: readonly number[]) => iv.join('/');
@@ -20,6 +21,19 @@ describe('stat-limit keepers', () => {
       const s = bestStats(b, iv, 1500, 50)!;
       expect(atShown(s.atk)).toBeLessThanOrEqual(105); // as the tables show it, to one decimal
       expect(s.product).toBeGreaterThanOrEqual(1.9e6);
+    }
+  });
+  it('keeps every IV within a bound and no other, for each stat at either end', () => {
+    const at = new Map(ALL_IVS.map((iv) => [key(iv), bestStats(b, iv, 1500, 50)!]));
+    const value = { atk: (s: BestStats) => atShown(s.atk), def: (s: BestStats) => atShown(s.def), hp: (s: BestStats) => s.hp, cp: (s: BestStats) => s.cp };
+    for (const [stat, of] of Object.entries(value)) {
+      const sorted = [...at.values()].map(of).sort((x, y) => x - y), low = sorted[1200], high = sorted[2800];
+      expect(low, stat).toBeLessThan(high);
+      for (const bound of [{ min: low }, { max: high }, { min: low, max: high }] as Bound[]) {
+        const want = [...at].filter(([, s]) => of(s) >= (bound.min ?? -Infinity) && of(s) <= (bound.max ?? Infinity)).map(([k]) => k);
+        expect(keepers(b, { cap: 1500, maxLevel: 50, bestBuddy: false, [stat]: bound }).map(key), `${stat} ${JSON.stringify(bound)}`).toEqual(want);
+        expect(want.length).toBeLessThan(4096);
+      }
     }
   });
   it('with Best Buddy, keeps the union of both level limits', () => {
