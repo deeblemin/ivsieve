@@ -1,15 +1,15 @@
 import './style.css';
-import { acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, moveCopies, newGuards, noteCopy } from './app/copies';
+import { acceptChange, changedSinceCopy, copiedLately, keptBy, knowGuards, newGuards, noteCopy } from './app/copies';
 import { addLeague, dropRules, setSpecies, snapshot } from './app/cards';
 import { ALL_LEVELS } from './engine/cpm';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
 import { byStatsAlone } from './engine/simulate';
 import type { IV } from './engine/types';
-import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredCells, coveredLine, displayName, dexInfo, genderOf, kindsOf, megasOf, pickedForms, rowForms, sizesOf, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, SPECIES, bothNames, costumeOf, coveredLine, displayName, dexInfo, genderOf, kindsOf, megasOf, pickedForms, rowForms, sizesOf, storageForm, type SpeciesRow } from './data';
 import {
   ANDROID_SAFE, CAPS, MAX_RULES, MAX_TARGETS, ageTerm, clampDays, FRESH_LEVELS, GUARD_LABELS, LEN_PRESETS, MAX_LEN, MIN_LEN, SHORT,
-  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, looseOr, onlyTerms, turnedAround, starsApart, tidied, minCp, typedTerms, withStars, spreadName, decodeState, encodeState, linkValue, example, guardsFor, linksIn, migrate, type League, type Rule, type Shadows, type State, type Target,
+  blankTarget, clampLen, extraTerms, inLeague, BUILT, OPTIONAL_GUARDS, TRADED, ownTerms, setOptional, setShadows, shadowsOf, keepsStars, leftOut, looseOr, onlyTerms, turnedAround, starsApart, tidied, minCp, typedTerms, withStars, spreadName, encodeState, linkValue, example, guardsFor, linksIn, migrate, type League, type Rule, type Shadows, type State, type Target,
 } from './app/state';
 import { askLeagues, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './app/evolve';
 import { CONFIDENT, byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow, strongElsewhere, type Reason } from './app/plan';
@@ -19,21 +19,26 @@ import type { Job, JobResult } from './app/worker';
 import { Pool, solve } from './app/pool';
 import { keepingFocus, paint } from './app/paint';
 import {
-  MAX_NAME, MAX_SETUPS, addSetup, addSetups, autoName, byId as setupById, canonical, deleteSetup, fresh, isUntouchedExample, matchSetup, reconcile,
-  cleanName, followName, relabelName, removeAdded, renameSetup, restoreSetup, uniqueName, updateSetup, type Incoming, type Setup, type Store,
+  MAX_NAME, MAX_SETUPS, addSetup, addSetups, autoName, byId as setupById, canonical, deleteSetup, isUntouchedExample, reconcile,
+  cleanName, followName, relabelName, removeAdded, renameSetup, restoreSetup, uniqueName, type Incoming, type Setup, type Store,
 } from './app/setups';
 import { $, announce, check, esc, focusQuietly, markField, opt, selectSoon } from './app/dom';
 import { THEME, THEMES, applyTheme, setTheme, themeNow } from './app/theme';
 import { capFacts, cardSummary, leaguesHtml, levelText, lineNames, listNames, moreLabel, notFrom, orList, prose, spreadsFor, stagesText, topRules, usableAsIs } from './app/cardText';
 import { blindText, breakdownHtml, eachHtml, ending, levelRuns, upsellHtml } from './app/resultText';
-import { CAP_KEY, CHECK_HERE_KEY, LANG_KEY, LEN_KEY, ONLY_KEY, canTrust, checkHere, confirmedWords, isTrusted, onlyThese, readDeviceLang, readWords, setTrusted, storedLen, underCap, writeDeviceLang, writeDeviceLen, writeWords, type DeviceLang } from './app/device';
-import { startAnalytics } from './app/analytics';
+import { CAP_KEY, CHECK_HERE_KEY, LANG_KEY, LEN_KEY, ONLY_KEY, canTrust, checkHere, confirmedWords, isTrusted, onlyThese, readDeviceLang, readWords, setTrusted, underCap, writeDeviceLang, writeDeviceLen, writeWords, type DeviceLang } from './app/device';
 import {
-  KEYS, addressOf, carryFresh, forgetAddress, freshHolds, get as getStored, isTabAddress, readStore, rememberAddress, sayFresh, set as setStored, setTabSetup, storageWorks, tabSetup, writeStore,
-} from './app/setupStore';
-import { KEEPS, adjustForNewcomer, langLine, lowerFirst, noteLines, unprotected, wordDiff, type Adjusted } from './app/linkSafety';
+  adding, address, anew, askFresh, askWhy, brokenLink, byLink, canStore, commit, connect, copiedFrom, deletedName, deviceLang, deviceLen, drafts, englishName,
+  firstVisit, freshRunsOut, goneLink, keepShared, keptName, langKey, langSeen, LINK, linkNote, noteSaid, onScreen, opened, openId, openSetup, ownLink, persist,
+  returning, save, savedKey, saveLang, saveLeaving, saveNow, see, seenKey, seenRev, setAdding, setAskFresh, setBrokenLink, setDeletedName, setDrafts, setFirstVisit,
+  setKeptName, setLangSeen, setLinkNote, setPendingCopy, setSavedKey, setSharedPending, setState, setStore, setupNames, setView, sharedPending, shareLink, slot,
+  speciesName, state, store, view,
+} from './app/session';
+import { startAnalytics } from './app/analytics';
+import { KEYS, carryFresh, get as getStored, readStore, sayFresh, set as setStored } from './app/setupStore';
+import { KEEPS, langLine, lowerFirst, noteLines, unprotected, wordDiff } from './app/linkSafety';
 import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, writeStarts } from './app/starts';
-import { longLink, shortLink } from './app/zip';
+import { longLink } from './app/zip';
 import { n } from './app/num';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { ADDED_SINCE, LANGUAGES, TERMS_BUILT, VERIFIED, WORD_LIST, langName, phoneLang, translateOwn, translatePiece, translateWith, twinWord, usableLang, wordsFor } from './app/i18n';
@@ -41,48 +46,11 @@ import { WORDS_KEY, WORD_INFO, answer, answerOf, changedSince, standing, usedWor
 
 /* ---------- settings and named setups ---------- */
 
-/** This tab's view of the saved setups (null: nothing saved on this device yet). */
-let store: Store | null = readStore();
-/** Someone (as the page opened) who used this before today, whose strings saved in the game may lack later protections. */
-const returning = !!store && !isUntouchedExample(store);
-if (!returning) newGuards(false); // knows them all from the start
-/** The setup this tab has open. */
-let openId = '';
-/** A shared link whose settings match none of the saved setups: shown, but saved only once the player keeps or edits it. */
-let sharedPending = false;
-/** After keeping a shared link: its name, for the note at the top. */
-let keptName = '';
-/** A link that couldn't be read (cut off when copied, for example): said at the top instead of silently ignored. */
-let brokenLink = false;
-// A link in short form becomes the long one it stands for before anything reads the address. What isn't one, or a link cut off
-// right after its "=", is said to be unreadable like any other damaged link (see boot).
-const given = new URLSearchParams(location.hash.slice(1)), zipped = given.has('s') ? null : given.get('z');
-if (zipped) {
-  try { history.replaceState(null, '', `${location.pathname}#s=${longLink(linksIn(`#z=${zipped}`)[0].value)}`); } catch { brokenLink = true; }
-} else brokenLink = /^#[sz]=$/.test(location.hash);
-/** The open setup's name when another tab deleted it: its settings stay on screen until kept or left. */
-let deletedName = '';
-/**
- * What's on screen, as opposed to which setup it's saved in: replaced only when the player goes to other settings
- * (opening a setup, going back from a link). Undo holds it, so it can tell whether it still applies.
- */
-let view = {};
-/** The settings the fields on screen were drawn for: when other settings take their place (another setup, Undo, a change from
- * another tab), text typed but not taken yet goes too. Otherwise fields keep it, with its error, however often they are redrawn. */
-let drafts = {}, drawnDrafts = drafts;
-let canStore = storageWorks();
-/** The setup an opened address belonged to before (an old bookmark of this device's own page), named in the note about it. */
-let ownLink = '';
-/** The address is that of a setup deleted since. */
-let goneLink = false;
-/** The open setup was saved as "never powered up", some time ago: the page asks whether that is true of the catches there now. */
-let askFresh = false;
-/** What it was said about, for the question. */
-let askWhy: 'earlier' | 'fewer' = 'earlier';
+connect({ renderSetups, renderSetupBar, renderOpts, draw, later: () => later(), clearUndo });
+/** What the fields on screen were drawn for (see drafts). */
+let drawnDrafts = drafts;
 /** Copy was refused until it is answered: brought into view with the new strings. */
 let askAtCopy = false;
-/** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
-let firstVisit = false;
 /** Fields the page can't read right now (the strings wait for them). */
 let daysBad = false;
 let maxBad = false;
@@ -93,8 +61,6 @@ let freshBefore: { st: State; on: boolean } | null = null;
 const badWords = new Map<string, string>();
 /** Another game language, or other words for it. What couldn't be read in a word's field goes with the words it was typed over. */
 function setWords(lang: string, words: State['words']) { state.lang = lang; state.words = { ...words }; badWords.clear(); }
-/** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
-let linkNote: Adjusted | null = null;
 /** Set while the player is asked to confirm that a link's word fixes replace their own (which can't be brought back). */
 let confirmReplace = false;
 /** The word group whose "Mark as working" is waiting for a yes (in a language not checked on a device). */
@@ -102,310 +68,6 @@ let wallAsk: string | null = null;
 /** The device's own fixes for a link's language, from before switching to it, so switching back restores them. */
 let fixesBefore: Record<string, string> | null = null;
 
-/* ---------- the game language: one per device, not per setup ---------- */
-/** The device's language, set up on first run from the setup last open here (setups used to keep their own). */
-function deviceLang(): DeviceLang {
-  const d = readDeviceLang();
-  if (d) return d;
-  const cur = store && setupById(store, store.current);
-  if (!cur) return { lang: 'english', words: {}, chosen: false };
-  const init = { lang: cur.state.lang, words: { ...cur.state.words }, chosen: !isUntouchedExample(store!) || cur.state.lang !== 'english' };
-  writeDeviceLang(init);
-  return init;
-}
-/* ---------- characters per paste: one per device (it is the device that cuts a long paste), not per setup ---------- */
-/** This device's paste limit: as set here; on first run, the setup open here (only ever raised on this device); else 5,000. */
-function deviceLen(): number {
-  const set = storedLen();
-  if (set !== null) return set;
-  const cur = store && setupById(store, store.current);
-  const len = cur ? clampLen(cur.state.maxLen) : ANDROID_SAFE;
-  if (cur) writeDeviceLen(len);
-  return len;
-}
-const langKey = (d: Pick<State, 'lang' | 'words'>) => JSON.stringify([d.lang, Object.entries(d.words).sort()]);
-/** The device's game language as this tab last read or wrote it: only a change made here since then is ever written. */
-let langSeen = '';
-/** Settings with this device's game language in place of whatever a setup or link stored. */
-const withDevice = (st: State): State => { const d = deviceLang(); langSeen = langKey(d); return { ...st, lang: d.lang, words: { ...d.words }, maxLen: deviceLen() }; };
-/** A saved setup, as it opens on this device now. */
-function opened(x: Setup): State {
-  const st = withDevice(migrate(x.state));
-  askFresh = st.fresh && !freshHolds(x.id); askWhy = 'earlier';
-  return askFresh ? { ...st, fresh: false } : st;
-}
-
-function boot(): State {
-  let linked: State | null = null;
-  const trimmed: string[] = []; // what the link lost to the page's limits, listed with its other notes
-  const tab = tabSetup();
-  const h = new URLSearchParams(location.hash.slice(1)).get('s') ?? '';
-  // This tab's own address, after a reload or when a phone brings the tab back: the setup itself, not a link to it.
-  const own0 = tab && isTabAddress(h) ? store && setupById(store, tab) : null;
-  const unused = !tab && isTabAddress(h); // the example, never changed here: nothing to come back to
-  if (!own0 && !unused) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
-  const dev = deviceLang();
-  langSeen = langKey(dev);
-  // A player who already has a game language keeps it, and the note offers the link's; someone new starts with the link's.
-  const mine = dev.chosen ? { lang: dev.lang, words: dev.words } : undefined;
-  const note = (st: State): Adjusted => { const a = adjustForNewcomer(st, mine, undefined, deviceLen(), sharedPending ? undefined : /^en\b/i.test(navigator.language || 'en') ? 'english' : phoneLang(navigator.language)); a.changed.unshift(...trimmed); return a; };
-  if (store && isUntouchedExample(store) && linked) {
-    // Only the example was ever saved: nothing to protect, so the link takes that setup's place (no second setup).
-    openId = store.setups[0].id;
-    linkNote = note(linked);
-    return linkNote.state;
-  }
-  if (!store) {
-    if (!linked) { firstVisit = true; return withDevice(example()); }
-    linkNote = note(linked);
-    return linkNote.state;
-  }
-  const own = (tab && setupById(store, tab)) || setupById(store, store.current)!;
-  openId = own.id;
-  if (!linked) return opened(own);
-  const match = matchSetup(store, linked, [tab, store.current]);
-  if (match) { openId = match.id; return opened(match); }
-  sharedPending = true;
-  const mineOnce = addressOf(h);
-  ownLink = setupById(store, mineOnce ?? '')?.name ?? '';
-  goneLink = !!mineOnce && !ownLink;
-  linkNote = note(linked);
-  return linkNote.state;
-}
-let state = boot();
-/** Settings as last saved, so only real changes are written (see save). */
-let savedKey = canonical(state);
-if (openId) setTabSetup(openId);
-/** The setup on screen, if it is one: none while a link waits to be kept, or after another tab deleted it. */
-const onScreen = () => (sharedPending || deletedName ? undefined : store && setupById(store, openId));
-
-/** A link on screen that isn't a setup yet, by what it asks for: the same link again is the same one. */
-const linkSlot = `link:${digest(savedKey)}`;
-/** Where this device keeps what was done with the settings on screen (copied, or said about their catches): under their setup,
- * and until they are one, under a name of their own, never under the setup they are shown instead of. */
-const slot = () => (sharedPending ? linkSlot : openId || 'new');
-/** The settings on screen became a setup: what was kept about them goes along. */
-function settle(from: string) { moveCopies(from, openId); carryFresh(from, openId, true); }
-
-const speciesName = (id: string) => { const s = byId.get(id); return s && displayName(s); };
-const englishName = (id: string) => byId.get(id)?.name;
-const setupNames = () => store?.setups.map((x) => x.name) ?? [];
-// Setups saved as "My setup" (before names followed the species) take their species' name, once.
-if (store && store.setups.some((x) => x.name === 'My setup')) {
-  let named = store;
-  for (const x of store.setups) {
-    if (x.name !== 'My setup') continue;
-    const nm = followName(x, x.state, x.state, speciesName, named.setups.filter((y) => y.id !== x.id).map((y) => y.name));
-    if (nm !== x.name) named = renameSetup(named, x.id, nm);
-  }
-  if (named !== store) { store = named; writeStore(store); }
-}
-/** The setup just copied from, named in Manage setups until another setup is opened. */
-let copiedFrom = '', pendingCopy = '';
-
-/** The open setup as last read or written here: what its saved settings were, and its count of changes (see reconcile). */
-let seenKey = '', seenRev = 0;
-const see = () => { const x = store && setupById(store, openId); if (x) { seenKey = canonical(x.state); seenRev = Math.max(seenRev, x.rev ?? 0); } };
-const seeNew = () => { seenRev = 0; see(); };
-seeNew();
-/** The one way the saved setups change: from the list as it is now, so what other tabs saved meanwhile stays. */
-function commit(change: (latest: Store) => Store): boolean {
-  const latest = readStore() ?? store;
-  if (!latest) return false;
-  store = change(latest);
-  const saved = writeStore(store);
-  if (saved !== canStore) { canStore = saved; if (!saved) announce("This browser isn't saving your settings. Copy a link to this setup to keep it."); queueMicrotask(renderSetups); }
-  return saved;
-}
-/** Saves the settings on screen in the open setup. False if the list is full, so they are only on screen (and the note says so). */
-function persist(): boolean {
-  const was = openId, from = slot();
-  let full = false;
-  commit((latest) => {
-    const cur = setupById(latest, openId);
-    if (cur) {
-      // A name the page gave follows the species until the player renames it (so a copy doesn't stay "Medicham (2)").
-      const name = followName(cur, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name), englishName);
-      const next = updateSetup(latest, openId, state, seenRev);
-      if (name === cur.name) return next;
-      queueMicrotask(renderSetups);
-      return renameSetup(next, openId, name);
-    }
-    if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; return updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
-    // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
-    const name = deletedName || setupById(store ?? latest, openId)?.name || autoName(state, speciesName, latest.setups.map((x) => x.name));
-    if (latest.setups.length >= MAX_SETUPS) { full = true; if (openId) deletedName = name; return latest; } // no room: stays on screen, unsaved, and never in another setup's place
-    if (deletedName) { deletedName = ''; queueMicrotask(renderSetups); }
-    const added = addSetup(latest, state, name);
-    openId = added.id;
-    return added.store;
-  });
-  if (full) { renderSetupBar(); return false; }
-  if (!store) { // the first setup, named after its species, if it has one
-    const first = fresh(state, followName({ name: 'My setup' }, state, state, speciesName, []));
-    store = first; openId = first.current;
-    commit((latest) => latest);
-    queueMicrotask(renderSetups);
-  }
-  if (openId !== was) settle(from);
-  setTabSetup(openId);
-  see();
-  return true;
-}
-/** What the strings can select, as a list that only grows when they can select more: each species and form, each protection that
- * is off. held: the terms typed under What to keep, which do the opposite. */
-function letIn(): { days: number; all: Set<string>; held: string[] } {
-  const kinds = state.targets.flatMap((t) => {
-    const s = byId.get(t.species);
-    return s ? coveredCells(storageForm(s), t.family) : [];
-  });
-  const off = [...state.guardsOff, ...OPTIONAL_GUARDS.map(([g]) => g).filter((g) => !state.guardsOn.includes(g)), ...(shadowsOf(state) === 'only' ? [] : ['not shadow'])];
-  return { days: state.catchDays, all: new Set([...kinds, ...off]), held: extraTerms(state.extraGuards) };
-}
-/** The catches "never powered up" was said about. Other settings bring their own. */
-let saidFor: { st: State; of: ReturnType<typeof letIn> } | null = null;
-/** Said about what the strings can select now. Noted as soon as it is said, or settings that say it come on screen: by the next
- * save, a moment later, they may have been changed already. */
-const noteSaid = () => { saidFor = { st: state, of: letIn() }; };
-/** Whether the settings now take in catches it wasn't said about: more days, other species or forms, or ones that were protected. */
-function freshWidened(): boolean {
-  const now = letIn();
-  if (!saidFor || saidFor.st !== state) noteSaid();
-  const { days, all, held } = saidFor!.of;
-  return now.days > days || [...now.all].some((x) => !all.has(x)) || held.some((t) => !now.held.includes(t));
-}
-/** "Never powered up" was said about other catches by now (an earlier batch, or fewer of them): no edit carries it on, it is asked again. */
-function freshRunsOut(): boolean {
-  const widened = state.fresh && freshWidened();
-  if (!state.fresh || !(widened || !freshHolds(slot()))) return false;
-  const edited = canonical(state) !== savedKey;
-  state = { ...state, fresh: false }; saidFor = null;
-  if (!edited) savedKey = canonical(state);
-  askWhy = widened ? 'fewer' : 'earlier';
-  return askFresh = true;
-}
-noteSaid();
-/** The page opened on someone's settings, not on this device's own or the example. */
-const byLink = !!linkNote && canonical(state) !== canonical(withDevice(example()));
-// A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
-if (linkNote && !sharedPending) persist();
-
-/** Saves the settings on screen, if they changed since. With no room for them they still count as changed: the next save tries again. */
-function saveSetup() {
-  const key = canonical(state);
-  if (key === savedKey) return;
-  savedKey = key;
-  if (!(sharedPending ? keepShared(true) : persist())) savedKey = '';
-}
-/** The part of the address after "#" as this page opened or last wrote it. */
-let address = location.hash;
-/** Another link is being opened over these settings: the page is about to load it, so its address stays. */
-const linkOpening = () => location.hash !== address && LINK.test(location.hash);
-/** An address that opens settings: one setup, or several to add. */
-const LINK = /^#[szb]=/;
-/** The page was opened with a link to several setups, not added or closed yet: its address stays, so a reload asks again. */
-let adding = location.hash.startsWith('#b=');
-function saveLang() {
-  // The game language is the device's: a change to it here, or following someone's link as a newcomer, sets it. One made
-  // in another tab since is left alone (this tab is about to follow it).
-  const d = readDeviceLang(), here = langKey(state) !== langSeen;
-  if (d ? here || !d.chosen : here || state.lang !== 'english' || linkNote) {
-    const mine = here || !d ? { lang: state.lang, words: { ...state.words } } : { lang: d.lang, words: d.words };
-    writeDeviceLang({ ...mine, chosen: true });
-    langSeen = langKey(mine);
-  }
-}
-const unsaved = () => canonical(state) !== savedKey || langKey(state) !== langSeen;
-/** Saves a change now that would have been saved in a moment, before another setup opens or a phone drops the hidden page. */
-function saveNow() { if (unsaved()) save(); }
-/** The same as the page goes away. Too late to change its address, so a reload brings the old one: remembered as this setup's,
- * it opens the setup as saved here. */
-function saveLeaving() {
-  if (!unsaved()) return;
-  freshRunsOut();
-  const theirs = sharedPending; // someone's link: this tab's address until it is written again, but never one of the setup's own
-  saveLang(); saveSetup();
-  if (!linkOpening() && onScreen() && canStore) rememberAddress(new URLSearchParams(address.slice(1)).get('s') ?? '', theirs ? '' : openId);
-}
-
-/** The link to copy: the short form of the settings on screen, made ahead because Safari only lets a tap copy what is ready. */
-let shortOf = '', shortForm = '';
-function makeShort(s: string) {
-  if (s === shortOf) return;
-  shortOf = s; shortForm = '';
-  shortLink(s).then((z) => { if (s === shortOf) shortForm = z; }, () => { /* a browser that can't compress copies the long one */ });
-}
-/** In the moment before the short form is ready, the long one, which opens just the same. */
-function shareLink(): string {
-  const s = encodeState(state);
-  makeShort(s);
-  return `${location.href.split(/[?#]/)[0]}#${shortForm ? `z=${shortForm}` : `s=${s}`}`;
-}
-
-/** Saves after every change. The address always holds the settings (a link that opens them too, longer than the one to share); the device keeps them once they change. */
-function save() {
-  freshRunsOut();
-  if (linkOpening() || adding) { saveLang(); saveSetup(); return; }
-  // The settings go after "#", which browsers never send to the server: private, and with no address length limit.
-  const link = encodeState(state);
-  makeShort(link);
-  try { history.replaceState(null, '', `${location.pathname}#s=${link}`); } catch { /* sandboxed preview */ }
-  address = location.hash;
-  saveLang();
-  saveSetup();
-  // Only settings the device really has: after a failed save, a reload must read them from the address.
-  if ((onScreen() || isExampleHere()) && canStore) rememberAddress(link, openId); else forgetAddress();
-}
-
-/** The example as a first visit shows it: not a setup, and not from a link. */
-const isExampleHere = () => !openId && !sharedPending && !linkNote && !deletedName && canonical(state) === canonical(example());
-
-/** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). False if the list is full. */
-function keepShared(auto = false): boolean {
-  const base = readStore() ?? store, from = slot();
-  if (base && base.setups.length >= MAX_SETUPS) { renderSetupBar(); return false; } // stays on screen, unsaved: the note says why
-  const name = autoName(state, speciesName, base?.setups.map((x) => x.name) ?? [], 'Shared: ');
-  store ??= fresh(state, name);
-  if (base) commit((latest) => { const added = addSetup(latest, state, name); openId = added.id; return added.store; });
-  else { openId = store.current; commit((latest) => latest); }
-  sharedPending = false; ownLink = '';
-  keptName = name;
-  savedKey = canonical(state);
-  settle(from);
-  setTabSetup(openId);
-  seeNew();
-  renderSetupBar();
-  renderOpts();
-  if (!auto) announce(`Kept as a new setup, ${name}.`);
-  return true;
-}
-
-/** Opens another setup. The screen updates right away; the strings follow after a short pause (arrow keys in the list switch on every press). */
-function openSetup(id: string, quiet = false) {
-  const st = store && setupById(store, id);
-  if (!st) return;
-  clearUndo();
-  sharedPending = false; keptName = ''; ownLink = ''; linkNote = null; deletedName = ''; brokenLink = false;
-  view = {}; drafts = {};
-  copiedFrom = pendingCopy; pendingCopy = '';
-  openId = id;
-  const latest = readStore();
-  const from = latest && setupById(latest, id) ? latest : store!; // the newest version of it, unless another tab just deleted it
-  state = opened(setupById(from, id)!);
-  noteSaid();
-  savedKey = canonical(state);
-  store = from;
-  commit((now) => ({ ...(setupById(now, id) ? now : from), current: id }));
-  seeNew();
-  setTabSetup(id);
-  firstVisit = false;
-  draw();
-  later();
-  if (!quiet) announce(`Opened ${st.name}.`);
-}
-
-/** What a setup starts from here: the example, keeping what the player chose for new setups on this device. */
-const anew = (): State => ({ ...example(), ...readStarts() });
 function newSetup(copy: boolean) {
   saveNow();
   if (!store) persist(); // the settings so far become the first setup
@@ -416,7 +78,7 @@ function newSetup(copy: boolean) {
   if (cur) { const nm = followName(cur, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
   const st: State = copy ? migrate(state) : { ...anew(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
   const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
-  pendingCopy = copy ? onScreen()?.name ?? '' : '';
+  setPendingCopy(copy ? onScreen()?.name ?? '' : '');
   let id = '';
   commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, name); id = added.id; return added.store; });
   if (!id) return renderSetups(); // another tab filled the list meanwhile
@@ -462,7 +124,7 @@ function addSent(list: Incoming[], lang: Pick<State, 'lang' | 'words'> | null) {
   let added: Setup[] = [];
   // In a language just switched to, whose names aren't here yet, species have their English names until they are.
   const add = (now: Store | null) => { const r = addSetups(now, list, other ? englishName : speciesName); added = r.added; return r.store; };
-  if (before) commit((now) => add(now)!); else { store = add(null); commit((now) => now); }
+  if (before) commit((now) => add(now)!); else { setStore(add(null)); commit((now) => now); }
   if (!added.length) { refresh(true); return tell(`Nothing was added: you have ${MAX_SETUPS} setups, the most this page keeps.`); }
   // Settings on screen that aren't saved as a setup stay there: opening another would lose them.
   const stays = sharedPending || !!deletedName;
@@ -551,7 +213,7 @@ function followChoice() {
   const now = { lang: state.lang, words: { ...state.words } };
   if (c.using === 'link' && fixesBefore && c.link.lang !== c.own.lang) {
     writeDeviceLang({ ...now, chosen: true, fixes: { [c.link.lang]: fixesBefore } });
-    langSeen = langKey(state);
+    setLangSeen(langKey(state));
   }
   fixesBefore = null; confirmReplace = false;
   c.own = now; c.using = 'own'; c.guess = false;
@@ -723,9 +385,9 @@ function applyUndo() {
   // Say so when there's nothing to put back, rather than "Undone." over a change that stayed.
   if (u.kind === 'state') {
     if (u.view !== view) return tell("Can't undo: other settings are open now.");
-    state = { ...u.back(), ...myLang(), maxLen: deviceLen() }; noteSaid(); askFresh = u.ask; state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); drafts = {}; refresh(true);
+    setState({ ...u.back(), ...myLang(), maxLen: deviceLen() }); noteSaid(); setAskFresh(u.ask); state.targets.forEach((t, i) => cardOpen.set(t, u.open[i] ?? false)); setDrafts({}); refresh(true);
   } else if (u.kind === 'added') {
-    if (u.lang) { if (u.lang.lang !== state.lang) leavingLang(); writeDeviceLang(u.lang, true); setWords(u.lang.lang, u.lang.words); langSeen = langKey(u.lang); }
+    if (u.lang) { if (u.lang.lang !== state.lang) leavingLang(); writeDeviceLang(u.lang, true); setWords(u.lang.lang, u.lang.words); setLangSeen(langKey(u.lang)); }
     commit((now) => removeAdded(now, u.setups, u.before));
     if (sharedPending || deletedName) { renderSetups(); refresh(true); } else openSetup(setupById(store!, u.open) ? u.open : store!.current, true);
   } else {
@@ -1396,7 +1058,7 @@ function withBulk(f: (m: Bulk) => void) {
       add: addSent,
       closed: (mode, added) => {
         const byAddress = adding;
-        if (adding) { adding = false; save(); }
+        if (adding) { setAdding(false); save(); }
         if (!added) (byAddress ? $('#app') : document.getElementById(mode === 'copy' ? 'bulk-copy' : 'link-in'))?.focus({ preventScroll: byAddress });
       },
     });
@@ -1405,7 +1067,7 @@ function withBulk(f: (m: Bulk) => void) {
   }, () => {
     if (reloadIfStale('page')) return;
     tell(`Couldn't ${adding ? 'open the setups in this link. Check your connection, then open the link' : 'load this part of the page. Check your connection, then try'} again.`);
-    if (adding) { adding = false; save(); } // the page goes on without them, so its address is its own again
+    if (adding) { setAdding(false); save(); } // the page goes on without them, so its address is its own again
   });
 }
 /** Words typed in the word check that can't be read go when it closes or is drawn afresh: they would hold the strings back out of sight. */
@@ -2156,7 +1818,7 @@ document.addEventListener('input', (e) => {
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
-  if (el.id === 'o-fresh') { askFresh = false; noteSaid(); freshBefore = null; sayFresh(slot(), el.checked); }
+  if (el.id === 'o-fresh') { setAskFresh(false); noteSaid(); freshBefore = null; sayFresh(slot(), el.checked); }
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
@@ -2197,11 +1859,11 @@ document.addEventListener('click', (e) => {
   if (b.id === 'start-fresh') {
     // Only ever protects as much or more than before: a protection turned off for the last batch doesn't carry over unseen.
     const next = { ...restart(state), targets: [blankTarget()], fresh: false }, off = unprotected(next).map(lowerFirst);
-    withUndo(off.length ? `Species cleared. Still not kept, as you chose for new setups: ${listNames(off)}.` : 'Species cleared, and every usual protection is on.', () => { state = next; askFresh = false; });
+    withUndo(off.length ? `Species cleared. Still not kept, as you chose for new setups: ${listNames(off)}.` : 'Species cleared, and every usual protection is on.', () => { setState(next); setAskFresh(false); });
     return;
   }
   if (b.id === 'try-again') { flushRename(); return location.reload(); }
-  if (b.id === 'dismiss-example') { firstVisit = false; return renderTargets(); }
+  if (b.id === 'dismiss-example') { setFirstVisit(false); return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share' || b.id === 'share-full') {
     return copyText(shareLink(), b, 'Link copied', undefined, undefined, true);
@@ -2212,7 +1874,7 @@ document.addEventListener('click', (e) => {
     const cur = store && setupById(store, openId);
     const tipText = tip ? ' Tip: "Copy to a new setup" at the top of the page keeps more than one.' : '';
     const own = readStarts(), done = own ? `This setup was reset, with your own choices for new setups (${describeStarts(own)}).` : 'This setup was reset to defaults.';
-    withUndo(`${done}${tipText}`, () => { drafts = {}; askFresh = false; state = { ...anew(), ...myLang(), maxLen: state.maxLen }; });
+    withUndo(`${done}${tipText}`, () => { setDrafts({}); setAskFresh(false); setState({ ...anew(), ...myLang(), maxLen: state.maxLen }); });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
     if (cur && followName(cur, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
       $('#toast span').textContent = `${done} It kept its name, “${cur.name}”.${tipText}`;
@@ -2242,9 +1904,9 @@ document.addEventListener('click', (e) => {
   if (b.id === 'setup-new') return newSetup(false);
   if (b.id === 'setup-delete') return deleteOpenSetup();
   if (b.id === 'shared-keep') { keepShared(); return; }
-  if (b.id === 'shared-back') { restoreOwnLang(); sharedPending = false; view = {}; if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
-  if (b.id === 'shared-close') { keptName = ''; renderSetupBar(); return; }
-  if (b.id === 'link-close') { linkNote = null; brokenLink = false; renderSetupBar(); return; }
+  if (b.id === 'shared-back') { restoreOwnLang(); setSharedPending(false); setView({}); if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
+  if (b.id === 'shared-close') { setKeptName(''); renderSetupBar(); return; }
+  if (b.id === 'link-close') { setLinkNote(null); setBrokenLink(false); renderSetupBar(); return; }
   if (b.id === 'deleted-keep') { const kept = persist(); renderSetups(); return announce(kept ? 'Saved again on this device.' : `Not saved: you have ${MAX_SETUPS} setups. Delete one first.`); }
   if (b.id === 'deleted-open') { if (store) openSetup(store.current); return; }
   if (b.id === 'link-replace-no') { confirmReplace = false; renderSetupBar(); (document.getElementById('link-lang') as HTMLElement | null)?.focus(); return; }
@@ -2260,14 +1922,14 @@ document.addEventListener('click', (e) => {
     }
     if (pick.lang !== state.lang) leavingLang();
     setWords(pick.lang, pick.words);
-    if (sharedPending) savedKey = canonical(state); // part of opening the link, not an edit: saved only on Keep or a real change
+    if (sharedPending) setSavedKey(canonical(state)); // part of opening the link, not an edit: saved only on Keep or a real change
     renderSetupBar();
     (document.getElementById('link-lang') as HTMLElement | null)?.focus();
     announce(`Using ${langName(pick.lang)}.`);
     return refresh(true);
   }
   if (b.id === 'shared-rename') {
-    keptName = ''; renderSetupBar();
+    setKeptName(''); renderSetupBar();
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
     if (m) m.open = true;
     (document.getElementById('setup-name') as HTMLInputElement | null)?.focus();
@@ -2385,7 +2047,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
-  if (b.id === 'fresh-yes') { state.fresh = true; askFresh = false; noteSaid(); sayFresh(slot(), true); return refresh(true); }
+  if (b.id === 'fresh-yes') { state.fresh = true; setAskFresh(false); noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
     setDays(+b.dataset.days); daysBad = false;
     refresh(true);
@@ -2515,7 +2177,7 @@ function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   const t = state.targets[i];
   if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
   if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
-  firstVisit = false;
+  setFirstVisit(false);
   setSpecies(t, s.id);
   const others = () => new Set(state.targets.filter((x) => x !== t && x.species !== t.species && madeTogether.has(x)).map((x) => x.species)).size;
   const ask = fromList && madeTogether.has(t) && others() > 0;
@@ -2628,16 +2290,16 @@ function followOthers() {
   const latest = readStore();
   if (latest) {
     const before = store, own = setupById(latest, openId);
-    store = latest;
+    setStore(latest);
     // Deleted in another tab: keep it on screen and say so, rather than switch setups without a word.
-    if (!own && !sharedPending && openId && !deletedName) deletedName = (before && setupById(before, openId)?.name) || 'This setup';
+    if (!own && !sharedPending && openId && !deletedName) setDeletedName((before && setupById(before, openId)?.name) || 'This setup');
     if (own && !sharedPending) {
-      deletedName = ''; // or brought back there with Undo
+      setDeletedName(''); // or brought back there with Undo
       const step = reconcile(own, { key: seenKey, rev: seenRev, unsaved: canonical(state) !== savedKey });
       if (step === 'rewrite') persist();
       if (step === 'follow') {
         if (undoState?.kind === 'state') clearUndo(); // its settings were replaced; a deleted setup can still come back
-        state = opened(own); noteSaid(); savedKey = canonical(state);
+        setState(opened(own)); noteSaid(); setSavedKey(canonical(state));
         news = true;
       }
       if (step !== 'keep') see();
@@ -2645,11 +2307,11 @@ function followOthers() {
     }
   }
   const d = readDeviceLang();
-  if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { setWords(d.lang, d.words); langSeen = langKey(d); news = true; }
+  if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { setWords(d.lang, d.words); setLangSeen(langKey(d)); news = true; }
   // The paste limit too: a stale higher one could be cut off by the game.
   if (deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; news = true; }
   // The word check's answers are read from the device each time they're used: strings built on other answers are out of date.
-  if (news) drafts = {};
+  if (news) setDrafts({});
   // Also while there are none (they wait for a word that was checked in the other tab): what counts is what was last worked out.
   panel?.follow();
   bulk?.follow();
