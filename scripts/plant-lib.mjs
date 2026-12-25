@@ -108,10 +108,10 @@ export function newOnes(now, old) {
   return now.filter((m) => !m.keys.some((k) => known.has(k)));
 }
 
-/** The file with a note taken each time one of the given sites runs (`globalThis.__ran`). */
+/** The file with a note taken each time one of the given sites runs: `globalThis.__ran` gets its number, from `idOf`. */
 export function recording(src, sites, idOf) {
   const parts = sites.flatMap((s) => {
-    const note = `globalThis.__ran?.(${JSON.stringify(idOf(s))})`;
+    const note = `globalThis.__ran?.(${Number(idOf(s))})`;
     // At one position, what closes goes before what opens, and an outer site opens before one inside it.
     return s.body ? [[s.start, 1, -s.end, `(${note},`], [s.end, 0, s.start, ')']] : [[s.start, 1, -s.end, `;${note};`]];
   }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);

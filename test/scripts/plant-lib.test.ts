@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { inScope, mistakes, newOnes, recording, report, together } from '../../scripts/plant-lib.mjs';
 
 type Mistake = { file: string; start: number; end: number; text: string; kind: string; line: number; was: string; now: string; site: string };
+type Site = { start: number; end: number };
 const plant = (src: string, file = 'src/a.ts'): Mistake[] => mistakes(file, src).found;
 const planted = (src: string) => plant(src).map((m) => src.slice(0, m.start) + m.text + src.slice(m.end));
 const fresh = (now: string, old: string): string[] => newOnes(plant(now, 'src/b.ts'), plant(old)).map((m: Mistake) => m.now);
@@ -52,16 +53,16 @@ describe('recording what runs', () => {
   it('notes each statement and short function, and changes nothing else', () => {
     const src = 'const add = (a) => a + 1; function twice(a) { if (a > 2) return add(add(a)); return 0; } out.push(add(1), twice(1), [1].map((x) => ({ y: x + 1 }))[0].y);';
     const { sites, found } = mistakes('src/a.ts', src);
-    const run = (s: string) => { const ran = new Set<string>(), out: number[] = []; new Function('globalThis', 'out', s)({ __ran: (id: string) => ran.add(id) }, out); return { ran, out }; };
-    const { ran, out } = run(recording(src, sites, (s: { start: number; end: number }) => `${s.start}:${s.end}`));
+    const run = (s: string) => { const ran = new Set<number>(), out: number[] = []; new Function('globalThis', 'out', s)({ __ran: (id: number) => ran.add(id) }, out); return { ran, out }; };
+    const { ran, out } = run(recording(src, sites, (s: Site) => sites.indexOf(s)));
     expect(out).toEqual(run(src).out);
-    const of = (now: string) => found.find((m: Mistake) => m.now === now).site;
+    const of = (now: string) => { const { site } = found.find((m: Mistake) => m.now === now); return sites.findIndex((s: Site) => `${s.start}:${s.end}` === site); };
     expect(ran.has(of('a - 1'))).toBe(true);
     expect(ran.has(of('a >= 2'))).toBe(true);
     expect(ran.has(of('x - 1'))).toBe(true);
     const never = 'function unused() { return 1 < 2; } start(3);';
     const n = mistakes('src/a.ts', never);
-    expect(run(`const start = () => {}; ${recording(never, n.sites, (s: { start: number }) => String(s.start))}`).ran.has('20')).toBe(false);
+    expect(run(`const start = () => {}; ${recording(never, n.sites, (s: Site) => s.start)}`).ran.has(20)).toBe(false);
   });
 });
 

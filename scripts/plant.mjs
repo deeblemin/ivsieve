@@ -58,11 +58,11 @@ async function plant() {
   // One run of all tests with nothing planted: which test files reach which code, how long each takes, and whether each passes here at all.
   const plain = copy('plain'), ran = join(tmp, 'ran');
   mkdirSync(ran);
-  const siteId = (file, s) => `${file}|${s.start}:${s.end}`;
-  for (const [f, src] of sources) writeFileSync(join(plain, f), recording(src, sites.get(f), (s) => siteId(f, s)));
+  const ids = new Map([...sites].flatMap(([f, list]) => list.map((s) => `${f}|${s.start}:${s.end}`)).map((name, i) => [name, i]));
+  for (const [f, src] of sources) writeFileSync(join(plain, f), recording(src, sites.get(f), (s) => ids.get(`${f}|${s.start}:${s.end}`)));
   writeFileSync(join(plain, 'plant-setup.ts'), `import { writeFileSync } from 'node:fs';
-const ran = new Set<string>();
-(globalThis as any).__ran = (id: string) => { ran.add(id); };
+const ran = new Set<number>();
+(globalThis as any).__ran = (id: number) => { ran.add(id); };
 afterAll(() => { const f = expect.getState().testPath!.split('/test/').pop()!; writeFileSync(${JSON.stringify(ran)} + '/' + f.replaceAll('/', '__'), JSON.stringify([...ran])); });
 `);
   writeFileSync(join(plain, 'plant.config.ts'), `import { mergeConfig } from 'vitest/config';
@@ -82,7 +82,7 @@ export default mergeConfig(base, { test: { setupFiles: ['./plant-setup.ts'] } })
   console.log(`The tests ran in ${Math.round((Date.now() - started) / 1000)} s.${failed.length ? ` Left out, since they fail with nothing planted: ${failed.join(', ')}` : ''}`);
   if (!tests.size || failed.length > 5) throw new Error('Too many tests fail with nothing planted, so the results would mean little.');
 
-  const jobs = mine.map((m) => ({ ...m, tests: [...tests.keys()].filter((t) => tests.get(t).reaches.has(`${m.file}|${m.site}`)) }));
+  const jobs = mine.map((m) => ({ ...m, tests: [...tests.keys()].filter((t) => tests.get(t).reaches.has(ids.get(`${m.file}|${m.site}`))) }));
   const keep = ({ keys, tests, ...m }) => ({ ...m, tests: tests.length, siteText: sources.get(m.file).slice(...m.site.split(':').map(Number)).replace(/\s+/g, ' ').slice(0, 200) });
   result.planted = jobs.length;
   result.gaps = jobs.filter((j) => !j.tests.length).map(keep);
