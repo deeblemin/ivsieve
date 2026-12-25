@@ -152,8 +152,8 @@ describe('what couldn\'t be done', () => {
     expect($('#shint-0').textContent).toContain("can't be looked up yet");
     online.mockRestore(); loads = true;
     window.dispatchEvent(new Event('online'));
-    await settle(); await settle();
-    expect([box().value, saved().setups[0].state.targets[0].species, $('#shint-0').textContent]).toEqual(['Dracolosse', 'dragonite', '']);
+    // The names are a file of their own, which settle() doesn't wait for: on a busy machine it takes a while.
+    await vi.waitFor(() => expect([box().value, saved().setups[0].state.targets[0].species, $('#shint-0').textContent]).toEqual(['Dracolosse', 'dragonite', '']), { timeout: 20_000 });
   }, 60_000);
 });
 
