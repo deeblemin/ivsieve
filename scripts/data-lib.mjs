@@ -57,8 +57,8 @@ export const applyFamilies = (species, families) => species.map((s) => ({ ...s, 
 const siteId = (id, dex) => id.replace(/_alola$/, '_alolan').replace(/^tauros_paldea_/, 'tauros_').replace(/_paldea$/, '_paldean')
   .replace(/^mewtwo_a$/, 'mewtwo_armored').replace(/^nidoran$/, dex === 29 ? 'nidoran_female' : 'nidoran_male');
 
-/** PokeMiners game master -> species rows (fallback source), with Mega and Primal forms from tempEvoOverrides. */
-export function fromPokeminersJson(gm) {
+/** The game's own data ("game master") -> species rows (fallback source), with Mega and Primal forms from tempEvoOverrides. */
+export function fromGameJson(gm) {
   const out = [];
   const title = (id) => id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   for (const t of gm) {
@@ -109,7 +109,7 @@ export function sanityProblems(species, old) {
 }
 
 /**
- * What can evolve into what, as [from, to] Pokedex numbers, from the game's own data (PokeMiners game master):
+ * What can evolve into what, as [from, to] Pokedex numbers, from the game's own data (its "game master"):
  * each species' evolution branches are what the game's Evolve button offers. pvpoke's family data had errors
  * (Poltchageist "from" Sinistcha, Carkol from Boltund) and lists evolutions the game doesn't allow (Scyther to Kleavor).
  */
@@ -322,13 +322,13 @@ export function costumeProblems(species, old) {
 }
 
 /**
- * The whole species table from the two downloads: `gm` from the source of the stats ("pvpoke" or "pokeminers"), `game` from
- * PokeMiners, whichever that is. problems: reasons to refuse it. notes: worth a look, but safe.
+ * The whole species table from the two downloads: `gm` from the source of the stats ("pvpoke" or "game"), `game` the
+ * game's own data, whichever that is. problems: reasons to refuse it. notes: worth a look, but safe.
  */
 export function buildSpecies(source, gm, game, { include = {}, overrides = [] } = {}) {
   // What evolves into what, and families, always come from the game's own data.
   const edges = gameEvolutions(game);
-  const raw = applyFamilies(source === 'pokeminers' ? fromPokeminersJson(gm) : selectSpecies(fromPvpokeJson(gm), edges, include), gameFamilies(game));
+  const raw = applyFamilies(source === 'game' ? fromGameJson(gm) : selectSpecies(fromPvpokeJson(gm), edges, include), gameFamilies(game));
   const evolved = applyEvolutions(applyOverrides(raw, overrides), edges);
   // So do the size classes of forms told apart by size (Pumpkaboo's pumpkin sizes).
   const sized = applySizes(evolved.species, gameSizes(game));
@@ -342,17 +342,27 @@ export function buildSpecies(source, gm, game, { include = {}, overrides = [] } 
   const kept = applyStays(typed.species, gameStays(game));
   return { species: kept.species, problems: evolved.problems, notes: [...sized.problems, ...typed.problems, ...kept.problems] };
 }
+/**
+ * A species we already list that now evolves from something else, or from nothing: evolutions are added to the game, not
+ * changed, so it means the source is wrong. It decides which earlier stages a string covers, so it needs a look first.
+ */
+export function evolutionProblems(species, old) {
+  const now = new Map(species.map((s) => [s.id, s]));
+  return (old ?? []).filter((o) => o.from && now.has(o.id) && now.get(o.id).from !== o.from)
+    .map((o) => `${o.id}: evolved from #${o.from}, now ${now.get(o.id).from ? `from #${now.get(o.id).from}` : 'from nothing'}`);
+}
+
 /** Reasons to refuse a table that replaces the one from `old`. */
-export const changeProblems = (species, old) => [...sanityProblems(species, old), ...genderNeedsProblems(species, old), ...costumeProblems(species, old)];
+export const changeProblems = (species, old) => [...sanityProblems(species, old), ...evolutionProblems(species, old), ...genderNeedsProblems(species, old), ...costumeProblems(species, old)];
 
 export const serialize = (species) => JSON.stringify(species).replace(/\},\{/g, '},\n{') + '\n';
 
 /** Days the copy of the game's own data may go unchanged before someone should look: it normally changes every week or two. */
 export const GAME_DATA_DAYS = 45;
-/** A sentence about how old PokeMiners' copy of the game's data is (its timestamp file, in milliseconds), or null while it's recent. */
+/** A sentence about how old our source's copy of the game's data is (its upload time, in milliseconds), or null while it's recent. */
 export function staleGameData(timestamp, now = Date.now()) {
   const t = Number(String(timestamp).trim());
-  if (!(t > 0)) return "PokeMiners' timestamp couldn't be read, so the age of the game data is unknown.";
+  if (!(t > 0)) return "The game data's timestamp couldn't be read, so its age is unknown.";
   const days = Math.floor((now - t) / 86_400_000);
-  return days <= GAME_DATA_DAYS ? null : `PokeMiners' copy of the game's data is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). New evolutions, gender rules, sizes and search words since then are missing here.`;
+  return days <= GAME_DATA_DAYS ? null : `The copy of the game's data used here is ${days} days old (${new Date(t).toISOString().slice(0, 10)}). New evolutions, gender rules, sizes and search words since then are missing here.`;
 }

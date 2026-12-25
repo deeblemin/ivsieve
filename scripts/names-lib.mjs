@@ -1,4 +1,4 @@
-// Species names in each game language, from the game's own text (as published by PokeMiners).
+// Species names in each game language, from the game's own text (see game-sources.mjs).
 // Only names are kept: the base name of each Pokédex number and the label of each form we list.
 
 const REGION_HEADER = { Alolan: 'alola_pokedex_header', Galarian: 'galarian_pokedex_header', Hisuian: 'hisuian_pokedex_header', Paldean: 'paldean_pokedex_header' };

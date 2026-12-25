@@ -1,26 +1,23 @@
 // Builds src/data/terms.json: IV Sieve's search words in every game language, from the game's text files
-// as published by PokeMiners (https://github.com/PokeMiners/pogo_assets). Only the keywords are kept.
+// as published in sora10pls/holoholo-text (see game-sources.mjs). Only the keywords are kept.
 // Also builds src/data/names/<language>.json: species names in each game language (see names-lib.mjs).
 // Usage: node scripts/build-terms.mjs [--names-only]   (--names-only: the daily refresh; search words stay as they are,
 // since a changed word needs checking in the game before it is used)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { LANGUAGES, termsFor, textMap } from './terms-lib.mjs';
+import { GAME_MASTER, getJson, textUrl } from './game-sources.mjs';
+import { HELD_BACK, LANGUAGES, termsFor, textMap } from './terms-lib.mjs';
 import { gameForms, nameKeys, namesFor } from './names-lib.mjs';
 
-const BASE = 'https://raw.githubusercontent.com/PokeMiners/pogo_assets/master/Texts/Latest%20APK/JSON/i18n_';
-const out = { source: 'Pokémon GO text assets via PokeMiners/pogo_assets', built: new Date().toISOString().slice(0, 10), languages: {} };
+const out = { source: 'Pokémon GO text assets via sora10pls/holoholo-text', built: new Date().toISOString().slice(0, 10), languages: {} };
 const rows = JSON.parse(readFileSync(new URL('../src/data/species.json', import.meta.url), 'utf8'));
-const gmRes = await fetch('https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/latest.json');
-if (!gmRes.ok) { console.error(`game master: HTTP ${gmRes.status}`); process.exit(1); }
-const forms = gameForms(await gmRes.json());
+const forms = gameForms(await getJson(GAME_MASTER));
 let keys;
 const namesDir = new URL('../src/data/names/', import.meta.url);
 mkdirSync(namesDir, { recursive: true });
 for (const [file, name] of LANGUAGES) {
-  const res = await fetch(`${BASE}${file}.json`);
-  if (!res.ok) { console.error(`${file}: HTTP ${res.status}`); process.exit(1); }
-  const text = textMap(await res.json());
-  const { terms, notes, fromName, blocked } = termsFor(text);
+  const text = textMap(await getJson(textUrl(file)));
+  const { terms, notes, fromName, blocked: unreadable } = termsFor(text);
+  const blocked = unreadable || HELD_BACK.includes(file);
   if (file === 'english') { // English comes first: it says which text key names each row
     const found = nameKeys(rows, forms, text);
     keys = found.keys;

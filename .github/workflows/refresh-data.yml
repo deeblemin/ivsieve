@@ -3,12 +3,12 @@ on:
   schedule:
     # Daily, 2:17 AM Pacific. pvpoke adds species on no fixed schedule (about 3 times a month, any weekday,
     # usually afternoon or evening US Central), so a daily check keeps the gap under a day. Days with no change take about a minute.
-    # Each run also reads what evolves into what from PokeMiners' copy of the game's data, whichever source gives the stats.
+    # Each run also reads what evolves into what from the game's own data (scripts/game-sources.mjs), whichever source gives the stats.
     - cron: '17 10 * * *'
   workflow_dispatch:
     inputs:
       source:
-        description: 'pvpoke or pokeminers'
+        description: 'pvpoke or game'
         default: pvpoke
 permissions:
   contents: write
@@ -84,7 +84,7 @@ jobs:
             const since = new Date(Date.now() - 60 * 86400000).toISOString();
             const recent = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'all', since, per_page: 100 });
             if (!recent.some((i) => i.title === title && !i.pull_request))
-              await github.rest.issues.create({ ...context.repo, title, body: `${process.env.STALE}\n\nCheck for new evolutions, gender rules, sizes and search words by hand, and add what is missing to src/data/overrides.json or src/app/evolve.ts. Stats are not affected: they come from pvpoke.` });
+              await github.rest.issues.create({ ...context.repo, title, body: `${process.env.STALE}\n\nLook for a source that is still updated and change it in scripts/game-sources.mjs. Until then, add what is missing by hand to src/data/overrides.json or src/app/evolve.ts. Stats are not affected: they come from pvpoke.` });
       - name: Open an issue on failure
         if: failure()
         uses: actions/github-script@v9

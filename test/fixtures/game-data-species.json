@@ -82,7 +82,7 @@
 {"id":"poltchageist","name":"Poltchageist","dex":1012,"base":{"atk":134,"def":96,"hp":120},"family":"FAMILY_POLTCHAGEIST"},
 {"id":"sinistcha","name":"Sinistcha","dex":1013,"base":{"atk":225,"def":191,"hp":174},"family":"FAMILY_POLTCHAGEIST","from":1012}
 ],
-"pokeminers": [
+"game": [
 {"id":"bulbasaur","name":"Bulbasaur","dex":1,"base":{"atk":118,"def":111,"hp":128},"family":"FAMILY_BULBASAUR"},
 {"id":"ivysaur","name":"Ivysaur","dex":2,"base":{"atk":151,"def":143,"hp":155},"family":"FAMILY_BULBASAUR","from":1},
 {"id":"venusaur","name":"Venusaur","dex":3,"base":{"atk":198,"def":189,"hp":190},"family":"FAMILY_BULBASAUR","from":2},

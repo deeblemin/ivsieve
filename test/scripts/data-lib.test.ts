@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error plain JS module without types
-import { applyCostumes, applyEvolutions, buildSpecies, changeProblems, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromPokeminersJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
+import { applyCostumes, applyEvolutions, buildSpecies, changeProblems, evolutionProblems, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromGameJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -31,11 +31,11 @@ describe('which species are listed', () => {
   });
 });
 
-describe('PokeMiners import', () => {
+describe('the game\'s own data', () => {
   it('reads pokemon settings and skips normal and mega templates', () => {
     const t = (templateId: string, stats: object | null = { baseAttack: 118, baseDefense: 111, baseStamina: 128 }) => ({ templateId, data: { pokemonSettings: stats && { stats, familyId: 'FAMILY_BULBASAUR' } } });
     const gm = [t('V0001_POKEMON_BULBASAUR'), t('V0001_POKEMON_BULBASAUR_NORMAL'), t('V0003_POKEMON_VENUSAUR_MEGA'), t('V0618_POKEMON_STUNFISK_GALARIAN'), t('ITEM_X'), t('V0002_POKEMON_IVYSAUR', {})];
-    const out = fromPokeminersJson(gm);
+    const out = fromGameJson(gm);
     expect(out.map((r: Row) => r.id)).toEqual(['bulbasaur', 'stunfisk_galarian']);
     expect(out[1]).toMatchObject({ name: 'Stunfisk Galarian', dex: 618, base: { atk: 118, def: 111, hp: 128 } });
   });
@@ -103,11 +103,11 @@ describe('costume forms', () => {
   });
 });
 
-describe('PokeMiners megas', () => {
+describe('Megas in the game\'s own data', () => {
   it('adds Mega and Primal forms from temporary evolution overrides', () => {
     const gm = [{ templateId: 'V0003_POKEMON_VENUSAUR', data: { pokemonSettings: { stats: { baseAttack: 198, baseDefense: 189, baseStamina: 190 }, familyId: 'FAMILY_BULBASAUR',
       tempEvoOverrides: [{ tempEvoId: 'TEMP_EVOLUTION_MEGA', stats: { baseAttack: 241, baseDefense: 246, baseStamina: 190 } }, { tempEvoId: 'TEMP_EVOLUTION_GIGANTAMAX' }] } } }];
-    expect(fromPokeminersJson(gm)).toEqual([
+    expect(fromGameJson(gm)).toEqual([
       { id: 'venusaur', name: 'Venusaur', dex: 3, base: { atk: 198, def: 189, hp: 190 }, family: 'FAMILY_BULBASAUR', types: [] },
       { id: 'venusaur_mega', name: 'Venusaur (Mega)', dex: 3, base: { atk: 241, def: 246, hp: 190 }, family: 'FAMILY_BULBASAUR', types: [], mega: 'venusaur' },
     ]);
@@ -135,6 +135,19 @@ describe('overrides and checks', () => {
   });
   it('serializes one row per line', () => {
     expect(serialize([row('a', 1), row('b', 2)]).trim().split('\n')).toHaveLength(2);
+  });
+});
+
+describe('a changed evolution', () => {
+  const r = (id: string, from?: number) => ({ ...row(id, 1), ...(from ? { from } : {}) });
+  it('is refused where a listed species evolves from something else, or from nothing', () => {
+    expect(evolutionProblems([r('a', 5), r('b')], [r('a', 4), r('b', 7)])).toEqual(['a: evolved from #4, now from #5', 'b: evolved from #7, now from nothing']);
+    expect(changeProblems([r('a')], [r('a', 4)])).toContain('a: evolved from #4, now from nothing');
+  });
+  it('is fine where it is new to the list, or gone from it', () => {
+    expect(evolutionProblems([r('a', 4), r('new', 1)], [r('a', 4), r('gone', 2)])).toEqual([]);
+    expect(evolutionProblems([r('baby', 3)], [r('baby')])).toEqual([]); // a baby form added before it
+    expect(evolutionProblems([r('a', 4)], null)).toEqual([]);
   });
 });
 
@@ -187,12 +200,12 @@ describe('the whole table, from real data', () => {
     const { species, problems, notes } = buildSpecies('pvpoke', data.pvpoke, data.game, { include });
     expect(species).toEqual(want.pvpoke);
     expect([problems, notes]).toEqual([[], []]);
-    const other = buildSpecies('pokeminers', data.game, data.game);
-    expect(other.species).toEqual(want.pokeminers);
+    const other = buildSpecies('game', data.game, data.game);
+    expect(other.species).toEqual(want.game);
     expect(other.problems).toEqual([]);
   });
   it('gives the forms the search tells apart the same ids and marks from either source', () => {
-    const a = buildSpecies('pvpoke', data.pvpoke, data.game, { include }).species, b = buildSpecies('pokeminers', data.game, data.game).species;
+    const a = buildSpecies('pvpoke', data.pvpoke, data.game, { include }).species, b = buildSpecies('game', data.game, data.game).species;
     for (const id of ['meowth_alolan', 'meowth_galarian', 'wooper_paldean', 'tauros_blaze', 'nidoran_female', 'nidoran_male', 'mewtwo_armored', 'meowstic_female', 'gourgeist_super', 'rotom_fan', 'wormadam_trash', 'charizard_mega_x']) {
       const facts = (r: object | undefined) => r && { ...r, name: '', family: '', fromForms: undefined };
       expect(facts(find(b, id)), id).toEqual(facts(find(a, id)));
