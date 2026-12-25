@@ -1,17 +1,17 @@
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { cardOpen, isOpen, keyOf, moreOpen, pinCards } from './app/cardState';
-import {
-  capFacts, cardSummary, leaguesHtml, levelText, lineNames, listNames, moreLabel, notFrom, orList, prose, spreadsFor, stagesText, topRules, usableAsIs,
-} from './app/cardText';
-import { addLeague, dropRules, setSpecies } from './app/cards';
+import { evoChoices, onlyAsks, onlyHtml, room, sortedAsEvolutions, underCapAsks, underCapHtml } from './app/cardNotes';
+import { cardOpen, isOpen, moreOpen, pinCards } from './app/cardState';
+import { cardSummary, listNames, orList, prose, spreadsFor } from './app/cardText';
+import { notes, renderTargets, setNote, SHADOW_CHOICES, showCard, toggleLeague } from './app/cardView';
+import { dropRules, setSpecies } from './app/cards';
 import { acceptChange, changedSinceCopy, copiedLately, keptBy, knowGuards, newGuards, noteCopy } from './app/copies';
 import {
   canTrust, CAP_KEY, CHECK_HERE_KEY, checkHere, confirmedWords, isTrusted, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, underCap,
   writeDeviceLang, writeDeviceLen, writeWords,
 } from './app/device';
-import { $, announce, check, esc, focusQuietly, markField, opt, selectSoon } from './app/dom';
-import { askLeagues, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './app/evolve';
+import { $, announce, check, esc, focusQuietly, markField, opt } from './app/dom';
+import { askLeagues, eventOnly, laterForms, otherBranches } from './app/evolve';
 import { boundProblem, BOUNDS, daysProblem, extraProblem, halfWidth } from './app/fields';
 import { badWords, langNote, langNow, leavingLang, meaningOf, myLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
 import {
@@ -22,8 +22,7 @@ import { n } from './app/num';
 import type { OptimizeInput } from './app/optimize';
 import { paint } from './app/paint';
 import {
-  byId, clashingSetups, CONFIDENT, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, searchScored, settingProblems, splitShadow,
-  strongElsewhere, type Reason,
+  byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, settingProblems, strongElsewhere, type Reason,
 } from './app/plan';
 import { Pool, solve } from './app/pool';
 import { blindText, breakdownHtml, eachHtml, ending, levelRuns, upsellHtml } from './app/resultText';
@@ -39,12 +38,12 @@ import {
 } from './app/setupBar';
 import { get as getStored, KEYS, readStore, sayFresh, set as setStored } from './app/setupStore';
 import { autoName, byId as setupById, canonical, followName, isUntouchedExample, MAX_SETUPS, reconcile } from './app/setups';
+import { listenToSpeciesBoxes, lookUpTyped, madeTogether, namesMissing, pickSpecies, setRestoringFocus, setTypedFor, showSuggestions, typedFor } from './app/speciesBox';
 import { describeStarts, readStarts, restart, sameStarts, STARTS_KEY, startsOf, writeStarts } from './app/starts';
 import {
-  ageTerm, ANDROID_SAFE, blankTarget, BUILT, CAPS, clampDays, clampLen, encodeState, example, extraTerms, FRESH_LEVELS, GUARD_LABELS, guardsFor, inLeague,
-  keepsStars, leftOut, LEN_PRESETS, linksIn, linkValue, looseOr, MAX_LEN, MAX_RULES, MAX_TARGETS, MIN_LEN, minCp, onlyTerms, OPTIONAL_GUARDS, ownTerms, setOptional,
-  setShadows, shadowsOf, SHORT, spreadName, starsApart, tidied, TRADED, turnedAround, typedTerms, withStars, type League, type Rule, type Shadows, type State,
-  type Target,
+  ageTerm, ANDROID_SAFE, blankTarget, BUILT, clampDays, clampLen, encodeState, example, extraTerms, FRESH_LEVELS, GUARD_LABELS, guardsFor, inLeague, keepsStars,
+  leftOut, LEN_PRESETS, linksIn, linkValue, looseOr, MAX_LEN, MAX_RULES, MIN_LEN, minCp, OPTIONAL_GUARDS, ownTerms, setOptional, setShadows, shadowsOf, SHORT,
+  spreadName, tidied, TRADED, typedTerms, withStars, type League, type Rule, type Shadows, type State,
 } from './app/state';
 import { canary, type Outcome } from './app/strategy';
 import { applyTheme, setTheme, THEME, themeNow, THEMES } from './app/theme';
@@ -52,10 +51,7 @@ import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, undoKey, und
 import { answer, answerOf, changedSince, standing, usedWords, WORD_INFO, wordProblem, WORDS_KEY, wordsToAsk, type Answer } from './app/wordCheck';
 import type { Job, JobResult } from './app/worker';
 import { longLink } from './app/zip';
-import {
-  ALL_ROWS, bothNames, costumeOf, coveredLine, dexInfo, displayName, genderOf, kindsOf, megasOf, pickedForms, rowForms, sizesOf, SPECIES, storageForm,
-  type SpeciesRow,
-} from './data';
+import { ALL_ROWS, costumeOf, dexInfo, displayName, genderOf, megasOf, pickedForms, rowForms, sizesOf, SPECIES, storageForm, type SpeciesRow } from './data';
 import { ALL_LEVELS } from './engine/cpm';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
@@ -119,285 +115,6 @@ function openPastedLink() {
 /** Everything about setups, and what Options and the strings say of them (one may take another's keepers). */
 function renderSetups() { renderSetupBar(); renderOpts(); if (shown && upToDate()) show(shown); }
 
-function ruleHtml(rules: Rule[], ti: number, ri: number): string {
-  const r = rules[ri];
-  const name = spreadName(rules, ri);
-  const k = (name: string) => `data-t="${ti}" data-r="${ri}" data-k="${name}"`;
-  const statRow = (label: string, a: string, b: string | null, mode: string) => `<span>${label}</span>
-    <input inputmode="${mode}" ${k(a)} value="${esc((r as unknown as Record<string, string>)[a])}" aria-label="${label} at least">
-    ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
-  return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)}">
-    <p class="rhead">${inLeague(name)}</p>
-    <div class="grid">
-      <label>Keep<select ${k('mode')}>${opt('top', 'The best IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
-      ${r.mode === 'top' ? `
-      <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
-      <label>How many<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
-    </div>
-    <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary>${esc(moreLabel(r))}</summary>
-    <div class="grid">
-      ${r.mode === 'top' ? `<label>Min Attack (optional)<input inputmode="decimal" ${k('topAtkMin')} value="${esc(r.topAtkMin)}" placeholder="e.g. a breakpoint" aria-describedby="atk-help-${ti}-${ri}"></label>` : ''}
-      ${r.league !== 'master' ? `<label>Min CP (optional)<input inputmode="numeric" ${k('cpMin')} value="${esc(r.cpMin)}" placeholder="e.g. ${CAPS[r.league]! - 10}"></label>` : ''}
-      <label>Max level<select ${k('maxLevel')}>${opt('50', '50', String(r.maxLevel))}${opt('40', '40', String(r.maxLevel))}</select></label>
-    </div>
-    ${r.mode === 'top' ? `<p class="meta" id="atk-help-${ti}-${ri}">With a Min Attack, only IVs are counted that reach that Attack at the best level under the cap: for example, the bulkiest that hit a breakpoint.</p>` : ''}
-    ${check(k('bestBuddy'), r.bestBuddy, `Also keep the best as a Best Buddy (up to level ${esc(String(r.maxLevel + 1))})`)}
-    <div class="row"><button type="button" class="ghost" data-duprule="${ti}-${ri}"${rules.length < MAX_RULES ? '' : ' disabled'}>Add a second ${inLeague(SHORT[r.league])} rule</button></div>
-    </details>
-    ${r.mode === 'stats' ? `<fieldset><legend>Stats at the best level under the cap (blank = no limit)</legend>
-      <div class="stats">
-        <span></span><span class="hint">At least</span><span class="hint">At most</span>
-        ${statRow('Attack', 'atkMin', 'atkMax', 'decimal')}${statRow('Defense', 'defMin', 'defMax', 'decimal')}
-        ${statRow('HP', 'hpMin', 'hpMax', 'numeric')}${statRow('Stat product', 'productMin', null, 'decimal')}${statRow('Bulk product', 'bulkMin', null, 'decimal')}
-      </div></fieldset><p class="hint" data-range="${ti}-${ri}"></p>` : ''}
-    ${rules.length > 1 ? `<div class="row"><button type="button" class="ghost" data-delrule="${ti}-${ri}" aria-label="Remove ${inLeague(name)}">Remove</button></div>` : ''}
-  </div>`;
-}
-
-/* ---------- the note under the species box ---------- */
-/**
- * What is said there is worked out each time the cards are drawn, from the settings as they are then: a note that names the species
- * in use, or counts the others, can't outlive what it says. A card's note goes when its species is picked. Drawn apart from the
- * cards, so that saying something while a name is typed doesn't work out every card again.
- */
-interface Note { text: (t: Target, i: number) => string; warn?: boolean }
-const notes = new WeakMap<Target, Note>();
-function drawNote(t: Target, i: number) {
-  const p = $(`#shint-${i}`), note = notes.get(t);
-  if (!p) return; // its card isn't drawn yet
-  paint(p, note?.text(t, i) ?? '');
-  p.classList.toggle('warn', !!note?.warn);
-}
-function setNote(t: Target | undefined, text?: string | Note['text'], warn = false) {
-  if (!t) return;
-  if (text) notes.set(t, { text: typeof text === 'string' ? () => text : text, warn }); else notes.delete(t);
-  drawNote(t, state.targets.indexOf(t));
-}
-const nameNow = (t: Target) => { const s = byId.get(t.species); return s ? esc(displayName(s)) : ''; };
-
-/* ---------- collapsed cards ---------- */
-/** Show a card open or closed. */
-function showCard(i: number, open: boolean) {
-  const t = state.targets[i];
-  if (!t) return;
-  cardOpen.set(t, open);
-  renderTargets();
-}
-
-/** The switch for a league on a card. Turning one off lets its keepers go, so that comes with Undo. */
-function toggleLeague(i: number, l: League) {
-  const t = state.targets[i], here = t.rules.filter((r) => r.league === l).length;
-  if (!here) { if (t.rules.length < MAX_RULES) { addLeague(t, l); refresh(true); } return; }
-  if (here < t.rules.length) withUndo(`${inLeague(SHORT[l])} is off, so its best are no longer kept.`, () => dropRules(t, (r) => r.league === l));
-}
-
-function renderTargets(fresh = false) {
-  paint($('#targets'), state.targets.map((t, i) => {
-    const s = byId.get(t.species);
-    if (!t.species) cardOpen.set(t, true); // stays open once a species is picked in it
-    const open = isOpen(t), many = state.targets.length > 1;
-    const part = `data-part="${i}"${open ? '' : ' hidden'}`;
-    const title = s ? esc(bothNames(s)) : 'Choose a species';
-    const evo = evoHtml(i), fam = famText(i);
-    const bare = (html: string) => (html.includes('<button') ? '' : ' bare'); // a closed card keeps only the notes with something to add
-    const twin = s ? state.targets.findIndex((x, k) => k !== i && x.species === s.id) : -1; // allowed (spreads can differ), but said
-    return `<div class="card${open ? '' : ' closed'}" data-key="${keyOf(t)}" data-i="${i}">
-      <header><h3>${many ? `<button type="button" class="card-toggle" id="card-h-${i}" data-toggle="${i}" aria-expanded="${open}" aria-controls="card-b-${i}">${title}</button>` : `<span id="card-h-${i}" tabindex="-1">${title}</span>`}</h3></header>
-      ${t.species && !s ? '<p class="warn">This species isn\'t in our data, so nothing is sorted. Pick another, or remove the card.</p>' : ''}
-      <p class="card-sum" data-csum="${i}"${open ? ' hidden' : ''}>${esc(cardSummary(t))}</p>
-      <div id="card-b-${i}" ${part}>
-      <div class="combo">
-        <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
-        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i}">
-        <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
-      </div>
-      <p class="hint" data-key="note" data-shint id="shint-${i}"></p>
-      ${shadowHint(t, i)}
-      ${twin >= 0 ? `<p class="hint twin">${esc(displayName(s!))} is already on your list. <button type="button" class="ghost small" data-goto="${twin}">Go to it</button></p>` : ''}
-      </div>
-      <div class="hint evo${bare(evo)}" data-key="evo" data-evo="${i}" id="evo-${i}">${evo}</div>
-      <div ${part}>
-      ${firstVisit && i === 0 ? `<p class="example-note" role="note">This is an example to start from. Type the species you're sorting above. <button type="button" class="ghost small" id="dismiss-example">Got it</button></p>` : ''}
-      ${leaguesHtml(t, i)}
-      ${s && coveredLine(s.mega ? byId.get(s.mega) ?? s : s).length === 1 ? '' : check(`data-t="${i}" data-k="family"`, t.family, 'Also cover its earlier evolutions')}
-      </div>
-      <div class="hint fam${fam.includes('class="evo-adds"') ? '' : ' bare'}" data-key="fam" data-fam="${i}">${fam}</div>
-      <div ${part}>
-      ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
-      <details><summary data-ksum="${i}">Keeper IVs</summary><div data-klist="${i}"></div></details>
-      <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
-        <div class="ivrow">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-iv="${i}-${j}" placeholder="0-15"></label>`).join('')}</div>
-        <p class="hint" data-ivout="${i}" aria-live="polite">Enter three IVs from 0 to 15.</p>
-      </details>
-      </div>
-      ${many ? `<div class="row end" ${part}><button type="button" class="ghost" data-del="${i}" aria-label="Remove this species${s ? `: ${esc(displayName(s))}` : ''}">Remove this species</button></div>` : ''}
-    </div>`;
-  }), fresh);
-  state.targets.forEach(drawNote);
-  $('#list-top').hidden = state.targets.length < 2;
-  $<HTMLButtonElement>('#add-top').disabled = !room();
-  // The list's own add button sits outside the cards: off, with the reason, once the list is full.
-  $<HTMLButtonElement>('#add').disabled = !room();
-  $('#add-full').hidden = room() > 0;
-}
-
-/* ---------- species that can still evolve ---------- */
-/** Up to three evolutions get a button each; Eevee's eight are named only. */
-const EVO_BUTTONS = 3;
-/** Up to this many evolutions and their Megas get their own buttons (Ralts: Gardevoir and Gallade, each with its Mega, and Kirlia). */
-const PICK_BUTTONS = 6;
-/** Cards that still fit on the list. */
-const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
-/** Species the player replaced with all their evolutions this visit: no nudge to add them back. */
-const sortedAsEvolutions = new Set<string>();
-/** Cards made by one tap on "Sort for all": typing another species in one leaves the rest, which is said there. */
-const madeTogether = new WeakSet<Target>();
-/** The buttons to switch a card to an evolution (or its Mega), or a way to pick when there are too many. */
-function pickButtons(i: number, choices: readonly SpeciesRow[], label: string, cls: string): string {
-  const regular = choices.filter((x) => !x.mega);
-  const shown = choices.length <= PICK_BUTTONS ? choices : regular.length <= EVO_BUTTONS ? regular : [];
-  return shown.map((x) => `<button type="button" class="${cls}" data-evo-to="${i}|${x.id}">${label} ${esc(displayName(x))}</button>`).join('');
-}
-/** "Sort for all N", which replaces the card with one per choice: only when they all fit. */
-function sortAllButton(i: number, choices: readonly SpeciesRow[], cls: string): string {
-  if (choices.length < 2) return '';
-  const label = `Sort for all ${choices.length}${choices.some((x) => x.mega) ? ', with Megas' : ''}`;
-  return choices.length - 1 <= room()
-    ? `<button type="button" class="${cls}" data-evo-all="${i}">${label}</button>`
-    : `<button type="button" class="${cls}" disabled>${label}</button> <span>Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.</span>`;
-}
-/** Under the species: what it evolves into (with a way to switch), or that it can't reach a league's cap. */
-function evoHtml(i: number): string {
-  const t = state.targets[i];
-  const s = byId.get(t.species);
-  if (!s) return '';
-  const name = esc(prose(s));
-  const later = laterForms(s);
-  if (later.length) {
-    const names = stagesText(s, later);
-    const listed = later.filter((x) => !notListed([x]).length);
-    // With an evolution on the list too, this one was added to be sorted as it is (Kirlia beside Gardevoir).
-    if (listed.length) {
-      const also = listed.length === later.length ? 'also on your list' : `${esc(listNames(listed.map(prose)))} ${listed.length === 1 ? 'is' : 'are'} on your list`;
-      return `<p>${name} evolves into ${names} (${also}), so the IVs below are for ${name} as it is, with its own stats.</p>${capFacts(s, t.rules)}`;
-    }
-    const choices = evoChoices(s);
-    const many = choices.length > PICK_BUTTONS && choices.filter((x) => !x.mega).length > EVO_BUTTONS;
-    const mega = choices.some((x) => x.mega) ? ' or its Mega' : '';
-    return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. The IVs below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
-  }
-  return capFacts(s, t.rules);
-}
-/** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.
- * A Mega and its regular form each count as listed only by themselves, since their spreads come from their own stats. */
-function evoChoices(s: SpeciesRow): SpeciesRow[] {
-  const ids = new Set(state.targets.map((t) => t.species));
-  return withMegas(laterForms(s)).filter((x) => !ids.has(x.id));
-}
-/** Of these species, those not on the list yet (as stored: a Mega counts as its regular form). */
-function notListed(xs: readonly SpeciesRow[]): SpeciesRow[] {
-  const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
-  return xs.filter((x) => !on.has(x.id));
-}
-/** Extra terms without a "!", which select only what they find: asked about before any string is written with them. */
-const onlyAsks = () => onlyTerms(state.extraGuards).filter((t) => !onlyThese.read().has(t));
-function onlyHtml(asks: string[]): string {
-  return asks.map((t) => {
-    const out = leftOut(t), meant = turnedAround(t);
-    if (meant) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. Without the “!” it already leaves out Pokémon that ${meant === 'buddy0' ? 'have ever been your buddy' : 'have a second charged attack'}. With it, the strings would select <b>only</b> those.${state.guardsOff.includes(meant) ? '' : ' They are also kept under What to keep, so the strings would find nothing.'}</p>
-      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
-    if (starsApart(t)) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. The game can't read a range of stars, so the strings could select those Pokémon.</p>
-      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out!)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
-    return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude${out ? ', without a “!”' : ''}. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
-      <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
-  }).join('');
-}
-/** Species whose strings wait for a tap: they can still evolve and can't reach a league's cap. */
-function underCapAsks(): { i: number; s: SpeciesRow; leagues: League[] }[] {
-  const ok = underCap.read();
-  return state.targets.flatMap((t, i) => {
-    const s = byId.get(t.species);
-    // With one of its evolutions on the list too, this one is clearly meant as it is.
-    const later = s ? laterForms(s) : [];
-    const leagues = s && notListed(later).length === later.length ? askLeagues(s, t.rules).filter((l) => !ok.has(`${s.id}|${l}`)) : [];
-    return s && leagues.length ? [{ i, s, leagues }] : [];
-  });
-}
-function underCapHtml(asks: ReturnType<typeof underCapAsks>): string {
-  return asks.map(({ i, s, leagues }) => {
-    const name = esc(prose(s)), later = evoChoices(s);
-    const lines = topRules(state.targets[i].rules).filter((r) => leagues.includes(r.league))
-      .map((r) => `<p class="warn">${name} can't reach ${inLeague(SHORT[r.league])}'s ${n(CAPS[r.league]!)} cap: its best is CP ${n(shortOfCap(s, r) ?? 0)} (${levelText(r)}).</p>`).join('');
-    const pick = pickButtons(i, later, 'Sort for', '') || `<button type="button" data-evo-pick="${i}">Choose an evolution</button>`;
-    return `<div class="evo-ask">${lines}<p>If you're sorting for an evolution${later.some((x) => x.mega) ? ' or its Mega' : ''}, pick it so its stats are used.</p>
-      <div class="row">${pick}${sortAllButton(i, later, '')}<button type="button" class="ghost" data-evo-ok="${i}">Use ${name} anyway</button></div></div>`;
-  }).join('');
-}
-
-/** The note under the species: its words, then any Add buttons (a closed card shows only the buttons). */
-function famText(i: number): string {
-  const out = famBody(i), k = out.indexOf('<span class="evo-adds">');
-  return k < 0 ? `<span class="ntext">${out}</span>` : `<span class="ntext">${out.slice(0, k)}</span>${out.slice(k)}`;
-}
-function famBody(i: number): string {
-  const t = state.targets[i];
-  const s = byId.get(t.species);
-  const mega = s?.mega ? byId.get(s.mega) : undefined;
-  const megaNote = s && mega ? `Ranked with ${esc(displayName(s))}'s stats. The strings sort regular ${esc(displayName(mega))} in storage, and keepers are protected at any CP because the game scales a Mega down to the league cap. ` : '';
-  const stored = s && (mega ?? s);
-  const forms = stored ? pickedForms(stored) : [];
-  const sameStats = new Set(forms.map((f) => `${f.base.atk},${f.base.def},${f.base.hp}`)).size === 1;
-  const kinds = stored ? kindsOf(stored) : [];
-  const apart = kinds.length > 1 && new Set(kinds.map((k) => listNames([...new Set(k.map(displayName))]))).size > 1;
-  const groupNote = apart ? `The strings tell ${esc(listNames(kinds.map((k) => k.map(displayName)).flat().filter((x, j, a) => a.indexOf(x) === j)))} apart by type, and judge each by its own stats. ` : new Set(forms.map(displayName)).size > 1 ? `The game's search can't tell ${esc(listNames(forms.map(displayName)))} apart, so they're sorted together. ${sameStats
-    ? 'They have the same stats, so each league below applies to all of them alike. '
-    : 'Each league below is ranked for each form with its own stats, and one is kept if it\'s a keeper as any of them, so a keeper for any form is never transferred. '}` : '';
-  // A Mega's spreads come from its own stats: the regular form's best IVs, for using it without Mega Evolving, aren't
-  // protected unless it's on the list as well.
-  const regular = mega && !state.targets.some((x) => x.species === mega.id) ? [mega] : [];
-  const listedIds = new Set(state.targets.map((x) => x.species));
-  // This one's own Megas are ranked with their own stats: their best IVs need their own card.
-  const ownMegas = !stored || s?.mega ? [] : withMegas([stored]).filter((x) => x.mega && !listedIds.has(x.id));
-  const megaText = stored && ownMegas.length ? ` ${esc(prose(stored))}'s best IVs as ${orList(ownMegas.map((x) => esc(displayName(x))))} aren't protected unless you add ${ownMegas.length === 1 ? 'it' : 'them'}.` : '';
-  const stays = stored?.stays ? `The game never lets you transfer ${esc(prose(stored))}, so use these strings to find which to keep, not to clear space. ` : '';
-  if (!stored || !s || !t.family) return stays + megaNote + groupNote + (s ? addsHtml(i, s, regular, ownMegas, megaText) : '');
-  const { earlier } = lineNames(stored); // what it evolves into is said under the species
-  const nearest = [...earlier].reverse(); // as the Add buttons: Shelgon, then Bagon
-  const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-  const preName = pre ? esc(prose(pre).replace(/ \(.*\)$/, '')) : ''; // "Burmy" for all its cloaks
-  // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
-  // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
-  const needs = !genderOf(stored) && stored.needs;
-  const covers = `Also covers ${esc(listNames(nearest))}: ${earlier.length === 1 ? 'it keeps its' : 'they keep their'} IVs when ${earlier.length === 1 ? 'it evolves' : 'they evolve'}.${needs && preName ? ` Only ${needs} ${preName} evolve into ${esc(prose(stored))}, and ${needs === 'female' ? 'male' : 'female'} ones are judged as ${esc(prose(stored))} too, so a few more stay for you to check.` : ''}`;
-  // What else those earlier ones can become, and isn't on the list: an IV good only for that is not protected here.
-  const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
-  const others = otherBranches(stored).filter((x) => !onList.has(x.id));
-  const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
-  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
-  // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
-  const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
-  const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);
-  return stays + megaNote + groupNote + (earlier.length ? covers + adds : `${notFrom(stored)}${adds}`);
-}
-/** The Pokémon ranked as this species but not as themselves (Salamence and Shelgon for Mega Salamence), then Add buttons
- * for them and for the other evolutions named before. Those whose best could well be wanted are in plain view, also on a
- * closed card; the rest (Marill, at most CP 528) fold into one line that names them. */
-function addsHtml(i: number, s: SpeciesRow, stages: readonly SpeciesRow[], others: readonly SpeciesRow[], more = ''): string {
-  const rules = state.targets[i].rules;
-  const seen = [...stages.filter((x) => x.id === storageForm(s).id || usableAsIs(x, rules)), ...others], quiet = stages.filter((x) => !seen.includes(x));
-  const text = (xs: readonly SpeciesRow[]) => { const one = xs.length === 1; return xs.length ? ` ${esc(listNames(xs.map(prose)))} ${one ? 'is' : 'are'} ranked as ${esc(prose(s))}, not as ${one ? 'itself' : 'themselves'}. To keep ${one ? 'its' : 'their'} own best IVs, for using ${one ? 'it' : 'them'} as ${one ? 'it is' : 'they are'}, add ${one ? 'it' : 'them'}.` : ''; };
-  const buttons = (all: readonly SpeciesRow[]) => {
-    if (!all.length) return '';
-    const off = room() >= 1 ? '' : ' disabled';
-    const each = all.length > PICK_BUTTONS ? '' : all.map((x) => `<button type="button" class="ghost small" data-evo-add="${i}|${x.id}"${off}>Add ${esc(displayName(x))}</button>`).join('');
-    const many = all.length > 1 && all.length <= room() ? `<button type="button" class="ghost small" data-evo-add="${i}|${all.map((x) => x.id).join(',')}">Add all ${all.length}</button>` : '';
-    const full = all.length > room() ? ` <span>${room() >= 1 ? `Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.` : 'The list is full.'}</span>` : '';
-    return `<span class="evo-adds">${each}${many}${full}</span>`;
-  };
-  const fold = quiet.length ? `<details class="as-is"><summary>Use ${esc(orList(quiet.map(prose)))} without evolving?</summary><p>${text(quiet).trim()}</p>${buttons(quiet).replace('class="evo-adds"', 'class="evo-more"')}</details>` : '';
-  return `${text(seen.filter((x) => stages.includes(x)))}${more}${fold}${buttons(seen)}`;
-}
-
 /** A search term as the strings write it: in the game language, with the player's word fixes. Any term shown in the page's
  * prose goes through this, so what the page says matches what is pasted. */
 function shownTerm(t: string): string {
@@ -410,7 +127,6 @@ const daysHint = () => state.catchDays
   ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
   : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
 
-const SHADOW_CHOICES: [Shadows, string][] = [['none', 'Leave out'], ['both', 'Include'], ['only', 'Only these']];
 /** The one way the days change. Clearing them and entering them again puts back the player's tick from before. */
 function setDays(days: number) {
   const had = state.catchDays > 0, ticked = state.fresh;
@@ -1344,31 +1060,14 @@ export function afterPaint(fn: () => void) {
 const saveAndCompute = () => { save(); draw(); compute(); };
 
 let namesLang = 'english';
-/** While the page puts focus back after drawing, the species box shouldn't act as if the player had tapped it. */
-let restoringFocus = false;
-/** Keeps a typed name on its card until the game language's names are here (see namesLoaded). False if that card is gone. */
-function lookUpTyped(i: number, typed: string): boolean {
-  const t = state.targets[i];
-  if (!t) return false;
-  typedFor = { t, typed };
-  showCard(i, true);
-  const el = document.getElementById(`sp-${i}`) as HTMLInputElement | null;
-  if (el) el.value = typed;
-  setNote(t, `Game language: ${esc(langName(langNow()))}. Looking for "${esc(typed)}"…`);
-  return true;
-}
-/** Its names couldn't load: what was typed is still to be looked up (once they are here), and the card says so. */
-const namesMissing = (typed: string, lang: string) => `The ${esc(langName(lang))} names couldn't load, so "${esc(typed)}" can't be looked up yet. It will be once you're back online, or type the English name.`;
 /** With the game language's names in: a setup name the page gave takes them too, and everything is drawn again. */
-/** A name typed before its language was chosen: read again once that language's names are here. */
-let typedFor: { t: Target; typed: string } | null = null;
 function namesLoaded() {
   const s = typedFor && findSpecies(typedFor.typed), i = typedFor ? state.targets.indexOf(typedFor.t) : -1;
   if (typedFor && i >= 0) {
     const el = document.getElementById(`sp-${i}`) as HTMLInputElement | null;
     if (s && el) pickSpecies(el, s, true); else if (el) setNote(typedFor.t, `Nothing matches "${esc(typedFor.typed)}" in that language either. Check the spelling.`);
   }
-  typedFor = null; setNamesWait(false);
+  setTypedFor(null); setNamesWait(false);
   relabelSetups(englishName, speciesName);
   refresh(true);
   bulk?.follow();
@@ -1383,9 +1082,9 @@ function draw() {
   if (fresh) { daysBad = false; maxBad = false; extraBad = false; badWords.clear(); }
   followChoice();
   dropStaleText();
-  restoringFocus = true;
+  setRestoringFocus(true);
   renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh);
-  restoringFocus = false;
+  setRestoringFocus(false);
 }
 /** After any change to the settings: draws the page (at once if the caller needs the result, otherwise right after the tap or
  * keystroke has been shown), saves, and builds the strings again. */
@@ -1423,7 +1122,7 @@ document.addEventListener('input', (e) => {
     const v = halfWidth(el.value), at = el.selectionStart;
     if (v !== el.value) { el.value = v; if (v.length >= (at ?? 0)) el.setSelectionRange(at, at); }
   }
-  if (el.dataset.k === 'speciesName') typedFor = null; // typed anew since
+  if (el.dataset.k === 'speciesName') setTypedFor(null); // typed anew since
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
@@ -1677,7 +1376,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.useLang) { const lang = usableLang(b.dataset.useLang); leavingLang(); setLangNote(''); pickedLang = true; setNamesWait(false); setWords(lang, confirmedWords(lang));
     const el = b.closest('.card')?.querySelector<HTMLInputElement>('[data-k=speciesName]');
-    typedFor = null;
+    setTypedFor(null);
     if (el) lookUpTyped(+el.dataset.t!, el.value);
     refresh(true);
     return announce(`Game language: ${langName(lang)}.`);
@@ -1789,154 +1488,12 @@ document.addEventListener('click', (e) => {
   if (b.id === 'words-done' || b.id === 'words-done-2') return closeWordPanel();
 });
 
-/* ---------- species autocomplete (ARIA combobox with a listbox popup) ---------- */
-
-const suggestions = new Map<HTMLInputElement, { list: SpeciesRow[]; active: number }>();
-const listOf = (el: HTMLInputElement) => document.getElementById(el.getAttribute('aria-controls')!) as HTMLUListElement;
-const shintOf = (el: HTMLInputElement) => el.closest('.card')!.querySelector('[data-shint]') as HTMLElement;
-
-function closeSuggestions(el: HTMLInputElement) {
-  const ul = listOf(el);
-  if (ul) { ul.hidden = true; ul.innerHTML = ''; }
-  el.setAttribute('aria-expanded', 'false');
-  el.removeAttribute('aria-activedescendant');
-  suggestions.delete(el);
-}
-
-function setActive(el: HTMLInputElement, active: number) {
-  const st = suggestions.get(el);
-  if (!st) return;
-  st.active = active;
-  const ul = listOf(el);
-  ul.querySelectorAll('[role=option]').forEach((li, j) => li.setAttribute('aria-selected', String(j === active)));
-  const li = active >= 0 ? (ul.children[active] as HTMLElement | undefined) : undefined;
-  if (li) { el.setAttribute('aria-activedescendant', li.id); li.scrollIntoView?.({ block: 'nearest' }); }
-  else el.removeAttribute('aria-activedescendant');
-}
-
-function showSuggestions(el: HTMLInputElement) {
-  const t = state.targets[+el.dataset.t!];
-  const typed = el.value.trim();
-  const scored = searchScored(typed), list = scored.map((x) => x.s);
-  if (!typed || !list.length) {
-    closeSuggestions(el);
-    // Its language's names aren't here yet: that says nothing about the spelling.
-    if (namesWait && typed.length >= 2) { typedFor = { t, typed }; return setNote(t, namesMissing(typed, langNow()), true); }
-    const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
-    const say = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${esc(typed)}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under This device.` : '';
-    const phone = phoneLang(navigator.language ?? '');
-    return setNote(t, say + (!several && typed.length >= 2 && langNow() === 'english' && phone ? ` <button type="button" class="ghost small" data-use-lang="${phone}">My game is in ${esc(langName(phone))}</button>` : ''));
-  }
-  // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
-  const sure = scored[0].score <= CONFIDENT;
-  setNote(t, sure ? '' : `No close match for "${esc(typed)}". Tap a suggestion, or keep typing.`);
-  const ul = listOf(el);
-  const exact = findSpecies(typed);
-  // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
-  ul.innerHTML = list.map((s, j) => `<li role="option" id="${ul.id}-${j}" data-pick="${j}" aria-selected="false"><span>${esc(bothNames(s))}</span><small>#${s.dex}</small></li>`).join('');
-  ul.hidden = false;
-  el.setAttribute('aria-expanded', 'true');
-  suggestions.set(el, { list, active: -1 });
-  setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1);
-}
-
-/** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
-let justPicked: HTMLInputElement | null = null;
-document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { selectSoon(justPicked); showSuggestions(justPicked); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
-/** Cards whose species was typed as "Shadow …": the choice that asks for is made elsewhere, so it is offered right there. */
-const typedShadow = new WeakSet<Target>();
-function shadowHint(t: Target, i: number): string {
-  if (!typedShadow.has(t)) return '';
-  const now = shadowsOf(state);
-  return `<div class="hint" data-key="shadow" id="shadow-${i}" role="group" aria-label="Shadow Pokémon">Shadow Pokémon, for every species here:<div class="row">${
-    SHADOW_CHOICES.map(([v, l]) => `<button type="button" class="ghost small" data-shadows="${v}" aria-pressed="${v === now}">${l}</button>`).join('')}</div></div>`;
-}
-function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
-  const i = +el.dataset.t!;
-  const t = state.targets[i];
-  if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
-  if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
-  setFirstVisit(false);
-  setSpecies(t, s.id);
-  const others = () => new Set(state.targets.filter((x) => x !== t && x.species !== t.species && madeTogether.has(x)).map((x) => x.species)).size;
-  const ask = fromList && madeTogether.has(t) && others() > 0;
-  if (ask) madeTogether.delete(t);
-  setNote(t, ask ? (_, k) => (others() ? `You're still sorting ${others()} other species. <button type="button" class="ghost small" data-only="${k}">Sort only ${nameNow(t)}</button>` : '') : '');
-}
-
-function choose(el: HTMLInputElement, j: number) {
-  const s = suggestions.get(el)?.list[j];
-  if (!s) return;
-  pickSpecies(el, s, true);
-  refresh();
-}
-
+listenToSpeciesBoxes();
 document.addEventListener('keydown', (e) => {
-  const el = e.target as HTMLInputElement;
-  if (el.id === 'link-in' && e.key === 'Enter') { e.preventDefault(); return openPastedLink(); }
-  if (el.dataset?.k !== 'speciesName') return;
-  const st = suggestions.get(el);
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    if (!st) return showSuggestions(el);
-    const n = st.list.length;
-    setActive(el, e.key === 'ArrowDown' ? (st.active + 1) % n : (st.active - 1 + n) % n);
-  } else if (e.key === 'Enter' && st && st.active >= 0) {
-    e.preventDefault();
-    choose(el, st.active);
-  } else if (e.key === 'Escape' && st) {
-    e.preventDefault();
-    closeSuggestions(el);
-  }
+  if ((e.target as HTMLElement).id === 'link-in' && e.key === 'Enter') { e.preventDefault(); openPastedLink(); }
 });
-
-// pointerdown keeps focus in the box, so the list doesn't close before the tap lands.
-document.addEventListener('pointerdown', (e) => {
-  const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
-  if (li) e.preventDefault();
-});
-document.addEventListener('click', (e) => {
-  const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
-  if (!li) return;
-  const ul = li.closest('ul')!;
-  const el = document.querySelector(`[aria-controls="${ul.id}"]`) as HTMLInputElement;
-  choose(el, +li.dataset.pick!);
-});
-
-/** The species box whose note is being tapped. Safari doesn't say where the focus goes, as it gives buttons none. */
-let pressing: HTMLInputElement | null = null;
-document.addEventListener('pointerdown', (e) => {
-  const note = (e.target as HTMLElement).closest?.('[data-shint] button') ? (e.target as HTMLElement).closest('.card') : null;
-  pressing = note?.querySelector<HTMLInputElement>('[data-k=speciesName]') ?? null;
-});
-for (const end of ['click', 'pointercancel']) document.addEventListener(end, () => { pressing = null; });
-
-document.addEventListener('focusout', (e) => {
-  const el = e.target as HTMLInputElement;
-  if (el.dataset?.k !== 'speciesName') return;
-  closeSuggestions(el);
-  if (pressing === el || shintOf(el).contains(e.relatedTarget as Node | null)) return; // on the way to a button in the note: it must still be there
-  const typed = el.value.trim(), t = state.targets[+el.dataset.t!];
-  const s = t && byId.get(t.species);
-  if (!typed && s) {
-    // An empty box doesn't drop the species: put its name back, and say so.
-    el.value = displayName(s);
-    setNote(t, (x) => `Still sorting for ${nameNow(x)}.${state.targets.length > 1 ? ' To drop it, use Remove this species.' : ''}`);
-  } else if (s && findSpecies(typed) === s && splitShadow(typed).shadow) {
-    el.value = displayName(s); // what is said about Shadow ones stays under the box
-  } else if (typed && !findSpecies(typed) && !(namesWait && typedFor?.t === t)) {
-    setNote(t, (x) => (nameNow(x) ? `"${esc(typed)}" isn't a species name, so the tool is still using ${nameNow(x)}. Pick a name from the list.` : `"${esc(typed)}" isn't a species name. Pick a name from the list.`), true);
-  }
-});
-
 // A Japanese or Korean keyboard finishes a word: read it now (input while composing is skipped).
 document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el instanceof HTMLInputElement) el.dispatchEvent(new Event('input', { bubbles: true })); });
-// Tapping the species box selects its text, so typing replaces the current name, and shows what its text matches
-// again (a half-typed "azu" left behind gets its suggestions back).
-document.addEventListener('focusin', (e) => {
-  const el = e.target as HTMLInputElement;
-  if (el.dataset?.k === 'speciesName' && !restoringFocus) selectSoon(el, () => { if (document.activeElement === el && el.value.trim()) showSuggestions(el); });
-});
 
 document.addEventListener('toggle', (e) => {
   const d = e.target as HTMLDetailsElement;
