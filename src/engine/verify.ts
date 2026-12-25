@@ -10,7 +10,7 @@ import type { IV } from './types';
 import { coreOf, type Piece } from './piece';
 import { cellKey, formKey, formPasses, formsOf, type Form } from './forms';
 
-/** A spread of the levels wild catches come at (1 to 35), to estimate what is left to check. The keeper check never uses it: it tries every level. */
+/** Some of the levels wild catches come at (1 to 35), spread evenly, to estimate what the strings leave behind. The keeper check never uses these: it goes by every level a keeper could be at. */
 const SAMPLE_WILD_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35];
 
 /**
