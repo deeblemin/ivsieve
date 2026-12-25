@@ -1,0 +1,33 @@
+/* What every part of the page uses to find, write and mark its elements. Nothing here knows the settings. */
+
+export const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const opt = (v: string, label: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
+export const check = (attrs: string, on: boolean, label: string, extra = '') => `<label class="check${extra.includes('disabled') ? ' off' : ''}"><input type="checkbox" ${attrs}${on ? ' checked' : ''}${extra}> <span>${label}</span></label>`;
+/** Move focus without scrolling the page or opening a keyboard. */
+export const focusQuietly = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
+/** Selects a box's text once the tap has placed the caret, unless something was typed meanwhile: that would be replaced by the next letter. */
+export function selectSoon(el: HTMLInputElement, then?: () => void) {
+  const v = el.value;
+  setTimeout(() => { if (el.value === v) el.select(); then?.(); });
+}
+
+/** Marks a field as unreadable (with a short note under it, where there's room) or clears it. Returns whether it's marked. */
+export function markField(el: HTMLInputElement, problem: string | null): boolean {
+  el.setAttribute('aria-invalid', problem ? 'true' : 'false');
+  const label = el.closest('label');
+  let note = label?.querySelector<HTMLElement>('.field-err') ?? null;
+  if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }
+  if (note) { note.textContent = problem ?? ''; note.hidden = !problem; }
+  const grid = el.closest('.grid');
+  grid?.classList.toggle('noted', !!grid.querySelector('.field-err:not([hidden])')); // the row's boxes line up from the top while a message is under one
+  return !!problem;
+}
+
+/** Tell screen readers about something that happened elsewhere on the page. */
+export function announce(msg: string) {
+  const a = document.getElementById('announce');
+  if (!a) return;
+  a.textContent = '';
+  setTimeout(() => (a.textContent = msg), 50);
+}
