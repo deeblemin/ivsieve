@@ -1,0 +1,116 @@
+# A guide to the code
+
+Two kinds of reader come here: players who want to see for themselves how IV Sieve avoids transferring a keeper, and
+people who want to change something. The first section is for both. The rest is mostly for the second.
+
+IV Sieve is a web page with no server code. Everything, including the keeper check, runs in your browser.
+
+## How the keeper check works
+
+If you read only one thing, read `keeperCheck` in [`src/engine/verify.ts`](../src/engine/verify.ts). It takes the
+finished strings and the IVs you keep, and tries every keeper against every string:
+
+- in every species and form the strings cover;
+- at every level from 1 to 51, half levels included, for as long as it is under its league's CP cap. If you say your
+  catches were never powered up, only the levels catches can arrive at are tried;
+- with either value, where the game's rounding could show one CP or HP or the next.
+
+It also checks that forms you didn't ask to sort are never selected. If a string has no CP or HP terms, one level is enough,
+because nothing else in it that the check relies on changes with level.
+
+If any string would select a keeper, that set of strings is dropped and the next best is checked. If none passes, `show` in
+[`src/app/results.ts`](../src/app/results.ts) says so and shows no strings.
+
+To decide what a string selects, the check uses [`src/engine/simulate.ts`](../src/engine/simulate.ts), a small copy of the game's
+search bar. Comments there note which rules were confirmed by trying them in the game. A search term it doesn't know is an
+error, never a guess.
+
+### What the check can't promise
+
+- **It is only as right as that copy of the search.** If a game update changes how searches work, the check won't know.
+- **It tests ordinary Pokémon.** Shiny, lucky, favorite and the rest are kept by terms such as `!shiny`, added to every
+  string while that protection is on. Tests cover those terms; the check on the page doesn't.
+- **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
+  check the words in your game first (or, where others have checked a language, lets you skip that).
+- **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with
+  [`test/integration/second-opinion.ts`](../test/integration/second-opinion.ts), written separately from the game's rules. It
+  shares only the data files with the site.
+
+## How to read a string
+
+Every string has the same parts, joined by `&` (and). A comma means "or". These are from the example setup, the top 100
+Azumarill for Great League:
+
+| Part | Means |
+| --- | --- |
+| `183,184,298` | Only Marill, Azumarill and Azurill. |
+| `!184,0-3attack,0-3defense,0-3hp,0*,1*,2*,3*` | If it's an Azumarill, it isn't 15/15/15. |
+| `!shiny` | Not shiny. The protections come last, each with its own terms. |
+
+The middle part repeats, once for each group of keepers. The game's appraisal shows each stat as one of five steps (0, 1-5, 6-10,
+11-14 or 15) and the total as stars, so keepers are gathered into "boxes" of neighboring steps, and each part says "outside this
+box". A Pokémon is selected only if it is outside all of them. Added terms such as `cp63-80` select more: they are values no
+keeper in that box can have.
+
+## From a tap to a string
+
+1. [`src/main.ts`](../src/main.ts) hears nearly every tap and keystroke, changes the settings, and calls `refresh`, which redraws the page, saves,
+   and starts a build.
+2. `compute` in [`src/app/build.ts`](../src/app/build.ts) stops if something needs an answer first, such as a field it can't
+   read or a word not checked yet.
+3. `plan` in [`src/app/plan.ts`](../src/app/plan.ts) turns the settings into a list of keeper IVs for each species.
+4. [`src/app/pool.ts`](../src/app/pool.ts) shares the work among background workers. They build the strings in a few different ways
+   (`buildTransfer` in [`src/engine/build.ts`](../src/engine/build.ts)), and
+   [`src/app/strategy.ts`](../src/app/strategy.ts) picks the best: by default the fewest pastes, then the fewest left to check by hand.
+5. The best goes through the keeper check above.
+6. [`src/app/results.ts`](../src/app/results.ts) writes the strings in the game's language and shows them.
+
+[`src/app/optimize.ts`](../src/app/optimize.ts) has steps 4 and 5 in one short function, `optimize`. It is the easiest place to follow
+them, and what the page runs if the browser can't use background workers.
+
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `src/engine/` | The rules: stats, keepers, building strings, checking them. Knows nothing of the page. |
+| `src/data/` | Species, names and search words. The JSON files are built by `scripts/`, except `overrides.json`, which is for fixes by hand. |
+| `src/app/` | The page, one file per part of it. |
+| `src/main.ts` | Starts the page, and answers taps, typing and changes made in another tab. |
+| `scripts/` | Rebuild the data, check the size, speed and live site, and plant mistakes to see whether the tests notice. |
+| `test/`, `e2e/`, `e2e-live/` | Tests: see below. |
+
+Each file in `src/app/` begins by saying what it is for, or is named for it. The ones to know first:
+
+- **Settings:** `state.ts` defines them, and reads and writes links. `session.ts` holds the ones on screen and saves them.
+  `setups.ts` and `setupStore.ts` keep the named setups.
+- **Species cards:** `cardView.ts` draws them, `cardText.ts` and `cardNotes.ts` write what they say, and `speciesBox.ts` is the name search.
+- **Options:** `options.ts`. What belongs to the device and not to a setup is in `device.ts`.
+- **Strings:** `build.ts`, `results.ts`, and `beforeCopying.ts` for the notes beside them.
+- **Game languages:** `translate.ts` writes the strings, `wordCheck.ts` and `wordPanel.ts` ask the player to check the words.
+
+Two habits explain a lot of the code:
+
+- **Any change redraws everything that shows the settings.** `paint.ts` then changes only what differs, so nothing on screen is left out
+  of date and the player keeps their place.
+- **Shared values are replaced through functions.** Any file can read `state` from `session.ts` and change a setting in it, but only
+  `session.ts` can put other settings in its place, so others call `setState`.
+  Where `session.ts` needs the page to redraw, it calls what `main.ts` gave it in `connect`.
+
+## Changing something
+
+| To change | Start in | Also |
+| --- | --- | --- |
+| A species' stats or a missing form | `src/data/overrides.json` | Give the whole row, as in `species.json`, then `npm run data`. Don't edit `species.json` itself: the daily refresh rebuilds it. |
+| How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
+| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. |
+| A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
+
+To test it:
+
+- `npm test` runs everything in `test/` but the sweep: small parts (`unit`), the page in a simulated browser (`ui`), whole strings, many
+  for random setups (`integration`), and the page's HTML and styles (`site`). To run one file: `npx vitest run test/unit/paint.test.ts`.
+- `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
+- `npm run sweep` builds strings for every species, and every related pair (about 8 minutes). Run it after changing how strings are built.
+
+The first two run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
+([`ci.yml`](../.github/workflows/ci.yml)).
