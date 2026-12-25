@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain JS module without types
 import { builtFiles, headersForAll, liveProblems, waitForRelease } from '../../scripts/live-lib.mjs';
 
@@ -52,6 +52,18 @@ describe('comparing the published site with the build', () => {
   });
 });
 
+describe('what the check reads and says', () => {
+  it('reads only the section for every address, and a value with a colon in full', () => {
+    expect(headersForAll('  X-Loose: no\n/assets/*\n  Cache-Control: public\n/* \n  X-Link: https://a.test/ \n  not a header\n/b\n  X-B: no\n')).toEqual({ 'x-link': 'https://a.test/' });
+  });
+  it('gives the reason a page or file could not be had', async () => {
+    const said = async (e: unknown) => { vi.stubGlobal('fetch', async () => { throw e; }); try { return await liveProblems(site, dist); } finally { vi.unstubAllGlobals(); } };
+    expect(await said(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }))).toEqual([`${site} could not be opened (ECONNREFUSED).`]);
+    expect(await said(new Error('took too long'))).toEqual([`${site} could not be opened (took too long).`]);
+    expect(await said('odd')).toEqual([`${site} could not be opened (odd).`]);
+  });
+});
+
 describe('waiting for a release', () => {
   const run = (answers: string[][], isNewest = () => true, minutes = 1) => waitForRelease({ check: async () => (answers.length > 1 ? answers.shift() : answers[0]), isNewest, minutes, everySeconds: 0.01 });
   it('waits until the release is served', async () => {
@@ -62,5 +74,16 @@ describe('waiting for a release', () => {
   });
   it('leaves the check to a newer release', async () => {
     expect(await run([['old']], () => false)).toEqual({ state: 'replaced', problems: [] });
+  });
+  it('asks every 15 seconds for as many minutes as it is given, and says what is missing meanwhile', async () => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now(), asked: number[] = [], log = vi.fn();
+      const done = waitForRelease({ check: async () => { asked.push((Date.now() - start) / 1000); return ['old page', 'old file']; }, isNewest: () => true, minutes: 1, everySeconds: 15, log });
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(await done).toEqual({ state: 'failed', problems: ['old page', 'old file'] });
+      expect(asked).toEqual([0, 15, 30, 45, 60]);
+      expect(log.mock.calls).toEqual(Array(4).fill(['Not yet: old page']));
+    } finally { vi.useRealTimers(); }
   });
 });

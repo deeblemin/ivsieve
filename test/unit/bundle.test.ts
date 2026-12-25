@@ -112,8 +112,8 @@ describe('a crafted link', () => {
   it('has no lookbehind in its patterns, which would stop the file from loading in Safari before 16.4', () => {
     expect(readFileSync('src/app/bundle.ts', 'utf8')).not.toMatch(/\(\?<[!=]/);
   });
-  it.each(['a\u200db', 'a\u200cb', '\u200dab', 'ab\u200d'])('takes out joiners that only hide in a name', async (name) => {
-    expect((await unpackSetups(craft({ s: [{ n: name, t: [] }] }))).setups[0].name).toBe('ab');
+  it.each(['a\u200db', 'a\u200cb', '\u200dab', 'ab\u200d', 'a\u200d\u{1F525}', '\u{1F525}\u200db', '\u{1F468}\u200b\u{1F469}', '\u0645b\u200d\u{1F525}', '\u{1F525}\u200db\u0645'])('takes out joiners that only hide in a name', async (name) => {
+    expect((await unpackSetups(craft({ s: [{ n: name, t: [] }] }))).setups[0].name).toBe(name.replace(/[\u200b-\u200d]/g, ''));
   });
   it('gets a word that carries search syntax refused', async () => {
     expect((await unpackSetups(craft({ s: [{ t: [] }], l: 'spanish', w: { shiny: 'x,4*', lucky: 'suertudo' } }))).lang).toEqual({ lang: 'spanish', words: { lucky: 'suertudo' } });
