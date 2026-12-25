@@ -4,17 +4,23 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodeState, example, rule } from '../../src/app/state';
 import { $, boot, flush, pieces, settle, tick } from './setup';
 
-let bareWords: typeof import('../../src/app/beforeCopying').bareWords;
-const listed = () => $('#tag-names p[translate]').textContent!.split(', ');
+let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
+const risks = (texts: string[]) => [...tagRisks(texts).keys()];
+const listed = () => $('#tag-names .names').textContent!.split(', ').map((x) => (x.startsWith('any type') ? '@type' : x.startsWith('any number') ? '@number' : x));
 beforeAll(async () => {
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'persian', family: true, rules: [rule('great')] }] })}`, false);
-  ({ bareWords } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
+  ({ tagRisks } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
 }, 60_000);
 
-describe('words a tag can be named like', () => {
-  it('are those that stand alone, in any language, and never a number, a tag or an attack', () => {
-    expect(bareWords(['52,53&!53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0&!@3fire&53,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny']);
-    expect(bareWords(['!caramelo++&!doce gg&!きょだいまっくす&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす']);
+describe('names a tag can break', () => {
+  it('are words, in any language, and what follows "@", and never a player\'s own tag', () => {
+    expect(risks(['52,53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny', 'special']);
+    expect(risks(['!caramelo++&!doce gg&!きょだいまっくす&!@わざ&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす', 'わざ']);
+  });
+  it('are types and numbers left out, each asked about once with an example from the strings', () => {
+    const all = tagRisks(['!@3fuego&!@3hada&!ghost&!6&!99,52']);
+    expect([...all.keys()]).toEqual(['ghost', '@type', '@number']);
+    expect([...all.values()].map((x) => x.replace(/<[^>]*>/g, ''))).toEqual(['ghost', 'any type (such as hada or 3hada)', 'any number (such as 99)']);
   });
 });
 
@@ -31,8 +37,8 @@ describe('the question about tags', () => {
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
-    expect(listed()).toEqual(bareWords(pieces()));
-    for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola']) expect(listed()).toContain(w);
+    expect(listed()).toEqual(risks(pieces()));
+    for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola', 'special', '@type']) expect(listed()).toContain(w);
   });
   it('copies with the same tap that answers it, and is not asked again', async () => {
     $('[data-tags-ok]').click();
