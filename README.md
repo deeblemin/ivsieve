@@ -27,6 +27,8 @@ npm run data       # rebuild src/data/species.json from pvpoke (evolutions and p
 
 `node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. It also reviews the data for new forms the search can't tell apart, or forms missing size classes. Anything it finds opens an issue, without holding back the update.
 
+After each release, the `live` job in `.github/workflows/ci.yml` waits until [ivsieve.com](https://ivsieve.com/) serves the files built from that commit, then opens it in a browser, builds a string and copies it. If that fails it opens an issue, and closes it once a later check passes. The check never loads the visit counter, so it isn't counted as a visit.
+
 Shared links and saved setups carry a settings version so they keep working after updates. Before changing any setting, its default or what it means, read [docs/compatibility.md](docs/compatibility.md): `test/unit/compat.test.ts` fails until the change is versioned.
 
 ## Credits
