@@ -76,7 +76,8 @@ export default mergeConfig(base, { test: { setupFiles: ['./plant-setup.ts'] } })
   for (const t of JSON.parse(readFileSync(json, 'utf8')).testResults) {
     const name = t.name.split('/test/').pop(), hits = join(ran, name.replaceAll('/', '__'));
     if (t.status !== 'passed') failed.push(name);
-    else if (!TIMED.test(name) && existsSync(hits)) tests.set(name, { seconds: (t.endTime - t.startTime) / 1000, reaches: new Set(JSON.parse(readFileSync(hits, 'utf8'))) });
+    // Starting a test file takes about 1.5 s more than its tests do.
+    else if (!TIMED.test(name) && existsSync(hits)) tests.set(name, { seconds: (t.endTime - t.startTime) / 1000 + 1.5, reaches: new Set(JSON.parse(readFileSync(hits, 'utf8'))) });
   }
   console.log(`The tests ran in ${Math.round((Date.now() - started) / 1000)} s.${failed.length ? ` Left out, since they fail with nothing planted: ${failed.join(', ')}` : ''}`);
   if (!tests.size || failed.length > 5) throw new Error('Too many tests fail with nothing planted, so the results would mean little.');
@@ -89,7 +90,7 @@ export default mergeConfig(base, { test: { setupFiles: ['./plant-setup.ts'] } })
   const queue = jobs.filter((j) => j.tests.length).sort((a, b) => cost(a) - cost(b));
   /** Quick tests first, then those that caught others in the same file: most mistakes are noticed by the first few. */
   const caught = new Map();
-  const order = (j) => { const c = caught.get(j.file) ?? {}, score = (t) => ((c[t] ?? 0) + 0.3) / (tests.get(t).seconds + 0.6); return j.tests.sort((a, b) => score(b) - score(a)); };
+  const order = (j) => { const c = caught.get(j.file) ?? {}, score = (t) => ((c[t] ?? 0) + 0.3) / tests.get(t).seconds; return j.tests.sort((a, b) => score(b) - score(a)); };
   const deadline = started + +opt.minutes * 60_000, total = queue.length;
   let finished = 0;
   const settled = (job, by) => {
@@ -102,13 +103,13 @@ export default mergeConfig(base, { test: { setupFiles: ['./plant-setup.ts'] } })
   const copies = Array.from({ length: Math.min(availableParallelism(), total) }, (_, i) => testRunner(copy(String(i)), sources, tests));
   const share = (list, work) => Promise.all(copies.map(async (run) => { for (let item; (item = list.shift());) await work(item, run); }));
 
-  // First each mistake alone, against the tests likeliest to notice it, for up to 45 seconds of them.
+  // First each mistake alone, against the tests likeliest to notice it, for about 20 seconds of them.
   const left = [];
   await share(queue, async (job, run) => {
     if (Date.now() > deadline) return settled(job, undefined);
     order(job);
     let n = 0;
-    for (let s = 0; n < job.tests.length && (n < 3 || s < 45); n++) s += tests.get(job.tests[n]).seconds;
+    for (let s = 0; n < job.tests.length && (n < 3 || s < 20); n++) s += tests.get(job.tests[n]).seconds;
     const { by } = await run([job], job.tests.slice(0, n));
     if (by || n === job.tests.length) settled(job, by);
     else left.push({ ...job, rest: job.tests.slice(n) });

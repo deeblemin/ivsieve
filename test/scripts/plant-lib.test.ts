@@ -11,6 +11,7 @@ const fresh = (now: string, old: string): string[] => newOnes(plant(now, 'src/b.
 describe('the mistakes to plant', () => {
   it('are limits, conditions, numbers and steps left out', () => {
     expect(planted('function f(a) { return a < 5; }')).toEqual(['function f(a) { return a <= 5; }', 'function f(a) { return a < 6; }']);
+    expect(planted('const wait = 60_000;')).toEqual(['const wait = 120000;']);
     expect(planted('if (a && b) go();')).toEqual(expect.arrayContaining(['if (true) go();', 'if (false) go();', 'if (a || b) go();', 'if (a) go();', 'if (b) go();', 'if (a && b) ;']));
     expect(planted('const x = list.filter((v) => v.ok).map(name);')).toEqual(['const x = list.map(name);']);
     expect(planted('const x = [...a, b];')).toEqual(['const x = [...[], b];']);
@@ -86,9 +87,12 @@ describe('the report', () => {
     expect(text.indexOf('no test noticed (1)')).toBeLessThan(text.indexOf('<details>'));
     expect(text.indexOf('`a > 1` became `a >= 1`')).toBeGreaterThan(text.indexOf('<details>'));
   });
+  it('puts everything one piece of code was changed to on one line', () => {
+    expect(of([gap, { ...gap, now: 'b' }, { ...gap, line: 7 }])).toContain('`a > 1` became `a >= 1` or `b`\n- [line 7]');
+  });
   it('says when time ran out, even with no gaps', () => expect(of([], { untried: 4 })).toContain('4 more were not tried'));
   it('stays short enough for an issue, with the folded part closed', () => {
-    const text = of(Array.from({ length: 3000 }, (_, start) => ({ ...gap, start })));
+    const text = of(Array.from({ length: 3000 }, (_, n) => ({ ...gap, start: n, line: n })));
     expect(text.length).toBeLessThan(65000);
     expect(text).toMatch(/<\/details>\s+The list is cut here/);
   });

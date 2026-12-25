@@ -76,7 +76,7 @@ export function mistakes(file, src) {
     if (n.type === 'IfStatement' || n.type === 'ConditionalExpression') { put('condition', 'true', n.test); put('condition', 'false', n.test); }
     if (n.type === 'UnaryExpression' && n.operator === '!') put('condition', `!!${T(n.argument)}`);
     if (n.type === 'Literal' && !(up.type === 'Property' && up.key === n && !up.computed)) {
-      if (typeof n.value === 'number' && !(file.endsWith('cpm.ts') && !Number.isInteger(n.value))) put('number', String(Number.isInteger(n.value) ? n.value + 1 : n.value * 10));
+      if (typeof n.value === 'number' && !(file.endsWith('cpm.ts') && !Number.isInteger(n.value))) put('number', String(!Number.isInteger(n.value) ? n.value * 10 : n.value < 1000 ? n.value + 1 : n.value * 2)); // one more millisecond says nothing
       if (typeof n.value === 'boolean') put('switch', String(!n.value));
       if (isText(n) && n.value && !/ .* /.test(n.value) && !forDevelopers(path) && up.type !== 'ExpressionStatement') put('text', "''"); // sentences are wording, not logic
       if (n.regex) {
@@ -143,13 +143,14 @@ export function report(results, link = (file, line) => `${file}:${line}`) {
   if (!gaps.length && !untried) return '';
   const byFile = (list, row) => [...Map.groupBy(list, (g) => g.file)].map(([f, l]) => `**${f}**\n${l.map(row).join('\n')}`).join('\n\n');
   const at = (g, line = g.line) => `[line ${line}](${link(g.file, line)})`;
-  const row = (g) => `- ${at(g)}: ${code(cut(g.was, 140))} became ${code(cut(g.now, 140))}`;
+  /** One line for each piece of code, with everything it was changed to. */
+  const rows = (list) => byFile([...Map.groupBy(list, (g) => `${g.file}:${g.line}:${g.was}`).values()].map((same) => ({ ...same[0], same })), (g) => `- ${at(g)}: ${code(cut(g.was, 140))} became ${g.same.map((m) => code(cut(m.now, 140))).join(' or ')}`);
   const unreached = [...new Map(gaps.filter((g) => !g.tests).map((g) => [`${g.file}:${g.site}`, g])).values()];
   const missed = gaps.filter((g) => g.tests), big = missed.filter((g) => !SMALL.has(g.kind)), small = missed.filter((g) => SMALL.has(g.kind));
   const out = [`${sum('planted')} small mistakes were planted, one at a time, in code written or changed since ${results[0].since.slice(0, 7)}. The tests noticed ${sum('caught')} of them. The site itself is unchanged, and nothing here is a known bug: these are places where a later mistake could go unnoticed.`];
   if (unreached.length) out.push(`### Code no test runs (${unreached.length})\n\n${byFile(unreached, (g) => `- ${at(g, g.siteLine)}: ${code(cut(g.siteText, 140))}`)}`);
-  if (big.length) out.push(`### Mistakes no test noticed (${big.length})\n\n${byFile(big, row)}`);
-  if (small.length) out.push(`<details><summary>Smaller ones: limits, numbers, short texts and patterns (${small.length})</summary>\n\n${byFile(small, row)}\n\n</details>`);
+  if (big.length) out.push(`### Mistakes no test noticed (${big.length})\n\n${rows(big)}`);
+  if (small.length) out.push(`<details><summary>Smaller ones: limits, numbers, short texts and patterns (${small.length})</summary>\n\n${rows(small)}\n\n</details>`);
   if (untried) out.push(`${untried} more were not tried, because time ran out. Start the workflow by hand with \`since\` set to ${results[0].since} and more machines or minutes to try them.`);
   out.push('Some are harmless: the change makes no difference a player could notice. Add a test for each that would matter, then close this issue. They are not reported again unless that code changes. The browser tests (`e2e/`) were not run, so code only they cover is listed too.');
   // GitHub refuses a longer issue. Whole lines only, and the folded part closed again.
