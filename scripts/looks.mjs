@@ -1,0 +1,56 @@
+// Shows what a change does to how the page looks: builds the page as it was and as it is now, takes the same pictures of both
+// (e2e-looks/looks.spec.ts) and compares them. Fails if any differs, unless a commit message says it is meant to: see looks-lib.mjs.
+// Usage: npm run looks [-- --since=<commit>]   (by default, since this branch left origin/main; changes not committed count too)
+// It uses Playwright's own Chromium, or the one at the path in LOOKS_BROWSER.
+// Both are built with today's species data and drawn by the same browser on the same machine, so new data, a new browser or
+// another machine never makes a difference. It works in a temporary folder; your files and dist/ are not touched.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { meantIn } from './looks-lib.mjs';
+
+const { values: opt } = parseArgs({ options: { since: { type: 'string', default: 'origin/main' } } });
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1e9 }).trim();
+const since = git('merge-base', opt.since, 'HEAD');
+const meant = meantIn(git('log', '--format=%B', `${since}..HEAD`));
+
+const tmp = mkdtempSync(join(tmpdir(), 'ivsieve-looks-'));
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
+const old = join(tmp, 'old'), pages = { before: join(tmp, 'before'), after: join(tmp, 'after') };
+mkdirSync(old);
+execFileSync('git', ['archive', '--output', join(tmp, 'old.tar'), since]);
+execFileSync('tar', ['-xf', join(tmp, 'old.tar'), '-C', old]);
+for (const f of ['src/data/species.json', 'src/data/names']) { rmSync(join(old, f), { recursive: true, force: true }); cpSync(f, join(old, f), { recursive: true }); } // what the daily refresh writes
+// A package can change the page too (the font is one), so the old page gets the packages it had.
+const lock = (dir) => readFileSync(join(dir, 'package-lock.json'), 'utf8');
+if (lock(old) === lock('.')) symlinkSync(resolve('node_modules'), join(old, 'node_modules'));
+else execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: old, stdio: 'inherit' });
+
+const build = (dir, out) => execFileSync('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], { cwd: dir, stdio: 'inherit' });
+build(old, pages.before);
+build('.', pages.after);
+if (spawnSync('git', ['diff', '--no-index', '--quiet', pages.before, pages.after]).status === 0) {
+  say(`The built page is the same, byte for byte, as at ${since.slice(0, 7)}, so it looks the same.`);
+  process.exit(0);
+}
+
+const pictures = (turn) => spawnSync('npx', ['playwright', 'test', '--config', 'playwright.looks.config.ts'], {
+  stdio: 'inherit', env: { ...process.env, LOOKS_TURN: turn, LOOKS_PAGE: pages[turn], LOOKS_PICTURES: join(tmp, 'pictures'), LOOKS_MEANT: meant.join(',') },
+}).status;
+console.log(`\nPictures of the page as it was at ${since.slice(0, 7)}:`);
+if (pictures('before')) console.log('Not every picture could be taken of the page as it was. The comparison names those.');
+console.log('\nThe same pictures of the page now, compared:');
+const failed = pictures('after');
+if (!failed) say(meant.length ? `Nothing looks different but what is meant to: ${meant.join(', ')}.` : 'Every picture is the same as before.');
+else say(`Some pictures differ from the page as it was at ${since.slice(0, 7)}, or could not be taken. The report shows each one before, after, and what changed: \`npx playwright show-report playwright-report/looks\`, or in CI the file \`playwright-report-looks\` attached to the run.
+
+If it is an accident, fix it. If it is meant, say so in a commit message, on a line of its own with the names of the pictures: \`Looks-different: first-visit, all-open\` (or \`all\`).`);
+process.exitCode = failed ? 1 : 0;
+
+/** Prints it, and in CI puts it on the run's own page. */
+function say(text) {
+  console.log(`\n${text}`);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+}

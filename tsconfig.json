@@ -4,5 +4,5 @@
     "resolveJsonModule": true, "esModuleInterop": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM"], "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "test", "e2e", "e2e-live", "playwright.config.ts", "playwright.live.config.ts", "vite.config.ts", "vitest.config.ts", "vitest.sweep.config.ts"]
+  "include": ["src", "test", "e2e", "e2e-live", "e2e-looks", "playwright.config.ts", "playwright.live.config.ts", "playwright.looks.config.ts", "vite.config.ts", "vitest.config.ts", "vitest.sweep.config.ts"]
 }

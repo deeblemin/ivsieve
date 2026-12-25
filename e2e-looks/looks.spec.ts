@@ -1,0 +1,125 @@
+/**
+ * Pictures of the page as it was and as it is now, to notice what moved or broke by accident. Run with `npm run looks`
+ * (scripts/looks.mjs), which first runs this on the page as it was. To add a picture, add a scene below.
+ */
+import { existsSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+// Links keep opening the same settings after every release (docs/compatibility.md), so both pages can show these.
+const link = (settings: object) => `./#s=5.${Buffer.from(JSON.stringify(settings)).toString('base64url')}`;
+const SEVERAL = link({
+  t: [
+    { species: 'azumarill' },
+    { species: 'medicham', family: false, r: [{ rankBy: 'bulk', topAtkMin: '103.5' }, { league: 'little', maxLevel: 40, topN: '250' }] },
+    { species: 'registeel', r: [{ league: 'ultra', mode: 'stats', cpMin: '2400', atkMax: '126', defMin: '240', hpMin: '160' }] },
+  ],
+  guardsOn: ['!traded'],
+});
+
+const openAll = (page: Page) => page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+const openSetups = (page: Page) => page.locator('#setup-manage > summary').click();
+/** Every step a scene takes to get the page as it should look. Its name is what a commit message calls it. */
+const SCENES: Record<string, (page: Page) => Promise<void>> = {
+  'first-visit': async (page) => { await page.goto('./'); },
+  // Three species with every kind of rule, and everything that folds open, the questions included.
+  'all-open': async (page) => { await page.goto(SEVERAL); await settled(page); await openAll(page); },
+  'shared-link': async (page) => {
+    await page.goto('./');
+    await settled(page);
+    await page.locator('[data-k="topN"]').fill('80'); // settings of their own, so that the link's are a visitor's
+    await settled(page);
+    await page.goto('about:blank');
+    await page.goto(SEVERAL);
+    await expect(page.locator('.shared-note')).toBeVisible();
+  },
+  'two-setups': async (page) => {
+    await page.goto('./');
+    await settled(page);
+    await openSetups(page);
+    await page.getByRole('button', { name: 'Duplicate' }).click();
+    await expect(page.locator('#setup-pick')).toBeVisible();
+  },
+  'copy-several': async (page) => {
+    await SCENES['two-setups'](page);
+    if (!await page.locator('#bulk-copy').isVisible()) await openSetups(page);
+    await page.locator('#bulk-copy').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  },
+  'check-words': async (page) => {
+    await page.goto('./');
+    await settled(page);
+    await page.locator('#o-lang').evaluate((e: HTMLSelectElement) => { e.value = 'german'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await expect(page.locator('#bar-text')).toContainText(/words/i);
+    await page.locator('#words-open').evaluate((e: HTMLElement) => e.click());
+    await expect(page.getByRole('dialog')).toBeVisible();
+  },
+  'needs-fixing': async (page) => {
+    await page.goto('./');
+    await settled(page);
+    await page.locator('[data-k="topN"]').fill('lots');
+    await page.locator('[data-k="topN"]').press('Tab');
+  },
+};
+/** Panels cover the screen, so theirs is a picture of the screen. The others are of the whole page. */
+const SCREEN = ['copy-several', 'check-words'];
+
+/** The page has the answer to everything it asked its background workers, and has drawn it. */
+async function settled(page: Page) {
+  await expect.poll(() => page.evaluate(async () => {
+    const w = window as unknown as { asked: number };
+    const quiet = () => w.asked === 0 && !document.querySelector('#result.busy, #result.stale') && !!document.querySelector('#result')!.childElementCount;
+    if (!quiet()) return false;
+    await new Promise((r) => setTimeout(r, 400)); // longer than the page waits after a keystroke before it builds
+    return quiet();
+  }), { timeout: 60_000 }).toBe(true);
+}
+
+const before = process.env.LOOKS_TURN === 'before';
+/** Pictures that a commit message says are meant to look different (see scripts/looks-lib.mjs). */
+const meant = (process.env.LOOKS_MEANT ?? '').split(',').filter(Boolean);
+const unknown = meant.filter((n) => n !== 'all' && !(n in SCENES));
+if (!before && unknown.length) throw new Error(`"Looks-different" names ${unknown.join(', ')}, but the pictures are: ${Object.keys(SCENES).join(', ')}, or all.`);
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-01-15T12:00:00Z'));
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: number };
+    w.asked = 0;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) { super(url, options); this.addEventListener('message', () => { w.asked--; }); }
+      postMessage(m: object) { if (!('species' in m)) w.asked++; super.postMessage(m); } // the species table gets no answer
+    };
+  });
+  // The page does without its font when that arrives late, so on a busy machine the picture would be of another font.
+  await page.route('**/*.css', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replaceAll('font-display:optional', 'font-display:block') });
+  });
+});
+
+for (const [name, steps] of Object.entries(SCENES)) test(name, async ({ page }, info) => {
+  await steps(page);
+  await settled(page);
+  await page.evaluate(() => document.fonts.ready);
+  const shots = [name];
+  if (name === 'first-visit') shots.unshift('first-screen'); // with the bar at the bottom, as it is before scrolling
+  const different: string[] = [];
+  for (const shot of shots) {
+    if (shot !== 'first-screen' && !SCREEN.includes(name)) {
+      // As tall as the page, since on a wide screen the strings scroll in a column of their own.
+      const { width } = page.viewportSize()!;
+      for (let tall = 0, k = 0; k < 5; k++) {
+        const now = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.querySelector('#result')!.scrollHeight));
+        if (now === tall) break;
+        await page.setViewportSize({ width, height: tall = now });
+      }
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    if (!before && !existsSync(info.snapshotPath(`${shot}.png`))) { different.push(`${shot}: there is no picture of it before this change, because it is new or the page couldn't be brought there.`); continue; }
+    try { await expect(page).toHaveScreenshot(`${shot}.png`, { timeout: 20_000 }); } catch (e) { if (before) throw e; different.push(`${shot}: ${(e as Error).message}`); }
+  }
+  if (!different.length) return;
+  if (meant.includes(name) || meant.includes('all')) { info.annotations.push({ type: 'meant to look different', description: name }); return; }
+  throw new Error(`"${name}" looks different.\n${different.join('\n')}`);
+});

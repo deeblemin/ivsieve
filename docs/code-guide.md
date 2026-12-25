@@ -78,7 +78,7 @@ them, and what the page runs if the browser can't use background workers.
 | `src/app/` | The page, one file per part of it. |
 | `src/main.ts` | Starts the page, and answers taps, typing and changes made in another tab. |
 | `scripts/` | Rebuild the data, check the size, speed and live site, and plant mistakes to see whether the tests notice. |
-| `test/`, `e2e/`, `e2e-live/` | Tests: see below. |
+| `test/`, `e2e/`, `e2e-looks/`, `e2e-live/` | Tests: see below. |
 
 Every file in `src/` says near its top what it is for. The ones to know first in `src/app/`:
 
@@ -121,11 +121,15 @@ To test it:
   for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
+- `npm run looks` takes the same pictures of the page before and after your change, on a phone and a desktop, light and dark, and
+  fails if a single pixel differs. If the difference is meant, say so on a line of its own in a commit message, with the names of the
+  pictures: `Looks-different: first-visit, all-open`. The pictures are scenes in [`e2e-looks/looks.spec.ts`](../e2e-looks/looks.spec.ts): add one
+  for a part of the page that none shows. No pictures are kept in the repository, so there are none to update.
 - `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13
   minutes). Run it after changing how strings are built. The daily data refresh runs it when the data has changed, and holds the new data
   back if any strings would select a keeper ([`refresh-data.yml`](../.github/workflows/refresh-data.yml)).
 
-The first two run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
+The first three run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
 ([`ci.yml`](../.github/workflows/ci.yml)).
 
 ### Keeping this guide right
