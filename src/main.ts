@@ -48,7 +48,7 @@ import {
   type State,
 } from './app/state';
 import { canary } from './app/strategy';
-import { extraCopies, inputKey, jobKey, setAskAtCopy, setTagAsk, shown, shownNames, shownPieces, upToDate } from './app/strings';
+import { extraCopies, inputKey, jobKey, setAskAtCopy, setRefusedFor, setTagAsk, shown, shownNames, shownPieces, upToDate } from './app/strings';
 import { applyTheme, setTheme, THEME, themeNow } from './app/theme';
 import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, undoKey, undoState, undoTimer, withUndo } from './app/undo';
 import { answer, answerOf, changedSince, WORD_INFO, wordProblem, WORDS_KEY, type Answer } from './app/wordCheck';
@@ -321,7 +321,7 @@ document.addEventListener('click', (e) => {
   }
   if (undoState && b.closest('#app') && !b.closest('#setup-bar')) clearUndo();
   if (b.id === 'bar-go') return jumpToStrings();
-  if (b.dataset.past) return $(`[data-copy="${b.dataset.past}"]`).focus(); // a screen reader would read thousands of characters on the way there
+  if (b.dataset.past) return $(`#piece-${b.dataset.past} :is(.copy,#tag-names)`).focus(); // a screen reader would read thousands of characters on the way there
   if (b.dataset.del) {
     const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
@@ -353,7 +353,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.copy) {
     const i = +b.dataset.copy;
     const text = shownPieces[i] ?? '', all = shownPieces;
-    return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { noteCopy(slot(), text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
+    return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { setRefusedFor(''); noteCopy(slot(), text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓', undefined, undefined, true);

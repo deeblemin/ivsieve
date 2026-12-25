@@ -17,10 +17,13 @@ test('a shared link never overwrites saved settings, and setups survive a reload
   const friend = await context.newPage();
   await friend.goto('./');
   await strings(friend);
+  const before = friend.url();
   await friend.locator('[data-k="speciesName"]').fill('Registeel');
   await friend.locator('[data-k="speciesName"]').press('Tab');
-  await expect(friend.locator('.card h3')).toHaveText('Registeel');
+  await expect.poll(() => friend.url()).not.toBe(before);
   const link = friend.url();
+  // The first tab follows that edit, and notes the address as its own: once it has, so nothing is written after the clearing below.
+  await expect.poll(() => page.url()).toBe(link);
   await friend.close();
   // that tab's edit saved Registeel into the same device's only setup; start over with a clean device
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });

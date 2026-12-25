@@ -21,8 +21,8 @@ import { blindText, breakdownHtml, eachHtml, ending, upsellHtml } from './result
 import { askFresh, firstVisit, state } from './session';
 import { ANDROID_SAFE, shadowsOf } from './state';
 import {
-  askAtCopy, compares, jobId, jobKey, lastInput, setAskAtCopy, setExtraCopies, setLastInput, setModelPieces, setShown, setShownEach, setShownKey, setShownNames,
-  setShownPieces, setShownUserTerms, shown, shownEach, tagAsk,
+  askAtCopy, compares, jobId, jobKey, lastInput, refusedFor, setAskAtCopy, setExtraCopies, setLastInput, setModelPieces, setRefusedFor, setShown, setShownEach,
+  setShownKey, setShownNames, setShownPieces, setShownUserTerms, shown, shownEach, tagAsk,
 } from './strings';
 import { standing, usedWords, WORD_INFO } from './wordCheck';
 import { englishFixes, fixesIn, gateWords, isFix, langStanding, plainEnglish, wordNames } from './wordsNeeded';
@@ -76,6 +76,7 @@ export function show(res: JobResult) {
   const lang = langNow();
   setShownUserTerms(input.own ?? []);
   setShownKey(jobKey);
+  if (askAtCopy) setRefusedFor(jobKey);
   state.targets.forEach((t, i) => { const el = document.querySelector(`[data-csum="${i}"]`), tp = plan(state, i).targets[i]; if (el && tp) el.textContent = cardSummary(t, tp.keepers.length, shownEach[displayName(tp.species)]); });
   state.targets.forEach((_, i) => ivCheck(i)); // the IV checker reports what these strings do
   const dexes = [...new Set(input.entries.flatMap((e) => e.scope))].sort((a, z) => a - z);
@@ -111,7 +112,7 @@ export function show(res: JobResult) {
     ${clashHtml()}
     ${twoMegasHtml(input.entries, dexes, tr)}
     ${branchHtml()}${changedCopyHtml()}
-    ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${askAtCopy ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
+    ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${refusedFor === jobKey ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
     ${beforeHtml(cover)}
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${marks[i] ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
@@ -210,9 +211,9 @@ export function watchSlow(id: number) {
 /** Right after any change: show at once that the strings on screen are about to be replaced. */
 export function markStale() {
   const out = document.getElementById('result');
-  if (!out?.querySelector('[data-copy]')) return;
+  if (!out?.querySelector('.copy')) return;
   out.classList.add('stale');
-  for (const b of out.querySelectorAll<HTMLButtonElement>('[data-copy],[data-xcopy]')) { b.setAttribute('aria-disabled', 'true'); tempLabel(b, 'Updating…'); }
+  for (const b of out.querySelectorAll<HTMLButtonElement>('.copy,[data-xcopy]')) { b.setAttribute('aria-disabled', 'true'); tempLabel(b, 'Updating…'); }
   const t = document.getElementById('bar-text');
   if (t) t.textContent = 'Updating…';
 }
