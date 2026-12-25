@@ -1,5 +1,5 @@
 /* The game language in use now, and what changes with it. What the device keeps of it is in device.ts. */
-import { usableLang, WORD_LIST } from './i18n';
+import { translateOwn, translateWith, usableLang, WORD_LIST, wordsFor } from './i18n';
 import { commit, englishName, onScreen, openId, speciesName, state, store } from './session';
 import { relabelName, renameSetup, type Store } from './setups';
 import type { State } from './state';
@@ -31,3 +31,12 @@ export const leavingLang = () => relabelSetups(speciesName, englishName);
 
 export function setLangNote(v: typeof langNote) { langNote = v; }
 export function setNamesWait(v: typeof namesWait) { namesWait = v; }
+
+/** A search term as the strings write it: in the game language, with the player's word fixes. Any term shown in the page's
+ * prose goes through this, so what the page says matches what is pasted. */
+export function shownTerm(t: string): string {
+  try { return translateWith(t, wordsFor(langNow(), state.words)); } catch { return t; }
+}
+
+/** The player's own terms as the strings write them. */
+export const shownOwn = (t: string) => translateOwn(t, wordsFor(langNow(), state.words));
