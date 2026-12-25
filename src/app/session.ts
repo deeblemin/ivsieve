@@ -13,17 +13,19 @@ import { readStarts } from './starts';
 import { ANDROID_SAFE, OPTIONAL_GUARDS, clampLen, decodeState, encodeState, example, extraTerms, linksIn, migrate, shadowsOf, type State } from './state';
 import { longLink, shortLink } from './zip';
 
-/** What the page does when the settings change here, handed over with connect(). Until then the page has drawn nothing to update. */
+/** What the page does when the settings change here, handed over with connect(). */
 interface Page {
   renderSetups: () => void; renderSetupBar: () => void; renderOpts: () => void;
   draw: () => void;
-  /** Builds the strings again after a short pause. */
+  /** Saves, draws and builds the strings again: now, or after a short pause (later). now: draws before anything else runs. */
+  refresh: (now?: boolean) => void;
   later: () => void;
   clearUndo: () => void;
 }
-const nothing = () => {};
-let page: Page = { renderSetups: nothing, renderSetupBar: nothing, renderOpts: nothing, draw: nothing, later: nothing, clearUndo: nothing };
+export let page: Page;
 export function connect(p: Page) { page = p; }
+/** Draws the setups once the change is done (none are drawn yet while the page opens). */
+const setupsChanged = () => queueMicrotask(() => page?.renderSetups());
 
 /** This tab's view of the saved setups (null: nothing saved on this device yet). */
 export let store: Store | null = readStore();
@@ -180,7 +182,7 @@ export function commit(change: (latest: Store) => Store): boolean {
   if (!latest) return false;
   store = change(latest);
   const saved = writeStore(store);
-  if (saved !== canStore) { canStore = saved; if (!saved) announce("This browser isn't saving your settings. Copy a link to this setup to keep it."); queueMicrotask(() => page.renderSetups()); }
+  if (saved !== canStore) { canStore = saved; if (!saved) announce("This browser isn't saving your settings. Copy a link to this setup to keep it."); setupsChanged(); }
   return saved;
 }
 /** Saves the settings on screen in the open setup. False if the list is full, so they are only on screen (and the note says so). */
@@ -194,14 +196,14 @@ export function persist(): boolean {
       const name = followName(cur, cur.state, state, speciesName, latest.setups.filter((x) => x.id !== openId).map((x) => x.name), englishName);
       const next = updateSetup(latest, openId, state, seenRev);
       if (name === cur.name) return next;
-      queueMicrotask(() => page.renderSetups());
+      setupsChanged();
       return renameSetup(next, openId, name);
     }
     if (!openId && isUntouchedExample(latest)) { openId = latest.setups[0].id; return updateSetup(latest, openId, state); } // another tab saved only the example meanwhile
     // Deleted in another tab while open here (or never saved): keep these settings as a setup rather than lose them.
     const name = deletedName || setupById(store ?? latest, openId)?.name || autoName(state, speciesName, latest.setups.map((x) => x.name));
     if (latest.setups.length >= MAX_SETUPS) { full = true; if (openId) deletedName = name; return latest; } // no room: stays on screen, unsaved, and never in another setup's place
-    if (deletedName) { deletedName = ''; queueMicrotask(() => page.renderSetups()); }
+    if (deletedName) { deletedName = ''; setupsChanged(); }
     const added = addSetup(latest, state, name);
     openId = added.id;
     return added.store;
@@ -211,7 +213,7 @@ export function persist(): boolean {
     const first = fresh(state, followName({ name: 'My setup' }, state, state, speciesName, []));
     store = first; openId = first.current;
     commit((latest) => latest);
-    queueMicrotask(() => page.renderSetups());
+    setupsChanged();
   }
   if (openId !== was) settle(from);
   setTabSetup(openId);
