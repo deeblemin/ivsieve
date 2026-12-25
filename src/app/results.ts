@@ -150,7 +150,7 @@ export function show(res: JobResult) {
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-      <p class="meta">The page can't see your tags. In the game, don't name one <span translate="no">${esc(orList(bareWords(texts)))}</span>: these strings use those words, and a tag can stop them from working.</p></details>
+      <p class="meta">The page can't see your tags. In the game, don't name one <span translate="no">${esc(orList(bareWords(texts)))}</span>, in capitals or not: these strings use those words, and a tag can stop them from working.</p></details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

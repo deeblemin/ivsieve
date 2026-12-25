@@ -138,7 +138,7 @@ export const tagsToAsk = (texts: readonly string[]) => bareWords(texts).filter((
  */
 export function tagNamesHtml(i: number): string {
   const ask = tagsToAsk(shownPieces), one = ask.length === 1;
-  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b></p>
+  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
       <div id="tag-names-w"><p translate="no">${esc(ask.join(', '))}</p>
       <p class="hint">If so, rename or delete it first, even if no Pokémon has it: it can stop that word from protecting anything.</p></div>
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;

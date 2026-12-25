@@ -30,7 +30,7 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
-    expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names\?/);
+    expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
     expect(listed()).toEqual(bareWords(pieces()));
     for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola']) expect(listed()).toContain(w);
   });
