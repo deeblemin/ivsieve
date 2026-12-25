@@ -22,7 +22,7 @@ describe('names a tag can break', () => {
     expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['1fire', 'ghost', '@number']);
     const all = tagRisks([`${TYPES.map((t) => `!@3${t}`).join('&')}&!@special&!6`]);
     expect([...all.keys()]).toEqual(['special', '@type', '@number']);
-    expect(all.get('@type')!.html.replace(/<[^>]*>/g, '')).toBe('any type (such as fairy or 3fairy)');
+    expect(Object.assign(document.createElement('p'), { innerHTML: all.get('@type')!.html }).textContent).toBe('any type (such as fairy or 3fairy)');
     expect(all.get('@type')!.names).toEqual(TYPES.flatMap((t) => [t, `3${t}`]));
   });
 });
