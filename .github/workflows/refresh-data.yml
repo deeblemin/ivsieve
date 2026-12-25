@@ -37,6 +37,26 @@ jobs:
         run: npm ci
       - if: steps.diff.outputs.changed == 'true'
         run: npm test
+      # Every species alone and every related pair, built and safety-checked, also by code that shares nothing with the site
+      # (about 13 minutes), plus a review of new forms (ones the search can't tell apart, sizes missing). It lists two kinds of
+      # trouble. Missing strings and forms to look at are safe, so they open an issue after the update. Strings that would select
+      # a keeper are not: the next step holds the update back.
+      - name: Sweep every setup
+        id: sweep
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 35
+        run: npm run sweep
+      - name: Hold the update back if any strings are unsafe, or weren't all checked
+        id: safe
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          mkdir -p sweep-report
+          for shard in 0 1 2 3; do
+            [ -e "sweep-report/unsafe-$shard.txt" ] || echo "- Part $((shard + 1)) of 4 did not finish, so its setups were not checked." > "sweep-report/unsafe-$shard.txt"
+          done
+          cat sweep-report/unsafe-*.txt
+          ! grep -q . sweep-report/unsafe-*.txt
       - name: Commit if changed
         if: steps.diff.outputs.changed == 'true'
         run: |
@@ -51,22 +71,14 @@ jobs:
           gh workflow run ci.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
-      # Every species alone and every related pair, built and safety-checked (about 8 minutes), plus a review of new forms
-      # (ones the search can't tell apart, sizes missing). Nothing it lists is unsafe: a listed setup shows "this is a bug"
-      # instead of strings, and a listed form keeps extras. So it opens an issue but doesn't hold back the update.
-      - name: Sweep every setup for missing strings
-        id: sweep
-        if: steps.diff.outputs.changed == 'true'
-        continue-on-error: true
-        run: npm run sweep
       - name: Open an issue for missing strings
         if: steps.sweep.outcome == 'failure'
         uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
-            const list = fs.existsSync('sweep-report') ? fs.readdirSync('sweep-report').map((f) => fs.readFileSync(`sweep-report/${f}`, 'utf8')).join('') : '';
-            const body = `After the species data refresh, the sweep found these. Setups listed show no strings (the safety check refused them, so nothing unsafe was shown); forms listed are worth a look. The update was deployed anyway.\n\n${(list || 'The sweep failed without a list; see the run.').slice(0, 60000)}\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const list = fs.existsSync('sweep-report') ? fs.readdirSync('sweep-report').filter((f) => !f.startsWith('unsafe-')).map((f) => fs.readFileSync(`sweep-report/${f}`, 'utf8')).join('') : '';
+            const body = `After the species data refresh, the sweep found these. Setups listed show no strings, or strings that select nothing of a form (nothing unsafe was shown); forms listed are worth a look. The update was deployed anyway.\n\n${(list || 'The sweep failed without a list; see the run.').slice(0, 60000)}\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             // One open issue at a time: a later run that finds something adds a comment to it instead of a new issue.
             const title = 'The data refresh sweep found something to look at';
             const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
@@ -99,8 +111,21 @@ jobs:
             const recent = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'all', since, per_page: 100 });
             if (!recent.some((i) => i.title === title && !i.pull_request))
               await github.rest.issues.create({ ...context.repo, title, body: `${process.env.STALE}\n\nLook for a source that is still updated and change it in scripts/game-sources.mjs. The strings keep working meanwhile: they use Pokédex numbers and the search words already saved here.` });
+      - name: Open an issue for unsafe strings
+        if: failure() && steps.safe.outcome == 'failure'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            // The refresh tries again every day until it's fixed, so only open an issue when none is open yet.
+            const fs = require('fs');
+            const title = 'Species data held back: some strings could select a keeper';
+            const list = fs.readdirSync('sweep-report').filter((f) => f.startsWith('unsafe-')).map((f) => fs.readFileSync(`sweep-report/${f}`, 'utf8')).join('');
+            const body = `With the new species data, the sweep found that some setups have strings that select a keeper or a Pokémon nobody asked to sort, according to the check that shares no code with the site (test/integration/second-opinion.ts), or did not finish checking them all. The site's own check had passed any strings listed. The new data was not released, and the site still uses the old.\n\n${list.slice(0, 60000)}\n\nEither the site or that check is wrong about the game: find out which, and fix it. If it is the site, run \`npm run sweep\` with the old data too, in case the strings on the site now have the same mistake.\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            if (!open.some((i) => i.title === title && !i.pull_request))
+              await github.rest.issues.create({ ...context.repo, title, body, assignees: [context.repo.owner] });
       - name: Open an issue on failure
-        if: failure()
+        if: failure() && steps.safe.outcome != 'failure'
         uses: actions/github-script@v9
         with:
           script: |

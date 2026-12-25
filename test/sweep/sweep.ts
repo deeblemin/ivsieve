@@ -1,29 +1,46 @@
 /**
- * Builds strings for many setups and lists any that end with no strings: the safety check refused them, or the
- * builder gave up. Such a setup is never unsafe, but its user sees "this is a bug" instead of strings.
- * Run on each data refresh (npm run sweep), which opens an issue for anything listed here.
+ * Builds strings for many setups and lists two kinds of trouble. Run on each data refresh (npm run sweep):
+ * - Missing: a setup that ends with no strings, because the safety check refused them or the builder gave up, or with strings that
+ *   select nothing of a form. Never unsafe, but no use to the player. The refresh opens an issue for it.
+ * - Unsafe: strings the site would show that select a keeper, or a Pokemon nobody asked to sort, by the rules of
+ *   second-opinion.ts, which shares no code with the site. The refresh is held back.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { run } from '../../src/app/worker';
 import { plan } from '../../src/app/plan';
 import { PICKABLE, SPECIES, inseparableForms, lineDex, sizesOf } from '../../src/data';
+import { translatePiece, wordsFor } from '../../src/app/i18n';
 import { FRESH_LEVELS, ageTerm, clampLen, example, extraTerms, guardsFor, rule, type League, type State } from '../../src/app/state';
+import { wronglySelected, type Card } from '../integration/second-opinion';
 
 type Setup = { name: string; state: State };
 
-function check(s: Setup): string | null {
+interface Found { missing: string[]; unsafe: string[] }
+const ENGLISH = wordsFor('english');
+
+/** The same choices, as second-opinion.ts takes them: every spread here is a top list by stat product. */
+const cardsOf = (st: State): Card[] => st.targets.map((t) => ({ species: t.species, family: t.family,
+  spreads: t.rules.map((r) => ({ league: r.league, topN: Number(r.topN), maxLevel: r.maxLevel, bestBuddy: r.bestBuddy })) }));
+
+function check(s: Setup, found: Found): void {
   const { entries } = plan(s.state);
-  if (!entries.length) return null;
+  if (!entries.length) return;
   const st = s.state;
   const guards = guardsFor(st);
   const r = run({ id: 1, input: {
     entries, guards, own: extraTerms(st.extraGuards), extraTerms: st.catchDays ? [ageTerm(st.catchDays)!] : [], maxLen: clampLen(st.maxLen),
     keeperLevels: st.catchDays && st.fresh ? FRESH_LEVELS : undefined, prefer: st.prefer,
   } });
-  if (r.error) return `${s.name}: ${r.error}`;
-  if (!r.outcome) return `${s.name}: no strings`;
-  if (!r.outcome.check.ok) return `${s.name}: ${r.outcome.check.failures[0]}`;
-  return null;
+  if (r.error) found.missing.push(`${s.name}: ${r.error}`);
+  else if (!r.outcome) found.missing.push(`${s.name}: no strings`);
+  else if (!r.outcome.check.ok) found.missing.push(`${s.name}: ${r.outcome.check.failures[0]}`);
+  else {
+    const { wrong, missed } = wronglySelected(r.outcome.result.pieces.map((p) => translatePiece(p, ENGLISH)), cardsOf(st), 'english', !!st.catchDays && st.fresh);
+    // Strings that select nothing of a form would pass as safe. The costume protection does hide Armored Mewtwo; the page says so.
+    const none = missed.filter((id) => id !== 'mewtwo_armored');
+    if (none.length) found.missing.push(`${s.name}: the strings select no ${none.join(', ')}`);
+    if (wrong.length) found.unsafe.push(`${s.name}: selects ${wrong[0]}${wrong.length > 1 ? ` (and ${wrong.length - 1} more)` : ''}`);
+  }
 }
 
 const one = (species: string, family: boolean, leagues: League[]) => ({ species, family, rules: leagues.map((l) => rule(l)) });
@@ -49,12 +66,17 @@ export function setups(): Setup[] {
   return out;
 }
 
-/** Check every n-th setup starting at `shard`; writes what failed to sweep-report/shard-<n>.txt and returns it. */
-export function sweep(shard: number, of: number): string[] {
-  const failed = setups().filter((_, i) => i % of === shard).map(check).filter((x): x is string => x !== null);
+/**
+ * Check every n-th setup starting at `shard`. Writes what it found to sweep-report/shard-<n>.txt (missing) and unsafe-<n>.txt,
+ * an empty file when there is nothing: refresh-data.yml takes a file that isn't there for a shard that didn't finish.
+ */
+export function sweep(shard: number, of: number): Found {
+  const found: Found = { missing: [], unsafe: [] };
+  for (const s of setups().filter((_, i) => i % of === shard)) check(s, found);
   mkdirSync('sweep-report', { recursive: true });
-  writeFileSync(`sweep-report/shard-${shard}.txt`, failed.map((f) => `- ${f}\n`).join(''));
-  return failed;
+  writeFileSync(`sweep-report/shard-${shard}.txt`, found.missing.map((f) => `- ${f}\n`).join(''));
+  writeFileSync(`sweep-report/unsafe-${shard}.txt`, found.unsafe.map((f) => `- ${f}\n`).join(''));
+  return found;
 }
 
 /**

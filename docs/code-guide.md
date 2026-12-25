@@ -34,7 +34,8 @@ error, never a guess.
   check the words in your game first (or, where others have checked a language, lets you skip that).
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with
   [`test/integration/second-opinion.ts`](../test/integration/second-opinion.ts), written separately from the game's rules. It
-  shares only the data files with the site.
+  shares only the data files with the site. New species data is released only after that check has passed strings for every
+  species, and every related pair, in a few common setups. It hasn't seen the strings for your own mix of species and limits.
 
 ## How to read a string
 
@@ -120,7 +121,9 @@ To test it:
   for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
-- `npm run sweep` builds strings for every species, and every related pair (about 8 minutes). Run it after changing how strings are built.
+- `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13
+  minutes). Run it after changing how strings are built. The daily data refresh runs it when the data has changed, and holds the new data
+  back if any strings would select a keeper ([`refresh-data.yml`](../.github/workflows/refresh-data.yml)).
 
 The first two run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
 ([`ci.yml`](../.github/workflows/ci.yml)).
