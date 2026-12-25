@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** "Copy a link to this setup" gives the short form; opening or pasting one works like the long form, which the address keeps. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { $, $$, reopen, settle, type } from './setup';
+import { $, $$, reopen, settle, type, until } from './setup';
 import { decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 import { longLink, shortLink } from '../../src/app/zip';
 
@@ -9,7 +9,7 @@ const of = (...ids: string[]): State => ({ ...example(), targets: ids.map((speci
 const open = async (hash = '') => { await reopen(hash); await settle(); };
 const tap = () => { $<HTMLButtonElement>('#share').click(); return vi.mocked(navigator.clipboard.writeText).mock.calls.at(-1)![0]; };
 /** The link once its short form is ready, a few milliseconds after a change is saved. */
-const copied = async () => { for (let i = 0; i < 200 && !tap().includes('#z='); i++) await new Promise((r) => setTimeout(r, 5)); return tap(); };
+const copied = async () => { await until(() => tap().includes('#z=')); return tap(); };
 const paste = (text: string) => { $<HTMLTextAreaElement>('#link-in').value = text; $<HTMLButtonElement>('#link-open').click(); };
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -81,6 +81,6 @@ it('can be pasted, alone or with others, and is refused when cut', async () => {
   expect(location.hash).toBe(`#s=${encodeState(of('registeel'))}`);
   errors.mockRestore();
   paste(`https://ivsieve.com/#z=${z} https://ivsieve.com/#s=${encodeState(of('lanturn'))}`);
-  for (let i = 0; i < 400 && !$$('.bulk-list li').length; i++) await new Promise((r) => setTimeout(r, 10));
+  await until(() => $$('.bulk-list li').length);
   expect($$('.bulk-list b').map((x) => x.textContent)).toEqual(['Registeel', 'Lanturn']);
 }, 60_000);

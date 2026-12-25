@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Adding and changing species and their spreads. (each file starts from a fresh page, so the files can run in parallel). */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { $, $$, boot, pieces, settle, tick, type, pause } from './setup';
 import { verify, compile, ALL_LEVELS } from '../../src/engine';
 import { mon } from '../helpers';
 import { dexInfo } from '../../src/data';
@@ -9,7 +9,6 @@ import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
 
 let clip: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
@@ -88,7 +87,7 @@ describe('species and rules', () => {
     el.blur();
     expect(ul.hidden).toBe(true);
     el.focus();
-    await new Promise((r) => setTimeout(r, 10));
+    await pause(10);
     expect(ul.hidden).toBe(false);
     expect([...ul.querySelectorAll('[role=option] span')].map((x) => x.textContent)).toContain('Azumarill');
     expect($$('[data-shint]')[1].classList.contains('warn')).toBe(false); // the "isn't a species name" note gives way to the list

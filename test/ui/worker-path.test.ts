@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { $, boot, pieces } from './setup';
+import { $, boot, pieces, until } from './setup';
 import { handle, type Task } from '../../src/app/worker';
 
 // Working workers (run in-process here): results arrive by message, in whatever order they finish.
@@ -25,7 +25,7 @@ describe('background workers', () => {
   }, 60_000);
   it('shows the 20,000-character comparison when it is done', async () => {
     expect(posted.find((t) => t.kind === 'compare')).toMatchObject({ compareLen: 20000 });
-    await new Promise((r) => setTimeout(r, 200));
+    await until(() => $('#upsell')?.textContent);
     expect($('#upsell').textContent).toMatch(/With a 20,000-character limit/);
   }, 60_000);
 });

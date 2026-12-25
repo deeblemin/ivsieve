@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The player's own choices for what new setups keep: offered, used, taken back, and never part of what a link or a saved setup means. */
 import { beforeEach, expect, it } from 'vitest';
-import { $, $$, pieces, reopen, settle, tick, type } from './setup';
+import { $, $$, pieces, reopen, settle, tick, type, until } from './setup';
 import { decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 import { packSetups } from '../../src/app/bundle';
 import { fresh, serialize, type Store } from '../../src/app/setups';
@@ -99,7 +99,7 @@ it('setups added from one link keep what they were sent with', async () => {
   const b = await packSetups([{ name: '', state: of('registeel') }, { name: '', state: of('lanturn', { guardsOff: ['!shiny'] }) }], { lang: 'english', words: {} });
   await reopen(`#b=${b}`);
   const add = () => $$<HTMLButtonElement>('dialog[open] button').find((x) => /^Add/.test(x.textContent!) && !x.disabled);
-  for (let i = 0; i < 1000 && !add(); i++) await new Promise((r) => setTimeout(r, 10)); // its code loads, then it reads the link
+  await until(add); // its code loads, then it reads the link
   add()!.click();
   await settle();
   expect(saved().setups.map((x) => x.state.guardsOff)).toEqual([[], [], ['!shiny']]);

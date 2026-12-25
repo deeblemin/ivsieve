@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, settle, type } from './setup';
+import { $, boot, settle, type, until } from './setup';
 import { decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 import { longLink } from '../../src/app/zip';
 
@@ -30,7 +30,7 @@ describe('a very large setup', () => {
   it('can still be shared as a link', async () => {
     ($('#o-toggle') as HTMLElement | null)?.click();
     // The short form is ready a few milliseconds after a change is saved.
-    for (let i = 0; i < 200 && !clip.at(-1)?.includes('#z='); i++) { $<HTMLButtonElement>('#share').click(); await new Promise((r) => setTimeout(r, 5)); }
+    await until(() => { $<HTMLButtonElement>('#share').click(); return clip.at(-1)?.includes('#z='); });
     expect(clip.at(-1)).toMatch(/#z=\d+\./);
     expect(clip.at(-1)!.length).toBeLessThan(2000); // one Discord message
     expect(decodeState(longLink(clip.at(-1)!.split('#z=')[1])).extraGuards).toContain('!#tag49');

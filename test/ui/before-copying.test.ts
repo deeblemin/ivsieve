@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What a player may not expect the strings to take is said where they copy them, each with one tap to change it. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { $, $$, boot, pieces, settle, tick, type, pause } from './setup';
 import { encodeState, example, rule } from '../../src/app/state';
 import { MARK_MS } from '../../src/app/copies';
 
@@ -10,7 +10,7 @@ beforeAll(async () => {
   Object.assign(navigator, { clipboard: { writeText: async () => {} } });
   await boot(`#s=${encodeState({ ...example(), targets: [target('vaporeon')] })}`);
   await settle();
-}, 60_000);
+});
 
 describe('beside the strings', () => {
   it('names the later evolutions that are not protected, and adds them all', async () => {
@@ -21,7 +21,7 @@ describe('beside the strings', () => {
     expect($('#result').textContent).not.toContain("Eevee's best for");
     expect($('#result .each summary').textContent).toMatch(/^Left to check, by species: /);
     expect($$('#result .each li').length).toBeGreaterThan(5);
-  }, 60_000);
+  });
   const keep = (term: string) => $<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`);
   const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
   it('says the ages they cover, and changes it there', async () => {
@@ -31,7 +31,7 @@ describe('beside the strings', () => {
     expect($('#before .age p').textContent).toBe('Only Pokémon caught in the last 3 days.');
     await days();
     expect(pieces().some((p) => p.includes('age'))).toBe(false);
-  }, 60_000);
+  });
   it('only says what is kept, in step with the choices under What to keep, and leads there', async () => {
     const said = () => $('#before').textContent!;
     expect($('#before input')).toBeNull();
@@ -45,7 +45,7 @@ describe('beside the strings', () => {
     expect(said()).toContain('Not kept: traded');
     $('#go-keep').click();
     expect($<HTMLDetailsElement>('.guards-box').open).toBe(true);
-  }, 60_000);
+  });
 });
 
 describe('Shadow Pokémon', () => {
@@ -63,7 +63,7 @@ describe('Shadow Pokémon', () => {
     await settle();
     expect(has('!shadow')).toBe(true);
     expect($<HTMLSelectElement>('#o-shadows').value).toBe('none');
-  }, 60_000);
+  });
   it('typed with the species: finds it, and offers to sort them right there, also after leaving the box', async () => {
     const box = () => $<HTMLInputElement>('#sp-0'), hint = () => $('#shadow-0'), chosen = () => $$('#shadow-0 [aria-pressed=true]').map((b) => b.textContent);
     for (const typed of ['Shadow Azumarill', 'shadow azum']) {
@@ -87,14 +87,14 @@ describe('Shadow Pokémon', () => {
     type(box(), 'Vaporeon');
     await settle();
     expect(hint()).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe('strings copied earlier', () => {
   it('says when what they keep has changed since, and only then', async () => {
     await settle();
     $<HTMLButtonElement>('[data-copy]').click();
-    await new Promise((r) => setTimeout(r, 50));
+    await pause(50);
     expect($('.piece .copy.done, .piece.done, [data-copy].done')).not.toBeNull();
     expect($('#changed-copy')?.textContent).toBeUndefined();
     type($<HTMLInputElement>('#o-days'), '5');
@@ -106,15 +106,15 @@ describe('strings copied earlier', () => {
     $('#changes-seen').click();
     await settle();
     expect($('#changed-copy')).toBeNull();
-  }, 60_000);
+  });
   it('are not marked as copied for good', async () => {
     $<HTMLButtonElement>('[data-copy]').click();
-    await new Promise((r) => setTimeout(r, 50));
+    await pause(50);
     expect($('[data-copy].done')).not.toBeNull();
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARK_MS + 1);
     type($<HTMLInputElement>('#o-days'), '6'); await settle();
     type($<HTMLInputElement>('#o-days'), '5'); await settle();
     expect($('[data-copy].done')).toBeNull();
     vi.restoreAllMocks();
-  }, 60_000);
+  });
 });

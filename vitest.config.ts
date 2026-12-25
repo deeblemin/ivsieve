@@ -8,7 +8,9 @@ export default defineConfig({
     globals: true,
     include: ['test/**/*.test.ts'],
     sequence: { sequencer: BalancedSequencer },
-    testTimeout: process.env.CI ? 90_000 : 30_000, // shared CI runners are slower, more so with coverage on
+    // Shared CI runners are slower, more so with coverage on, and some are twice as slow as others. These only end a test that hangs.
+    testTimeout: process.env.CI ? 180_000 : 60_000,
+    hookTimeout: process.env.CI ? 180_000 : 60_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'scripts/data-lib.mjs'],

@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, type } from './setup';
+import { $, $$, boot, pieces, settle, type, flush, until } from './setup';
 import { decodeState } from '../../src/app/state';
 
-const flush = () => new Promise((r) => setTimeout(r, 30));
 const linked = () => decodeState(new URLSearchParams(location.hash.slice(1)).get('s')!);
 const pick = (sel: string, value: string) => { $<HTMLSelectElement>(sel).value = value; $(sel).dispatchEvent(new Event('input', { bubbles: true })); };
 
@@ -23,7 +22,7 @@ describe('top N with a minimum Attack (a breakpoint)', () => {
     expect(pieces().length).toBeGreaterThan(0);
     const d = $('[data-klist="0"]').closest('details') as HTMLDetailsElement;
     d.open = true; d.dispatchEvent(new Event('toggle'));
-    await new Promise((r) => setTimeout(r, 80));
+    await until(() => $('[data-klist="0"]').textContent!.includes('top 100')); // its code loads the first time
     expect($('[data-klist="0"]').textContent).toMatch(/top 100 by bulk, Attack 96\+, up to level 50/);
   });
   it('the IV check ranks among those IVs, or says the Attack falls short', async () => {

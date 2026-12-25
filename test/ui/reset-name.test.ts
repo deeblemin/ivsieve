@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, expect, it } from 'vitest';
-import { $, boot, settle } from './setup';
+import { $, boot, settle, pause } from './setup';
 import { example, rule, type State } from '../../src/app/state';
 import { fresh, serialize, type Store } from '../../src/app/setups';
 
@@ -16,7 +16,7 @@ it('a name taken from the species follows a reset to defaults', async () => {
   expect($<HTMLInputElement>('#setup-name').value).toBe('Corsola (Galarian)');
   ($('#reset') as HTMLButtonElement).click();
   await settle();
-  await new Promise((r) => setTimeout(r, 50));
+  await pause(50);
   expect(saved().setups[0].name).toBe('Azumarill');
   expect($<HTMLInputElement>('#setup-name').value).toBe('Azumarill');
   expect($('#stays-name').textContent).toBe('Azumarill');
@@ -61,6 +61,6 @@ it('clearing a typed name names the setup after its species again, and it follow
   species.dispatchEvent(new Event('input', { bubbles: true }));
   species.dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
-  await new Promise((r) => setTimeout(r, 50));
+  await pause(50);
   expect(saved().setups[0].name).toBe('Medicham');
 });

@@ -7,11 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { $, $$, boot, settle } from './setup';
 import { encodeState, example, rule } from '../../src/app/state';
 
-let announced = '';
+const announced: string[] = []; // all of it: on a busy machine the next thing can be said before the test looks
 let watch: MutationObserver;
 beforeAll(async () => {
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'salamence', family: true, rules: [rule('great'), rule('ultra')] }] })}`);
-  watch = new MutationObserver(() => { const t = document.getElementById('announce')?.textContent; if (t) announced = t; });
+  watch = new MutationObserver(() => { const t = document.getElementById('announce')?.textContent; if (t) announced.push(t); });
   watch.observe(document.getElementById('announce')!, { childList: true, characterData: true, subtree: true });
 }, 60_000);
 afterAll(() => watch.disconnect()); // the page is gone after this
@@ -24,7 +24,7 @@ describe('adding a species from the evolution note', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Salamence', 'Shelgon']);
     expect(spreads(1)).toEqual(['Great League']);
-    expect(announced).toContain("Ultra League left off for Shelgon: it can't reach the cap.");
+    expect(announced.join('\n')).toContain("Ultra League left off for Shelgon: it can't reach the cap.");
   });
 });
 

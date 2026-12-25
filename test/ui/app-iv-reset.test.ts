@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The IV tools, and reset with Undo. (each file starts from a fresh page, so the files can run in parallel). */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { $, $$, boot, pieces, settle, tick, type } from './setup';
+import { $, $$, boot, pieces, settle, tick, type, flush, until } from './setup';
 import { verify, compile, ALL_LEVELS } from '../../src/engine';
 import { mon } from '../helpers';
 import { dexInfo } from '../../src/data';
@@ -9,7 +9,6 @@ import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
 
 let clip: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */
@@ -27,12 +26,12 @@ describe('IV tools', () => {
     const d = $<HTMLDetailsElement>('[data-klist="0"]').closest('details')!;
     d.open = true;
     d.dispatchEvent(new Event('toggle'));
-    await flush();
+    await until(() => $('[data-klist="0"] .ivt-open')); // its code loads the first time
     const open = $$<HTMLButtonElement>('[data-klist="0"] .ivt-open');
     expect(open).toHaveLength(1);
     expect(open[0].textContent).toMatch(/^Great League · [\d,]+ IVstop 100, up to level 50/);
     open[0].click();
-    await flush();
+    await until(() => $('dialog.iv-panel'));
     const panel = $('dialog.iv-panel');
     expect(panel.querySelector('h2')!.textContent).toMatch(/: Great League$/);
     expect(panel.querySelectorAll('tbody tr').length).toBeGreaterThanOrEqual(100); // every row, not a sample
