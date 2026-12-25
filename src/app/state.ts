@@ -145,7 +145,7 @@ const STAR_RANGE = /^!?([0-4])-([0-4])\*$/;
 /** A term with a "!" on a range of stars, written with each number of stars instead: "!3-4*" becomes "!3*&!4*". Null for any other. */
 export const starsApart = (term: string): string | null => (term.startsWith('!') && STAR_RANGE.test(term) ? leftOut(term.slice(1)) : null);
 /** Appraisal bars ("4attack", in any language) and Megas ("mega1"): the game ignores a "!" on these. */
-const BANG_IGNORED = /^!?(\d(-\d)?[\p{L}\p{M} -]+$|(mega|méga|メガ|메가|超級|เมกา|мега|मेगा)\d)/iu;
+const BANG_IGNORED = /^!?(\d(-\d)?[\p{L}\p{M} -]+$|(mega|méga|メガ|메가|超級|เมก้า|мега|मेगा)\d)/iu;
 /** Whether a "!" typed here does nothing, so the term selects just what it was meant to leave out. ("!mega0" does no harm.) */
 export const bangIgnored = (term: string): boolean => orParts(term).some((x) => x.startsWith('!') && !/^!mega0$/i.test(x) && BANG_IGNORED.test(x));
 /** Terms that keep every Pokémon with 3 stars or better, whatever its league: good ones for raids and gyms. */

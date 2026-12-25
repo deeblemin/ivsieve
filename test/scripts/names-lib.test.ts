@@ -71,6 +71,13 @@ describe('species names from the game text', () => {
     expect(nameOf(rows.find((r) => r.id === 'wormadam_plant'), partial)).toBeUndefined();
   });
 
+  it('leaves two species with the same name in one language in English, so neither is taken for the other', () => {
+    const same = namesFor(rows, keys, new Map([...text(1, extra), ['pokemon_name_0184', 'Same'], ['pokemon_name_0105', 'Same']]));
+    expect(same.b).not.toHaveProperty('184');
+    expect(same.b).not.toHaveProperty('105');
+    expect(Object.keys(same.b).length).toBeGreaterThan(0);
+  });
+
   it('cases an all-capitals header like the other region headers of its language', () => {
     expect(caseLike('FORMA DE HISUI', 'Forma de Paldea')).toBe('Forma de Hisui');
     expect(caseLike('HISUI-FORM', 'Paldea-Form')).toBe('Hisui-Form');

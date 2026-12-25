@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOUNDS, boundProblem, daysProblem, extraProblem, halfWidth, numberProblem, ruleProblems } from '../../src/app/fields';
 import { MAX_EXTRA, decodeState, encodeState, example, leftOut, looseOr, extraTerms, migrate, onlyTerms, rule, tidied, withStars } from '../../src/app/state';
+import { LANGUAGES } from '../../src/app/i18n';
 import { settingProblems } from '../../src/app/plan';
 
 describe('typed numbers', () => {
@@ -132,6 +133,7 @@ describe('extra search terms', () => {
     // The page's own two "never" terms, turned around: asked about. Nothing else with a "!" is second-guessed, in any language.
     // The game ignores "!" on these, in every language, so they select what they were meant to leave out.
     for (const t of ['!4attack', '!0-2defense', '!mega1', '!4ataque', '!3-4puntos de salud', '!4angriffs-wert', '!4こうげき', '!メガ1', '4ataque']) expect([onlyTerms(t), leftOut(t)]).toEqual([[t], null]);
+    for (const [lang, l] of Object.entries(LANGUAGES)) for (const t of [`!${l.terms.mega}1`, `!4${l.terms.attack}`, `!4${l.terms.hp}`]) expect(leftOut(t), `${lang} ${t}`).toBeNull();
     expect(onlyTerms('!mega0&!3*&!cp1500-&!age0-3&!25&!distance100-&!hp100')).toEqual([]);
     for (const t of ['!buddy0', '!@3move', '!@move']) expect([onlyTerms(t), onlyTerms(leftOut(t)!)]).toEqual([[t], []]);
     expect(onlyTerms('!mega0&!buddy1-&!@3fire&!kumpel0&!buddy0,shiny&!#x')).toEqual([]);
@@ -158,4 +160,7 @@ describe('extra search terms', () => {
     for (const t of ['!traded', '!traded, !hatched', '!shadow,4*', "!farfetch'd", '!mr. mime', '!#raid night', '!puntos de salud100-', 'traded', 'traded,', 'buddy0', '!3-4*', '!cp-1500', '!', '!4attack,!4defense,']) expect(tidied(t), t).toBeNull();
   });
   it('reads full-width digits and signs', () => { expect(halfWidth('１４９０！')).toBe('1490!'); });
+  it('leaves Thai and Hindi words as typed, letter for letter', () => {
+    for (const w of ['นำโชค', 'น้ำ', '\u095e\u0940\u092e\u0947\u0932', '\u092b\u093c\u0940\u092e\u0947\u0932']) expect(halfWidth(`！${w}`)).toBe(`!${w}`);
+  });
 });

@@ -1,7 +1,7 @@
-// Turns the game's own text files (as published by PokeMiners) into the search words IV Sieve needs in each language.
+// Turns the game's own text files (see game-sources.mjs) into the search words IV Sieve needs in each language.
 // Only these short keywords are kept; the game's other text is not copied.
 
-/** Game languages: file name in PokeMiners' Texts/Latest APK/JSON folder, and the name players see. */
+/** Game languages: the name used for our own files, and the name players see. */
 export const LANGUAGES = [
   ['english', 'English'],
   ['spanish', 'Español (España)'],
@@ -19,6 +19,12 @@ export const LANGUAGES = [
   ['hindi', 'हिन्दी'],
   ['turkish', 'Türkçe'],
 ];
+
+/**
+ * Languages not offered even though their text can be read. None now: every language besides English and Spanish is offered
+ * with its words marked as unchecked, and the page asks players to check each one in their game first.
+ */
+export const HELD_BACK = [];
 
 /**
  * Every word IV Sieve writes, and where the game keeps its translation (first key that exists wins).
@@ -120,7 +126,7 @@ export function termsFor(map) {
     if (seen.has(v) && !(w === 'hp')) notes.push(`${w} and ${seen.get(v)} are both "${v}"`);
     seen.set(v, w);
   }
-  // Thai and Hindi text in the game files is stored in the game's own font encoding, not in the letters people type.
+  // Some copies of the game's text hold Thai and Hindi in the game's own font encoding, not in the letters people type.
   const blocked = notes.some((n) => n.includes('private font codes'));
   return { terms, notes, fromName, blocked };
 }

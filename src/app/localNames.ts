@@ -19,9 +19,9 @@ export function fold(x: string): string {
 
 /** Without spaces: カプコケコ for カプ・コケコ, "slowbrogalar". */
 const tight = (x: string) => x.replace(/ /g, '');
-/** A regional form as players say it, from "Slowbro (Forma de Galar)" or "ヤドラン (ガラルのすがた)": "Slowbro de Galar", "ガラルヤドラン". */
+/** A regional form as players say it, from "Slowbro (Forma de Galar)" or "ヤドラン (ガラルのすがた)": "Slowbro de Galar", "ガラルヤドラン", "गलार स्लोब्रो". */
 export function regionFirst(name: string): string | null {
-  const m = /^(.+) \((?:Form[ae] (d.+)|(.+?)(?:のすがた|의 모습|的樣子|-Form|ская Форма))\)$/u.exec(name);
+  const m = /^(.+) \((?:(?:Form[ae] (?=d)|ร่าง)(.+)|(.+?)(?:のすがた|의 모습|的樣子|-Form|ская Форма| (?:\u095e|\u092b\u093c)ॉर्म))\)$/u.exec(name);
   return !m ? null : m[2] ? `${m[1]} ${m[2]}` : `${m[3]} ${m[1]}`;
 }
 
