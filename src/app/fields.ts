@@ -63,7 +63,8 @@ export const extraProblem = (value: string): string | null => (!EXTRA_OK.test(va
   : typedTerms(value).length > MAX_EXTRA ? `At most ${MAX_EXTRA} characters: this is ${num(typedTerms(value).length)}.` : null);
 
 /** Text from a full-width keyboard (７, ！) as the page and the game read it. */
-export const halfWidth = (value: string) => value.normalize('NFKC');
+/** Thai "ำ" and Hindi letters with a dot (फ़) stay as typed: NFKC would split them in two, and the game may not find the word then. */
+export const halfWidth = (value: string) => value.replace(/[^\u0e33\u0958-\u095f]+/g, (x) => x.normalize('NFKC'));
 
 /** Days for "caught within (days)": blank, or 1 (the last 24 hours) to 3,650. */
 export const daysProblem = (value: string): string | null => boundProblem(value, BOUNDS.catchDays);

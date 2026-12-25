@@ -57,12 +57,12 @@ for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%',
   });
 }
 
-for (const width of [195, 300, 320, 359, 390]) test(`what the keyboard reaches stops above the bar, however tall its text makes it: ${width} px wide`, async ({ page }) => {
+for (const lang of ['german', 'thai', 'hindi']) for (const width of [195, 300, 320, 359, 390]) test(`what the keyboard reaches stops above the bar, however tall its text makes it: ${width} px wide, ${lang}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 640 });
   await page.goto('/');
   await page.waitForSelector('[data-copy]');
-  await page.locator('#o-lang').evaluate((e: HTMLSelectElement) => { e.value = 'german'; e.dispatchEvent(new Event('change', { bubbles: true })); }); // the longest text it has: words to check first
-  await expect(page.locator('#bar-text')).toContainText(/word|check/i);
+  await page.locator('#o-lang').evaluate((e: HTMLSelectElement, l) => { e.value = l; e.dispatchEvent(new Event('input', { bubbles: true })); }, lang); // the longest text it has: words to check first
+  await expect(page.locator('#bar-text')).toContainText(/words/i);
   const { bar, room } = await page.evaluate(() => {
     document.querySelector('#bar')!.classList.remove('away');
     return { bar: document.querySelector('#bar')!.getBoundingClientRect().height, room: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) };

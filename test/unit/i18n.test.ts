@@ -115,7 +115,8 @@ describe('strings in another game language', () => {
   });
   it('only offers languages whose words can be typed', () => {
     expect(usableLang('spanish')).toBe('spanish');
-    expect(usableLang('thai')).toBe('english');
+    expect(usableLang('thai')).toBe('thai');
+    expect(usableLang('hindi')).toBe('hindi');
     expect(usableLang('klingon')).toBe('english');
   });
   it('writes the paste test in the game language at the exact length', () => {

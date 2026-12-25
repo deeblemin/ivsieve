@@ -80,7 +80,8 @@ export function nameKeys(rows, forms, en) {
 
 /**
  * One language's names: b = species name by Pokédex number, w = whole names by id, l = form labels by id.
- * A row whose text is missing in this language is left out, so it shows in English.
+ * A row whose text is missing in this language is left out, so it shows in English. So are species the game gives one and
+ * the same name (Hindi calls both Gimmighoul and Gholdengo "गोल्डनगो"): typing it could pick the wrong one.
  */
 export function namesFor(rows, keys, text, locale) {
   const b = {}, w = {}, l = {};
@@ -98,6 +99,9 @@ export function namesFor(rows, keys, text, locale) {
       if (k[0] === 'whole') w[r.id] = v; else l[r.id] = caseLike(v, like, locale);
     }
   }
+  const uses = new Map();
+  for (const v of Object.values(b)) uses.set(v, (uses.get(v) ?? 0) + 1);
+  for (const [dex, v] of Object.entries(b)) if (uses.get(v) > 1) delete b[dex];
   return { b, w, l };
 }
 

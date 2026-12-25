@@ -15,7 +15,7 @@ afterAll(() => loadNames('english'));
 describe('the names files', () => {
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
   it('cover the game languages that can be chosen', () => {
-    expect(files.length).toBe(12);
+    expect(files.length).toBe(14);
   });
   it('name nearly every species, with no empty names or private-use characters', () => {
     for (const f of files) {
@@ -43,6 +43,10 @@ describe('Megas in the game language', () => {
       expect(findSpecies(name)?.id, name).toBe(s.id);
       expect(findSpecies(s.name)?.id).toBe(s.id);
     }
+  });
+  it.each(langs)('every species is found by the name shown for it, never another: %s', async (lang) => {
+    await loadNames(lang);
+    expect(PICKABLE.filter((s) => findSpecies(displayName(s)) !== s).map((s) => s.id)).toEqual([]);
   });
   it('makes the names the game already has, when they are left out', () => {
     const file = JSON.parse(readFileSync(new URL('names-german.json', dir), 'utf8')) as Names;
@@ -94,6 +98,8 @@ describe('names in the game language', () => {
   it.each([
     ['spanish', ['Slowbro de Galar', 'slowbro galar', 'Nidoran hembra'], ['slowbro_galarian', 'slowbro_galarian', 'nidoran_female']],
     ['french', ['Ossatueur d’Alola'], ['marowak_alolan']],
+    ['thai', ['ชาเรม', 'ยาโดรัน กาลาร์'], ['medicham', 'slowbro_galarian']],
+    ['hindi', ['मेडीचैम', 'गलार स्लोब्रो'], ['medicham', 'slowbro_galarian']],
     ['japanese', ['ガラルヤドラン', 'カプコケコ', 'カプ・コケコ'], ['slowbro_galarian', 'tapu_koko', 'tapu_koko']],
   ])('finds names as players say them: %s', async (lang, typed, ids) => {
     await loadNames(lang);
