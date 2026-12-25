@@ -1,3 +1,4 @@
+/* The game's languages: each one's search words, and what the player is told about them. */
 import TERMS from '../data/terms.json';
 import { TYPES, translateWith } from './translate';
 export { translateOwn, translatePiece, translateWith } from './translate';

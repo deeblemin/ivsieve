@@ -1,3 +1,4 @@
+/* The species table, and what can be asked of it: names, forms, evolutions and Megas. */
 import raw from './species.json';
 import type { DexInfo } from '../engine/levels';
 import { cellKey, formKey, formPasses, formsOf, tellApart, type Form } from '../engine/forms';

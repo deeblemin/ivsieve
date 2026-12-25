@@ -4,6 +4,8 @@ Live at [ivsieve.com](https://ivsieve.com/).
 
 Build Pokémon GO search strings that select only Pokémon whose IVs cannot meet your PvP stat requirements, so you can transfer quickly without ever losing a keeper.
 
+To see how the keeper check works, or find your way around the code, start with [the guide to the code](docs/code-guide.md).
+
 Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company.
 
 ## How it works

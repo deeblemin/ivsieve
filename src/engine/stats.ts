@@ -1,3 +1,4 @@
+/* The game's formulas: CP, HP and stats at each level, for every IV. */
 import { ALL_LEVELS, CPMS, cpmAt } from './cpm';
 import type { BaseStats, BestStats, IV } from './types';
 

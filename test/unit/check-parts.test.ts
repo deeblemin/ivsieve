@@ -151,12 +151,12 @@ describe('species the strings can not select at all', () => {
 });
 
 describe('how much is left to check', () => {
-  const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
+  const SAMPLE_WILD_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35];
   /** Counted the slow way: every IV at every level, one Pokémon at a time. */
   const count = (dex: number, form: Form, keep: IV[], texts: string[]) => {
     const info = dexInfo(dex), found = texts.map(compile), shares = basesOf(info, form).map((base) => {
       let left = 0, all = 0;
-      for (const iv of ALL_IVS) if (!keep.some((k) => k.join() === iv.join())) for (const L of WILD) { all++; if (!found.some((p) => p(plain(dex, info, iv, L, form, base)))) left++; }
+      for (const iv of ALL_IVS) if (!keep.some((k) => k.join() === iv.join())) for (const L of SAMPLE_WILD_LEVELS) { all++; if (!found.some((p) => p(plain(dex, info, iv, L, form, base)))) left++; }
       return left / all;
     });
     return shares.reduce((a, b) => a + b, 0) / shares.length;

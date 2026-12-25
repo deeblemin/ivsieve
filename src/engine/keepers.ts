@@ -1,3 +1,4 @@
+/* Which IVs are keepers: those within the limits, or at the top of a ranking. */
 import { ALL_IVS, asTyped, bestStats } from './stats';
 import { cpmAt } from './cpm';
 import type { BaseStats, Bound, IV, KeeperSpec } from './types';
