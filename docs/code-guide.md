@@ -112,7 +112,7 @@ Each part of the page has one job, so that a new feature has a place without mov
 | --- | --- | --- |
 | A species' stats or a missing form | `src/data/overrides.json` | Give the whole row, as in `species.json`, then `npm run data`. Don't edit `species.json` itself: the daily refresh rebuilds it. |
 | How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
-| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `TERM_KEYS` in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `i18n.ts`, and in `simulate.ts`. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
+| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `TERM_KEYS` in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:
