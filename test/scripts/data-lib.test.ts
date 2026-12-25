@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error plain JS module without types
-import { applyCostumes, applyEvolutions, buildSpecies, changeProblems, evolutionProblems, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromGameJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData } from '../../scripts/data-lib.mjs';
+import { applyCostumes, applyEvolutions, buildSpecies, changeProblems, evolutionProblems, applyFamilies, applyOverrides, applySizes, applyStays, applyTypes, costumeProblems, gameCostumes, gameEvolutions, gameFamilies, gameSizes, gameStays, fromGameJson, fromPvpokeJson, sanityProblems, selectSpecies, serialize, staleGameData, staleGameText } from '../../scripts/data-lib.mjs';
 import { SPECIES } from '../../src/data';
 
 type Row = { id: string; name: string; dex: number; base: { atk: number; def: number; hp: number }; family: string | null };
@@ -159,6 +159,11 @@ describe('the age of the game data', () => {
   });
   it('says so when the timestamp can not be read', () => {
     for (const x of ['', 'Not Found', '0']) expect(staleGameData(x, now)).toMatch(/couldn't be read/);
+  });
+  it('is told apart from the age of the text, which has a source of its own', () => {
+    expect(staleGameText(now - 45 * 86_400_000, now)).toBeNull();
+    expect(staleGameText(now - 46 * 86_400_000, now)).toMatch(/game's text used here is 46 days old \(2026-11-07\)/);
+    expect(staleGameText('', now)).toMatch(/couldn't be read/);
   });
 });
 

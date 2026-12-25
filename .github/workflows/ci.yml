@@ -129,3 +129,62 @@ jobs:
           git fetch origin production
           if git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then echo "Production already has this commit."; exit 0; fi
           git push origin "${GITHUB_SHA}:refs/heads/production"
+
+  live:
+    # After a release: is ivsieve.com serving it, and does it work? Cloudflare deploys on its own after the push above,
+    # so this first waits (up to 15 minutes) for the new files. It never loads the visit counter (see e2e-live/).
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version # the version Cloudflare builds with, so the files come out the same
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Wait for the site to serve this release
+        id: files
+        run: node scripts/check-live.mjs
+      - name: Install the browser
+        if: steps.files.outputs.state != 'replaced'
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Open the site and build a string
+        id: page
+        if: steps.files.outputs.state != 'replaced'
+        run: npm run test:live
+      - name: Open an issue on failure
+        if: failure()
+        uses: actions/github-script@v9
+        env:
+          FILES: ${{ steps.files.outcome }}
+          PAGE: ${{ steps.page.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'production' });
+            if (branch.commit.sha !== context.sha) return core.info('A newer release has gone out since; its own run checks the site.');
+            const what = process.env.FILES === 'failure' ? `The site did not serve the new version within 15 minutes. Cloudflare's build may have failed: see its check on the commit.\n\n${fs.existsSync('live-report.txt') ? fs.readFileSync('live-report.txt', 'utf8').slice(0, 20000) : ''}`
+              : process.env.PAGE === 'failure' ? 'The new version is being served, but the page did not open, build a string and copy it without errors. The run shows what went wrong.'
+                : 'The check itself could not run, so the site may be fine. Re-run the failed job to find out.';
+            const body = `${what}\n\nCommit: ${context.sha}\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nIf the site is broken, roll back in Cloudflare (Workers & Pages, ivsieve, Deployments).`;
+            // One open issue at a time: a later failure adds a comment to it instead of a new issue.
+            const title = 'The live site failed its check after a release';
+            const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            const same = open.find((i) => i.title === title && !i.pull_request);
+            if (same) await github.rest.issues.createComment({ ...context.repo, issue_number: same.number, body: `Failed again:\n\n${body}` });
+            else await github.rest.issues.create({ ...context.repo, title, body, assignees: [context.repo.owner] });
+      - name: Close the issue once the site works again
+        if: steps.page.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            for (const i of open.filter((i) => i.title === 'The live site failed its check after a release' && !i.pull_request)) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: `The site passed its check for ${context.sha}.` });
+              await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: 'closed' });
+            }
