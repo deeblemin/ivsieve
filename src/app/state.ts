@@ -26,7 +26,9 @@ export interface State {
 
 export const GUARD_LABELS: [term: string, label: string][] = [
   ['!shiny', 'Shiny'], ['!lucky', 'Lucky'], ['!shadow', 'Shadow'], ['!purified', 'Purified'],
-  ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'], ['!favorite', 'Favorited'],
+  ['!@special', 'Knows a special move (Community Day, legacy, Elite TM)'],
+  ['!adventureeffect', 'Has an Adventure Effect (such as Origin Forme Dialga)'], // the game's own word (device test, Dec 2026)
+  ['!favorite', 'Favorited'],
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'], // All three words: in English, !background alone misses some special backgrounds (device test, Dec 2026).
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],

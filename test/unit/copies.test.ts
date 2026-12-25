@@ -66,7 +66,8 @@ describe('what was copied', () => {
       [st({ targets: [{ species: 'umbreon', family: true, rules: [rule('great'), { ...rule('ultra'), topN: '37' }] }, { species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats', cpMin: '1400', atkMin: '', defMin: '140' }] }] }), '2b0yy225mrj'],
       [st({ guardsOff: ['!shiny'], guardsOn: ['!traded'], extraGuards: '!hatched' }), '17dehvjngil'],
     ];
-    for (const [s, keeps] of was) expect(keptBy(s).keeps).toBe(keeps);
+    const since = ['!adventureeffect']; // protections added after that date: with them off, the digest must be the same as then
+    for (const [s, keeps] of was) expect(keptBy({ ...s, guardsOff: [...s.guardsOff, ...since] }).keeps).toBe(keeps);
   });
   it('goes along when the settings get another name', () => {
     noteCopy('link:x', '1', ['1'], A);
@@ -146,8 +147,8 @@ describe('what is read back from the device', () => {
 
 describe('protections added since the last visit', () => {
   it('tells a returning player about the later ones until they have been told, and a new one nothing', () => {
-    expect(newGuards(true)).toEqual(['!candyxl', '@3move', 'mega0']);
-    expect(newGuards(true)).toHaveLength(3); // until dismissed
+    expect(newGuards(true)).toEqual(['!adventureeffect', '!candyxl', '@3move', 'mega0']);
+    expect(newGuards(true)).toHaveLength(4); // until dismissed
     knowGuards();
     expect(newGuards(true)).toEqual([]);
     localStorage.clear();

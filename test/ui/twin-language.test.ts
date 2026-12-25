@@ -7,7 +7,7 @@ import { example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 import { LANGUAGES, VERIFIED, twinWord } from '../../src/app/i18n';
 
-const mine: State = { ...example(), lang: 'spanish' };
+const mine: State = { ...example(), lang: 'spanish', guardsOff: ['!adventureeffect'] }; // its word is asked about too, until checked on a device
 beforeAll(async () => {
   localStorage.setItem('ivsieve-setups', serialize(fresh(mine, 'Mine')));
   await boot();

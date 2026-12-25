@@ -112,6 +112,6 @@ describe('every copy button for results goes through the up-to-date check', () =
     // ccopy and wcopy copy a sample word for the word check, not strings that select Pokémon; the paste test (canary) depends only on the length and language beside it.
     expect([...kinds].sort()).toEqual(['canary', 'ccopy', 'copy', 'wcopy', 'xcopy']);
     const main = readFileSync('src/main.ts', 'utf8');
-    expect(main).toMatch(/\(b\.dataset\.copy \|\| b\.dataset\.xcopy\) && !upToDate\(\)/);
+    expect(main).toMatch(/\(b\.dataset\.copy \|\| b\.dataset\.xcopy \|\| b\.dataset\.tagsOk\) && !upToDate\(\)/);
   });
 });

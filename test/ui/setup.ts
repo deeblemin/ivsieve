@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
+import TERMS from '../../src/data/terms.json';
+
+const TAG_WORDS = [...new Set(Object.values(TERMS.languages).flatMap((l) => Object.values(l.terms)))];
 
 /** Load the real page markup into jsdom, stub browser APIs jsdom lacks, then start the app. */
-export async function boot(search = '') {
+export async function boot(search = '', tagsAnswered = true) {
   const html = readFileSync(process.cwd() + '/index.html', 'utf8');
   const body = /<body>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[^>]*src=[^>]*><\/script>/, '');
   document.body.innerHTML = body;
@@ -14,6 +17,8 @@ export async function boot(search = '') {
   Element.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn() as typeof window.scrollTo;
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  // The first Copy asks about the player's tags (tag-names.test.ts): answered here, for the words of every language.
+  if (tagsAnswered) try { localStorage.setItem('ivsieve-tag-names-ok', JSON.stringify(TAG_WORDS)); } catch { /* a test where nothing can be saved */ }
   await import('../../src/main');
   await settle();
   return { clip };

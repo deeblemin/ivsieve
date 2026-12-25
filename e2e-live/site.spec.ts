@@ -20,6 +20,7 @@ test('the published site opens, builds a checked string and copies it', async ({
   await expect(page.locator('#result .ok')).toContainText('Checked: no keeper under its CP cap is selected.');
 
   await page.locator('[data-copy="0"]').click();
+  await page.getByRole('button', { name: 'No such tag: copy' }).click(); // asked once, at the first copy
   await expect(page.locator('[data-copy="0"]')).toContainText('Copied ✓');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await page.locator('.piece > code').first().textContent());
   expect(errors).toEqual([]);

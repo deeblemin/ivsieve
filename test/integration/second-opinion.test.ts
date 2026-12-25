@@ -73,7 +73,7 @@ describe('strings checked by code that shares nothing with the site', () => {
   it('every protection keeps what it names, in every form', () => {
     const word = (...w: string[]) => (m: { words: Set<string> }) => ({ words: new Set([...m.words, ...w]) });
     const marks = {
-      ...Object.fromEntries(['shiny', 'lucky', 'shadow', 'purified', '@special', 'favorite', '#pvp', 'costume', 'xxs', 'background', 'specialbackground', 'locationbackground', 'dynamax', 'gigantamax', 'hypertraining', 'candyxl', '@3fire', '@3fairy'].map((w) => [w, word(w)])),
+      ...Object.fromEntries(['shiny', 'lucky', 'shadow', 'purified', '@special', 'adventureeffect', 'favorite', '#pvp', 'costume', 'xxs', 'background', 'specialbackground', 'locationbackground', 'dynamax', 'gigantamax', 'hypertraining', 'candyxl', '@3fire', '@3fairy'].map((w) => [w, word(w)])),
       'was a buddy': () => ({ other: { buddy: 1 } }), 'best buddy': () => ({ other: { buddy: 5 } }),
     };
     const cards = [card('charizard'), card('persian'), card('gourgeist_large'), card('meowstic_female')];

@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
     expect($('#result').textContent).toContain('These and their earlier evolutions, except your keepers for each: Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).');
-    expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 14 more.');
+    expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 15 more.');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
   it('warns when a default protection is off', async () => {

@@ -89,7 +89,7 @@ export function acceptChange(setup: string, kept: Kept) {
 }
 
 /** Protections added after the first releases, which strings saved before then lack. */
-const LATE = ['!candyxl', 'mega0', '@3move'];
+const LATE = ['!candyxl', 'mega0', '@3move', '!adventureeffect'];
 /** Default protections this player hasn't been told about: for someone who was here before this was kept, the later ones. */
 export function newGuards(returning: boolean): string[] {
   const all = GUARD_LABELS.map(([t]) => t);
