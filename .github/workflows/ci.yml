@@ -117,6 +117,38 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  looks:
+    # Pictures of the page before and after a pull request, drawn by one browser on one machine (scripts/looks.mjs). It fails when
+    # one differs and no commit message says it is meant to. Only for pull requests: it never holds up a release or new game data.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the page as it was, and the commit messages
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version # the version Cloudflare builds with
+          cache: npm
+      - run: npm ci
+      - name: Say which packages this machine needs
+        id: packages
+        run: echo "key=browser-packages-chromium-$ImageOS-$ImageVersion-$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6 # the same packages as for browsers (chromium)
+        with:
+          path: ~/browser-packages/*.deb
+          key: ${{ steps.packages.outputs.key }}
+      - run: scripts/install-browser.sh chromium
+      - run: npm run looks -- --since=HEAD^1 # a pull request is tested merged into main: HEAD^1 is main without it
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-looks
+          path: playwright-report/looks/
+          if-no-files-found: ignore # there is none when the built page is the same
+          retention-days: 7
+
   release:
     # Cloudflare deploys only the `production` branch. It moves here, and only after every test above passes.
     needs: [coverage, checks, browsers]

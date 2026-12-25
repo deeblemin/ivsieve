@@ -13,6 +13,7 @@
     "budget": "node scripts/check-budget.mjs",
     "vitals": "node scripts/vitals.mjs",
     "test:e2e": "playwright test",
+    "looks": "node scripts/looks.mjs",
     "test:live": "playwright test --config playwright.live.config.ts",
     "sweep": "vitest run --config vitest.sweep.config.ts"
   },
