@@ -110,6 +110,7 @@ describe('names in the game language', () => {
       await loadNames(lang);
       expect(regionFirst(displayName(sp('slowbro_galarian')))).toBe(want);
     }
+    expect(regionFirst('Slowbro (Forma de Galar) 2')).toBeNull(); // the label is not the end of the name
   });
   it('never matches on the few plain letters inside a name in another script', async () => {
     await loadNames('japanese');

@@ -209,6 +209,22 @@ describe('the whole table, from real data', () => {
     expect(other.species).toEqual(want.game);
     expect(other.problems).toEqual([]);
   });
+  it('passes on what each step finds worth a look', () => {
+    type Template = { templateId: string; data: { pokemonSettings: object } };
+    const notes = (without: string, of: RegExp) => buildSpecies('pvpoke', data.pvpoke, data.game.map((t: Template) => (of.test(t.templateId)
+      ? { ...t, data: { ...t.data, pokemonSettings: { ...t.data.pokemonSettings, [without]: undefined } } } : t)), { include }).notes;
+    expect(notes('sizeSettings', /POKEMON_PUMPKABOO_SUPER$/)).toEqual([expect.stringMatching(/^pumpkaboo_super: no size settings/)]);
+    expect(notes('isTransferable', /_POKEMON_/)).toEqual([expect.stringMatching(/^Most species look untransferable/)]);
+    const pvpoke = structuredClone(data.pvpoke);
+    pvpoke.pokemon.find((p: { speciesId: string }) => p.speciesId === 'rotom_wash').baseStats.atk++; // now only its type, water, tells it from some others
+    expect(buildSpecies('pvpoke', pvpoke, data.game, { include }).notes.join()).toMatch(/rotom_\w+ and rotom_wash differ in type \(electric\/\w+, electric\/water\), but no word/);
+  });
+  it('leaves out Megas without stats and other changes in battle, and says when a family is unknown', () => {
+    const stats = { baseAttack: 1, baseDefense: 2, baseStamina: 3 };
+    const tempEvoOverrides = [{ tempEvoId: 'TEMP_EVOLUTION_MEGA' }, { tempEvoId: 'TEMP_EVOLUTION_ODD', stats }, { stats }];
+    expect(fromGameJson([{ templateId: 'V0001_POKEMON_A', data: { pokemonSettings: { type: 'POKEMON_TYPE_FIRE', stats, tempEvoOverrides } } }]))
+      .toStrictEqual([{ id: 'a', name: 'A', dex: 1, base: { atk: 1, def: 2, hp: 3 }, family: null, types: ['fire'] }]);
+  });
   it('gives the forms the search tells apart the same ids and marks from either source', () => {
     const a = buildSpecies('pvpoke', data.pvpoke, data.game, { include }).species, b = buildSpecies('game', data.game, data.game).species;
     for (const id of ['meowth_alolan', 'meowth_galarian', 'wooper_paldean', 'tauros_blaze', 'nidoran_female', 'nidoran_male', 'mewtwo_armored', 'meowstic_female', 'gourgeist_super', 'rotom_fan', 'wormadam_trash', 'charizard_mega_x']) {
