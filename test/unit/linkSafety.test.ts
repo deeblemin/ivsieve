@@ -19,6 +19,15 @@ describe('settings from someone else\'s link', () => {
     expect(adjustForNewcomer({ ...example(), maxLen: 3000 }).state.maxLen).toBe(ANDROID_SAFE);
     expect(adjustForNewcomer({ ...example(), maxLen: 5000 }, undefined, undefined, 20000).state.maxLen).toBe(20000);
   });
+  it("leaves out a game language this page doesn't have, whatever it is called", () => {
+    for (const lang of ['constructor', 'klingon']) {
+      const link = { ...example(), lang, words: { shiny: 'x' } };
+      expect(adjustForNewcomer(link), lang).toMatchObject({ state: { lang: 'english', words: {} }, carried: [], changed: [expect.stringContaining("isn't one this page has")] });
+      const mine = adjustForNewcomer(link, { lang: 'german', words: { hp: 'kp' } });
+      expect(mine.state).toMatchObject({ lang: 'german', words: { hp: 'kp' } });
+      expect(mine.lang).toBeUndefined();
+    }
+  });
   it('carries switched-off protections over by default, and names them', () => {
     const st = { ...example(), guardsOff: ['!shiny', '!@special'], keepHundo: false };
     const r = adjustForNewcomer(st);

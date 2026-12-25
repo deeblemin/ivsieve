@@ -32,6 +32,18 @@ describe('beside the strings', () => {
     await days();
     expect(pieces().some((p) => p.includes('age'))).toBe(false);
   });
+  it('counts a protection typed by hand as one', async () => {
+    const said = () => $('#result').textContent!, own = $<HTMLInputElement>('#o-extra');
+    tick($<HTMLInputElement>('[data-guard="!shiny"]'), false); await settle();
+    expect(said()).toContain('Not protected in this setup: Shiny');
+    expect(said()).toContain('Not kept: traded');
+    type(own, '!Shiny&!traded'); await settle();
+    expect(pieces().every((p) => /!shiny/i.test(p) && p.includes('!traded'))).toBe(true);
+    expect(said()).not.toContain('Not protected in this setup');
+    expect(said()).not.toContain('Not kept: traded');
+    expect(said()).not.toContain('traded and old');
+    type(own, ''); tick($<HTMLInputElement>('[data-guard="!shiny"]'), true); await settle();
+  });
   it('only says what is kept, in step with the choices under What to keep, and leads there', async () => {
     const said = () => $('#before').textContent!;
     expect($('#before input')).toBeNull();

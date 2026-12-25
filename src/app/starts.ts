@@ -54,9 +54,9 @@ export function describeStarts(s: Starts): string {
  * stays worth reading. Favorites and tags always count as unexpected: this page tells players to protect a keeper with them.
  * Shadow isn't among them: it is chosen with the catches. */
 export function offHere(st: State): { unexpected: string[]; chosen: string[] } {
-  const own = readStarts();
+  const own = readStarts(), typed = extraTerms(st.extraGuards.toLowerCase()); // one typed by hand is on all the same
   const lost = [
-    ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
+    ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g) && !typed.includes(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
     ...KEEPS.filter(([k]) => !st[k]).map(([k, l]) => ({ l, chose: !!own && !own[k] })),
   ];
   return { unexpected: lost.filter((x) => !x.chose).map((x) => x.l), chosen: lost.filter((x) => x.chose).map((x) => x.l) };
