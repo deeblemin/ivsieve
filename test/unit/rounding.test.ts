@@ -48,9 +48,35 @@ describe('a CP next to a whole number', () => {
   });
 });
 
+const nearHp: [id: string, iv: IV, level: number, hps: number[]][] = [
+  ['bulbasaur', [3, 7, 1], 16.5, [69, 70]],
+  ['beedrill', [2, 9, 15], 19.5, [104, 105]],
+  ['muk', [6, 12, 4], 19, [137, 138]],
+  ['chansey', [9, 1, 13], 1, [46, 47]],
+  ['blissey', [12, 5, 15], 31, [376, 377]],
+];
+describe('an HP next to a whole number', () => {
+  it.each(nearHp)('%s %j at level %d could show either, and is refused by the check at both', (id, iv, level, hps) => {
+    const s = get(id), e: Entry = { label: id, scope: [s.dex], keepers: [iv] };
+    expect([...hpsOf(s.base, iv, level)].sort((a, b) => a - b)).toEqual(hps);
+    for (const hp of hps) expect(verify([e], [{ text: `${s.dex}&hp${hp}`, note: '' }], dexInfo, [level]).ok, `hp${hp}`).toBe(false);
+  });
+  it('is never selected by the strings built for it', () => {
+    let withHp = 0;
+    for (const [id, iv, level] of nearHp) {
+      const s = get(id), e: Entry = { label: id, scope: [s.dex], keepers: [iv] };
+      // with that level the only one a keeper can have, everything but its two HPs is free to select
+      const r = buildTransfer([e], { useStars: true, guards: [], extraTerms: [], maxLen: 5000, infoOf: dexInfo, keeperLevels: [level] });
+      if (r.pieces.some((p) => /hp\d/.test(p.text))) withHp++;
+      expect(verify([e], r.pieces, dexInfo, [level]).failures, id).toEqual([]);
+    }
+    expect(withHp).toBeGreaterThan(2); // CP terms alone do for the rest
+  });
+});
+
 describe('the stat tables', () => {
-  it('hold the same values, and the second one wherever there is one', () => {
-    const b = get('axew').base, t = statTable(b), n = CPMS.length;
+  it.each(['axew', 'chansey', 'muk'])('hold the same values, and the second one wherever there is one: %s', (id) => {
+    const b = get(id).base, t = statTable(b), n = CPMS.length;
     let seconds = 0;
     for (const iv of ALL_IVS) for (const L of ALL_LEVELS) {
       const at = ivIndex(iv) * n + (L - 1) * 2, cp = cpsOf(b, iv, L), hp = hpsOf(b, iv, L);
