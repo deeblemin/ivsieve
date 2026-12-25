@@ -3,7 +3,7 @@ import { prng } from '../helpers';
 import {
   MAX_NAME, MAX_SETUPS, addSetup, autoName, byId, canonical, cleanName, deleteSetup, followName, fresh, isUntouchedExample, matchSetup,
   parseStore, renameSetup, restoreSetup, sameSettings, serialize, uniqueName, updateSetup, type Store,
-  relabelName, addSetups, ownName, removeAdded,
+  relabelName, addSetups, ownName, placeholder, reconcile, removeAdded, roomFor, sentKey,
 } from '../../src/app/setups';
 import { example, migrate, rule, type State } from '../../src/app/state';
 
@@ -184,7 +184,9 @@ describe('changing setups', () => {
     expect(r.store.setups.map((x) => x.name)).toEqual(['My setup', 'Registeel']);
     expect(r.store.current).toBe(s.setups[0].id);
     expect(deleteSetup(r.store, r.store.setups[0].id)!.store.current).toBe(s.setups[2].id);
-    expect(deleteSetup(fresh(), fresh().current)).toBeNull();
+    const one = fresh();
+    expect(deleteSetup(one, one.current)).toBeNull();
+    expect(deleteSetup(s, 'not there')).toBeNull();
   });
   it('undoing a delete puts it back in place without losing setups added since', () => {
     const s = three();
@@ -256,5 +258,114 @@ describe('several setups at once', () => {
     expect(own('Medicham', withSpecies('medicham'), true)).toBe('Medicham');
     const long = withSpecies('azumarill', 'medicham', 'registeel', 'lanturn', 'bastiodon');
     expect(own(autoName(long, lookup, [], 'Shared: '), long)).toBe('');
+  });
+});
+
+describe('a setup open in two tabs', () => {
+  const saved = (rev?: number) => ({ id: 'a', name: 'A', state: withSpecies('medicham'), rev }), key = canonical(withSpecies('lanturn'));
+  it('has nothing new when the settings are the same, whatever the count', () => {
+    for (const unsaved of [true, false]) for (const rev of [1, 5, 9]) expect(reconcile(saved(rev), { key: canonical(withSpecies('medicham')), rev: 5, unsaved })).toBe('same');
+  });
+  it('keeps a change of this tab that is about to be saved', () => {
+    for (const rev of [1, 5, 9]) expect(reconcile(saved(rev), { key, rev: 5, unsaved: true })).toBe('keep');
+  });
+  it('saves this tab\'s again only over an older one', () => {
+    expect([4, 5, 6, undefined].map((rev) => reconcile(saved(rev), { key, rev: 5, unsaved: false }))).toEqual(['rewrite', 'follow', 'follow', 'follow']);
+  });
+  it('counts each change on top of the newest version this tab has seen', () => {
+    const s = fresh(withSpecies('azumarill'));
+    expect(updateSetup(s, s.current, withSpecies('medicham')).setups[0].rev).toBe(2);
+    expect(updateSetup(s, s.current, withSpecies('medicham'), 7).setups[0].rev).toBe(8);
+    const { rev: _, ...old } = s.setups[0]; // saved before setups were counted
+    expect(updateSetup({ ...s, setups: [old] }, s.current, withSpecies('medicham')).setups[0].rev).toBe(1);
+  });
+});
+
+describe('a saved list read back', () => {
+  const list = (s: object, more: object = {}) => JSON.stringify({ schema: 5, current: 'a', setups: [{ id: 'a', name: 'A', state: withSpecies('medicham'), ...s }], ...more });
+  it('is damaged when it isn\'t a list, and not when nothing was saved', () => {
+    expect(['{', '[]', '5', '{"setups":5}'].map((raw) => parseStore(raw, null).corrupt)).toEqual([true, true, true, true]);
+    expect([null, '', list({})].map((raw) => parseStore(raw, null).corrupt)).toEqual([false, false, false]);
+  });
+  it('takes only whole counts from 0 up, and only real version numbers', () => {
+    expect([0, 3, -1, 1.5, '4', null].map((rev) => parseStore(list({ rev }), null).store!.setups[0].rev)).toEqual([0, 3, undefined, undefined, undefined, undefined]);
+    expect([1, 5, 9, 0, -2, 1.5, '3', null].map((schema) => parseStore(list({}, { schema }), null).schema)).toEqual([1, 5, 9, 1, 1, 1, 1, 1]);
+  });
+  it('gives an id that isn\'t text or has other signs in it a new one', () => {
+    for (const id of [5, null, 'a b', '"><b>', 'a\n', 'x'.repeat(41), '']) expect(parseStore(list({ id }), null).store!.setups[0].id, String(id)).toMatch(/^[a-z0-9-]{8,40}$/);
+  });
+  it('keeps the setups when the single slot is damaged', () => {
+    expect(parseStore(list({}), '{').store!.setups[0].state.targets[0].species).toBe('medicham');
+  });
+});
+
+describe('room and names, at the edges', () => {
+  it('a full list takes no deleted setup back', () => {
+    let s = three();
+    const gone = deleteSetup(s, s.setups[1].id)!;
+    s = gone.store;
+    while (s.setups.length < MAX_SETUPS) s = addSetup(s, example(), 'X').store;
+    expect(restoreSetup(s, gone.removed, gone.index)).toBe(s);
+    const room = deleteSetup(s, s.setups.at(-1)!.id)!.store;
+    expect(restoreSetup(room, gone.removed, gone.index).setups).toHaveLength(MAX_SETUPS);
+  });
+  it('says how many more fit: an untouched example gives up its place, unless the player named it', () => {
+    const ex = fresh(example(), 'Azumarill');
+    expect([roomFor(null), roomFor(ex), roomFor(renameSetup(ex, ex.current, 'Mine', true)), roomFor(three())]).toEqual([MAX_SETUPS, MAX_SETUPS, MAX_SETUPS - 1, MAX_SETUPS - 3]);
+    expect([placeholder(null), placeholder(three())]).toEqual([null, null]);
+  });
+  it('tells setups apart by everything but "never powered up"', () => {
+    const st = { ...withSpecies('medicham'), catchDays: 3 };
+    expect(sentKey({ ...st, fresh: true })).toBe(sentKey(st));
+    expect(sentKey({ ...st, guardsOff: ['!shiny'] })).not.toBe(sentKey(st));
+    expect(sentKey(withSpecies('lanturn'))).not.toBe(sentKey(withSpecies('medicham')));
+  });
+  it('undoing an import leaves out only what it added, and a setup the player named since stays', () => {
+    const s = three(), { store, added } = addSetups(s, [{ name: 'A', state: withSpecies('lanturn') }, { name: 'B', state: withSpecies('bastiodon') }], lookup);
+    const named = renameSetup(store!, added[0].id, 'Mine', true);
+    const open = { ...named, current: added[1].id };
+    const back = removeAdded(open, added, s);
+    expect(back.setups.map((x) => x.name)).toEqual(['My setup', 'Medicham', 'Registeel', 'Mine']);
+    expect(back.current).toBe(s.setups[0].id); // the open one is gone
+    expect(removeAdded({ ...named, current: s.setups[1].id }, added, s).current).toBe(s.setups[1].id);
+  });
+  it('gives a long name from the species with "..." at its end, and still knows it as given', () => {
+    const long: Record<string, string> = { a: 'Fletchinder Superlong', b: 'Crabominable Superlong', c: 'Medicham' }, name = (id: string) => long[id];
+    const nm = autoName(withSpecies('a', 'b'), name, []);
+    expect(nm).toBe('Fletchinder Superlong, Crabominable\u2026');
+    expect(followName({ name: nm }, withSpecies('a', 'b'), withSpecies('c'), name, [])).toBe('Medicham');
+    expect(followName({ name: 'Fletchinder' }, withSpecies('a', 'b'), withSpecies('c'), name, [])).toBe('Fletchinder'); // too short to be a cut one: the player's
+    expect(uniqueName('x'.repeat(60), [])).toHaveLength(MAX_NAME);
+  });
+});
+
+describe('a change to one setup', () => {
+  it('leaves which one is open, and every other setup, as they were', () => {
+    const s = three(), first = s.setups[0].id, open = s.current, gone = deleteSetup(s, s.setups[1].id)!;
+    const after = [renameSetup(s, first, 'New'), updateSetup(s, first, withSpecies('lanturn')), gone.store, restoreSetup(gone.store, gone.removed, gone.index)];
+    for (const x of after) {
+      expect([x.v, x.current]).toEqual([1, open]);
+      expect(byId(x, open)).toEqual(byId(s, open));
+    }
+    expect(after[3]).toEqual(s);
+  });
+  it('may give a setup its own name again', () => {
+    const s = three();
+    expect(renameSetup(s, s.setups[1].id, 'Medicham').setups[1].name).toBe('Medicham');
+  });
+  it('names a new one without a name "New setup"', () => {
+    expect(addSetup(fresh(), example(), ' ').store.setups[1]).toMatchObject({ name: 'New setup', rev: 1 });
+  });
+  it('prefers a setup for a link only when its settings are the link\'s', () => {
+    const s = three();
+    expect(matchSetup(s, withSpecies('medicham'), [s.setups[0].id, null, undefined, 'gone'])!.id).toBe(s.setups[1].id);
+  });
+  it('is named after the species there are, however many cards are still blank', () => {
+    expect(autoName(withSpecies('', 'azumarill', ''), lookup, [])).toBe('Azumarill');
+    expect(autoName(withSpecies('azumarill', 'medicham', 'lanturn'), lookup, [])).toBe('Azumarill, Medicham, Lanturn');
+  });
+  it('keeps the number in a given name while its species stay', () => {
+    const azu = withSpecies('azumarill');
+    expect(followName({ name: 'Azumarill (2)' }, azu, { ...azu, catchDays: 3 }, lookup, [])).toBe('Azumarill (2)');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addLeague, dropRules, setSpecies, snapshot } from '../../src/app/cards';
-import { decodeState, encodeState, example, migrate, rule, setOptional, setShadows, BUILT, MAX_RULES, ONLY_SHADOW, TRADED, type State, type Target } from '../../src/app/state';
+import { decodeState, encodeState, example, migrate, rule, setOptional, setShadows, BUILT, MAX_RULES, ONLY_SHADOW, TRADED, guardsFor, minCp, ownTerms, GUARD_LABELS, shadowsOf, type State, type Target } from '../../src/app/state';
 import { inUse } from '../../src/app/fields';
 import { byStatsAlone } from '../../src/engine/simulate';
 
@@ -110,5 +110,23 @@ describe('what the IV checker can answer', () => {
   it('counts terms that go by IVs, CP and HP, and no others', () => {
     for (const t of ['!3*', '!4*', '!3*&!4*', '!cp1400-1500', 'hp-100', '0-1defense,3hp']) expect(byStatsAlone(t), t).toBe(true);
     for (const t of ['!shiny', '!#', '!hatched', '!3*,shiny', '!kanto', '@3move', '!4attack', '!somethingnew']) expect(byStatsAlone(t), t).toBe(false);
+  });
+});
+
+describe('settings behind a control of their own', () => {
+  it('choosing which Shadow Pokémon to sort leaves every other protection as it was', () => {
+    const st: State = { ...example(), guardsOff: ['!shiny', '!xxs'], guardsOn: [TRADED] };
+    const seen = (['both', 'only', 'both', 'none', 'only', 'only', 'none'] as const).map((to) => { setShadows(st, to); return [shadowsOf(st), [...st.guardsOff], [...st.guardsOn]]; });
+    const off = ['!shiny', '!xxs'], both = ['both', [...off, '!shadow'], [TRADED]], only = ['only', [...off, '!shadow'], [TRADED, ONLY_SHADOW]], none = ['none', off, [TRADED]];
+    expect(seen).toEqual([both, only, both, none, only, only, none]);
+  });
+  it('a least CP left from another league doesn\'t count in Master League, which shows no field for it', () => {
+    expect([minCp({ ...rule('master'), cpMin: '1400' }), minCp({ ...rule('great'), cpMin: '1400' }), minCp(rule('great')), minCp({ ...rule('great'), cpMin: 'x' })]).toEqual([0, 1400, 0, 0]);
+  });
+  it('every protection that is on is written into the strings: the usual ones, the optional ones and the typed ones', () => {
+    const st: State = { ...example(), guardsOff: ['!shiny'], guardsOn: [TRADED, BUILT], extraGuards: '!hatched&!traded | !kanto' };
+    expect(guardsFor(st)).toEqual(guardsFor(example()).filter((t) => t !== '!shiny'));
+    expect(guardsFor(example())).toEqual(GUARD_LABELS.map(([t]) => t));
+    expect(ownTerms(st)).toEqual([TRADED, BUILT, '!hatched', '!kanto']);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustForNewcomer, list, offNote } from '../../src/app/linkSafety';
+import { adjustForNewcomer, langLine, list, noteLines, offNote } from '../../src/app/linkSafety';
 import { ANDROID_SAFE, example, type State } from '../../src/app/state';
 
 describe('settings from someone else\'s link', () => {
@@ -100,5 +100,54 @@ describe("a link in another game language than the player's own", () => {
   });
   it('asks nothing with no language stored, and keeps the link\'s', () => {
     expect(adjustForNewcomer(linked).state.lang).toBe('spanish');
+  });
+});
+
+describe('the note on a link, once settings were changed', () => {
+  const german = { lang: 'german', words: {} }, english = { lang: 'english', words: {} };
+  const shared: State = { ...example(), lang: 'spanish', fresh: true, catchDays: 7, extraGuards: '!hatched', guardsOff: ['!lucky'] };
+  const FRESH = /Never powered up/, TRANSLATE = /custom exclusions/, OFF = /protection for Lucky/, LANG = /^Strings are in /;
+  const which = (lines: string[]) => [FRESH, TRANSLATE, OFF, LANG].map((x) => lines.some((l) => x.test(l)));
+  it('says everything while nothing was changed', () => {
+    const own = adjustForNewcomer(shared, german), none = adjustForNewcomer(shared);
+    expect(which(noteLines(own, own.state))).toEqual([true, true, true, false]);
+    expect(which(noteLines(none, none.state))).toEqual([true, false, true, true]);
+  });
+  it('drops each line with what it is about, and only that one', () => {
+    const own = adjustForNewcomer(shared, german), none = adjustForNewcomer(shared);
+    expect(which(noteLines(own, { ...own.state, fresh: true }))).toEqual([false, true, true, false]);
+    expect(which(noteLines(own, { ...own.state, extraGuards: '!kanto' }))).toEqual([true, false, true, false]);
+    expect(which(noteLines(own, { ...own.state, guardsOff: [] }))).toEqual([true, true, false, false]);
+    expect(which(noteLines(none, { ...none.state, ...german }))).toEqual([true, false, true, false]);
+  });
+  it('asks nothing about the exclusions once the player took the link\'s language, if they had one', () => {
+    const own = adjustForNewcomer(shared, german), guess = adjustForNewcomer(shared, undefined, undefined, undefined, 'german');
+    expect(which(noteLines(own, { ...own.state, lang: 'spanish' }))).toEqual([true, false, true, false]);
+    expect(which(noteLines(guess, guess.state))[1]).toBe(true); // the link's language is only what it starts with here
+  });
+  it('says that the language is the device\'s now only to someone who had none', () => {
+    const mine = adjustForNewcomer(shared, { lang: 'spanish', words: {} }), none = adjustForNewcomer(shared);
+    expect(noteLines(mine, mine.state).at(-1)).not.toMatch(/now your game language/);
+    expect(noteLines(none, none.state).at(-1)).toMatch(/now your game language/);
+    const en = adjustForNewcomer({ ...shared, ...english });
+    expect(noteLines(en, en.state).join(' ')).not.toMatch(/Strings are in/);
+  });
+  it('keeps the player\'s own word fixes with their language', () => {
+    const r = adjustForNewcomer(shared, { lang: 'german', words: { shiny: 'glanz' } });
+    expect([r.state.words, r.lang!.own.words]).toEqual([{ shiny: 'glanz' }, { shiny: 'glanz' }]);
+  });
+});
+
+describe('the line about a game language', () => {
+  it('counts the word fixes, and says to check them before use', () => {
+    expect(langLine({ lang: 'spanish', words: {} })).toBe("Strings are in Español (España). Use them only if that is your game's language."); // checked in the game
+    expect(langLine({ lang: 'spanish', words: { shiny: 'brillo' } })).toMatch(/shiny as "brillo"\. They appear once you check/);
+    expect(langLine({ lang: 'german', words: {} })).toBe('Strings are in Deutsch. They appear once you check its words under This device on this device.');
+    expect(langLine({ lang: 'german', words: { shiny: 'glanz' } })).toBe('Strings are in Deutsch, with a word changed from the default words: shiny as "glanz". They appear once you check its words under This device on this device.');
+    expect(langLine({ lang: 'german', words: { shiny: 'glanz', lucky: 'froh' } })).toContain(', with 2 words changed from the default words: ');
+  });
+  it('is not a question for a player whose own language the link has, whatever their phone\'s is', () => {
+    const r = adjustForNewcomer({ ...example(), lang: 'spanish' }, { lang: 'spanish', words: {} }, undefined, undefined, 'japanese');
+    expect([r.lang, r.state.lang]).toEqual([undefined, 'spanish']);
   });
 });

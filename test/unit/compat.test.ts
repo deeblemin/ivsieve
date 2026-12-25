@@ -90,6 +90,17 @@ describe('links people already shared', () => {
       });
     }
   }
+  // Said without the upgrade steps themselves: the tests above run them on both sides, so a step that lost something would pass.
+  it.each(Object.entries(LINKS).flatMap(([v, list]) => list.map((f) => [v, f.name, f] as const)))('keeps every choice of a version %s link: %s', (_, __, f) => {
+    const st = decodeState(f.link), { targets, maxLen: _own, ...rest } = f.settings as State;
+    expect(st).toMatchObject(rest);
+    expect(st.targets).toHaveLength(targets.length);
+    targets.forEach((t, i) => {
+      expect(st.targets[i]).toMatchObject({ species: t.species, family: t.family });
+      expect(st.targets[i].rules).toHaveLength(t.rules.length);
+      t.rules.forEach((r, j) => expect(st.targets[i].rules[j]).toMatchObject(r));
+    });
+  });
   it('never writes the paste length into a link: it is each device\'s own', () => {
     for (const maxLen of [300, 4999, 10000, 20000]) {
       const v = encodeState({ ...example(), maxLen });
@@ -121,6 +132,15 @@ describe('setups people already saved', () => {
       expect(store).toEqual(storeToday(f.expected, +v));
     });
   }
+  it.each(Object.keys(SAVED))('keeps every setup and every choice in a list saved by version %s', (v) => {
+    const { store } = parseStore(SAVED[+v].stamped, null), was = SAVED[+v].expected as Store;
+    expect(store!.current).toBe(was.current);
+    expect(store!.setups.map((s) => [s.id, s.name])).toEqual(was.setups.map((s) => [s.id, s.name]));
+    was.setups.forEach(({ state: { targets, maxLen: _own, ...rest } }, i) => {
+      expect(store!.setups[i].state).toMatchObject(rest);
+      expect(store!.setups[i].state.targets).toMatchObject(targets);
+    });
+  });
   it('opens a list saved before lists carried a version (they are version 1)', () => {
     const { store, schema } = parseStore(saved.unstamped, null);
     expect(schema).toBe(1);
@@ -194,6 +214,38 @@ describe('upgrade steps (tested with made-up versions 1 to 3)', () => {
   it('keep what still fits when an upgrade fails, rather than lose the setup', () => {
     const ver = { steps: { 1: () => { throw new Error('bug'); } }, to: 2 };
     expect(loadState({ maxLen: 7000 }, 1, ver).maxLen).toBe(7000);
+  });
+});
+
+describe('settings that are not whole', () => {
+  it('give a species without spreads the usual one, rather than none', () => {
+    expect(migrate({ targets: [{ species: 'medicham', rules: [] }] }).targets[0].rules).toEqual([rule('great')]);
+  });
+  it('say what was cut or left out of a link', () => {
+    const said = (raw: unknown) => { const report: string[] = []; migrate(raw, report); return report.join(' '); };
+    const target = (rules: unknown[]) => ({ targets: [{ species: 'medicham', rules }] }), many = (n: number) => target(Array.from({ length: n }, () => rule('great')));
+    expect(said(target([{ ...rule('great'), cpMin: '1234567890123' }]))).toMatch(/too long and were cut/);
+    expect(said(target([{ ...rule('great'), cpMin: '123456789012' }]))).toBe('');
+    expect(said(many(12))).toBe('');
+    expect(said(many(13))).toMatch(/^A league rule was left out/);
+    expect(said(many(14))).toMatch(/^2 league rules were left out/);
+    expect(said({ catchDays: 3651 })).toMatch(/more than the 3,650/);
+    expect(said({ catchDays: 3650 })).toBe('');
+  });
+  it('keep only protections that are text of a sane length, and "only Shadow" only where they are sorted', () => {
+    expect(migrate({ guardsOff: [5, null, { length: 3 }, 'x'.repeat(81), '!shiny', '!legendary'] }).guardsOff).toEqual(['!shiny']);
+    expect(migrate({ guardsOn: ['shadow', '!traded'] }).guardsOn).toEqual(['!traded']);
+    expect(migrate({ guardsOff: ['!shadow'], guardsOn: ['shadow', '!traded'] }).guardsOn).toEqual(['!traded', 'shadow']);
+  });
+  it('keep extra terms up to the limit whole, and cut longer ones between two terms', () => {
+    const term = `!${'a'.repeat(99)}`, five = Array(5).fill(term).join('&');
+    const exact = five.slice(0, 500); // the last term a little shorter
+    expect(migrate({ extraGuards: exact }).extraGuards).toBe(exact);
+    expect(migrate({ extraGuards: five }).extraGuards).toBe(Array(4).fill(term).join('&'));
+    expect(migrate({ extraGuards: `${exact}&!3*&!4*` }).extraGuards).toBe(`${exact}&!3*&!4*`); // the two for the checkbox don't count
+  });
+  it('read corrected words whatever their case, as the game does', () => {
+    expect(migrate({ words: { shiny: ' Brillante ' } }).words).toEqual({ shiny: 'brillante' });
   });
 });
 

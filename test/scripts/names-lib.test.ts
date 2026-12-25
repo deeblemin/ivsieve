@@ -79,4 +79,20 @@ describe('species names from the game text', () => {
     expect(caseLike('ヒスイのすがた', 'パルデアのすがた')).toBe('ヒスイのすがた');
     expect(caseLike('Forme de Galar', 'Forme de Paldea')).toBe('Forme de Galar');
   });
+
+  it('leaves a species or region header without text in English, in one language or in all', () => {
+    const some = rows.filter((r) => ['azumarill', 'marowak_alolan', 'giratina_altered'].includes(r.id)), without = (...gone: string[]) => new Map([...text(0, extra)].filter(([k]) => !gone.includes(k)));
+    const ghost = { id: 'later_species', name: 'Later', dex: 1999 };
+    const all = nameKeys([ghost, ...some], gameForms(gm), without('alola_pokedex_header'));
+    expect(all.missing).toEqual(['later_species', 'marowak_alolan']);
+    expect(Object.keys(all.keys)).toEqual(['azumarill', 'giratina_altered']);
+    expect(namesFor([ghost, ...some], nameKeys(some, gameForms(gm), text(0, extra)).keys, without('pokemon_name_0184'))).toMatchObject({ b: { 105: 'Marowak', 487: 'Giratina' }, w: {} });
+    expect(namesFor(some, keys, without('pokemon_name_0184')).b).not.toHaveProperty('184');
+  });
+
+  it('takes forms only from the game\'s Pokémon, each under its number', () => {
+    const forms = gameForms([...gm, { templateId: 'V0487_POKEMON_GIRATINA_ORIGIN', data: { pokemonSettings: {} } }, { templateId: 'V0487_POKEMON_FAKE', data: {} }, { templateId: 'BADGE_487', data: { pokemonSettings: {} } }, {}]);
+    expect([...forms.get(487)].sort()).toEqual(['GIRATINA_ALTERED', 'GIRATINA_ORIGIN']);
+    expect(forms.size).toBe(8);
+  });
 });

@@ -28,7 +28,7 @@ const SECONDS: Record<string, number> = {
   'ui/spread-limits': 18,
   'ui/responsiveness': 18,
   'integration/safety-multi-1': 15,
-  'integration/second-opinion': 15,
+  'integration/second-opinion': 20,
   'unit/buddy': 15,
   'unit/i18n': 14,
   'ui/link-trims': 14,

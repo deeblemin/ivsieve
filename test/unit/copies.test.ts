@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
 import { MAX_SETUPS } from '../../src/app/setups';
 import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
@@ -93,6 +93,54 @@ describe('what was copied', () => {
       localStorage.setItem('ivsieve-copied', junk);
       expect(() => { copiedLately(['x']); changedSinceCopy('a', A); }).not.toThrow();
     }
+  });
+});
+
+describe('what is read back from the device', () => {
+  const KEY = 'ivsieve-copied', whole = { at: 1, keeps: 'x', species: [], guards: [], texts: { [digest('one')]: 1000 } };
+  const save = (v: unknown) => localStorage.setItem(KEY, JSON.stringify(v));
+  it('leaves out a damaged record and keeps the others', () => {
+    for (const bad of [null, 5, { ...whole, at: 'x' }, { ...whole, keeps: 5 }, { ...whole, texts: null }, { ...whole, texts: 'x' }, { ...whole, texts: [1] }]) {
+      save({ bad, good: whole });
+      expect(copiedLately(['one'], 2000), JSON.stringify(bad)).toEqual([true]);
+      expect(changedSinceCopy('good', A), JSON.stringify(bad)).toEqual({ added: A.guards });
+      expect(changedSinceCopy('bad', A), JSON.stringify(bad)).toBeNull();
+    }
+  });
+  it('counts only what was copied at a known time, and only names as protections', () => {
+    save({ a: { ...whole, guards: [5, null, ...A.guards.slice(1)], texts: { [digest('one')]: '1000', [digest('two')]: 1000 } } });
+    expect(copiedLately(['one', 'two'], 2000)).toEqual([false, true]);
+    expect(changedSinceCopy('a', A)).toEqual({ added: [A.guards[0]] });
+  });
+  it('is remembered for the visit where nothing can be saved', () => {
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    try {
+      noteCopy('a', 'one', ['one'], A, 1000);
+      noteCopy('b', 'two', ['two'], A, 1000);
+      expect(copiedLately(['one', 'two', 'three'], 2000)).toEqual([true, true, false]);
+      expect(changedSinceCopy('a', keptBy(st({ keepNundo: false })))).toEqual({ added: [] });
+    } finally { full.mockRestore(); }
+    noteCopy('c', 'three', ['three'], A, 1000); // there is room again
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!)).sort()).toEqual(['a', 'b', 'c']);
+    localStorage.clear();
+    expect(copiedLately(['one'], 2000)).toEqual([false]);
+  });
+  it('keeps every other setup\'s record when one is moved or accepted', () => {
+    const after = keptBy(st({ keepNundo: false }));
+    for (const x of ['a', 'b', 'c']) noteCopy(x, x, [x], A, 1000);
+    moveCopies('a', 'a');
+    expect(changedSinceCopy('a', after)).not.toBeNull(); // its own name again: nothing is lost
+    moveCopies('a', 'd');
+    acceptChange('b', after);
+    expect(['a', 'b', 'c', 'd'].map((x) => changedSinceCopy(x, after) !== null)).toEqual([false, false, true, true]);
+    expect(copiedLately(['a', 'b', 'c'], 2000)).toEqual([true, true, true]);
+  });
+  it('starts over when the setup is for another job', () => {
+    noteCopy('a', 'one', ['one'], keptBy(st({ targets: [target('vaporeon')] })), 1000);
+    const lanturn = st({ targets: [target('lanturn')] });
+    noteCopy('a', 'two', ['two', 'three'], keptBy(lanturn), 1000); // one of two, and nothing older to be out of date
+    expect(changedSinceCopy('a', keptBy(lanturn))).toBeNull();
+    expect(changedSinceCopy('a', keptBy({ ...lanturn, keepNundo: false }))).toEqual({ added: [] });
   });
 });
 

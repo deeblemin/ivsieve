@@ -36,6 +36,23 @@ describe('spread fields', () => {
   });
 });
 
+describe('a spread that keeps nothing', () => {
+  const st = (over: Partial<ReturnType<typeof rule>>) => { const x = example(); x.targets[0].rules = [{ ...rule('great'), ...over }]; return x; };
+  const says = (over: Partial<ReturnType<typeof rule>>, none: Parameters<typeof ruleProblems>[2]) => ruleProblems(st(over), () => undefined, none).map((p) => [p.key, p.message]);
+  it('blames the limit that alone rules everything out, or else the first one set', () => {
+    const two = { mode: 'stats' as const, atkMin: '100', hpMin: '900' };
+    expect(says(two, (_, __, blank) => blank !== 'hpMin')).toEqual([['hpMin', 'No Pokémon can meet this together with the other limits, so nothing would be kept.']]);
+    expect(says(two, () => true)).toEqual([['atkMin', expect.stringContaining('together')]]);
+    expect(says({ ...two, atkMin: ' ' }, () => true)).toEqual([['hpMin', 'No Pokémon can meet this, so nothing would be kept.']]);
+    expect(says(two, () => false)).toEqual([]);
+  });
+  it('is said once: not beside a number that can\'t be read, nor of a field not in use', () => {
+    expect(says({ mode: 'stats', atkMin: '1x', hpMin: '900' }, () => true)).toEqual([['atkMin', expect.stringContaining('point for decimals')]]);
+    expect(says({ league: 'master', mode: 'stats', cpMin: '9', hpMin: '900' }, () => true).map(([k]) => k)).toEqual(['hpMin']);
+    expect(says({}, () => true)).toEqual([]); // only "How many": nothing to take back
+  });
+});
+
 describe('fields with a range', () => {
   /** Every ranged field: out of range or unreadable is an error naming the range, never quietly moved into it. */
   describe.each(Object.entries(BOUNDS))('%s', (_, b) => {
