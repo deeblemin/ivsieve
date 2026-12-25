@@ -6,3 +6,4 @@ playwright-report/
 .wrangler/
 .vitest/
 sweep-report/
+live-report.txt
