@@ -1,0 +1,66 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// @ts-expect-error plain JS module without types
+import { builtFiles, headersForAll, liveProblems, waitForRelease } from '../../scripts/live-lib.mjs';
+
+type Reply = { status?: number; body?: string; headers?: Record<string, string> };
+let dist: string, site: string, server: Server, replies: Record<string, Reply>;
+const HEADERS = '/assets/*\n  Cache-Control: public\n/*\n  X-Content-Type-Options: nosniff\n';
+beforeEach(async () => {
+  dist = mkdtempSync(join(tmpdir(), 'ivsieve-live-'));
+  mkdirSync(join(dist, 'assets'));
+  for (const [f, text] of Object.entries({ 'index.html': '<p>new</p>', 'sw.js': 'sw', 'assets/a.js': 'a', _headers: HEADERS })) writeFileSync(join(dist, f), text);
+  const all = { 'x-content-type-options': 'nosniff' };
+  replies = { '/': { body: '<p>new</p>', headers: all }, '/sw.js': { body: 'sw' }, '/assets/a.js': { body: 'a' } };
+  server = createServer((req, res) => { const r = replies[req.url!] ?? { status: 404 }; res.writeHead(r.status ?? 200, r.headers).end(r.body); });
+  await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
+  site = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+});
+afterEach(() => { server.closeAllConnections(); server.close(); });
+
+describe('comparing the published site with the build', () => {
+  it('finds nothing wrong when every file is served', async () => {
+    expect(builtFiles(dist)).toEqual(['assets/a.js', 'index.html', 'sw.js']);
+    expect(await liveProblems(site, dist)).toEqual([]);
+  });
+  it('says when the site still serves another version', async () => {
+    replies['/'].body = '<p>old</p>';
+    expect(await liveProblems(site, dist)).toEqual([expect.stringContaining('still serves another version')]);
+  });
+  it('lists files that are missing or different, and headers that are gone', async () => {
+    replies['/'].headers = {};
+    delete replies['/assets/a.js'];
+    replies['/sw.js'].body = 'old';
+    expect(await liveProblems(site, dist)).toEqual(["The page's x-content-type-options header is missing or different.", 'assets/a.js answered with status 404.', 'sw.js is not the file built from this release.']);
+  });
+  it('says when the site answers with an error or not at all', async () => {
+    replies['/'].status = 503;
+    expect(await liveProblems(site, dist)).toEqual([`${site} answered with status 503.`]);
+    server.closeAllConnections();
+    await new Promise((done) => { server.close(done); });
+    expect(await liveProblems(site, dist)).toEqual([expect.stringContaining('could not be opened')]);
+  });
+  it("reads the site's own header rules", () => {
+    const rules = headersForAll(readFileSync('public/_headers', 'utf8'));
+    expect(Object.keys(rules)).toEqual(expect.arrayContaining(['content-security-policy', 'x-content-type-options', 'strict-transport-security']));
+    expect(rules).not.toHaveProperty('cache-control');
+  });
+});
+
+describe('waiting for a release', () => {
+  const run = (answers: string[][], isNewest = () => true, minutes = 1) => waitForRelease({ check: async () => (answers.length > 1 ? answers.shift() : answers[0]), isNewest, minutes, everySeconds: 0.01 });
+  it('waits until the release is served', async () => {
+    expect(await run([['old'], ['old'], []])).toEqual({ state: 'served', problems: [] });
+  });
+  it('gives up when the time is over, with the last problems', async () => {
+    expect(await run([['old'], ['a file is missing']], undefined, 0.001)).toEqual({ state: 'failed', problems: ['a file is missing'] });
+  });
+  it('leaves the check to a newer release', async () => {
+    expect(await run([['old']], () => false)).toEqual({ state: 'replaced', problems: [] });
+  });
+});
