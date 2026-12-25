@@ -33,7 +33,8 @@ error, never a guess.
 - **It can't see your tags.** A tag in the game with the same name as a search word breaks that word: with a tag named “shadow”,
   `!shadow` may leave no Shadow out, even if nothing has the tag. A tag named “special” breaks `!@special` the same way. No string can
   work around it, so the first time you copy, the page lists the names and asks about your tags (`tagNamesHtml` in
-  `src/app/beforeCopying.ts`). It also asks about types and numbers, which nobody has tested yet.
+  `src/app/beforeCopying.ts`). Types and numbers are on the list too, though nobody has tested them yet. The search it offers finds
+  Pokémon with such a tag. It misses numbers and tags no Pokémon has, so the page says to look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with

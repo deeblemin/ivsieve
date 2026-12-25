@@ -16,6 +16,7 @@ import { openId, returning, sharedPending, slot, state, store } from './session'
 import { offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
+import { TYPES } from './translate';
 
 const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
 /** Every Pokémon a card's strings select: its own, then what it evolves from ("Azumarill, Marill and Azurill"). */
@@ -125,37 +126,50 @@ export function clashHtml(): string {
   return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
 }
 
+/** What a tag can't be named beside these strings: how the page says it, and the names a search can look for. */
+type Risk = { html: string; names: string[] };
 /**
- * The names a tag can't have beside these strings, each with how the page says it: search words ("!shiny", "galar", "!@special"), as
- * the game shows them. Two kinds are asked about as a whole, not name by name: types, which the strings use after "@3", and Pokédex
- * numbers left out ("!6"). A broken term finds less, so numbers and ranges without "!" can't take more than they should.
+ * Search words ("!shiny", "galar", "!@special"), as the game shows them. The 18 types, which the strings use after "@3", are one entry,
+ * '@type', and so are Pokédex numbers left out ("!6"), '@number': one by one they would bury the rest, and numbers would be asked about
+ * again for every species. A broken term finds less, so numbers and ranges without "!" can't take more than they should.
  */
-export function tagRisks(texts: readonly string[]): Map<string, string> {
-  const words = new Map<string, string>(), kinds = new Map<string, string>();
-  for (const t of texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase())) {
-    const name = t.replace(/^!?@?/, ''), says = (x: string) => `<span translate="no">${esc(x)}</span>`;
-    if (/^!?@[123]\D/.test(t)) kinds.set('@type', `any type (such as ${says(name.slice(1))} or ${says(name)})`);
-    else if (/^!\d+$/.test(t)) kinds.set('@number', `any number (such as ${says(name)})`);
-    else if (/^[^\d@#+*-][^\d@#*]*$/.test(name)) words.set(name, says(name));
+export function tagRisks(texts: readonly string[]): Map<string, Risk> {
+  const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
+  const says = (x: string) => `<span translate="no">${esc(x)}</span>`, name = (t: string) => t.replace(/^!?@?/, '');
+  const slots = terms.filter((t) => /^!@3\D/.test(t)), types = slots.length === TYPES.length ? slots : [];
+  const risks = new Map<string, Risk>();
+  for (const t of terms) {
+    const x = name(t);
+    if (/^!\d+$/.test(t)) risks.set('@number', { html: `any number (such as ${says(x)})`, names: [] });
+    else if (!types.includes(t) && (/^!@\d\D+$/.test(t) || /^[^\d@#+*-][^\d@#*]*$/.test(x))) risks.set(x, { html: says(x), names: [x] });
   }
-  return new Map([...words, ...kinds]);
+  if (types.length) {
+    const last = name(types[types.length - 1]);
+    risks.set('@type', { html: `any type (such as ${says(last.slice(1))} or ${says(last)})`, names: types.flatMap((t) => [name(t).slice(1), name(t)]) });
+  }
+  const number = risks.get('@number'); // the words come first
+  if (number) { risks.delete('@number'); risks.set('@number', number); }
+  return risks;
 }
-export const risksHtml = (names: readonly string[], texts: readonly string[]) => { const all = tagRisks(texts); return names.map((x) => all.get(x)).join(', '); };
+export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
 
 /** Those among them the player hasn't been asked about. */
-export const tagsToAsk = (texts: readonly string[]) => [...tagRisks(texts).keys()].filter((w) => !tagNames.read().has(w));
+export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
  * left none of them out, and a "special" tag broke "!@special" (device tests, Dec 2026). Types and numbers are not tested, so they
- * count as at risk. The page can't see the player's tags and no string can work around one, so it asks,
- * once for each word. It asks in place of the Copy button that was tapped: that can't be missed, and takes no room before or after.
+ * count as at risk. The page can't see the player's tags and no string can work around one, so it asks, once for each word. It asks
+ * in place of the Copy button that was tapped: that can't be missed, and takes no room before or after. The tag search is
+ * quicker than reading the game's list of tags, which is where an empty tag or a number shows.
  */
 export function tagNamesHtml(i: number): string {
-  const ask = tagsToAsk(shownPieces), one = ask.length === 1 && ask[0][0] !== '@';
+  const ask = tagsToAsk(shownPieces).map(([, r]) => r), names = [...new Set(ask.flatMap((r) => r.names))], one = ask.length === 1 && names.length === 1;
+  extraCopies[3] = names.map((x) => `#${x}`).join(',');
   return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
-      <div id="tag-names-w"><p class="names">${risksHtml(ask, shownPieces)}</p>
-      <p class="hint">If so, rename or delete it first, even if no Pokémon has it: it can stop that word from protecting anything.</p></div>
+      <div id="tag-names-w"><p class="names">${risksHtml(ask)}</p>
+      <p class="hint">If so, rename or delete it first: it can stop that word from protecting anything.${names.length ? ` <b>Quick check:</b> this search finds Pokémon with such a tag. It misses ${one ? '' : 'numbers and '}tags no Pokémon has, so look for those in your list of tags.` : ' That is so even if no Pokémon has the tag.'}</p></div>
+      ${names.length ? '<div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>' : ''}
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 

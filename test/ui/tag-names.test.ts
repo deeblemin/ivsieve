@@ -2,6 +2,7 @@
 /** A tag in the game named like a search word breaks that word, and no string can work around it: the page asks once, for each word. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodeState, example, rule } from '../../src/app/state';
+import { TYPES } from '../../src/app/translate';
 import { $, boot, flush, pieces, settle, tick } from './setup';
 
 let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
@@ -17,10 +18,12 @@ describe('names a tag can break', () => {
     expect(risks(['52,53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny', 'special']);
     expect(risks(['!caramelo++&!doce gg&!きょだいまっくす&!@わざ&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす', 'わざ']);
   });
-  it('are types and numbers left out, each asked about once with an example from the strings', () => {
-    const all = tagRisks(['!@3fuego&!@3hada&!ghost&!6&!99,52']);
-    expect([...all.keys()]).toEqual(['ghost', '@type', '@number']);
-    expect([...all.values()].map((x) => x.replace(/<[^>]*>/g, ''))).toEqual(['ghost', 'any type (such as hada or 3hada)', 'any number (such as 99)']);
+  it('are numbers left out, as one entry, and types: one by one, or as one entry when all 18 are there', () => {
+    expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['1fire', 'ghost', '@number']);
+    const all = tagRisks([`${TYPES.map((t) => `!@3${t}`).join('&')}&!@special&!6`]);
+    expect([...all.keys()]).toEqual(['special', '@type', '@number']);
+    expect(all.get('@type')!.html.replace(/<[^>]*>/g, '')).toBe('any type (such as fairy or 3fairy)');
+    expect(all.get('@type')!.names).toEqual(TYPES.flatMap((t) => [t, `3${t}`]));
   });
 });
 
@@ -39,6 +42,16 @@ describe('the question about tags', () => {
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
     expect(listed()).toEqual(risks(pieces()));
     for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola', 'special', '@type']) expect(listed()).toContain(w);
+  });
+  it('offers a search for Pokémon with any of those tags, every type in full, and says what it can\'t find', async () => {
+    $('#tag-names [data-xcopy]').click();
+    await flush();
+    const search = copies().pop()!;
+    vi.mocked(navigator.clipboard.writeText).mockClear();
+    expect(search.split(',').sort()).toEqual([...new Set([...tagRisks(pieces()).values()].flatMap((r) => r.names))].map((x) => `#${x}`).sort());
+    for (const w of ['#shadow', '#special', '#fairy', '#3fairy']) expect(search.split(',')).toContain(w);
+    expect($('#tag-names').textContent).toContain('It misses numbers and tags no Pokémon has');
+    expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer
   });
   it('copies with the same tap that answers it, and is not asked again', async () => {
     $('[data-tags-ok]').click();
