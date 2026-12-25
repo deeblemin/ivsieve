@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /** What new setups keep on this device: read, compared and described, and what "Start fresh" makes of it. */
 import { beforeEach, expect, it, vi } from 'vitest';
-import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, writeStarts } from '../../src/app/starts';
+import { LANGUAGES } from '../../src/app/i18n';
+import { STARTS_KEY, describeStarts, readStarts, restart, sameStarts, startsOf, typedToo, writeStarts } from '../../src/app/starts';
 import { BUILT, ONLY_SHADOW, SCHEMA, TRADED, example, setShadows, type State } from '../../src/app/state';
 
 const st = (x: Partial<State>): State => ({ ...example(), ...x });
@@ -111,4 +112,11 @@ it('choices equal to the site\'s defaults are none, however they came to be save
 it('reads choices saved by a newer page as far as it knows them', () => {
   localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA + 1, guardsOff: ['!xxs'], keepNundo: false, later: true }));
   expect(readStarts()).toEqual({ ...startsOf(example()), guardsOff: ['!xxs'], keepNundo: false });
+});
+
+it('knows a protection typed by hand in every game language, in English or in its own word', () => {
+  for (const [lang, { terms }] of Object.entries(LANGUAGES)) for (const w of ['traded', 'shiny', 'shadow']) {
+    for (const typed of [`!${w}`, `!${terms[w]}`]) expect(typedToo({ ...example(), lang, extraGuards: `!4*&${typed}` })(`!${w}`), `${lang} ${typed}`).toBe(true);
+    for (const typed of [w, `!${terms[w]},!hatched`, `!${terms.lucky}`]) expect(typedToo({ ...example(), lang, extraGuards: typed })(`!${w}`), `${lang} ${typed}`).toBe(false);
+  }
 });

@@ -3,6 +3,7 @@
  * setup starts anew here (a blank one, a reset, "Start fresh"), and copied into it: from then on the setup holds its own
  * choices, like any other. Links, saved setups and imports are always read with the site's defaults, never with these.
  */
+import { translateOwn, usableLang, wordsFor } from './i18n';
 import { KEEPS, list, lowerFirst } from './linkSafety';
 import { get, set } from './setupStore';
 import { GUARD_LABELS, MAX_EXTRA, ONLY_SHADOW, OPTIONAL_GUARDS, SCHEMA, example, extraTerms, keepsStars, migrate, readCompact, typedTerms, type State } from './state';
@@ -50,13 +51,21 @@ export function describeStarts(s: Starts): string {
   return [...(off.length ? [`not kept: ${list(off)}`] : []), ...(on.length ? [`also kept: ${list(on)}`] : []), ...(typed ? [`with your search terms ${typed.length > 60 ? `${typed.slice(0, 60)}…` : typed}`] : [])].join('; ');
 }
 
+/** Tells whether a protection ("!traded") is also among the terms the player typed: in English, in their game's language or
+ * with a word they corrected. Compared as the strings write it, so it says yes only for the very term they hold. */
+export function typedToo(st: State): (term: string) => boolean {
+  const words = wordsFor(usableLang(st.lang), st.words), written = (t: string) => translateOwn(t, words).toLowerCase();
+  const own = extraTerms(st.extraGuards).map(written);
+  return (term) => own.includes(written(term));
+}
+
 /** The usual protections that are off here, by label. What the player chose for every new setup is said plainly, so that a warning
  * stays worth reading. Favorites and tags always count as unexpected: this page tells players to protect a keeper with them.
  * Shadow isn't among them: it is chosen with the catches. */
 export function offHere(st: State): { unexpected: string[]; chosen: string[] } {
-  const own = readStarts(), typed = extraTerms(st.extraGuards.toLowerCase()); // one typed by hand is on all the same
+  const own = readStarts(), typed = typedToo(st); // one typed by hand is on all the same
   const lost = [
-    ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g) && !typed.includes(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
+    ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g) && !typed(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
     ...KEEPS.filter(([k]) => !st[k]).map(([k, l]) => ({ l, chose: !!own && !own[k] })),
   ];
   return { unexpected: lost.filter((x) => !x.chose).map((x) => x.l), chosen: lost.filter((x) => x.chose).map((x) => x.l) };
