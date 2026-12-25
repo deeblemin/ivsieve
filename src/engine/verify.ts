@@ -10,7 +10,8 @@ import type { IV } from './types';
 import { coreOf, type Piece } from './piece';
 import { cellKey, formKey, formPasses, formsOf, type Form } from './forms';
 
-const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
+/** A spread of the levels wild catches come at (1 to 35), to estimate what is left to check. The keeper check never uses it: it tries every level. */
+const SAMPLE_WILD_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35];
 
 /**
  * How many non-keeper IVs the strings leave behind, as shares from 0 to 1: over everything they sort, and by entry label,
@@ -66,7 +67,7 @@ export function blindEntries(entries: Entry[], pieces: Piece[], infoOf: InfoOf):
             const tests = staged.map((s) => s(iv));
             if (tests.some((x) => x === true)) return false;
             const row = ivIndex(iv) * CPMS.length;
-            for (const x of tests) if (typeof x === 'function' && WILD.some((L) => x(t.cp[row + (L - 1) * 2], t.hp[row + (L - 1) * 2]))) return false;
+            for (const x of tests) if (typeof x === 'function' && SAMPLE_WILD_LEVELS.some((L) => x(t.cp[row + (L - 1) * 2], t.hp[row + (L - 1) * 2]))) return false;
           }
         }
       }
@@ -153,13 +154,13 @@ export function leftover(entries: Entry[], pieces: Piece[], infoOf: InfoOf, guar
       let missed = 0, judged = 0;
       for (const iv of ALL_IVS) {
         if (keep[ivIndex(iv)]) continue;
-        judged += WILD.length;
+        judged += SAMPLE_WILD_LEVELS.length;
         const tests = staged.map((s) => s(iv));
         if (tests.some((x) => x === true)) continue;
         const atLevel = tests.filter((x): x is (cp: number, hp: number) => boolean => typeof x === 'function');
-        if (!atLevel.length) { missed += WILD.length; continue; }
+        if (!atLevel.length) { missed += SAMPLE_WILD_LEVELS.length; continue; }
         const row = ivIndex(iv) * n;
-        for (const L of WILD) { const li = (L - 1) * 2; if (!atLevel.some((f) => f(t.cp[row + li], t.hp[row + li]))) missed++; }
+        for (const L of SAMPLE_WILD_LEVELS) { const li = (L - 1) * 2; if (!atLevel.some((f) => f(t.cp[row + li], t.hp[row + li]))) missed++; }
       }
       byDex.set(dex, [...(byDex.get(dex) ?? []), { left: missed, total: judged, for: by }]);
     }

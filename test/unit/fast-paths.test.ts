@@ -166,7 +166,7 @@ describe('staged search (the leftover estimate)', () => {
 /** The original estimate: every non-keeper IV at 8 wild levels, through the full simulator, averaged over forms the search can't tell apart. */
 function referenceLeftover(entries: Entry[], pieces: Piece[]): number {
   const preds = pieces.map((p) => compile(p.text));
-  const WILD = [1, 5, 10, 15, 20, 25, 30, 35];
+  const SAMPLE_WILD_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35];
   let left = 0, total = 0;
   const keep = new Map<number, Set<string>>();
   for (const e of entries) for (const d of e.scope) { const s = keep.get(d) ?? new Set<string>(); e.keepers.forEach((k) => s.add(k.join(','))); keep.set(d, s); }
@@ -183,7 +183,7 @@ function referenceLeftover(entries: Entry[], pieces: Piece[]): number {
     const bases = [...new Map((fs.length ? fs : [info.base]).map((b) => [JSON.stringify(b), b])).values()];
     for (const base of bases) for (const iv of ALL_IVS) {
       if (k.has(iv.join(','))) continue;
-      for (const L of WILD) {
+      for (const L of SAMPLE_WILD_LEVELS) {
         total += 1 / bases.length;
         const m = { dex, family: info.family, iv, cp: cpOf(base, iv, L), hp: hpOf(base, iv, L), flags: new Set<string>(), tags: new Set<string>(), ageDays: 0, region };
         if (!preds.some((p) => p(m))) left += 1 / bases.length;
