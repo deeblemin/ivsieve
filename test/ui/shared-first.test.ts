@@ -31,7 +31,7 @@ describe('the setups tip', () => {
   it('shows once, after a reset, while there is only one setup', async () => {
     ($('#reset') as HTMLButtonElement).click();
     await settle();
-    expect($('#toast').textContent).toMatch(/Tip: "Copy to a new setup" at the top of the page keeps more than one\./);
+    expect($('#toast').textContent).toMatch(/Tip: “Duplicate”, under “Save or share this setup” at the top of the page, keeps more than one\./);
     ($('#undo') as HTMLButtonElement).click();
     await settle();
     ($('#reset') as HTMLButtonElement).click();

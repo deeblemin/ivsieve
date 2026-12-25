@@ -26,7 +26,7 @@ it('is offered only once a choice differs, and then every new setup starts that 
   await click('#starts-save');
   expect(document.activeElement?.id).toBe('starts'); // not a button, which a second press would use
   expect($('#toast span').textContent).toContain('not kept: XXS');
-  expect($('#opts').textContent).toContain('New setups on this device start with these choices.');
+  expect($('#keep').textContent).toContain('New setups on this device start with these choices.');
   await click('#setup-new');
   expect(last().guardsOff).toEqual(['!xxs']);
   expect($<HTMLInputElement>('[data-guard="!xxs"]').checked).toBe(false);
@@ -54,12 +54,12 @@ it('follows what another tab chose', async () => {
   localStorage.setItem('ivsieve-starts', XXS_OFF);
   window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-starts' }));
   expect($('#starts').textContent).toContain('start with other choices (not kept: XXS)');
-  expect($('#reset').textContent).toBe('Reset this setup to your own choices');
+  expect($('#reset').textContent).toBe('Reset to your own choices');
 }, 60_000);
 
 it('a setup that differs from them can change them or go back to the site\'s, and says which they are', async () => {
   await start(of('medicham', { keepNundo: false }), XXS_OFF);
-  expect($('#opts').textContent).toContain('start with other choices (not kept: XXS)');
+  expect($('#keep').textContent).toContain('start with other choices (not kept: XXS)');
   expect($('#result').textContent).toContain('Not protected in this setup: Nundos.');
   expect(saved().setups[0].state.guardsOff).toEqual([]);
   await click('#starts-save');

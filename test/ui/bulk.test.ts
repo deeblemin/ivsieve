@@ -33,7 +33,7 @@ describe('copying several setups', () => {
     await open();
     expect($('#bulk-copy')).toBeNull();
     await click('#setup-save');
-    expect($('#bulk-copy').textContent).toBe('Copy several setups');
+    expect($('#bulk-copy').textContent).toBe('Copy link to several');
   }, 60_000);
 
   it('puts the ticked ones in one link, or in a message with their names', async () => {

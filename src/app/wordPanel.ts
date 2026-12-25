@@ -184,7 +184,7 @@ export function follow() {
   if (dlg?.open) drawPanel(dlg, false, drawnFrom !== answersNow());
 }
 export const PANEL_KEY = 'ivsieve-wordcheck-open';
-/** The word check, in a full-screen panel: only open while checking, so Options stays short. */
+/** The word check, in a full-screen panel: only open while checking, so This device stays short. */
 export function openWordPanel(focusFirst = true) {
   const lang = p.lang();
   let dlg = document.getElementById('word-panel') as HTMLDialogElement | null;

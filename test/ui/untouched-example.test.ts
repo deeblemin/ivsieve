@@ -5,7 +5,7 @@ import { encodeState, example } from '../../src/app/state';
 import { fresh, serialize, type Store } from '../../src/app/setups';
 
 /**
- * Only the example is saved (for example after "Reset this setup to defaults"), and the address holds settings:
+ * Only the example is saved (for example after "Reset to defaults"), and the address holds settings:
  * a reload after an update, or a link. The first edit used to add "My setup (2)" next to the untouched example.
  */
 beforeAll(async () => {

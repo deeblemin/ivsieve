@@ -45,8 +45,8 @@ describe('"You changed what to keep since you copied"', () => {
   it('is not said after a reload, whatever the order things were switched on in', async () => {
     own(medicham);
     await open();
-    await click(`#opts [data-guard-on="${BUILT}"]`);
-    await click(`#opts [data-guard-on="${TRADED}"]`);
+    await click(`#keep [data-guard-on="${BUILT}"]`);
+    await click(`#keep [data-guard-on="${TRADED}"]`);
     await copy();
     const was = pieces();
     expect($('.copied')).not.toBeNull();
@@ -107,7 +107,7 @@ describe('the IV checker', () => {
     await open();
     const check = async () => { for (const [j, v] of ['15', '14', '13'].entries()) type($(`[data-iv="0-${j}"]`), v); await settle(); return $('[data-ivout="0"]').textContent; };
     expect(await check()).toMatch(/The strings select it for transfer\./);
-    await click('#opts [data-stars]');
+    await click('#keep [data-stars]');
     expect(pieces()[0]).toContain('!3*');
     expect(await check()).toMatch(/The strings don't select it/);
   }, 30_000);

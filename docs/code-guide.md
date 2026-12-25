@@ -84,7 +84,7 @@ Every file in `src/` says near its top what it is for. The ones to know first in
 - **Settings:** `state.ts` defines them, and reads and writes links. `session.ts` holds the ones on screen and saves them.
   `setups.ts` and `setupStore.ts` keep the named setups.
 - **Species cards:** `cardView.ts` draws them, `cardText.ts` and `cardNotes.ts` write what they say, and `speciesBox.ts` is the name search.
-- **Options:** `options.ts`. What belongs to the device and not to a setup is in `device.ts`.
+- **Options:** `options.ts` draws Which catches, What to keep and This device. What belongs to the device and not to a setup is in `device.ts`.
 - **Strings:** `build.ts`, `results.ts`, and `beforeCopying.ts` for the notes beside them.
 - **Game languages:** `translate.ts` writes the strings, `wordCheck.ts` and `wordPanel.ts` ask the player to check the words.
 
@@ -96,13 +96,22 @@ Two habits explain a lot of the code:
   `session.ts` can put other settings in its place, so others call `setState`.
   Where `session.ts` needs the page to redraw, it calls what `main.ts` gave it in `connect`.
 
+## Where something new goes on the page
+
+Each part of the page has one job, so that a new feature has a place without moving what players know:
+
+- **About one species:** its card. **About every species in the setup:** Which catches (this batch) or What to keep, in one of its groups.
+  **About every setup on the device:** This device. Saving, sharing and adding setups: the panel at the top.
+- **Settings that shape the strings come before the strings**, on a phone too.
+- **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
+
 ## Changing something
 
 | To change | Start in | Also |
 | --- | --- | --- |
 | A species' stats or a missing form | `src/data/overrides.json` | Give the whole row, as in `species.json`, then `npm run data`. Don't edit `species.json` itself: the daily refresh rebuilds it. |
 | How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
-| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. |
+| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:

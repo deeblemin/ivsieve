@@ -24,7 +24,7 @@ describe('while a link waits to be kept', () => {
   it('offers no name box: there is no setup on screen to rename yet', () => {
     expect($('.shared-note')).not.toBeNull();
     expect($('#setup-name')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/stays as it is/);
+    expect($('#setup-delete')).toBeNull(); // nor anything that acts on a setup that isn't on screen
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** "Copy a link to this setup" gives the short form; opening or pasting one works like the long form, which the address keeps. */
+/** "Copy link to this setup" gives the short form; opening or pasting one works like the long form, which the address keeps. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { $, $$, reopen, settle, type } from './setup';
 import { decodeState, encodeState, example, rule, type State } from '../../src/app/state';

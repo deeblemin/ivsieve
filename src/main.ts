@@ -60,7 +60,7 @@ connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => 
 /** What the fields on screen were drawn for (see drafts). */
 let drawnDrafts = drafts;
 
-/** Everything about setups, and what Options and the strings say of them (one may take another's keepers). */
+/** Everything about setups, and what the options and the strings say of them (one may take another's keepers). */
 function renderSetups() { renderSetupBar(); renderOpts(); if (shown && upToDate()) show(shown); }
 
 /** Set once the player picks a language on this page (a reload then takes them back to the picker). */
@@ -208,12 +208,12 @@ document.addEventListener('input', (e) => {
     refreshWords();
     return later();
   }
-  if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(true); } // the protection under Options, and what cards say of it, follow
+  if (el.id === 'o-shadows') { setShadows(state, el.value as Shadows); return refresh(true); } // the protection under What to keep, and what cards say of it, follow
   if (el.dataset.stars) { setStars(el.checked); el.checked = keepsStars(state.extraGuards); return; }
   if (el.dataset.guardOn) {
     const g = el.dataset.guardOn;
     setOptional(state, g, el.checked);
-    return refresh(true); // it is both under Options and beside the strings
+    return refresh(true); // it is both under What to keep and beside the strings
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
@@ -256,7 +256,7 @@ document.addEventListener('click', (e) => {
     const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
     if (tip) setStored(KEYS.tip, '1');
     const cur = store && setupById(store, openId);
-    const tipText = tip ? ' Tip: "Copy to a new setup" at the top of the page keeps more than one.' : '';
+    const tipText = tip ? ' Tip: “Duplicate”, under “Save or share this setup” at the top of the page, keeps more than one.' : '';
     const own = readStarts(), done = own ? `This setup was reset, with your own choices for new setups (${describeStarts(own)}).` : 'This setup was reset to defaults.';
     withUndo(`${done}${tipText}`, () => { setDrafts({}); setAskFresh(false); setState({ ...anew(), ...myLang(), maxLen: state.maxLen }); });
     // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
@@ -445,7 +445,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.onlyOk) { onlyThese.add([b.dataset.onlyOk]); return refresh(true); }
   if (b.id === 'go-keep') {
     const box = document.querySelector<HTMLDetailsElement>('.guards-box')!;
-    box.open = true; $('#opts').scrollIntoView({ block: 'start' }); box.querySelector('summary')!.focus({ preventScroll: true });
+    box.open = true; $('#keep').scrollIntoView({ block: 'start' }); box.querySelector('summary')!.focus({ preventScroll: true });
     return;
   }
   if (b.id === 'go-lang' || b.id === 'words-open') return openWordPanel();

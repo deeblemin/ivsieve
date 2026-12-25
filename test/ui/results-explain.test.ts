@@ -11,7 +11,7 @@ beforeAll(async () => {
 
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
-    expect($('#result').textContent).toContain("Any that aren't among the best for Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).");
+    expect($('#result').textContent).toContain('These and their earlier evolutions, except your keepers for each: Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).');
     expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 14 more.');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
@@ -26,7 +26,7 @@ describe('above the strings', () => {
 
 describe('good raid Pokémon', () => {
   const extra = () => $<HTMLInputElement>('#o-extra');
-  const listed = () => $<HTMLInputElement>('#opts [data-stars]');
+  const listed = () => $<HTMLInputElement>('#keep [data-stars]');
   const kept = () => pieces().every((p) => p.includes('&!3*&!4*'));
   it('says they are not kept, until 3 stars or better is on under What to keep', async () => {
     expect($('#before').textContent).toContain('Not kept: traded and 3 stars or better (for raids). Change what to keep');

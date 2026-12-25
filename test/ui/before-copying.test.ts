@@ -22,7 +22,7 @@ describe('beside the strings', () => {
     expect($('#result .each summary').textContent).toMatch(/^Left to check, by species: /);
     expect($$('#result .each li').length).toBeGreaterThan(5);
   }, 60_000);
-  const keep = (term: string) => $<HTMLInputElement>(`#opts [data-guard-on^="${term}"]`);
+  const keep = (term: string) => $<HTMLInputElement>(`#keep [data-guard-on^="${term}"]`);
   const days = async () => { $<HTMLButtonElement>('#before [data-days]').click(); await settle(); };
   it('says the ages they cover, and changes it there', async () => {
     expect($('#before .age p').textContent).toBe('Pokémon of any age.');
@@ -40,7 +40,7 @@ describe('beside the strings', () => {
     expect(pieces().every((p) => p.includes('!traded') && p.includes('cp-1449,cp1501-2449,cp2501-'))).toBe(true);
     expect(said()).toMatch(/Always kept: traded, near the Great or Ultra League CP cap \(1,450–1,500 or 2,450–2,500\), shiny, shadow, costume, Dynamax and/);
     expect(said()).not.toContain('Not kept: traded');
-    expect($('#opts').textContent).toContain('just happened to be caught there');
+    expect($('#keep').textContent).toContain('just happened to be caught there');
     for (const term of ['!traded', 'cp']) { tick(keep(term), false); await settle(); }
     expect(said()).toContain('Not kept: traded');
     $('#go-keep').click();

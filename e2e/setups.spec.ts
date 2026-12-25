@@ -51,7 +51,7 @@ test('two tabs on different setups keep their own', async ({ page, context }) =>
   await page.goto('./');
   await strings(page);
   await page.locator('#setup-manage > summary').click();
-  await page.getByRole('button', { name: 'Copy to a new setup' }).click();
+  await page.getByRole('button', { name: 'Duplicate' }).click();
   await expect(page.locator('#setup-pick')).toBeVisible();
   const other = await context.newPage();
   await other.goto('./');

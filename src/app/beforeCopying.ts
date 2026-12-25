@@ -1,28 +1,43 @@
 /* What the strings can take and what stays, said beside them before they are copied. */
 import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../data';
 import { room } from './cardNotes';
-import { listNames, orList, prose } from './cardText';
+import { lineNames, listNames, orList, prose } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese } from './device';
 import { esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
 import { shownOwn } from './gameLang';
-import { KEEPS, lowerFirst } from './linkSafety';
+import { lowerFirst } from './linkSafety';
 import { n } from './num';
 import type { OptimizeInput } from './optimize';
 import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
-import { readStarts } from './starts';
-import { BUILT, extraTerms, GUARD_LABELS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule } from './state';
+import { offHere } from './starts';
+import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 
+const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
+/** Every Pokémon a card's strings select: its own, then what it evolves from ("Azumarill, Marill and Azurill"). */
+function family(t: Target): string[] {
+  const s = storageForm(byId.get(t.species)!);
+  return [prose(s), ...(t.family ? lineNames(s).earlier.reverse() : [])];
+}
+/** What a single card's strings take: "Azumarill, Marill and Azurill, except your keepers: the top 100 for Great League". */
+function takesOne(t: Target): string {
+  const by = new Map<string, string[]>(); // leagues with the same rule share it: "the top 100 for Great League and Ultra League"
+  for (const r of t.rules) {
+    const what = `${r.mode === 'stats' ? 'IVs within your stat limits' : `the top ${r.topN.trim()}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', Number(r.topAtkMin))}`}${least('CP', minCp(r))}`;
+    by.set(what, [...new Set([...(by.get(what) ?? []), inLeague(SHORT[r.league])])]);
+  }
+  const s = byId.get(t.species)!, as = storageForm(s).id === s.id ? '' : `, as ${displayName(s)}`; // a Mega is ranked by its own stats
+  return `<b>${esc(listNames(family(t)))}</b>, except your keepers: ${esc(listNames([...by].map(([what, ls]) => `${what} for ${listNames(ls)}`)) + as)}`;
+}
+
 /**
- * What the strings keep, and what else stays, said once above them: "Keeps the best for Salamence (Great, Ultra)".
- * A default protection that is off here is a warning, since the player may expect it.
+ * What the strings select, and what stays, said once above them. A default protection that is off here is a warning, since the player may expect it.
  */
 export function coverHtml(): { sum: string; stays: string; off: string; full: string } {
-  const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
   const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', Number(r.topAtkMin))}`}${least('CP', minCp(r))}`;
   const ts = state.targets.filter((t) => byId.has(t.species));
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
@@ -37,12 +52,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   // Good raid Pokémon are not PvP keepers: said for strong species only.
   const notKept = [...(state.guardsOn.includes(TRADED) ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
   const names = [...first, ...on.filter((l) => !first.includes(l))];
-  // What the player chose for every new setup is said plainly, so that a warning stays worth reading. Favorites and tags always
-  // warn: this page tells players to protect a keeper with them.
-  const own = readStarts(), chose = (t: string) => own?.guardsOff.includes(t) && t !== '!favorite' && t !== '!#';
-  const lost = GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g) && g !== '!shadow'), lostIvs = KEEPS.filter(([k]) => !state[k]);
-  const off = [...lost.filter(([g]) => !chose(g)), ...lostIvs.filter(([k]) => !own || own[k])].map(([, l]) => l);
-  const asChosen = [...lost.filter(([g]) => chose(g)), ...lostIvs.filter(([k]) => own && !own[k])].map(([, l]) => lowerFirst(l));
+  const { unexpected: off, chosen: asChosen } = offHere(state);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
   const ownTyped = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
@@ -56,17 +66,17 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   }).join('');
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
-  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: any' : 'Any'} that aren't among the best for ${listNames(named)}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
+  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
   stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
-  off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(listNames(asChosen))}.</p>` : ''}`,
-  full: `<details class="keeps"><summary>Everything that stays</summary><ul class="tight">
+  off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(listNames(asChosen.map(lowerFirst)))}.</p>` : ''}`,
+  full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
       <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
       ${state.catchDays ? '<li>Older catches</li>' : ''}
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
       ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></details>` };
+      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
 }
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen

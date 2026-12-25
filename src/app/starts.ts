@@ -50,6 +50,18 @@ export function describeStarts(s: Starts): string {
   return [...(off.length ? [`not kept: ${list(off)}`] : []), ...(on.length ? [`also kept: ${list(on)}`] : []), ...(typed ? [`with your search terms ${typed.length > 60 ? `${typed.slice(0, 60)}…` : typed}`] : [])].join('; ');
 }
 
+/** The usual protections that are off here, by label. What the player chose for every new setup is said plainly, so that a warning
+ * stays worth reading. Favorites and tags always count as unexpected: this page tells players to protect a keeper with them.
+ * Shadow isn't among them: it is chosen with the catches. */
+export function offHere(st: State): { unexpected: string[]; chosen: string[] } {
+  const own = readStarts();
+  const lost = [
+    ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
+    ...KEEPS.filter(([k]) => !st[k]).map(([k, l]) => ({ l, chose: !!own && !own[k] })),
+  ];
+  return { unexpected: lost.filter((x) => !x.chose).map((x) => x.l), chosen: lost.filter((x) => x.chose).map((x) => x.l) };
+}
+
 /** "Start fresh": back to what new setups start with, but never keeping less than these settings do now. A protection turned off
  * for the last batch comes back, unless new setups go without it too, and optional ones and typed terms here stay. */
 export function restart(st: State, start: Starts = readStarts() ?? example()): State {

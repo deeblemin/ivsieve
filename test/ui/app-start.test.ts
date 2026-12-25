@@ -117,8 +117,8 @@ describe('copying', () => {
     await Promise.resolve();
     expect(clip.at(-1)).toHaveLength(5000);
   });
-  it('says to run the paste test at 20,000 before switching to that limit', () => {
-    expect($('#result').textContent).toMatch(/With a 20,000-character limit.*Only switch if the paste test passes on your device at 20,000 characters/s);
+  it('says nothing of a 20,000-character limit that would hardly help', () => {
+    expect($('#result').textContent).not.toContain('With a 20,000-character limit');
     expect($$('#opts [data-canary]')).toHaveLength(1);
   });
 });

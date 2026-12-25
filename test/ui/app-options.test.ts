@@ -32,7 +32,7 @@ describe('protections', () => {
     tick($('[data-guard="!shiny"]'), false);
     await settle();
     expect(pieces().join()).not.toContain('!shiny');
-    expect($('#g-count').textContent).toBe(`${GUARD_LABELS.length - 1} on, 4 off: shiny, traded, near the Great or Ultra League CP cap and 3 stars or better`);
+    expect($('#g-count').textContent).toBe(`${GUARD_LABELS.length + 2} on, 4 off: shiny, traded, near the Great or Ultra League CP cap and 3 stars or better`);
     tick($('[data-guard="!shiny"]'), true);
     await settle();
     expect(pieces()[0]).toContain('!shiny');

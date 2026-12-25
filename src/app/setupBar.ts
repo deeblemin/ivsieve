@@ -68,8 +68,7 @@ export function renderSetupBar() {
     <details id="setup-manage"><summary>${several ? 'Manage or share setups' : 'Save or share this setup'}</summary>
       ${nameHtml}
       ${setupActionsHtml()}
-      ${cur && several ? `<div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(cur.name)}"</button></div>` : ''}
-      <details class="open-link"><summary>Add setups from a link</summary>
+      <details class="open-link"><summary>Add from a link</summary>
         <p class="hint">Paste a link to one setup or several, or the whole message it came in.${installed() ? " Opened from a home screen icon, this app can't open links itself." : ''}</p>
         <div class="row"><textarea id="link-in" rows="2" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to one setup or several"></textarea><button type="button" id="link-open" class="ghost">Open</button></div>
         <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
@@ -80,23 +79,21 @@ export function renderSetupBar() {
   keepingFocus(() => { paint(bar, note + picker); bar.hidden = false; });
 }
 
-/** Save, share and reset: in one place at the top of the page, folded. */
+/** What can be done with setups, in three groups: this one, links, and adding (from a link comes right after). */
 function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
   const own = readStarts();
-  const cur = onScreen(); // never a setup other than the one on screen (a link waiting to be kept isn't one yet)
   return `<div class="setup-actions">
-    <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
-    <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button>${own ? `
+    <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button><button type="button" id="reset" class="ghost">Reset to ${own ? 'your own choices' : 'defaults'}</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
+    <div><h3 class="group">Share or back up</h3>
+      <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
+      <details class="link-about"><summary>What a link holds, and what someone sees</summary>
+        <p class="hint">A link holds the species, options and game language, but not your word checks or the paste length. ${several ? 'A link to several has their names too; a link to one leaves its name out.' : "The setup's name stays out of it too."}</p>
+        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it.${several ? ' With a link to several, they choose which to add.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
+    <div><h3 class="group">Add a setup</h3>
+      <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank one</button></div>${own ? `
       <p class="hint">Blank and reset setups start with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
-    <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
-      <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
-      <details class="link-about"><summary>What someone sees when they open it</summary>
-        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it. "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
-    ${several ? `<div><button type="button" id="bulk-copy" class="ghost">Copy several setups</button>
-      <p class="hint">In one link, with their names: to move them to another device, back them up, or post them.</p></div>` : ''}
-    <div><button type="button" id="reset" class="ghost">Reset this setup to ${own ? 'your own choices' : 'defaults'}</button></div>
   </div>`;
 }
 
