@@ -2,7 +2,7 @@
 /** Setups from a link where only the example is saved, one sent twice, Undo with another tab open, and the IV check where strings are split by gender. */
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, it } from 'vitest';
-import { $, $$, pieces, reopen as open, settle, type } from './setup';
+import { $, $$, pieces, reopen as open, settle, type, until } from './setup';
 import { packSetups } from '../../src/app/bundle';
 import { encodeState, example, rule, type State } from '../../src/app/state';
 import { addSetups, cleanName, fresh, reconcile, removeAdded, renameSetup, serialize, uniqueName, type Incoming, type Store } from '../../src/app/setups';
@@ -10,7 +10,6 @@ import { addSetups, cleanName, fresh, reconcile, removeAdded, renameSetup, seria
 const of = (...ids: string[]): State => ({ ...example(), targets: ids.map((species) => ({ species, family: true, rules: [rule('great')] })) });
 const saved = (): Store => JSON.parse(localStorage.getItem('ivsieve-setups')!);
 const names = () => saved().setups.map((x) => x.name);
-const until = async (what: () => unknown) => { for (let i = 0; i < 400 && !what(); i++) await new Promise((r) => setTimeout(r, 10)); if (!what()) throw new Error(`never came: ${what}`); };
 const rows = () => $$('.bulk-list li').map((li) => `${li.querySelector('input')!.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}`);
 const bundle = (list: Incoming[]) => packSetups(list, { lang: 'english', words: {} });
 const name = (id: string) => id[0].toUpperCase() + id.slice(1);

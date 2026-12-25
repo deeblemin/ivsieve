@@ -24,7 +24,7 @@ describe('"never powered up"', () => {
     expect($('#ask-fresh')).toBeNull();
     expect($('.piece').textContent).toContain('never powered up'); // said where the string is copied
     expect($('.piece').textContent).toMatch(/You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper\. Favorite it before/);
-  }, 30_000);
+  });
   it('holds for a while, so going to the game and back does not lose it, then is asked again', async () => {
     const list = fresh(batch, 'Event');
     localStorage.setItem('ivsieve-setups', serialize(list));
@@ -36,7 +36,7 @@ describe('"never powered up"', () => {
     await settle();
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(false);
     expect($('#ask-fresh')).not.toBeNull();
-  }, 30_000);
+  });
   it('stops a copy from a page left open, and says so where the player looks', async () => {
     const list = fresh(batch, 'Event');
     localStorage.setItem('ivsieve-setups', serialize(list));
@@ -53,7 +53,7 @@ describe('"never powered up"', () => {
     await settle();
     expect($('#ask-fresh-here')).toBeNull();
     expect($('.piece').textContent).toContain('never powered up');
-  }, 30_000);
+  });
   it('is asked again, not carried on, when anything is changed after it ran out', async () => {
     const list = fresh(batch, 'Event');
     localStorage.setItem('ivsieve-setups', serialize(list));
@@ -66,7 +66,7 @@ describe('"never powered up"', () => {
     expect($('#ask-fresh')).not.toBeNull();
     expect($('.piece').textContent).not.toContain('never powered up');
     expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('40'); // the change itself is kept
-  }, 30_000);
+  });
   it('said about a link stays with the setup the link becomes, not the one it was opened over', async () => {
     const list = fresh(batch, 'Event');
     localStorage.setItem('ivsieve-setups', serialize(list));
@@ -78,7 +78,7 @@ describe('"never powered up"', () => {
     expect(now.setups).toHaveLength(2);
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
     expect(Object.keys(JSON.parse(localStorage.getItem('ivsieve-fresh-ok')!))).toEqual([now.setups.find((x) => x.id !== list.current)!.id]);
-  }, 30_000);
+  });
   it('holds for this visit where nothing can be saved', async () => {
     const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
     try {
@@ -91,7 +91,7 @@ describe('"never powered up"', () => {
       await settle();
       expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
     } finally { put.mockRestore(); }
-  }, 30_000);
+  });
 });
 
 describe("the page's own address", () => {
@@ -106,7 +106,7 @@ describe("the page's own address", () => {
     await open(address);
     expect($('.shared-note')).toBeNull();
     expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('50');
-  }, 30_000);
+  });
   it('from an old bookmark, says it is an earlier version of that setup', async () => {
     await open();
     type($<HTMLInputElement>('[data-k="topN"]'), '80');
@@ -121,7 +121,7 @@ describe("the page's own address", () => {
     sessionStorage.clear();
     await open(`#s=${encodeState({ ...example(), keepNundo: false })}`);
     expect($('.shared-note').textContent).toContain('You opened settings from a link.');
-  }, 30_000);
+  });
 });
 
 describe('a tab left open', () => {
@@ -135,20 +135,20 @@ describe('a tab left open', () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '70');
     await settle();
     expect(JSON.parse(localStorage.getItem('ivsieve-lang')!)).toMatchObject({ lang: 'spanish', words: { shiny: 'brillante' } });
-  }, 30_000);
+  });
   it('leaves the new language alone even when the news of it is late', async () => {
     await open();
     localStorage.setItem('ivsieve-lang', spanish());
     type($<HTMLInputElement>('[data-k="topN"]'), '70');
     await settle();
     expect(JSON.parse(localStorage.getItem('ivsieve-lang')!).lang).toBe('spanish');
-  }, 30_000);
+  });
   it('has working strings after the word check changes in another tab', async () => {
     await open();
     expect(pieces().length).toBeGreaterThan(0);
     await elsewhere('ivsieve-words', JSON.stringify({ english: { shiny: { word: 'shiny', answer: 'ok' } } }));
     expect($$('[data-copy]').every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true);
-  }, 30_000);
+  });
 });
 
 describe('storage that fills up', () => {
@@ -166,7 +166,7 @@ describe('storage that fills up', () => {
       await open(location.hash);
       expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('70');
     } finally { put.mockRestore(); }
-  }, 30_000);
+  });
   it('says that settings are not being saved', async () => {
     await open();
     const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
@@ -177,5 +177,5 @@ describe('storage that fills up', () => {
     type($<HTMLInputElement>('[data-k="topN"]'), '60');
     await settle();
     expect($('#opts').textContent).not.toContain("This browser isn't saving settings");
-  }, 30_000);
+  });
 });

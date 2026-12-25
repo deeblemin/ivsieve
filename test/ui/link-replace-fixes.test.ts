@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** A link's word fixes would replace the player's own: they confirm first, and switching back brings theirs back. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot } from './setup';
+import { $, boot, pause } from './setup';
 import { encodeState, example, type State } from '../../src/app/state';
 import { fresh, serialize } from '../../src/app/setups';
 
 const mine: State = { ...example(), catchDays: 5 };
 const friends: State = { ...example(), catchDays: 9, lang: 'spanish', words: { shiny: 'brillante' } };
-const wait = () => new Promise((r) => setTimeout(r, 400));
+const wait = () => pause(400);
 const device = () => JSON.parse(localStorage.getItem('ivsieve-lang')!);
 
 beforeAll(async () => {

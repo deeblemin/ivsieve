@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** After any change, the page must read as if it had just been opened with those settings: nothing left over from before. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, settle, tick, type } from './setup';
+import { $, $$, boot, settle, tick, type, pause } from './setup';
 
 const sp = (i = 0) => $<HTMLInputElement>(`#sp-${i}`);
 const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await settle(); };
@@ -80,8 +80,8 @@ describe('the page after a change', () => {
 describe('buttons that say something for a moment', () => {
   it('get their own words back, however often they are pressed', async () => {
     const b = () => $<HTMLButtonElement>('[data-copy="0"]'), own = b().textContent;
-    b().click(); await new Promise((r) => setTimeout(r, 200)); b().click();
-    await new Promise((r) => setTimeout(r, 1800));
+    b().click(); await pause(200); b().click();
+    await pause(1800);
     expect(b().textContent).toBe(own);
     expect($('#piece-0 .phead').textContent).toContain('copied ✓'); // the lasting mark
     type($<HTMLInputElement>('[data-k="topN"]'), '50');

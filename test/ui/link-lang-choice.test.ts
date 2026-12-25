@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot } from './setup';
+import { $, boot, pause } from './setup';
 import { encodeState, example, type State } from '../../src/app/state';
 import { fresh, parseStore, serialize } from '../../src/app/setups';
 
@@ -28,7 +28,7 @@ describe("opening a link in another language than the player's own", () => {
     expect(langSelect()).toBe('spanish');
     expect($('.shared-note').textContent).toMatch(/shiny as "brillante".*check its words/s);
     expect($('#link-lang').textContent).toBe('Switch back to English');
-    await new Promise((r) => setTimeout(r, 400));
+    await pause(400);
     // The device's game language changed, for every setup; the setups themselves didn't.
     expect(JSON.parse(localStorage.getItem('ivsieve-lang')!)).toMatchObject({ lang: 'spanish', words: { shiny: 'brillante' }, chosen: true });
     expect(parseStore(localStorage.getItem('ivsieve-setups'), null).store!.setups).toHaveLength(1);
@@ -37,7 +37,7 @@ describe("opening a link in another language than the player's own", () => {
   it('switches back', async () => {
     ($('#link-lang') as HTMLButtonElement).click();
     expect(langSelect()).toBe('english');
-    await new Promise((r) => setTimeout(r, 400));
+    await pause(400);
     expect(JSON.parse(localStorage.getItem('ivsieve-lang')!).lang).toBe('english');
   });
 });

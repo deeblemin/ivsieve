@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The species box never changes the species by surprise, and never loses what the player types. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, settle, type } from './setup';
+import { $, $$, boot, settle, type, pause } from './setup';
 
 beforeAll(async () => { await boot(); }, 60_000);
 const sp = (i = 0) => $<HTMLInputElement>(`#sp-${i}`);
@@ -41,7 +41,7 @@ describe('typing right after focusing', () => {
     sp().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     sp().value = 'S';
     sp().setSelectionRange(1, 1);
-    await new Promise((r) => setTimeout(r, 20));
+    await pause(20);
     expect([sp().selectionStart, sp().selectionEnd]).toEqual([1, 1]);
     type(sp(), 'Ditto');
     await settle();

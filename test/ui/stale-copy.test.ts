@@ -5,7 +5,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, tick } from './setup';
+import { $, $$, boot, pieces, settle, tick, pause } from './setup';
 import { WORDS_KEY } from '../../src/app/wordCheck';
 
 let clip: string[];
@@ -32,7 +32,7 @@ describe('a copy right after a change', () => {
     expect(btn.textContent).toBe('Updating…');
     expect($('#result').classList.contains('stale')).toBe(true);
     expect(await copyAll()).toBe(0);
-    await new Promise((r) => setTimeout(r, 80));
+    await pause(80);
     expect($('#announce').textContent).toMatch(/Strings are updating/);
     await settle();
     $<HTMLButtonElement>('[data-copy="0"]').click();

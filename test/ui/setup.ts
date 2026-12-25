@@ -46,10 +46,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The page saves and builds after a frame and then a task (afterPaint in main.ts): waits for the same, so for any it has asked for already. */
 const painted = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
 
+/**
+ * Waits `ms`, then for what the page had planned by then. Use it instead of a bare setTimeout: on a busy machine the time
+ * can be over before the page got its turn. For anything that has to load first (a file, a dialog), use `until`.
+ */
+export async function pause(ms: number) { await sleep(ms); await painted(); }
+/** Long enough for a tap or a typed value to show, and for the page to announce it. */
+export const flush = () => pause(80);
+/** Waits for something to be true, however long the machine takes (it gives up after 20 seconds or more). */
+export async function until(what: () => unknown) {
+  for (let i = 0; i < 2000 && !what(); i++) await sleep(10);
+  if (!what()) throw new Error(`never came: ${what}`);
+}
+
 /** Wait for debounced input and the background computation to finish. */
 export async function settle() {
-  await sleep(300);
-  await painted(); // on a busy machine the 300 ms can be over before the page got its turn, with nothing saved yet
+  await pause(300);
   for (let i = 0; i < 600; i++) {
     const r = document.querySelector('#result')!;
     if (!r.classList.contains('busy') && !r.classList.contains('stale')) return; // stale: a change is waiting to be built
@@ -61,11 +73,7 @@ export async function settle() {
 /** Open the word check (its code loads the first time) and wait for it. */
 export async function openWords() {
   (document.querySelector('#words-open') as HTMLButtonElement).click();
-  for (let i = 0; i < 400; i++) {
-    if ((document.querySelector('#word-panel') as HTMLDialogElement | null)?.open) return;
-    await sleep(10);
-  }
-  throw new Error('the word check did not open');
+  await until(() => (document.querySelector('#word-panel') as HTMLDialogElement | null)?.open);
 }
 export const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
 export const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll(s)] as T[];
