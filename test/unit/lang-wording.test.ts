@@ -7,9 +7,9 @@ import { wordDiff } from '../../src/app/linkSafety';
 describe('phoneLang', () => {
   it.each([
     ['es-MX', 'latinamericanspanish'], ['es-419', 'latinamericanspanish'], ['es-ES', 'spanish'], ['es', 'spanish'],
-    ['de-DE', 'german'], ['pt-BR', 'brazilianportuguese'], ['zh-TW', 'chinesetraditional'], ['ja', 'japanese'],
+    ['de-DE', 'german'], ['pt-BR', 'brazilianportuguese'], ['zh-TW', 'chinesetraditional'], ['ja', 'japanese'], ['th-TH', 'thai'], ['hi-IN', 'hindi'],
   ])('%s suggests %s', (tag, lang) => expect(phoneLang(tag)).toBe(lang));
-  it.each(['en-US', 'en', 'zh-CN', 'xx', '', 'th-TH', 'hi-IN'])('%s suggests nothing the game can use here', (tag) => expect(phoneLang(tag)).toBeUndefined());
+  it.each(['en-US', 'en', 'zh-CN', 'xx', ''])('%s suggests nothing the game can use here', (tag) => expect(phoneLang(tag)).toBeUndefined());
   it('only ever suggests a language the picker offers', () => {
     for (const tag of ['es', 'pt', 'de', 'fr', 'it', 'ja', 'ko', 'zh-hant', 'ru', 'id', 'tr', 'th', 'hi']) {
       const c = phoneLang(tag);

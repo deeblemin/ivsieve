@@ -20,7 +20,7 @@ describe('game language (advanced)', () => {
     expect(box.open).toBe(false);
     const opts = $$<HTMLOptionElement>('#o-lang option');
     expect(opts.map((o) => o.value)).toContain('spanish');
-    expect(opts.map((o) => o.value)).not.toContain('thai');
+    for (const [value, name] of [['thai', 'ไทย'], ['hindi', 'हिन्दी']]) expect(opts.find((o) => o.value === value)!.textContent).toBe(`${name} (check words first)`);
     expect(opts.find((o) => o.value === 'spanish')!.textContent).toBe('Español (España) ✓'); // checked on a device
     expect(opts.find((o) => o.value === 'german')!.textContent).toBe('Deutsch (check words first)'); // says what the player does
     expect(opts.find((o) => o.value === 'english')!.textContent).toBe('English');

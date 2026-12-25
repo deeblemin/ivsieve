@@ -21,10 +21,10 @@ export const LANGUAGES = [
 ];
 
 /**
- * Languages not offered, though their text can be read since the change of source (Dec 2026; the text used before was in
- * the game's font codes). Nobody has tried their search words in the game yet: take one off this list once someone has.
+ * Languages not offered even though their text can be read. None now: every language besides English and Spanish is offered
+ * with its words marked as unchecked, and the page asks players to check each one in their game first.
  */
-export const HELD_BACK = ['thai', 'hindi'];
+export const HELD_BACK = [];
 
 /**
  * Every word IV Sieve writes, and where the game keeps its translation (first key that exists wins).
@@ -126,7 +126,7 @@ export function termsFor(map) {
     if (seen.has(v) && !(w === 'hp')) notes.push(`${w} and ${seen.get(v)} are both "${v}"`);
     seen.set(v, w);
   }
-  // Thai and Hindi text in the game files is stored in the game's own font encoding, not in the letters people type.
+  // Some copies of the game's text hold Thai and Hindi in the game's own font encoding, not in the letters people type.
   const blocked = notes.some((n) => n.includes('private font codes'));
   return { terms, notes, fromName, blocked };
 }

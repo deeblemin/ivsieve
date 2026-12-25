@@ -24,7 +24,7 @@ it('has a text file for every language, at an address that can be fetched', () =
   expect(Object.keys(TEXT_FILES).sort()).toEqual([...names].sort());
   expect(textUrl('latinamericanspanish')).toMatch(/\/Release\/Latin%20American%20Spanish\/es-mx_raw\.json$/);
 });
-it('holds back the languages the site doesn\'t offer, so a rebuild can\'t add one nobody has checked', () => {
+it('holds back just the languages the site doesn\'t offer', () => {
   expect(HELD_BACK).toEqual(Object.entries(built.languages).filter(([, l]) => 'blocked' in l && l.blocked).map(([file]) => file));
 });
 it('looks for each word under a key of its own', () => {
