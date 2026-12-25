@@ -1,0 +1,239 @@
+/* The setups line at the top: picking, naming, adding and deleting setups, and the note about a shared link. */
+import { readDeviceLang, writeDeviceLang } from './device';
+import { $, announce, esc } from './dom';
+import { leavingLang, meaningOf, myLang, setLangNote, setNamesWait, setWords } from './gameLang';
+import { langName, LANGUAGES } from './i18n';
+import { langLine, noteLines, wordDiff } from './linkSafety';
+import { keepingFocus, paint } from './paint';
+import { byId } from './plan';
+import {
+  anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, onScreen, openId, openSetup,
+  ownLink, page, persist, saveLang, saveNow, see, setLangSeen, setPendingCopy, setStore, setupNames, sharedPending, slot, speciesName, state, store,
+} from './session';
+import { carryFresh, readStore } from './setupStore';
+import {
+  addSetup, addSetups, autoName, byId as setupById, cleanName, deleteSetup, followName, MAX_NAME, MAX_SETUPS, renameSetup, uniqueName, type Incoming, type Setup,
+  type Store,
+} from './setups';
+import { describeStarts, readStarts } from './starts';
+import { blankTarget, migrate, type State } from './state';
+import { showUndo, tell } from './undo';
+
+/** The setups line (a picker with 2 or more), and the note about a shared link. */
+export function renderSetupBar() {
+  const bar = $('#setup-bar');
+  const count = store?.setups.length ?? 0;
+  const full = count >= MAX_SETUPS;
+  let note = '';
+  // Settings on screen that aren't a setup, and no room for one: a link keeps them, with their changes, while the player makes some.
+  const noRoom = ` You have ${MAX_SETUPS} setups, the most this page keeps. To save this one too, copy a link to it, delete a setup you don't need, then open the link.`;
+  const copyLink = '<button type="button" id="share-full" class="ghost">Copy a link to it</button>';
+  const choice = linkNote?.lang;
+  const usingLink = choice?.using === 'link';
+  const fixesOnly = choice && choice.link.lang === choice.own.lang;
+  const linkDefaults = !!choice && !Object.entries(choice.link.words).some(([w, v]) => v !== LANGUAGES[choice.link.lang]?.terms[w]);
+  const langAsk = choice ? `<div class="link-lang"><p>${usingLink
+      ? `${fixesOnly ? (linkDefaults ? 'Using the default words, for every setup on this device.' : "Using this link's word fixes, for every setup on this device.") : `Your game language is now ${esc(langName(choice.link.lang))}, for every setup on this device.`} ${esc(langLine(choice.link))}`
+      : fixesOnly ? (linkDefaults ? `This link uses the default words for ${esc(langName(choice.link.lang))}. You're still using your own word fixes.` : `This link ${esc(wordDiff(choice.link, choice.own))}.`)
+      : `This link is set up for ${esc(langName(choice.link.lang))}. You're still using your game language, ${esc(langName(choice.own.lang))}.`}</p>
+      ${confirmReplace && !usingLink ? replaceAsk() : `<button type="button" id="link-lang" class="ghost">${usingLink ? (fixesOnly ? 'Use my word fixes again' : `${choice.guess ? 'My game is in' : 'Switch back to'} ${esc(langName(choice.own.lang))}`) : (fixesOnly ? (linkDefaults ? 'Use the default words' : "Use this link's word fixes") : `Switch my game language to ${esc(langName(choice.link.lang))}`)}</button>`}
+      ${usingLink || fixesOnly ? '' : '<p class="meta">This changes it for every setup on this device.</p>'}</div>` : '';
+  const items = linkNote ? [...unknownSpecies(), ...noteLines(linkNote, state)] : [];
+  const about = items.length || langAsk
+    ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
+  if (sharedPending) {
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : goneLink ? '<b>This address has the settings of a setup you deleted.</b> Your saved settings are unchanged.' : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
+      <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Keep as a new setup</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
+  } else if (about && !keptName) {
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+  } else if (linkNote && !keptName && byLink) {
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>Opened from a shared link, and saved on this device.</p>
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+  } else if (deletedName) {
+    note = `<div class="shared-note" role="region" aria-label="Deleted setup"><p><b>“${esc(deletedName)}” was deleted in another tab.</b> Its settings are still here${full ? `, but not saved.${noRoom}` : '; any change saves them again.'}</p>
+      <div class="row">${full ? copyLink : '<button type="button" id="deleted-keep" class="ghost">Keep it</button>'}${store?.setups.length ? `<button type="button" id="deleted-open" class="ghost">Open “${esc(setupById(store, store.current)?.name ?? '')}”</button>` : ''}</div></div>`;
+  } else if (brokenLink) {
+    note = `<div class="shared-note" role="region" aria-label="Link not read"><p><b>This link couldn't be read.</b> It may have been cut off when it was copied. Showing your own settings instead.</p>
+      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+  } else if (keptName) {
+    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>
+      <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
+  }
+  const current = store && setupById(store, openId);
+  const cur = !sharedPending && current ? current : null, several = count > 1;
+  const nameHtml = cur ? `<label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
+      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>` : '';
+  const picker = `${cur && several ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+    <details id="setup-manage"><summary>${several ? 'Manage or share setups' : 'Save or share this setup'}</summary>
+      ${nameHtml}
+      ${setupActionsHtml()}
+      ${cur && several ? `<div class="row"><button type="button" id="setup-delete" class="ghost">Delete "${esc(cur.name)}"</button></div>` : ''}
+      <details class="open-link"><summary>Add setups from a link</summary>
+        <p class="hint">Paste a link to one setup or several, or the whole message it came in.${installed() ? " Opened from a home screen icon, this app can't open links itself." : ''}</p>
+        <div class="row"><textarea id="link-in" rows="2" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to one setup or several"></textarea><button type="button" id="link-open" class="ghost">Open</button></div>
+        <p class="warn" id="link-err" hidden>That isn't a link to an IV Sieve setup. Copy the whole link and try again.</p>
+      </details>
+      <p class="meta">Setups are saved in this browser on this device only. A link keeps a backup.</p>
+    </details>
+    ${canStore ? '' : '<p class="warn">This browser isn\'t saving settings (private browsing, or storage is blocked). Copy a link to this setup to keep it.</p>'}`;
+  keepingFocus(() => { paint(bar, note + picker); bar.hidden = false; });
+}
+
+/** Save, share and reset: in one place at the top of the page, folded. */
+function setupActionsHtml(): string {
+  const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
+  const own = readStarts();
+  const cur = onScreen(); // never a setup other than the one on screen (a link waiting to be kept isn't one yet)
+  return `<div class="setup-actions">
+    <div><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Copy to a new setup</button>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `You switch to the copy${cur ? `; “<span id="stays-name">${esc(cur.name)}</span>” stays as it is` : ''}.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
+    <div><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank setup</button>${own ? `
+      <p class="hint">Blank and reset setups start with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
+    <div><button type="button" id="share" class="ghost">Copy a link to this setup</button>
+      <p class="hint">To share it, or as a backup. It holds the species, options and game language, but not the setup's name, your word checks or the paste length.</p>
+      <details class="link-about"><summary>What someone sees when they open it</summary>
+        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it. "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
+    ${several ? `<div><button type="button" id="bulk-copy" class="ghost">Copy several setups</button>
+      <p class="hint">In one link, with their names: to move them to another device, back them up, or post them.</p></div>` : ''}
+    <div><button type="button" id="reset" class="ghost">Reset this setup to ${own ? 'your own choices' : 'defaults'}</button></div>
+  </div>`;
+}
+
+/** Species from a link that aren't in the data here, while their cards are still on the list. */
+function unknownSpecies(): string[] {
+  const k = state.targets.filter((t) => t.species && !byId.has(t.species)).length;
+  return k ? [`${k === 1 ? 'One species in this link isn\'t' : `${k} species in this link aren't`} in our data, so ${k === 1 ? 'its card is' : 'their cards are'} blank. Ask whoever shared it which ${k === 1 ? 'one it is' : 'ones they are'}.`] : [];
+}
+
+/** Running from a home screen icon, without an address bar to paste a link into. */
+function installed(): boolean {
+  try { return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true; } catch { return false; }
+}
+
+export function newSetup(copy: boolean) {
+  saveNow();
+  if (!store) persist(); // the settings so far become the first setup
+  if (!store || store.setups.length >= MAX_SETUPS) return;
+  // The first setup is still called "My setup" (from before names followed the species): name it first, so the two
+  // are told apart by what they hold, not "My setup" and a copy named after the same species.
+  const cur = onScreen();
+  if (cur) { const nm = followName(cur, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
+  const st: State = copy ? migrate(state) : { ...anew(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
+  const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
+  setPendingCopy(copy ? onScreen()?.name ?? '' : '');
+  let id = '';
+  commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, name); id = added.id; return added.store; });
+  if (!id) return page.renderSetups(); // another tab filled the list meanwhile
+  carryFresh(slot(), id); // said once, about these catches: a copy doesn't make it last longer
+  openSetup(id, true);
+  const manage = document.getElementById('setup-manage') as HTMLDetailsElement | null;
+  if (manage) manage.open = true;
+  const nameBox = document.getElementById('setup-name') as HTMLInputElement | null;
+  nameBox?.focus(); nameBox?.select();
+  announce(`${copy ? 'Saved as' : 'Started'} a new setup, ${setupById(store, id)?.name ?? name}. Type a name to rename it.`);
+}
+
+export let renameTimer = 0;
+export function flushRename(leaving = false) {
+  clearTimeout(renameTimer);
+  const box = document.getElementById('setup-name') as HTMLInputElement | null;
+  if (!box || !store || box.dataset.id !== openId || !onScreen()) return;
+  const latest = readStore();
+  if (!latest || !setupById(latest, openId)) return;
+  const given = cleanName(box.value);
+  if (given ? given === setupById(latest, openId)!.name : !leaving) return;
+  // Clearing the box and leaving it names the setup after its species again (and it follows the species from then on).
+  const next = renameSetup(latest, openId, given || autoName(state, speciesName, []), !!given);
+  commit(() => next);
+  see();
+  const name = setupById(store, openId)!.name, typed = cleanName(box.value) || name;
+  // Two setups can't share a name: say what this one is saved as, and show it once the player leaves the box.
+  let note = document.getElementById('name-taken');
+  if (!note) { note = document.createElement('p'); note.id = 'name-taken'; note.className = 'hint'; note.setAttribute('role', 'status'); box.closest('label')!.after(note); }
+  note.textContent = name.toLowerCase() === typed.toLowerCase() ? '' : `Another setup has that name, so this one is “${name}”.`;
+  note.hidden = !note.textContent;
+  if (leaving) box.value = name;
+  page.renderSetups();
+}
+
+/** Adds setups from a link beside the ones here, and opens the first. lang: the link's game language, if the player took it. */
+export function addSent(list: Incoming[], lang: Pick<State, 'lang' | 'words'> | null) {
+  flushRename(); saveNow();
+  const before = readStore() ?? store, was = openId, langBefore = lang ? { ...deviceLang() } : null;
+  const other = !!lang && lang.lang !== state.lang;
+  if (other) { leavingLang(); setLangNote(''); setNamesWait(false); }
+  if (lang) { setWords(lang.lang, lang.words); saveLang(); }
+  let added: Setup[] = [];
+  // In a language just switched to, whose names aren't here yet, species have their English names until they are.
+  const add = (now: Store | null) => { const r = addSetups(now, list, other ? englishName : speciesName); added = r.added; return r.store; };
+  if (before) commit((now) => add(now)!); else { setStore(add(null)); commit((now) => now); }
+  if (!added.length) { page.refresh(true); return tell(`Nothing was added: you have ${MAX_SETUPS} setups, the most this page keeps.`); }
+  // Settings on screen that aren't saved as a setup stay there: opening another would lose them.
+  const stays = sharedPending || !!deletedName;
+  if (stays) { page.renderSetups(); page.refresh(true); } else openSetup(added[0].id, true);
+  const left = list.length - added.length;
+  showUndo(`Added ${added.length === 1 ? `“${added[0].name}”` : `${added.length} setups`}${left ? `; ${left} didn't fit` : ''}.${stays ? ' Keep or leave the settings on screen to get to your setups.' : added.length > 1 ? ' Switch between them in the Setup list at the top.' : ''}${canStore ? '' : " This browser isn't saving them."}`, { kind: 'added', setups: added, before, open: was, lang: langBefore });
+}
+
+export function deleteOpenSetup() {
+  if (!store) return;
+  const r = deleteSetup(readStore() ?? store, openId);
+  if (!r) return;
+  commit(() => r.store);
+  openSetup(r.store.current, true);
+  showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
+}
+
+/* ---------- a link's game language ---------- */
+/** Set while the player is asked to confirm that a link's word fixes replace their own (which can't be brought back). */
+let confirmReplace = false;
+/** The device's own fixes for a link's language, from before switching to it, so switching back restores them. */
+export let fixesBefore: Record<string, string> | null = null;
+function replaceAsk(): string {
+  const c = linkNote!.lang!, lost = fixesLost();
+  return `<div class="replace-ask" role="group" aria-label="Replace your word fixes?"><p class="warn">This replaces your own word ${lost.length === 1 ? 'fix' : 'fixes'} for ${esc(langName(c.link.lang))}:</p>
+    <ul class="tight">${lost.map(([w, mine, theirs]) => `<li>${esc(meaningOf(w))}: yours <code translate="no">${esc(mine)}</code>, the link's <code translate="no">${esc(theirs)}</code></li>`).join('')}</ul>
+    <p class="hint">You can switch back, or go back to your settings, until you leave this note. Then yours can't be brought back.</p>
+    <div class="row"><button type="button" id="link-replace-yes" class="ghost">Replace my fixes</button><button type="button" id="link-replace-no" class="ghost">Keep mine</button></div></div>`;
+}
+
+/** Back to the player's own game language and fixes, if they had switched to a link's (and its saved fixes back). */
+export function restoreOwnLang() {
+  const c = linkNote?.lang;
+  if (!c || c.using !== 'link') return;
+  if (c.link.lang !== c.own.lang) leavingLang(); // the setups were named again in the link's language
+  const d = readDeviceLang();
+  const fixes = { ...(d?.fixes ?? {}), ...(c.link.lang !== c.own.lang && fixesBefore ? { [c.link.lang]: fixesBefore } : {}) };
+  writeDeviceLang({ lang: c.own.lang, words: { ...c.own.words }, chosen: true, fixes });
+  c.using = 'own'; fixesBefore = null;
+}
+
+/** The game language was chosen elsewhere (in the picker, or in another tab) since the note about a link's was drawn: the note
+ * is about the language in use now, which is the player's own. */
+export function followChoice() {
+  const c = linkNote?.lang;
+  if (!c || langKey(state) === langKey(c.using === 'link' ? c.link : c.own)) return;
+  if (c.using === 'link' && state.lang === c.link.lang) return; // its language still, with a word fixed since: "Switch back" stays
+  const now = { lang: state.lang, words: { ...state.words } };
+  if (c.using === 'link' && fixesBefore && c.link.lang !== c.own.lang) {
+    writeDeviceLang({ ...now, chosen: true, fixes: { [c.link.lang]: fixesBefore } });
+    setLangSeen(langKey(state));
+  }
+  fixesBefore = null; confirmReplace = false;
+  c.own = now; c.using = 'own'; c.guess = false;
+  if (langKey(c.link) === langKey(now)) linkNote!.lang = undefined; // the same as the link's: nothing to choose
+}
+
+/** The player's own word fixes that switching to a link's words would replace, as [word, theirs, the link's]. */
+export function fixesLost(): [string, string, string][] {
+  const c = linkNote?.lang;
+  if (!c || c.using === 'link') return [];
+  const mine = c.link.lang === c.own.lang ? c.own.words : readDeviceLang()?.fixes?.[c.link.lang] ?? {};
+  const base = LANGUAGES[c.link.lang]?.terms ?? {};
+  return Object.entries(mine).filter(([w, v]) => v !== base[w] && (c.link.words[w] ?? base[w]) !== v).map(([w, v]) => [w, v, c.link.words[w] ?? base[w] ?? '']);
+}
+
+export function setRenameTimer(v: typeof renameTimer) { renameTimer = v; }
+export function setConfirmReplace(v: typeof confirmReplace) { confirmReplace = v; }
+export function setFixesBefore(v: typeof fixesBefore) { fixesBefore = v; }
