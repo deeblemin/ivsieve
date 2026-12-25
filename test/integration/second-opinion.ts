@@ -18,6 +18,8 @@ const row = (id: string) => { const r = ROWS.find((x) => x.id === id); if (!r) t
 // ---------- levels and stats: the multiplier of each whole level; a half level is the root of the mean of the squares beside it
 const WHOLE = [0.094, 0.16639787, 0.21573247, 0.25572005, 0.29024988, 0.3210876, 0.34921268, 0.3752356, 0.39956728, 0.4225, 0.44310755, 0.4627984, 0.48168495, 0.49985844, 0.51739395, 0.5343543, 0.5507927, 0.5667545, 0.5822789, 0.5974, 0.6121573, 0.6265671, 0.64065295, 0.65443563, 0.667934, 0.6811649, 0.69414365, 0.7068842, 0.7193991, 0.7317, 0.7377695, 0.74378943, 0.74976104, 0.7556855, 0.76156384, 0.76739717, 0.7731865, 0.77893275, 0.784637, 0.7903, 0.7953, 0.8003, 0.8053, 0.8103, 0.8153, 0.8203, 0.8253, 0.8303, 0.8353, 0.8403, 0.8453];
 const LEVELS = Array.from({ length: 101 }, (_, i) => 1 + i / 2);
+/** Levels a catch that was never powered up can show: whole ones to 35, and any from 35 to 46 for a Mighty Pokemon, one of them for a best buddy. */
+const UNPOWERED = LEVELS.map((L) => (L <= 35 ? L % 1 === 0 : L <= 46));
 const SQUARE = LEVELS.map((L) => (L % 1 ? (WHOLE[L - 1.5] ** 2 + WHOLE[L - 0.5] ** 2) / 2 : WHOLE[L - 1] ** 2));
 type Base = Row['base'];
 type Iv = [atk: number, def: number, hp: number];
@@ -144,9 +146,13 @@ function reader(lang: string): (term: string) => Test {
     return not((m) => m.words.has(slot ? `@${slot[1]}${en}` : en));
   };
 }
+function parse(text: string, lang: string): Test[][] {
+  const term = reader(lang);
+  return text.toLowerCase().split('&').map((g) => g.split(',').map(term));
+}
 /** What one string selects. */
 export function search(text: string, lang = 'english'): Test {
-  const term = reader(lang), groups = text.toLowerCase().split('&').map((g) => g.split(',').map(term));
+  const groups = parse(text, lang);
   return (m) => groups.every((g) => g.some((t) => t(m)));
 }
 
@@ -163,26 +169,34 @@ const NAME = (r: Row, k: number, i: number) => `${r.id} ${IVS[k].join('/')} at l
 
 /**
  * Everything these strings select that they must not: a keeper at a level it is kept at, or any Pokemon no card sorts.
- * sorted: how many of the sorted rows some string selects anything of, so that a string that selects nothing isn't called safe.
+ * sorted: how many of the sorted rows some string selects anything of, so that a string that selects nothing isn't called safe; missed: the rest of them.
+ * unpowered: the player says nothing was powered up, so keepers are looked for only at the levels catches come at.
  */
-export function wronglySelected(texts: readonly string[], cards: readonly Card[], lang = 'english'): { wrong: string[]; sorted: string[] } {
-  const tests = texts.map((t) => search(t, lang)), kept = protections(cards), wrong: string[] = [], sorted: string[] = [];
+export function wronglySelected(texts: readonly string[], cards: readonly Card[], lang = 'english', unpowered = false): { wrong: string[]; sorted: string[]; missed: string[] } {
+  const tests = texts.map((t) => search(t, lang)), kept = protections(cards), wrong: string[] = [], sorted: string[] = [], missed: string[] = [];
   const selects = (m: Seen) => tests.some((t) => t(m));
   const at = (l: ReturnType<typeof looks>[number], b: Base, k: number, i: number): Seen => ({ ...l, bars: IVS[k].map(bar), stars: starsOf(IVS[k][0] + IVS[k][1] + IVS[k][2]), cp: cpAt(b, IVS[k], i), hp: hpAt(b, IVS[k], i) });
+  const terms = texts.flatMap((t) => parse(t, lang).flat());
   for (const r of STORED) {
     let any = false;
+    const tried = new Map<string, Int16Array>();
     for (const l of looks(r)) {
       const keep = kept.get(r)?.[l.sex];
       if (!keep) { // not sorted: a spread of IVs and levels is enough to see whether the words let it through
         for (let k = 0; k < 4096; k += 585) for (const i of [0, 38]) if (selects(at(l, r.base, k, i))) wrong.push(`${NAME(r, k, i)}, which nothing here sorts`);
         continue;
       }
-      for (let k = 0; k < 4096; k++) for (let i = 0; i <= keep[k]; i++) if (selects(at(l, r.base, k, i))) { wrong.push(NAME(r, k, i)); break; }
+      // Each term goes by the look or by the IVs and level, never both. So looks that get the same answer from every term, at any
+      // one of those, always do (all sizes, where no string names one): one of them is enough.
+      const one = at(l, r.base, 0, 0), answers = terms.map((t) => +t(one)).join('');
+      if (tried.get(answers) === keep) continue;
+      tried.set(answers, keep);
+      for (let k = 0; k < 4096; k++) for (let i = 0; i <= keep[k]; i++) if ((!unpowered || UNPOWERED[i]) && selects(at(l, r.base, k, i))) { wrong.push(NAME(r, k, i)); break; }
       for (let k = 1; !any && k < 4095; k += 7) any = keep[k] < 0 && selects(at(l, r.base, k, 28));
     }
-    if (any) sorted.push(r.id);
+    if (any) sorted.push(r.id); else if (kept.has(r)) missed.push(r.id);
   }
-  return { wrong, sorted };
+  return { wrong, sorted, missed };
 }
 /** Protected kinds of Pokemon these strings select anyway: a perfectly worthless one of each sorted row, with one mark at a time. */
 export function unprotected(texts: readonly string[], cards: readonly Card[], marks: Record<string, (m: Seen) => Partial<Seen>>, lang = 'english'): string[] {
