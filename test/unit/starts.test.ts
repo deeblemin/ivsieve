@@ -66,6 +66,20 @@ it('says how it differs', () => {
     .toBe('not kept: favorited, XXS and nundos; also kept: traded, near the Great or Ultra League CP cap and 3 stars or better; with your search terms !hatched');
 });
 
+it('says only what differs', () => {
+  const says = (x: Partial<State>) => describeStarts(startsOf(st(x)));
+  expect([{}, { keepHundo: false }, { guardsOn: [TRADED] }, { guardsOn: [BUILT] }, { extraGuards: '!3*&!4*' }, { extraGuards: '!hatched&!kanto' }].map(says))
+    .toEqual(['', 'not kept: hundos', 'also kept: traded', 'also kept: near the Great or Ultra League CP cap', 'also kept: 3 stars or better', 'with your search terms !hatched&!kanto']);
+  expect([says({ extraGuards: `!${'a'.repeat(59)}` }), says({ extraGuards: `!${'a'.repeat(60)}` })]).toEqual([`with your search terms !${'a'.repeat(59)}`, `with your search terms !${'a'.repeat(59)}…`]);
+});
+
+it('starting fresh changes only what is kept, going by this device\'s own choices', () => {
+  const now = st({ catchDays: 3, lang: 'german', prefer: 'left', guardsOff: ['!shiny', '!xxs'], targets: [{ species: 'medicham', family: false, rules: [] }] });
+  expect(restart(now)).toEqual({ ...now, guardsOff: [] });
+  writeStarts(startsOf(st({ guardsOff: ['!xxs'] })));
+  expect(restart(now)).toEqual({ ...now, guardsOff: ['!xxs'] });
+});
+
 it('starting fresh never keeps less than before, whatever new setups start with', () => {
   const start = startsOf(st({ guardsOff: ['!xxs', '!shadow'], keepNundo: false, guardsOn: [TRADED], extraGuards: '!hatched' }));
   const now = st({ guardsOff: ['!xxs', '!shiny'], keepHundo: false, guardsOn: [BUILT], extraGuards: '!eggsonly' });
@@ -76,4 +90,25 @@ it('starting fresh never keeps less than before, whatever new setups start with'
   const long = `!${'a'.repeat(495)}`;
   expect(restart(st({ extraGuards: long }), start).extraGuards).toBe(long);
   expect(restart(st({ extraGuards: long }), startsOf(st({ extraGuards: '!3*&!4*' }))).extraGuards).toBe(`${long}&!3*&!4*`); // stars don't count
+});
+
+it('starting fresh brings back each kept kind and protection on its own, and never twice the same term', () => {
+  const site = startsOf(example());
+  for (const k of ['keepHundo', 'keepFunctional', 'keepNundo'] as const) {
+    expect(restart(st({ [k]: false }), site)[k], k).toBe(true);
+    expect(restart(st({}), { ...site, [k]: false })[k], k).toBe(true); // on here: it stays
+    expect(restart(st({ [k]: false }), { ...site, [k]: false })[k], k).toBe(false);
+  }
+  expect(restart(st({ extraGuards: '!hatched' }), { ...site, extraGuards: '!hatched&!kanto' }).extraGuards).toBe('!hatched&!kanto');
+  expect(restart(st({ guardsOff: ['!shiny', '!xxs'] }), { ...site, guardsOff: ['!xxs'] }).guardsOff).toEqual(['!xxs']);
+});
+
+it('choices equal to the site\'s defaults are none, however they came to be saved', () => {
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA, ...startsOf(example()) }));
+  expect(readStarts()).toBeNull();
+});
+
+it('reads choices saved by a newer page as far as it knows them', () => {
+  localStorage.setItem(STARTS_KEY, JSON.stringify({ schema: SCHEMA + 1, guardsOff: ['!xxs'], keepNundo: false, later: true }));
+  expect(readStarts()).toEqual({ ...startsOf(example()), guardsOff: ['!xxs'], keepNundo: false });
 });

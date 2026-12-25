@@ -142,3 +142,28 @@ describe('links in a pasted text', () => {
     expect((await readLinks([link('spanish'), link('spanish')])).lang).toEqual({ lang: 'spanish', words: {} });
   });
 });
+
+describe('several links of several setups', () => {
+  it('counts what didn\'t fit in all of them, and keeps a language they agree on', async () => {
+    const full = craft({ s: Array.from({ length: MAX_SETUPS + 7 }, () => ({ t: [{ species: 'medicham' }] })), l: 'german' });
+    const b = { kind: 'b' as const, value: full };
+    expect(await readLinks([b])).toMatchObject({ more: 7, lang: { lang: 'german', words: {} } });
+    const two = await readLinks([b, { ...b, value: craft({ s: [{ t: [] }], l: 'french' }) }]);
+    expect([two.setups.length, two.more, two.lang]).toEqual([MAX_SETUPS, 8, undefined]);
+  });
+  it('carries a game language without word fixes', async () => {
+    const lang = { lang: 'german', words: {} };
+    expect((await unpackSetups(await packSetups([{ name: '', state: of('medicham') }], lang))).lang).toEqual(lang);
+  });
+  it('never believes "never powered up" from a link of one setup either', async () => {
+    const value = encodeState({ ...of('medicham'), catchDays: 2, fresh: true });
+    expect((await readLinks([{ kind: 's', value }])).setups[0].state).toMatchObject({ catchDays: 2, fresh: false });
+  });
+  it('skips what is no setup and reads the rest', async () => {
+    expect((await unpackSetups(craft({ s: [null, 3, 'x', { t: [{ species: 'medicham' }] }] }))).setups.map((x) => x.state.targets[0].species)).toEqual(['medicham']);
+  });
+  it('sends word fixes made in English too', async () => {
+    const lang = { lang: 'english', words: { shiny: 'glossy' } };
+    expect((await unpackSetups(await packSetups([{ name: '', state: of('medicham') }], lang))).lang).toEqual(lang);
+  });
+});

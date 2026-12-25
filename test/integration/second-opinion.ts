@@ -56,21 +56,31 @@ function parents(r: Row): Row[] {
 }
 const line = (r: Row): Row[] => [r, ...parents(r).flatMap(line)];
 
-// ---------- keepers: top lists only, as the default setup has them
-export interface Spread { league: 'little' | 'great' | 'ultra' | 'master'; topN: number; bulk?: boolean; maxLevel?: number; bestBuddy?: boolean }
+// ---------- keepers: a top list, or every IV within limits
+export type Limits = Partial<Record<'atk' | 'def' | 'hp' | 'cp' | 'product' | 'bulk', [min?: number, max?: number]>>;
+/** With limits, topN counts for nothing; topAtk and topCp say what an IV must reach to be ranked in a top list at all. */
+export interface Spread { league: 'little' | 'great' | 'ultra' | 'master'; topN: number; bulk?: boolean; topAtk?: number; topCp?: number; limits?: Limits; maxLevel?: number; bestBuddy?: boolean }
 export interface Card { species: string; family: boolean; spreads: Spread[] }
 const CAP = { little: 500, great: 1500, ultra: 2500, master: Infinity };
-function top(b: Base, s: Spread, maxLevel: number): number[] {
-  const scores = IVS.map((iv) => {
+/** The places in IVS of what a spread keeps at this level limit, each judged at its best level under the cap. */
+function keeps(b: Base, s: Spread, maxLevel: number): number[] {
+  const at = IVS.map((iv) => {
     let i = (maxLevel - 1) * 2;
     while (i >= 0 && cpAt(b, iv, i) > CAP[s.league]) i--;
-    if (i < 0) return -1;
-    const m = Math.sqrt(SQUARE[i]), bulk = (b.def + iv[1]) * m * hpAt(b, iv, i);
-    return s.bulk ? bulk : bulk * (b.atk + iv[0]) * m;
+    if (i < 0) return null;
+    const m = Math.sqrt(SQUARE[i]), atk = (b.atk + iv[0]) * m, def = (b.def + iv[1]) * m, hp = hpAt(b, iv, i);
+    return { atk, def, hp, cp: cpAt(b, iv, i), bulk: def * hp, product: atk * def * hp };
   });
+  // Only what is clearly in: on a near tie, or right at a limit, the last digits of the multipliers decide.
+  const over = (v: number, min: number) => v >= min * (1 + 1e-7);
+  if (s.limits) {
+    const limits = Object.entries(s.limits) as [keyof Limits, [number?, number?]][];
+    const within = (v: number, whole: boolean, [min = 0, max = Infinity]: [number?, number?]) => (whole ? v >= min && v <= max : (!min || over(v, min)) && over(max, v));
+    return at.flatMap((x, k) => (x && limits.every(([stat, l]) => within(x[stat], stat === 'hp' || stat === 'cp', l)) ? [k] : []));
+  }
+  const scores = at.map((x) => (x && x.cp >= (s.topCp ?? 0) && (!s.topAtk || over(x.atk, s.topAtk)) ? (s.bulk ? x.bulk : x.product) : -1));
   const cut = [...scores].sort((x, y) => y - x)[s.topN - 1];
-  // Only what is clearly in the list: on a near tie at its end, the last digits of the multipliers decide.
-  return IVS.flatMap((_, k) => (scores[k] >= 0 && scores[k] > cut * (1 + 1e-7) ? [k] : []));
+  return scores.flatMap((v, k) => (v >= 0 && (cut < 0 || over(v, cut)) ? [k] : []));
 }
 
 type Kept = Map<Row, Partial<Record<Sex, Int16Array>>>;
@@ -87,7 +97,7 @@ function protections(cards: readonly Card[]): Kept {
       const alike = group.filter((x) => look(x) === kind), keep = new Int16Array(4096).fill(-1);
       const judged = alike.includes(stored) && target.mega ? [target, ...alike.filter((x) => x !== stored)] : alike;
       for (const f of judged) for (const s of c.spreads) for (const L of s.bestBuddy === false ? [s.maxLevel ?? 50] : [s.maxLevel ?? 50, (s.maxLevel ?? 50) + 1]) {
-        for (const k of top(f.base, s, L)) {
+        for (const k of keeps(f.base, s, L)) {
           let last = LEVELS.length - 1; // a Mega's CP is scaled down to the cap, so it is kept at any level
           if (!f.mega) while (last >= 0 && cpAt(f.base, IVS[k], last) > CAP[s.league]) last--;
           keep[k] = Math.max(keep[k], last);
@@ -185,3 +195,5 @@ export function unprotected(texts: readonly string[], cards: readonly Card[], ma
   return [...new Set(out)];
 }
 export const sortedRows = (cards: readonly Card[]) => [...protections(cards).keys()].map((r) => r.id);
+/** How many IVs each spread keeps, by the rules here. */
+export const keptCounts = (cards: readonly Card[]) => cards.flatMap((c) => c.spreads.map((s) => keeps(row(c.species).base, s, s.maxLevel ?? 50).length));
