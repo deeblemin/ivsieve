@@ -141,17 +141,21 @@ describe('reset to defaults', () => {
     expect($$('.rule')).toHaveLength(3);
   }, 90_000);
   it('lets the Undo note be dismissed, and closes it after 10 seconds', async () => {
+    const toggle = document.querySelector<HTMLButtonElement>('[data-toggle="0"][aria-expanded="false"]');
+    toggle?.click(); // a rule is removed on an open card
     const removeAndRestore = async (dismiss: () => void) => {
       $<HTMLButtonElement>('[data-duprule="0-0"]').click();
       await settle();
       const n = $$('.rule').length;
       const dels = $$<HTMLButtonElement>('[data-delrule^="0-"]');
+      dels[dels.length - 1].focus();
       dels[dels.length - 1].click();
       await settle();
       expect($('#toast').hidden).toBe(false);
+      expect(document.activeElement?.id).toBe('undo');
       dismiss();
       expect($('#toast').hidden).toBe(true);
-      expect(document.activeElement?.id).toBe('app'); // focus isn't lost to the page body
+      expect(document.activeElement?.closest('.card')).toBe($('.card')); // back where the player was, not at the top of the page
       expect($$('.rule')).toHaveLength(n - 1); // dismissing keeps the removal
     };
     await removeAndRestore(() => $<HTMLButtonElement>('#undo-close').click());

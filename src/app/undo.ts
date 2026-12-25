@@ -14,7 +14,15 @@ import type { State } from './state';
 
 /** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
+/** Longer for a long message: a screen reader first reads all of it, at about 15 characters a second. */
+const undoMs = (message: string) => Math.max(UNDO_MS, 5000 + Math.ceil(message.length / 15) * 1000);
 export let undoTimer = 0;
+/** Where the player was before the note took the focus: they go back there when it closes. */
+let cameFrom: HTMLElement | null = null;
+function noteFocus() {
+  const at = document.activeElement as HTMLElement | null;
+  if (!at?.closest('#toast')) cameFrom = at;
+}
 type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' }
   | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null };
 
@@ -41,8 +49,9 @@ export function showUndo(message: string, undo: Undo) {
   toast.querySelector('span')!.textContent = message;
   $('#undo').hidden = false; $('#undo-rename').hidden = true; $('#toast-text').hidden = true;
   toast.hidden = false;
+  noteFocus();
   (document.getElementById('undo') as HTMLButtonElement).focus();
-  announce(`${message} Undo is available for 10 seconds.`);
+  announce(`${message} Undo is available for ${undoMs(message) / 1000} seconds.`);
   startUndoTimer();
 }
 
@@ -57,7 +66,7 @@ export function tell(message: string, text = '') {
   $('#undo').hidden = !undo; $('#undo-rename').hidden = true;
   box.value = text; box.hidden = !text;
   toast.hidden = false;
-  if (text) { box.focus({ preventScroll: true }); box.select(); }
+  if (text) { noteFocus(); box.focus({ preventScroll: true }); box.select(); }
   announce(message);
   startUndoTimer();
 }
@@ -74,7 +83,7 @@ export function dropStaleText() {
 export function startUndoTimer() {
   clearTimeout(undoTimer);
   if (toCopy) return;
-  undoTimer = window.setTimeout(clearUndo, UNDO_MS);
+  undoTimer = window.setTimeout(clearUndo, undoMs($('#toast span').textContent ?? ''));
 }
 
 export function applyUndo() {
@@ -105,5 +114,10 @@ export function clearUndo() {
   if (!toast || toast.hidden) return;
   const hadFocus = toast.contains(document.activeElement);
   toast.hidden = true;
-  if (hadFocus) $('#app').focus({ preventScroll: true });
+  // Not to a box for typing: a phone could open its keyboard, unasked.
+  const back = cameFrom?.isConnected && !cameFrom.closest('[hidden]') && !cameFrom.matches('body,textarea,input:not([type=checkbox])') ? cameFrom : null;
+  cameFrom = null;
+  if (!hadFocus) return;
+  back?.focus({ preventScroll: true });
+  if (!back || document.activeElement !== back) $('#app').focus({ preventScroll: true });
 }
