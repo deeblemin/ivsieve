@@ -6,7 +6,7 @@
  * the page lists what changed, which protections the link switches off (the owner chose to carry those over), and
  * its game language with any word fixes, which this device must confirm before strings in it appear. Pure, so it is unit tested.
  */
-import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, wordsFor } from './i18n';
+import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, usableLang, wordsFor } from './i18n';
 import { n } from './num';
 import { ANDROID_SAFE, GUARD_LABELS, example, typedTerms, type State } from './state';
 
@@ -30,6 +30,7 @@ interface LinkFacts { lang: string; typed: string; own: boolean }
 
 const FRESH_OFF = '"Never powered up" is off. Turn it on only if it is true of your own catches.';
 const TRANSLATE = 'This link has custom exclusions that may need translating for your game. Please review them under What to keep.';
+const NO_LANG = "This link's game language isn't one this page has, so it was left out.";
 /** The link's game language and words, now this device's too. */
 const carriedLine = (now: Lang, own: boolean) => {
   const line = langLine(now);
@@ -76,6 +77,10 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
   const st: State = JSON.parse(JSON.stringify(input));
   const changed: string[] = [];
   const carried: string[] = [];
+  if (usableLang(st.lang) !== st.lang) {
+    st.lang = own?.lang ?? 'english'; st.words = { ...own?.words };
+    changed.push(NO_LANG);
+  }
   const from: LinkFacts = { lang: st.lang, typed: typedTerms(st.extraGuards), own: !!own };
   if (st.fresh) {
     st.fresh = false;

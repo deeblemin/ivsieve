@@ -4,7 +4,8 @@ import { TYPES, translateWith } from './translate';
 export { translateOwn, translatePiece, translateWith } from './translate';
 
 export interface Language { name: string; terms: Record<string, string>; notes: string[]; fromRegionName?: string[]; blocked?: boolean }
-export const LANGUAGES = TERMS.languages as Record<string, Language>;
+/** Without a prototype: a link can name any language, and "constructor" must be as unknown as any other. */
+export const LANGUAGES: Record<string, Language> = Object.assign(Object.create(null), TERMS.languages);
 export const TERMS_BUILT = TERMS.built;
 /** The default protections (same as the engine's DEFAULT_GUARDS; a test keeps them in step), here so the check page stays small. */
 export const CHECK_GUARDS = ['!shiny', '!lucky', '!favorite', '!shadow', '!purified', '!costume', '!#', '!xxs', '!xxl', '!background', '!specialbackground', '!locationbackground', '!hypertraining', '!gigantamax', '!dynamax', '!@special', 'buddy0', '!candyxl', '@3move', 'mega0'];

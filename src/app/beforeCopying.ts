@@ -13,7 +13,7 @@ import type { OptimizeInput } from './optimize';
 import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
-import { offHere } from './starts';
+import { offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 
@@ -50,7 +50,8 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
   const shown = 4 + chosen.length;
   // Good raid Pokémon are not PvP keepers: said for strong species only.
-  const notKept = [...(state.guardsOn.includes(TRADED) ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
+  const said = typedToo(state), traded = state.guardsOn.includes(TRADED) || said(TRADED); // a protection typed by hand is one too
+  const notKept = [...(traded ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const { unexpected: off, chosen: asChosen } = offHere(state);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
@@ -66,7 +67,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   }).join('');
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
-  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' ? ' Shadow Pokémon too.' : ''}</p>`,
+  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
   stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
   off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(listNames(asChosen.map(lowerFirst)))}.</p>` : ''}`,
   full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">
@@ -76,7 +77,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
       ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${state.guardsOn.includes(TRADED) ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
+      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${traded ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
 }
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen
