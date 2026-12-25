@@ -3,55 +3,62 @@ import { startAnalytics } from './app/analytics';
 import { evoChoices, onlyAsks, onlyHtml, room, sortedAsEvolutions, underCapAsks, underCapHtml } from './app/cardNotes';
 import { cardOpen, isOpen, moreOpen, pinCards } from './app/cardState';
 import { cardSummary, listNames, orList, prose, spreadsFor } from './app/cardText';
-import { notes, renderTargets, setNote, SHADOW_CHOICES, showCard, toggleLeague } from './app/cardView';
+import { notes, renderTargets, setNote, showCard, toggleLeague } from './app/cardView';
 import { dropRules, setSpecies } from './app/cards';
 import { acceptChange, changedSinceCopy, copiedLately, keptBy, knowGuards, newGuards, noteCopy } from './app/copies';
+import { copyText, restoreLabel, tempLabel } from './app/copyText';
 import {
   canTrust, CAP_KEY, CHECK_HERE_KEY, checkHere, confirmedWords, isTrusted, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, underCap,
   writeDeviceLang, writeDeviceLen, writeWords,
 } from './app/device';
-import { $, announce, check, esc, focusQuietly, markField, opt } from './app/dom';
+import { $, announce, esc, focusQuietly, markField } from './app/dom';
 import { askLeagues, eventOnly, laterForms, otherBranches } from './app/evolve';
 import { boundProblem, BOUNDS, daysProblem, extraProblem, halfWidth } from './app/fields';
-import { badWords, langNote, langNow, leavingLang, meaningOf, myLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
-import {
-  ADDED_SINCE, langName, LANGUAGES, phoneLang, TERMS_BUILT, translateOwn, translatePiece, translateWith, twinWord, usableLang, VERIFIED, WORD_LIST, wordsFor,
-} from './app/i18n';
+import { badWords, langNow, leavingLang, meaningOf, myLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords, shownOwn } from './app/gameLang';
+import { langName, translatePiece, translateWith, usableLang, VERIFIED, wordsFor } from './app/i18n';
+import { changedHtml } from './app/langView';
 import { KEEPS, lowerFirst, unprotected } from './app/linkSafety';
 import { n } from './app/num';
 import type { OptimizeInput } from './app/optimize';
+import {
+  canaryTerms, daysBad, daysText, extraBad, freshAsk, lenCustom, maxBad, renderOpts, renderSession, setDays, setDaysBad, setExtra, setExtraBad, setFreshBefore,
+  setLenCustom, setMaxBad, setStars, STARS_LABEL, takeExtra,
+} from './app/options';
 import { paint } from './app/paint';
+import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWords, returnAfterReload, setWallAsk, wallAsk, withBulk, withPanel } from './app/panels';
 import {
   byId, clashingSetups, findSpecies, hasMega, ivReport, keeperTotals, keptForOthers, plan, rangeHint, settingProblems, strongElsewhere, type Reason,
 } from './app/plan';
 import { Pool, solve } from './app/pool';
+import { failureReportUrl } from './app/reports';
 import { blindText, breakdownHtml, eachHtml, ending, levelRuns, upsellHtml } from './app/resultText';
 import {
-  adding, address, anew, askFresh, askWhy, connect, deletedName, deviceLen, drafts, englishName, firstVisit, freshRunsOut, keepShared, langKey, langSeen, LINK,
-  linkNote, noteSaid, opened, openId, openSetup, persist, returning, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAdding, setAskFresh,
-  setBrokenLink, setDeletedName, setDrafts, setFirstVisit, setKeptName, setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView,
-  sharedPending, shareLink, slot, speciesName, state, store,
+  adding, address, anew, askFresh, connect, deletedName, deviceLen, drafts, englishName, firstVisit, freshRunsOut, keepShared, langKey, langSeen, LINK, linkNote,
+  noteSaid, opened, openId, openSetup, persist, returning, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAskFresh, setBrokenLink, setDeletedName,
+  setDrafts, setFirstVisit, setKeptName, setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView, sharedPending, shareLink, slot,
+  speciesName, state, store,
 } from './app/session';
 import {
-  addSent, deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace,
-  setFixesBefore, setRenameTimer,
+  deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace, setFixesBefore,
+  setRenameTimer,
 } from './app/setupBar';
 import { get as getStored, KEYS, readStore, sayFresh, set as setStored } from './app/setupStore';
-import { autoName, byId as setupById, canonical, followName, isUntouchedExample, MAX_SETUPS, reconcile } from './app/setups';
+import { autoName, byId as setupById, canonical, followName, MAX_SETUPS, reconcile } from './app/setups';
 import { listenToSpeciesBoxes, lookUpTyped, madeTogether, namesMissing, pickSpecies, setRestoringFocus, setTypedFor, showSuggestions, typedFor } from './app/speciesBox';
-import { describeStarts, readStarts, restart, sameStarts, STARTS_KEY, startsOf, writeStarts } from './app/starts';
+import { reloadIfStale } from './app/stale';
+import { describeStarts, readStarts, restart, STARTS_KEY, startsOf, writeStarts } from './app/starts';
 import {
-  ageTerm, ANDROID_SAFE, blankTarget, BUILT, clampDays, clampLen, encodeState, example, extraTerms, FRESH_LEVELS, GUARD_LABELS, guardsFor, inLeague, keepsStars,
-  leftOut, LEN_PRESETS, linksIn, linkValue, looseOr, MAX_LEN, MAX_RULES, MIN_LEN, minCp, OPTIONAL_GUARDS, ownTerms, setOptional, setShadows, shadowsOf, SHORT,
-  spreadName, tidied, TRADED, typedTerms, withStars, type League, type Rule, type Shadows, type State,
+  ageTerm, ANDROID_SAFE, blankTarget, BUILT, clampDays, clampLen, extraTerms, FRESH_LEVELS, GUARD_LABELS, guardsFor, inLeague, keepsStars, leftOut, linksIn, looseOr,
+  MAX_RULES, minCp, OPTIONAL_GUARDS, ownTerms, setOptional, setShadows, shadowsOf, SHORT, spreadName, tidied, TRADED, typedTerms, type League, type Rule,
+  type Shadows, type State,
 } from './app/state';
 import { canary, type Outcome } from './app/strategy';
-import { applyTheme, setTheme, THEME, themeNow, THEMES } from './app/theme';
+import { applyTheme, setTheme, THEME, themeNow } from './app/theme';
 import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, undoKey, undoState, undoTimer, withUndo } from './app/undo';
-import { answer, answerOf, changedSince, standing, usedWords, WORD_INFO, wordProblem, WORDS_KEY, wordsToAsk, type Answer } from './app/wordCheck';
+import { answer, answerOf, changedSince, standing, usedWords, WORD_INFO, wordProblem, WORDS_KEY, type Answer } from './app/wordCheck';
+import { askNow, englishFixes, fixesIn, forgetTyped, gateWords, isFix, langStanding, leftText, plainEnglish, takeWord, wordIn, wordNames } from './app/wordsNeeded';
 import type { Job, JobResult } from './app/worker';
-import { longLink } from './app/zip';
-import { ALL_ROWS, costumeOf, dexInfo, displayName, genderOf, megasOf, pickedForms, rowForms, sizesOf, SPECIES, storageForm, type SpeciesRow } from './data';
+import { ALL_ROWS, dexInfo, displayName, megasOf, pickedForms, rowForms, SPECIES, storageForm, type SpeciesRow } from './data';
 import { ALL_LEVELS } from './engine/cpm';
 import { selectedLevels } from './engine/levels';
 import { coreOf } from './engine/piece';
@@ -65,459 +72,15 @@ connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => 
 let drawnDrafts = drafts;
 /** Copy was refused until it is answered: brought into view with the new strings. */
 let askAtCopy = false;
-/** Fields the page can't read right now (the strings wait for them). */
-let daysBad = false;
-let maxBad = false;
-let extraBad = false;
-/** "Never powered up" as ticked before the days were cleared, to put back when they're entered again in the same settings. */
-let freshBefore: { st: State; on: boolean } | null = null;
-/** The word group whose "Mark as working" is waiting for a yes (in a language not checked on a device). */
-let wallAsk: string | null = null;
-
-/** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
-function takeExtra(el: HTMLInputElement, stars = keepsStars(state.extraGuards)) {
-  const all = stars ? withStars(el.value, true) : el.value;
-  extraBad = markField(el, extraProblem(all));
-  if (!extraBad) state.extraGuards = all;
-}
-/** "Keep 3 stars and better", from any of its checkboxes. The field for other terms never shows the two it stands for. */
-function setStars(on: boolean) {
-  const all = withStars(state.extraGuards, on);
-  state.extraGuards = all;
-  const el = $<HTMLInputElement>('#o-extra');
-  if (!extraBad) el.value = typedTerms(all);
-  refresh(true);
-}
-function setExtra(terms: string[]) {
-  const el = $<HTMLInputElement>('#o-extra'), all = terms.join('&');
-  el.value = typedTerms(all);
-  takeExtra(el, keepsStars(all)); // the field never shows those two, so what it says of them comes from here
-  refresh(true);
-  if (extraBad) { const more = el.closest('details'); if (more) more.open = true; el.focus(); }
-}
-
-/** Opens a pasted link the way tapping it would (the page reloads with it, so a link to a new setup gets the usual note). */
-function openPastedLink() {
-  const input = document.getElementById('link-in') as HTMLTextAreaElement | null;
-  const err = document.getElementById('link-err');
-  const text = input?.value ?? '', links = linksIn(text), several = links.length > 1 || links[0]?.kind === 'b';
-  let value: string | null = links[0]?.value ?? linkValue(text);
-  if (value && links[0]?.kind === 'z') try { value = longLink(value); } catch { value = null; }
-  if (!several && (!value || !linkValue(value))) { if (err) err.hidden = false; announce("That isn't a link to an IV Sieve setup."); input?.focus(); return; }
-  if (err) err.hidden = true;
-  flushRename();
-  if (several) { saveNow(); return withBulk((m) => m.openAdd(links)); }
-  // Only the part after "#" changes, which on its own doesn't reload the page: reload it.
-  history.replaceState(null, '', `${location.pathname}#s=${value}`);
-  location.reload();
-}
 
 /** Everything about setups, and what Options and the strings say of them (one may take another's keepers). */
 function renderSetups() { renderSetupBar(); renderOpts(); if (shown && upToDate()) show(shown); }
 
-/** A search term as the strings write it: in the game language, with the player's word fixes. Any term shown in the page's
- * prose goes through this, so what the page says matches what is pasted. */
-function shownTerm(t: string): string {
-  try { return translateWith(t, wordsFor(langNow(), state.words)); } catch { return t; }
-}
-/** The player's own terms as the strings write them. */
-const shownOwn = (t: string) => translateOwn(t, wordsFor(langNow(), state.words));
-const daysText = () => (state.catchDays === 1 ? '24 hours' : `${esc(n(state.catchDays))} days`);
-const daysHint = () => state.catchDays
-  ? `Adds <code translate="no">${esc(shownTerm(ageTerm(state.catchDays)!))}</code>: caught in the last ${daysText()}.`
-  : 'Leave blank to include Pokémon of any age. 1 means the last 24 hours.';
-
-/** The one way the days change. Clearing them and entering them again puts back the player's tick from before. */
-function setDays(days: number) {
-  const had = state.catchDays > 0, ticked = state.fresh;
-  state.catchDays = days;
-  if (!days) state.fresh = false;
-  if (had && !days) freshBefore = { st: state, on: ticked }; else if (!had && days) state.fresh = freshBefore?.st === state && freshBefore.on;
-}
-const freshAsk = () => (askWhy === 'fewer' ? 'You said none had been powered up before you let these strings select more Pokémon.' : 'Last time, you said none of your catches had been powered up.');
-function renderSession(fresh = false) {
-  paint($('#session'), `<h2 class="h-small" id="session-h">Which catches are you sorting?</h2>
-  <div class="grid">
-    <label>Caught within (days)<input id="o-days" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Any time" value="${esc(String(state.catchDays || ''))}"></label>
-  </div>
-  <p class="hint" id="o-days-hint">${daysHint()}</p>
-  ${askFresh && state.catchDays ? `<p class="warn" id="ask-fresh">${freshAsk()} If that is true of all the ones you're sorting now, tick it again.</p>` : ''}
-  ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
-  ${state.catchDays ? `<p class="hint">Don't tick this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>
-  <details class="why"><summary>Why it helps</summary><p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that.</p></details>` : ''}
-  <label class="apart">Shadow Pokémon<select id="o-shadows">${SHADOW_CHOICES.map(([v, l]) => opt(v, l, shadowsOf(state))).join('')}</select></label>`, fresh);
-}
-
-/** Custom… picked, before a number is typed: the limit stays as it was until then. */
-let lenCustom = false;
-function lenChoice(): string { return !lenCustom && (LEN_PRESETS as readonly number[]).includes(state.maxLen) ? String(state.maxLen) : 'custom'; }
-
-const STARS_LABEL = '3 stars or better';
-/** What the list of protections adds up to, naming what is off: "18 on" alone read as everything being covered. */
-function guardCount(): string {
-  const short = (l: string) => lowerFirst(l.replace(/ \(.*\)$/, ''));
-  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => short(l)),
-    ...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g)).map(([, l]) => short(l)), ...(keepsStars(state.extraGuards) ? [] : [STARS_LABEL])];
-  const all = GUARD_LABELS.length + OPTIONAL_GUARDS.length + 1;
-  return `${all - off.length} on${off.length ? `, ${off.length} off: ${off.length > 4 ? `${off.slice(0, 3).join(', ')} and ${off.length - 3} more` : listNames(off)}` : ''}`;
-}
-/** The two words the paste test is written with, in the game's language. */
-const canaryTerms = (): [cp: string, hp: string] => { const w = wordsFor(langNow(), state.words); return [w.cp, w.hp]; };
-
-/** Under What to keep: makes the choices there what new setups on this device start with, and takes that back. Nothing is said
- * while they are the site's defaults, nor over settings from a link the player hasn't kept: those are someone else's choices. */
-function startsHtml(): string {
-  const own = readStarts(), here = startsOf(state), same = sameStarts(here, own ?? example());
-  if (sharedPending || (!own && same)) return '';
-  const button = (id: string, label: string) => `<button type="button" class="link" id="${id}">${label}</button>`;
-  // What would be saved is named first: one of these may have been switched off for one batch only.
-  const save = same || sameStarts(here, example()) ? '' : `${button('starts-save', 'Use these choices for new setups')} (${esc(describeStarts(here))})`;
-  const now = own ? `New setups on this device start with ${same ? 'these choices' : `other choices (${esc(describeStarts(own))})`}. ` : '';
-  return `<p class="hint" id="starts" tabindex="-1">${now}${save}${own ? `${save ? ' · ' : ''}${button('starts-clear', "Use the site's defaults for new setups")}` : ''}</p>`;
-}
-
-function renderOpts(fresh = false) {
-  const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
-  const stars = keepsStars(state.extraGuards), typed = typedTerms(state.extraGuards);
-  const canaryNow = canaryTerms();
-  const choice = lenChoice();
-  const len = esc(n(state.maxLen));
-  paint($('#opts'), `<h2>What to keep</h2>
-  <p class="hint">For every species here, beside the best for its leagues.</p>
-  <div class="grid">
-    ${check('id="o-hundo"', state.keepHundo, 'Hundos (15/15/15)')}
-    ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
-    ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
-  </div>
-  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
-  <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
-    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
-    ${state.guardsOn.includes(BUILT) ? '<p class="hint">Near a CP cap goes by CP alone, so it also keeps ones that just happened to be caught there.</p>' : ''}
-    ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
-    ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
-    <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
-    <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-  </details>
-  ${startsHtml()}
-  ${state.targets.length > 1 ? `<div class="grid">
-    <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
-  </div>
-  <p class="hint">"Fewest left to check" can take more pastes, each with room for sharper CP and HP filters.</p>` : ''}
-  <h2 class="part">This device</h2>
-  <p class="hint">For every setup in this browser.</p>
-  ${langHtml()}
-  <h3>Paste length</h3>
-  <div class="grid">
-    <label>Characters per paste<select id="o-len">
-      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
-    </select></label>
-    ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
-  </div>
-  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones may take more: run the paste test before relying on it.</p>
-    <details class="canary"><summary>Paste test: does your device take ${len} characters?</summary>
-      <p>The test finds nothing except by its very last term, <code translate="no">${esc(canaryNow[1])}1-</code>, which finds everything.</p>
-      <ul class="tight">
-        <li><b>All your Pokémon show up:</b> the end arrived, so your device took all ${len} characters. This limit is safe.</li>
-        <li><b>Nothing shows up:</b> the end was cut off. Use a shorter limit.</li>
-      </ul>
-      <button type="button" class="copy" data-canary="1">Copy ${len}-character test</button>
-    </details>
-  <div class="grid"><label>Color theme<select id="theme">${THEMES.map(([v, l]) => opt(v, l, themeNow())).join('')}</select></label></div>
-`, fresh);
-}
-
 /* ---------- game language (advanced) ---------- */
 
-const REPO = 'https://github.com/deeblemin/ivsieve';
-const formWords = () => {
-  const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
-  // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
-  const mega = !state.guardsOff.includes('mega0') && hasMega(state);
-  return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : []), ...(rows.some((s) => costumeOf(storageForm(s))) ? ['costume'] : []),
-    ...new Set(rows.flatMap((s) => (storageForm(s).types ? SPECIES.filter((x) => x.dex === storageForm(s).dex).flatMap((x) => x.types ?? []) : [])))];
-};
-const askNow = () => wordsToAsk(state, formWords());
-/** The site's words this setup doesn't use. */
-const extraNow = () => { const ask = new Set(askNow()); return Object.keys(WORD_INFO).filter((w) => !ask.has(w)); };
-/** English words are built in and checked on a device, so only a word the player changed must be checked there. */
-/** The open setup's words that differ from a language's defaults: the player's own fixes. */
-const fixesIn = (lang: string) => WORD_LIST.map(([w]) => w).filter((w) => state.words[w] && state.words[w] !== LANGUAGES[lang]?.terms[w]);
-const englishFixes = () => fixesIn('english');
-/** English with the game's own words: nothing to check, or to say about the language. */
-const plainEnglish = () => langNow() === 'english' && !englishFixes().length;
-const gateWords = () => {
-  if (langNow() !== 'english') return askNow();
-  const store = readWords(), fixes = englishFixes();
-  return askNow().filter((w) => fixes.includes(w) || answerOf(store, 'english', w, wordIn('english', w)) === 'wrong'); // a word marked as not working holds the strings back too
-};
-/** A word changed from the default (the player's or a link's fix): it is always checked on this device. */
-const isFix = (lang: string, w: string) => !!state.words[w] && state.words[w] !== LANGUAGES[lang]?.terms[w];
-/** A trusted language with a regional twin (Español for Spain) needs one word checked, unless the phone is set to exactly that one. */
-const twinCheck = (lang: string): string | undefined =>
-  isTrusted(lang) && !(/-/.test(navigator.language ?? '') && phoneLang(navigator.language) === lang) ? twinWord(lang, gateWords())?.word : undefined;
-/** What holds the strings back (in English, only changed words; in a language used without checking, only fixes and words marked wrong). */
-const langStanding = () => {
-  const lang = langNow(), st = standing(readWords(), lang, state.words, gateWords());
-  if (!isTrusted(lang)) return { ...st, unchecked: [] as string[] };
-  const changed = new Set(changedSince(readWords(), lang, state.words, gateWords()).map((c) => c.w));
-  const twin = twinCheck(lang);
-  const mustAsk = (w: string) => w === twin || isFix(lang, w) || changed.has(w) || !!ADDED_SINCE[lang]?.includes(w);
-  const unchecked = st.open.filter((w) => !mustAsk(w));
-  const open = st.open.filter(mustAsk);
-  return { ...st, open, unchecked, ready: !open.length && !st.wrong.length };
-};
-/** Progress over every word asked about (in English the rest are optional). */
-const progress = () => standing(readWords(), langNow(), state.words, askNow());
-const wordIn = (lang: string, w: string) => wordsFor(lang, state.words)[w] ?? w;
-/** "shiny (variocolor)" */
-const wordNames = (lang: string, ws: string[]) => ws.map((w) => `${meaningOf(w)} (${wordIn(lang, w)})`).join(', ');
-/** Built-in words that changed since the player answered for them, with the choice to keep the word they checked. */
-function changedHtml(lang: string): string {
-  const changes = changedSince(readWords(), lang, state.words, askNow());
-  if (!changes.length) return '';
-  return `<div class="word-change"><p class="warn">Since you checked ${esc(langName(lang))} on this device, the default ${changes.length === 1 ? 'word' : 'words'} changed: ${changes.map((c) => `${esc(meaningOf(c.w))} was "${esc(c.was)}", now "${esc(c.now)}"`).join('; ')}. This happens after a game update, or when a word is corrected from players' reports.</p>
-    <p class="hint">Check the new ${changes.length === 1 ? 'word' : 'words'} under This device. If the old one still works in your game, you can go back to it, but check it again first: an update can stop an old word working.</p>
-    <button type="button" class="ghost" data-keep-checked>Use my old ${changes.length === 1 ? 'word' : 'words'} (check again)</button></div>`;
-}
-
-/** "A changed word needs checking: shiny (glossy). Marked as not working: lucky (lucky)": never one for the other. */
-function leftSay(lang: string, kind: string, { open, wrong }: { open: string[]; wrong: string[] }, short = true): string {
-  const named = (ws: string[]) => (short && ws.length > 6 ? '' : `: ${wordNames(lang, ws)}`);
-  return [
-    open.length ? `${open.length === 1 ? `A ${kind} word needs` : `${open.length} ${kind} words need`} checking${named(open)}` : '',
-    wrong.length ? `${wrong.length > 6 ? `${wrong.length} words marked` : 'Marked'} as not working${named(wrong)}` : '',
-  ].filter(Boolean).join('. ');
-}
-const leftText = () => {
-  if (langNow() === 'english') {
-    const g = langStanding(), n = g.open.length + g.wrong.length;
-    if (n) return leftSay('english', 'changed', g, false);
-    const done = askNow().length - progress().open.length - progress().wrong.length;
-    return done ? `${done} of ${askNow().length} words checked (optional in English)` : 'Built in, and checked on a device. Checking is optional.';
-  }
-  if (isTrusted(langNow())) {
-    const g = langStanding(), n = g.open.length + g.wrong.length;
-    const added = g.open.filter((w) => ADDED_SINCE[langNow()]?.includes(w) && !isFix(langNow(), w)).length;
-    const twin = twinCheck(langNow());
-    if (twin && g.open.includes(twin) && n === 1) return `One word needs checking, to tell ${langName(langNow())} from the game's other version: ${wordNames(langNow(), [twin])}`;
-    const kind = twin && g.open.includes(twin) ? 'new or changed' : !added ? 'changed' : added === g.open.length ? 'new' : 'new or changed';
-    if (n) return leftSay(langNow(), kind, g);
-    const done = askNow().length - g.unchecked.length;
-    return done ? `${done} of ${askNow().length} words checked (optional, as in English)` : 'No words checked on this device yet (optional)';
-  }
-  const st = progress(); const n = st.open.length + st.wrong.length; return n ? `${n} of ${askNow().length} words left to check` : `All ${askNow().length} words checked`;
-};
-
-/** A pre-filled issue for a problem the page caught itself: the settings link and details to reproduce it. */
-function failureReportUrl(title: string, detail: string[]): string {
-  const build = new URL(import.meta.url).pathname.split('/').pop();
-  const body = [`What happened: ${title}.`, '', `Settings: ${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, `Build: ${build}`, `Browser: ${navigator.userAgent}`, '', 'Details:', ...detail.map((d) => `- ${d}`), '', 'Anything else you did just before:'].join('\n');
-  return `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body.slice(0, 6000))}`;
-}
-
-function reportUrl(lang: string): string {
-  const base = LANGUAGES[lang].terms;
-  const fixes = Object.entries(state.words).filter(([w, v]) => base[w] !== undefined && base[w] !== v);
-  const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, '', fixes.length ? 'Words that work in my game:' : 'Which word is wrong, and what works instead:',
-    ...fixes.map(([w, v]) => `- ${w}: "${base[w]}" should be "${v}"`), '', 'Checked in my game, word by word: yes / no', 'Device: Android / iPhone / iPad'].join('\n');
-  return `${REPO}/issues/new?title=${encodeURIComponent(`Word fix for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
-}
-/** An issue saying which words worked in the player's game, and which they couldn't test (they own none). */
-function reportWorksUrl(lang: string): string {
-  const store = readWords(), words = wordsFor(lang, state.words);
-  const ask = askNow();
-  const by = (s: Answer) => ask.filter((w) => answerOf(store, lang, w, words[w]) === s);
-  const extra = (s: Answer) => extraNow().filter((w) => answerOf(store, lang, w, words[w]) === s);
-  const body = [`Language: ${LANGUAGES[lang].name} (${lang})`, `Site words from: ${TERMS_BUILT}`, '',
-    'Found what they should in my game:', ...by('ok').map((w) => `- ${w}: "${words[w]}"`), '',
-    "Couldn't test (I own none):", ...(by('none').length ? by('none').map((w) => `- ${w}: "${words[w]}"`) : ['- (none)']), '',
-    ...(extra('ok').length || extra('none').length ? ['Also checked, though my setup doesn\'t use them:', ...extra('ok').map((w) => `- ${w}: "${words[w]}"`), ...extra('none').map((w) => `- ${w}: "${words[w]}" (couldn't test, I own none)`), ''] : []),
-    'Game version (Settings, at the bottom): ', 'Device: Android / iPhone / iPad'].join('\n');
-  return `${REPO}/issues/new?title=${encodeURIComponent(`Words checked for ${LANGUAGES[lang].name}`)}&body=${encodeURIComponent(body)}`;
-}
-
-/** One source for how a game language stands, read by the picker, the Game language box and the word check, so they
- * never disagree. `regional`: for a language with a regional twin, which one this is and how to tell them apart. */
-function langStatus(lang: string) {
-  const name = langName(lang), verified = lang === 'english' ? '' : VERIFIED[lang] ?? '';
-  const here = lang !== 'english' && !verified && standing(readWords(), lang, confirmedWords(lang), askNow()).ready;
-  const label = lang === 'english' ? name : verified ? `${name} ✓` : here ? `${name} ✓ (checked here)` : `${name} (check words first)`;
-  const intro = lang === 'english' ? 'The game only reads search words in its own language: choose the one your game is set to.'
-    : verified ? `The game only reads search words in its own language. ${name}'s words were checked word by word on a device (${verified}), so checking them in your game is optional. A word you change is always checked.`
-    : 'The game only reads search words in its own language. A wrong word could let a protected Pokémon be selected, so each word is checked once in your game.';
-  return { label, intro, regional: regionalNote(lang) };
-}
-/** "Español (España)" and "Español (Latinoamérica)" share a name before the brackets but not their words: say which game
- * this one is for, and the first protection word that tells them apart. */
-function regionalNote(lang: string): string {
-  const base = (c: string) => langName(c).replace(/\s*\(.*$/, '');
-  const twin = Object.keys(LANGUAGES).find((c) => c !== lang && !LANGUAGES[c].blocked && base(c) === base(lang));
-  if (!twin || base(lang) === langName(lang)) return '';
-  const mine = LANGUAGES[lang].terms, theirs = LANGUAGES[twin].terms;
-  const tell = WORD_LIST.find(([w]) => theirs[w] && theirs[w] !== mine[w]);
-  const region = /\((.*)\)/.exec(langName(lang))?.[1] ?? '';
-  return `For games set to ${base(lang)} (${region}).${tell ? ` If your game calls ${tell[1]} Pokémon “${theirs[tell[0]]}”, choose ${langName(twin)}.` : ''}`;
-}
-
-function langHtml(): string {
-  const lang = langNow();
-  const options = Object.entries(LANGUAGES).filter(([, l]) => !l.blocked).map(([c, l]) => opt(c, esc(langStatus(c).label), lang)).join('');
-  const other = lang !== 'english';
-  return `<details class="lang-box"${other ? ' open' : ''}><summary><span>Game language <span class="meta nowrap">${esc(langName(lang))}</span></span></summary>
-    <p class="hint">${esc(langStatus(lang).intro)}</p>
-    <label>Language of my game (all setups on this device)<select id="o-lang">${options}</select></label>
-    ${lang === 'english' && phoneLang(navigator.language || '') ? `<p class="hint" id="lang-suggest">Your phone is set to ${esc(langName(phoneLang(navigator.language)!))}. Is your game too? <button type="button" class="ghost small" data-lang-pick="${phoneLang(navigator.language)}">Use ${esc(langName(phoneLang(navigator.language)!))}</button></p>` : ''}
-    ${langStatus(lang).regional ? `<p class="hint" id="lang-region">${esc(langStatus(lang).regional)}</p>` : ''}
-    ${langNote ? `<p class="hint" id="lang-note">${esc(langNote)}</p>` : ''}
-    ${other ? `<p class="hint">Species names follow your game language${lang === 'chinesetraditional' ? ' (type them in Traditional Chinese, as the game writes them)' : ''}; the rest of the page is in English.</p>` : ''}
-    ${other ? langDetailHtml(lang) : englishDetailHtml()}
-  </details>`;
-}
-
-function englishDetailHtml(): string {
-  const st = langStanding();
-  return `<p class="${st.ready ? 'hint' : 'warn'}" id="words-status">${esc(leftText())}</p>
-    <p class="hint">If the game changes a word, you can check it here, use a word that works, and report it.</p>
-    <p><button type="button" class="ghost" id="words-open">Check or fix words</button></p>`;
-}
-
-function langDetailHtml(lang: string): string {
-  const verified = VERIFIED[lang];
-  const st = langStanding();
-  const easy = isTrusted(lang) && st.ready; // used like English: nothing to celebrate or warn about
-  return `${verified ? '' // the box's intro says so (langStatus)
-      : st.ready
-        ? `<p class="hint">You've checked these ${esc(LANGUAGES[lang].name)} words in your game. The site doesn't list them as confirmed yet.${progress().ready ? ` <a href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a> so others can rely on them too.` : ''}</p>`
-        : `<p class="warn">These ${esc(LANGUAGES[lang].name)} words aren't confirmed in the game yet. Check every word before you transfer anything.</p>`}
-    ${changedHtml(lang)}
-    <p class="${easy ? 'hint' : st.ready ? 'ok' : 'warn'}" id="words-status">${st.ready && !easy ? '✓ ' : ''}${esc(leftText())}</p>
-    <p><button type="button" class="${st.ready ? 'ghost' : ''}" id="words-open">${easy ? 'Check or fix words' : st.ready ? 'Review words' : 'Check words'}</button></p>`;
-}
-
-/** Whether the open setup changes any of its language's default words (only then is there anything to reset). */
-const hasFixes = () => { const base = LANGUAGES[langNow()].terms; return Object.entries(state.words).some(([w, v]) => v && v !== base[w]); };
-/** One of this page's own files failed to load: most likely the page is a saved copy from before a release, whose files
- * the site no longer has. Reload once onto the current release (not again within a minute, so it can never loop), and
- * remember what the player was doing there (`where`), to take them back to it. Returns false when it didn't reload. */
-const STALE_KEY = 'ivsieve-stale-reload';
-type StaleWhere = 'lang' | 'words' | 'page';
-/** This page's release, by its main script's name. */
-const buildId = () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? '';
-function reloadIfStale(where: StaleWhere): boolean {
-  if (!navigator.onLine) return false;
-  try {
-    const last = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null') as { t?: number } | null;
-    if (Date.now() - +(last?.t ?? 0) < 60_000) return false;
-    sessionStorage.setItem(STALE_KEY, JSON.stringify({ t: Date.now(), where, y: Math.round(scrollY), build: buildId(), typed: typedFor && [state.targets.indexOf(typedFor.t), typedFor.typed] }));
-  } catch { return false; }
-  location.reload();
-  return true;
-}
-/** After such a reload: back to where the player was, with a note saying why the page reloaded. */
-function returnAfterReload() {
-  let r: { t?: number; where?: StaleWhere; y?: number; back?: boolean; build?: string; typed?: [number, string] | null } | null = null;
-  try { r = JSON.parse(sessionStorage.getItem(STALE_KEY) ?? 'null'); } catch { /* ignore */ }
-  if (!r || r.back || Date.now() - +(r.t ?? 0) > 60_000) return;
-  try { sessionStorage.setItem(STALE_KEY, JSON.stringify({ ...r, back: true })); } catch { /* ignore */ }
-  const note = r.build === buildId() ? 'The page was loaded again: part of it had not arrived.' : 'Updated to the latest version.';
-  if (r.where === 'lang') {
-    setLangNote(note);
-    renderOpts();
-    const box = document.querySelector('.lang-box') as HTMLDetailsElement | null;
-    // A name was typed before its language was chosen: back to it, to look it up now.
-    if (r.typed && lookUpTyped(...r.typed)) window.scrollTo(0, +(r.y ?? 0));
-    else if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); (document.getElementById('o-lang') as HTMLElement | null)?.focus({ preventScroll: true }); }
-  } else {
-    window.scrollTo(0, +(r.y ?? 0));
-    if (r.where === 'words') openWordPanel();
-  }
-  announce(note);
-}
 /** Set once the player picks a language on this page (a reload then takes them back to the picker). */
 let pickedLang = false;
 addEventListener('online', () => { if (namesWait) { setNamesWait(false); setLangNote(''); namesLang = 'english'; refresh(true); } });
-/** The word check's own code, loaded the first time it opens. */
-type Panel = typeof import('./app/wordPanel');
-let panel: Panel | null = null;
-function withPanel(f: (m: Panel) => void) {
-  if (panel) return f(panel);
-  import('./app/wordPanel').then((m) => {
-    m.init({
-      words: () => state.words, wallAsk: () => wallAsk, lang: langNow, askNow, extraNow, readWords, wordIn, meaningOf, wordNames, isFix,
-      needed: () => [...langStanding().open, ...langStanding().wrong], ready: () => langStanding().ready, allChecked: () => progress().ready, leftText, hasFixes, reportUrl, reportWorksHtml,
-      canTrust, isTrusted, closed: closedWordPanel,
-    });
-    panel = m;
-    f(m);
-  }, () => { if (!reloadIfStale('words')) tell("Couldn't load the word check. Check your connection and try again."); });
-}
-/** Nothing here says what this player's game language is: no setup of their own, and the language the page starts with. */
-const newHere = () => (!store || isUntouchedExample(store)) && state.lang === 'english' && !Object.keys(state.words).length;
-/** Copying and adding several setups: its own code, loaded the first time it is needed. */
-type Bulk = typeof import('./app/bulkPanel');
-let bulk: Bulk | null = null;
-function withBulk(f: (m: Bulk) => void) {
-  if (bulk) return f(bulk);
-  import('./app/bulkPanel').then((m) => {
-    m.init({
-      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName,
-      address: () => location.href.split(/[?#]/)[0],
-      copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
-      add: addSent,
-      closed: (mode, added) => {
-        const byAddress = adding;
-        if (adding) { setAdding(false); save(); }
-        if (!added) (byAddress ? $('#app') : document.getElementById(mode === 'copy' ? 'bulk-copy' : 'link-in'))?.focus({ preventScroll: byAddress });
-      },
-    });
-    bulk = m;
-    f(m);
-  }, () => {
-    if (reloadIfStale('page')) return;
-    tell(`Couldn't ${adding ? 'open the setups in this link. Check your connection, then open the link' : 'load this part of the page. Check your connection, then try'} again.`);
-    if (adding) { setAdding(false); save(); } // the page goes on without them, so its address is its own again
-  });
-}
-/** Words typed in the word check that can't be read go when it closes or is drawn afresh: they would hold the strings back out of sight. */
-function dropTyped() { if (badWords.size) { badWords.clear(); refresh(); } }
-const openWordPanel = (focusFirst = true) => { dropTyped(); withPanel((m) => m.openWordPanel(focusFirst)); };
-function closeWordPanel() {
-  const dlg = document.getElementById('word-panel') as HTMLDialogElement | null;
-  if (!dlg?.open) return;
-  if (typeof dlg.close === 'function') dlg.close(); else { dlg.removeAttribute('open'); closedWordPanel(); }
-}
-function closedWordPanel() {
-  document.documentElement.classList.remove('panel-open');
-  dropTyped();
-  try { sessionStorage.removeItem('ivsieve-wordcheck-open'); } catch { /* ignore */ }
-  renderOpts();
-  (document.getElementById('words-open') as HTMLElement | null)?.focus();
-}
-
-const reportWorksHtml = (lang: string, ready: boolean) => (ready ? ` Every word checked? <a id="report-works" href="${esc(reportWorksUrl(lang))}" target="_blank" rel="noopener">Report that they work</a>, so others can rely on them too.` : '');
-/** The word in use was answered for: one typed over it that can't be read is dropped. */
-function forgetTyped(w: string) {
-  const el = document.querySelector<HTMLInputElement>(`[data-word="${w}"]`);
-  if (!badWords.delete(w) || !el) return;
-  el.value = state.words[w] ?? '';
-  markField(el, null);
-}
-/** The one way a typed word is taken. One refused before may be fine now: it was the word for this meaning, for example. */
-function takeWord(w: string, v: string) {
-  if (v && v !== LANGUAGES[langNow()].terms[w]) state.words[w] = v; else delete state.words[w];
-  for (const other of [...badWords.keys()]) {
-    const el = document.querySelector<HTMLInputElement>(`[data-word="${other}"]`);
-    if (!el || !badWords.has(other)) continue;
-    const typed = el.value.trim().toLowerCase(), problem = wordProblem(typed, other, langNow(), state.words);
-    if (markField(el, problem)) badWords.set(other, problem!); else { badWords.delete(other); takeWord(other, typed); }
-  }
-}
-/** What the page and the open word check say about the words, from the answers as they are now. */
-function refreshWords() {
-  const status = document.getElementById('words-status');
-  if (status) { const ready = langStanding().ready, en = langNow() === 'english' || isTrusted(langNow()); status.className = ready ? (en ? 'hint' : 'ok') : 'warn'; status.textContent = `${ready && !en ? '✓ ' : ''}${leftText()}`; }
-  panel?.redraw();
-}
 
 /* ---------- computing (in a worker when available) ---------- */
 
@@ -728,25 +291,6 @@ let shown: JobResult | null = null;
 let shownKey = ''; // the settings the strings on screen are for ('' while none are)
 /** Whether the strings on screen match the current settings. */
 const upToDate = () => shownKey !== '' && shownKey === inputKey();
-/**
- * A button's words for a moment ("Copied ✓", "Updating…"). Its own words are remembered once, when it first changes, so
- * however often and in whatever order it changes, it always gets them back.
- */
-const ownLabel = new Map<HTMLButtonElement, { words: string; timer: number }>();
-function tempLabel(b: HTMLButtonElement, words: string, ms = 0) {
-  const own = ownLabel.get(b);
-  clearTimeout(own?.timer);
-  ownLabel.set(b, { words: own?.words ?? b.textContent ?? '', timer: ms ? window.setTimeout(() => restoreLabel(b), ms) : 0 });
-  b.textContent = words;
-}
-function restoreLabel(b: HTMLButtonElement) {
-  const own = ownLabel.get(b);
-  if (!own) return;
-  clearTimeout(own.timer);
-  ownLabel.delete(b);
-  b.textContent = own.words;
-  b.classList.remove('done');
-}
 /** New strings are on screen: their buttons work again. */
 function restoreLabels() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('#result button[aria-disabled]')) { b.removeAttribute('aria-disabled'); restoreLabel(b); }
@@ -1079,7 +623,7 @@ function namesLoaded() {
 function draw() {
   const fresh = drawnDrafts !== drafts;
   drawnDrafts = drafts;
-  if (fresh) { daysBad = false; maxBad = false; extraBad = false; badWords.clear(); }
+  if (fresh) { setDaysBad(false); setMaxBad(false); setExtraBad(false); badWords.clear(); }
   followChoice();
   dropStaleText();
   setRestoringFocus(true);
@@ -1155,11 +699,11 @@ document.addEventListener('input', (e) => {
     return later();
   }
   if (el.id === 'o-len') {
-    lenCustom = el.value === 'custom'; maxBad = false;
+    setLenCustom(el.value === 'custom'); setMaxBad(false);
     if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }
     return refresh(true);
   }
-  if (el.id === 'o-max') { maxBad = markField(el, boundProblem(el.value, BOUNDS.maxLen)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
+  if (el.id === 'o-max') { setMaxBad(markField(el, boundProblem(el.value, BOUNDS.maxLen))); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
   if (el.id === 'o-lang') { const lang = usableLang(el.value); leavingLang(); setLangNote(''); pickedLang = true; setNamesWait(false); setWords(lang, confirmedWords(lang)); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
@@ -1188,7 +732,7 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
-    daysBad = markField(el, daysProblem(el.value));
+    setDaysBad(markField(el, daysProblem(el.value)));
     if (daysBad) return later();
     const had = state.catchDays > 0;
     setDays(clampDays(+el.value));
@@ -1196,32 +740,9 @@ document.addEventListener('input', (e) => {
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
-  if (el.id === 'o-fresh') { setAskFresh(false); noteSaid(); freshBefore = null; sayFresh(slot(), el.checked); }
+  if (el.id === 'o-fresh') { setAskFresh(false); noteSaid(); setFreshBefore(null); sayFresh(slot(), el.checked); }
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
-
-const LABEL_MS = 1600;
-/** unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand (by the caller, if it says how). */
-function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen: boolean | (() => void) = false) {
-  const fail = () => {
-    if (typeof unseen === 'function') return unseen();
-    if (unseen) { tempLabel(b, 'Copy failed', 4000); return tell("Copying didn't work here. Select this and copy it yourself:", text); }
-    tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
-  const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); announce(said); };
-  // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
-  const legacy = () => {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-    (b.closest('dialog') ?? document.body).append(ta); ta.select(); // nothing outside an open panel can be selected
-    let done = false;
-    try { done = document.execCommand('copy'); } catch { done = false; }
-    ta.remove();
-    b.focus({ preventScroll: true }); // selecting the hidden text took focus: give it back to the button
-    (done ? ok : fail)();
-  };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, legacy);
-  else legacy();
-}
 
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
@@ -1427,7 +948,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; setAskFresh(false); noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
-    setDays(+b.dataset.days); daysBad = false;
+    setDays(+b.dataset.days); setDaysBad(false);
     refresh(true);
     return announce(state.catchDays ? `Only Pokémon caught in the last ${daysText()} now.` : 'Pokémon of any age now.');
   }
@@ -1473,10 +994,10 @@ document.addEventListener('click', (e) => {
     if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false);
     return refresh(true);
   }
-  if (b.hasAttribute('data-wall-no')) { const g = wallAsk; wallAsk = null; openWordPanel(false); (document.querySelector(`[data-wall="${g}"]`) as HTMLElement | null)?.focus(); return; }
-  if (b.dataset.wall && (!VERIFIED[langNow()] || langStanding().open.some((w) => (WORD_INFO[w]?.group ?? 'Other') === b.dataset.wall))) { wallAsk = b.dataset.wall; openWordPanel(false); (document.querySelector('[data-wall-yes]') as HTMLElement | null)?.focus(); return; }
+  if (b.hasAttribute('data-wall-no')) { const g = wallAsk; setWallAsk(null); openWordPanel(false); (document.querySelector(`[data-wall="${g}"]`) as HTMLElement | null)?.focus(); return; }
+  if (b.dataset.wall && (!VERIFIED[langNow()] || langStanding().open.some((w) => (WORD_INFO[w]?.group ?? 'Other') === b.dataset.wall))) { setWallAsk(b.dataset.wall); openWordPanel(false); (document.querySelector('[data-wall-yes]') as HTMLElement | null)?.focus(); return; }
   if (b.dataset.wall || b.dataset.wallYes) {
-    wallAsk = null;
+    setWallAsk(null);
     const lang = langNow(), g = (b.dataset.wall || b.dataset.wallYes)!;
     let store = readWords();
     for (const w of askNow()) if ((WORD_INFO[w]?.group ?? 'Other') === g && !answerOf(store, lang, w, wordIn(lang, w)) && !isFix(lang, w)) store = answer(store, lang, w, 'ok', state.words);
@@ -1545,7 +1066,7 @@ function followOthers() {
   const d = readDeviceLang();
   if (d && langKey(d) !== langSeen && langKey(state) === langSeen) { setWords(d.lang, d.words); setLangSeen(langKey(d)); news = true; }
   // The paste limit too: a stale higher one could be cut off by the game.
-  if (deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); lenCustom = false; news = true; }
+  if (deviceLen() !== state.maxLen) { state.maxLen = deviceLen(); setLenCustom(false); news = true; }
   // The word check's answers are read from the device each time they're used: strings built on other answers are out of date.
   if (news) setDrafts({});
   // Also while there are none (they wait for a word that was checked in the other tab): what counts is what was last worked out.
