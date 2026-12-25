@@ -31,9 +31,9 @@ error, never a guess.
 - **It tests ordinary Pokémon.** Shiny, lucky, favorite and the rest are kept by terms such as `!shiny`, added to every
   string while that protection is on. Tests cover those terms; the check on the page doesn't.
 - **It can't see your tags.** A tag in the game with the same name as a search word breaks that word: with a tag named “shadow”,
-  `!shadow` may leave no Shadow out, even if nothing has the tag. A tag named “special” breaks `!@special` the same way. No string can
+  `!shadow` may leave no Shadow out, even if nothing has the tag. Tags named “special”, “fairy” or “183” break `!@special`, `!@3fairy` and `!183` the same way. No string can
   work around it, so the first time you copy, the page lists the names and asks about your tags (`tagNamesHtml` in
-  `src/app/beforeCopying.ts`). Types and numbers are on the list too, though nobody has tested them yet. The search it offers finds
+  `src/app/beforeCopying.ts`). The search it offers finds
   Pokémon with such a tag. It misses numbers and tags no Pokémon has, so the page says to look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).

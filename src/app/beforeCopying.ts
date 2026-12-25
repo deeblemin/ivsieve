@@ -158,8 +158,8 @@ export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tag
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out, and a "special" tag broke "!@special" (device tests, Dec 2026). Types and numbers are not tested, so they
- * count as at risk. The page can't see the player's tags and no string can work around one, so it asks, once for each word. It asks
+ * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183" (device
+ * tests, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks, once for each word. It asks
  * in place of the Copy button that was tapped: that can't be missed, and takes no room before or after. The tag search is
  * quicker than reading the game's list of tags, which is where an empty tag or a number shows.
  */
