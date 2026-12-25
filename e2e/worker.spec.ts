@@ -49,4 +49,14 @@ test.describe('files that never arrive', () => {
       await expect(page.locator('#load-failed')).toHaveCount(0);
     }
   });
+
+  test("a browser too old to read the app's script is told so, not left with a blank page", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 }); // a phone: the message must be on the first screen
+    // What such a browser finds in it: syntax it doesn't know.
+    await page.route(/\/assets\/index-[^/]*\.js/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'let new syntax;' }));
+    await page.goto('./');
+    await expect(page.locator('#load-failed')).toBeVisible();
+    await expect(page.locator('#load-failed button')).toBeInViewport();
+    await expect(page.locator('#load-failed')).toContainText("couldn't start in this browser. Update the browser");
+  });
 });
