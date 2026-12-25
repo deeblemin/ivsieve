@@ -1,3 +1,4 @@
+/* The settings: what they are, their defaults and limits, and how links hold them (see docs/compatibility.md). */
 import type { RankBy } from '../engine';
 import { n } from './num';
 

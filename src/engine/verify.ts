@@ -1,3 +1,4 @@
+/* The keeper check, which decides whether strings may be shown, and how much they leave behind. docs/code-guide.md explains it to players: keep the two in step. */
 import { ALL_LEVELS, CPMS } from './cpm';
 import { compile, stage } from './simulate';
 import { plain, type DexInfo } from './levels';

@@ -1,3 +1,4 @@
+/* Builds the strings in several ways and keeps the best one that passes the keeper check. */
 import { blindEntries, buildTransfer, keeperCheck, leftover, verify, ALL_LEVELS, type BuildResult, type Entry, type Verification } from '../engine';
 import { dexInfo } from '../data';
 import { translateOwn, translateWith } from './translate';

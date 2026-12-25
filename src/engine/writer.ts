@@ -1,3 +1,4 @@
+/* The search terms themselves: the default protections, and "outside this box". */
 import type { Box, Range } from './cover';
 
 export const STAT_WORDS = ['attack', 'defense', 'hp'] as const;

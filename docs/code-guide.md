@@ -79,7 +79,7 @@ them, and what the page runs if the browser can't use background workers.
 | `scripts/` | Rebuild the data, check the size, speed and live site, and plant mistakes to see whether the tests notice. |
 | `test/`, `e2e/`, `e2e-live/` | Tests: see below. |
 
-Each file in `src/app/` begins by saying what it is for, or is named for it. The ones to know first:
+Every file in `src/` says near its top what it is for. The ones to know first in `src/app/`:
 
 - **Settings:** `state.ts` defines them, and reads and writes links. `session.ts` holds the ones on screen and saves them.
   `setups.ts` and `setupStore.ts` keep the named setups.
@@ -108,9 +108,16 @@ Two habits explain a lot of the code:
 To test it:
 
 - `npm test` runs everything in `test/` but the sweep: small parts (`unit`), the page in a simulated browser (`ui`), whole strings, many
-  for random setups (`integration`), and the page's HTML and styles (`site`). To run one file: `npx vitest run test/unit/paint.test.ts`.
+  for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
 - `npm run sweep` builds strings for every species, and every related pair (about 8 minutes). Run it after changing how strings are built.
 
 The first two run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
 ([`ci.yml`](../.github/workflows/ci.yml)).
+
+### Keeping this guide right
+
+`test/site/code-guide.test.ts` fails when this guide names a file, function or command that is gone, when its sample string is no
+longer what the site writes, when a folder is missing from it, or when a file in `src/` doesn't say what it is for. No test can tell
+whether an explanation is still true. So a change to anything explained here updates the guide in the same pull request, above all
+a change to the keeper check.

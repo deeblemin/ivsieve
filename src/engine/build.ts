@@ -1,3 +1,4 @@
+/* Writes the strings: which Pokémon share a paste, how a long one is split, and the terms each one gets. */
 import { cellOf, type Cell as BarCell } from './appraisal';
 import { coverCells, type Box, type Range } from './cover';
 import { ALL_LEVELS, CPMS } from './cpm';

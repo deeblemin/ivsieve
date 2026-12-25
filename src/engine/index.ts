@@ -1,3 +1,4 @@
+/* Everything the engine offers, in one import. The page itself imports single files, to stay small. */
 export * from './types';
 export * from './stats';
 export * from './appraisal';

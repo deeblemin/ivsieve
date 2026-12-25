@@ -1,3 +1,4 @@
+/* Gathers keepers into as few boxes as possible on the game's appraisal grid. */
 import type { Cell } from './appraisal';
 
 export type Range = readonly [lo: number, hi: number];

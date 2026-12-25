@@ -1,3 +1,4 @@
+/* The types the engine's files share. */
 export interface BaseStats { atk: number; def: number; hp: number }
 export type IV = readonly [atk: number, def: number, sta: number];
 
