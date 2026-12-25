@@ -61,10 +61,11 @@ button:disabled{color:var(--mute);background:transparent;border-style:dashed;cur
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,code:focus-visible{outline:3px solid #2e6fff;outline-offset:1px}
 .opts{margin:0;padding:14px;background:var(--plane);border-radius:8px}
 .opts h3{font-size:16px;margin:16px 0 2px}.opts h4.sub{font-size:15px;margin:8px 0 2px}
-.opts .grid{align-items:end}.opts .guards{align-items:center}
-.guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
-.guards-box{margin-top:16px}
-.guards-box summary{font-weight:700}
+.opts .grid{align-items:end}
+.guards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px;align-items:center}
+/* Closed, What to keep is one row: its name, and what is off under it. */
+.keep{padding:4px 14px}.guards-box{margin:0}.guards-box>summary{display:grid;grid-template-columns:auto 1fr;gap:0 8px;padding:8px 0}.guards-box>summary>*{grid-column:2;margin:0}.guards-box>summary::before{grid-row:1/3;grid-column:1}
+h3.group{font-size:15px;margin:14px 0 4px}
 .nowrap{white-space:nowrap}
 .result{scroll-margin-top:8px}
 .result.busy .pieces,.result.busy .facts,.result.stale .pieces,.result.stale .facts{opacity:.45;transition:opacity .2s}
@@ -142,7 +143,7 @@ button.small{min-height:36px;padding:0 12px;font-size:14px}
 .before{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.before h3{font-size:16px}.before p{margin:2px 0 6px}
 button.link{border:0;background:none;padding:0;min-height:24px;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
 #two-megas .row{align-items:start}.warn .why{color:var(--ink);margin-top:0;flex:1 1 8em}.warn .why summary{min-height:36px}#two-megas{border-left:4px solid var(--bad);padding-left:12px;margin:10px 0;color:var(--ink)}#two-megas p{margin:0 0 6px}#two-megas p b{color:var(--bad)}
-.opts .part{margin:24px 0 2px;padding-top:16px;border-top:1px solid var(--line)}.list-top{margin:0 0 12px}.as-is{margin:0}.as-is p{margin:0 0 6px}.evo-more{display:flex;flex-wrap:wrap;gap:8px}
+.list-top{margin:0 0 12px}.as-is{margin:0}.as-is p{margin:0 0 6px}.evo-more{display:flex;flex-wrap:wrap;gap:8px}
 @keyframes flash{0%{background:var(--acc);color:#111}100%{background:var(--bg)}}
 .bar.flash{animation:flash 1.2s ease-out}
 .result.arrived{animation:arrive 1.6s ease-out}
@@ -211,7 +212,7 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .w-compare .lc-pair>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.w-compare code.mini{flex:1 1 100%;margin:0}
 .w-compare input.count{width:7em}
 .w-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.w-group h4{margin:0}.wall-ask,.w-once{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}.wall-ask p,.w-once p{margin-top:0}.trust{margin:8px 0}
-.setup-actions{display:grid;gap:14px;margin:12px 0 8px}.setup-actions .hint{margin:6px 0 0}.setup-actions details{margin-top:4px}
+.setup-actions{display:grid;gap:14px;margin:12px 0 8px}.setup-actions .hint{margin:6px 0 0}.setup-actions h3.group{margin:0}.setup-actions details{margin-top:4px}
 .ivt-form{margin:16px 0 4px;font-size:15px}
 .ivt-open{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:8px 0 0;padding:10px 12px;text-align:left;background:none;border:1px solid var(--line);border-radius:8px;color:inherit;font:inherit;cursor:pointer}
 .ivt-go{font-size:14px;font-weight:600;text-decoration:underline}.ivt-open .meta{font-size:13px}

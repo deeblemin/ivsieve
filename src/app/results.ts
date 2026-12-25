@@ -93,9 +93,10 @@ export function show(res: JobResult) {
   const langNote = plain ? '' : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length && VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>` : ''}`;
   // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
+  // With one paste, the box right above it has already said the age and the species.
   const batch = !state.catchDays ? '' : input.keeperLevels
     ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${!state.guardsOff.includes('!favorite') ? ' Favorite it' : !state.guardsOff.includes('!#') ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
-    : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
+    : pieces.length < 2 ? '' : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
   const cover = coverHtml();
   restoreLabels();
   drawResult(`
@@ -114,15 +115,24 @@ export function show(res: JobResult) {
     ${beforeHtml(cover)}
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${marks[i] ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
-      <p class="meta">${esc(p.note)}</p>${batch}
+      ${pieces.length > 1 ? `<p class="meta">${esc(p.note)}</p>` : ''}${batch}
       <code translate="no" id="p-${i}" tabindex="0">${esc(texts[i])}</code>
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
     <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
-    ${langNote}${eachHtml(o.check.each, left / 100)}
+    ${langNote}
+    <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
+      <ol class="tight">
+        <li>Copy a string and paste it into the search bar of your Pokémon storage.</li>
+        <li>Check that the search box ends with the text shown under the string. If it doesn't, don't transfer.</li>
+        <li>Long-press any result, tap Select All, then transfer.</li>
+        <li>Repeat for each paste if there is more than one.</li>
+        <li>Legendary or Mythical? The game selects them in bulk only once you allow it in its settings.</li>
+        <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and tag real keepers: later strings skip tagged Pokémon.</li>
+      </ol>
+    </details>
     ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
-    ${cover.full}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else.)</li>
@@ -135,18 +145,10 @@ export function show(res: JobResult) {
       <code translate="no" class="mini">${esc(reviewText)}</code>
       <button type="button" class="ghost" data-xcopy="0">Copy review search</button>
     </details>
-    <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
-      <ol class="tight">
-        <li>Copy a string and paste it into the search bar of your Pokémon storage.</li>
-        <li>Check that the search box ends with the text shown under the string. If it doesn't, don't transfer.</li>
-        <li>Long-press any result, tap Select All, then transfer.</li>
-        <li>Repeat for each paste if there is more than one.</li>
-        <li>Legendary or Mythical? The game selects them in bulk only once you allow it in its settings.</li>
-        <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and tag real keepers: later strings skip tagged Pokémon.</li>
-      </ol>
-    </details>
-    ${breakdownHtml(total, breakdown)}
-    <details class="checked"><summary>What was checked</summary><p class="meta">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p></details>
+    <details class="stays"><summary>What stays, and what was checked</summary>
+      ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
+      <h3 class="group">What was checked</h3>
+      <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p></details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

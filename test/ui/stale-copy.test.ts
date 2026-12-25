@@ -61,7 +61,7 @@ describe('every control on the page', () => {
     await settle();
     const sel = (el: HTMLElement) => el.id ? `#${el.id}` : `${el.tagName.toLowerCase()}${Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${v}"]`).join('')}`;
     // Cards and options are redrawn after some changes: find each control again by what identifies it.
-    const selectors = [...new Set($$<HTMLInputElement | HTMLSelectElement>('#session input, #session select, #targets input, #targets select, #opts input, #opts select')
+    const selectors = [...new Set($$<HTMLInputElement | HTMLSelectElement>('#session input, #session select, #targets input, #targets select, #keep input, #keep select, #opts input, #opts select')
       .filter((el) => !isExempt(el) && !el.disabled && el.type !== 'hidden').map(sel))];
     const tested: string[] = [];
     let refused = 0;

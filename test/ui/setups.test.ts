@@ -24,10 +24,10 @@ describe('named setups', () => {
     expect($('.example-note')).toBeNull();
     expect($<HTMLInputElement>('#setup-bar #setup-name').value).toBe('Medicham'); // its name, editable here; the old "My setup" took its species' name
     expect(saved().setups[0].name).toBe('Medicham');
-    expect($('#setup-bar').textContent).toContain('You switch to the copy; “Medicham” stays as it is.');
-    expect($('#setup-save').textContent).toBe('Copy to a new setup');
-    expect($('#share').textContent).toBe('Copy a link to this setup');
-    expect($('#reset').textContent).toBe('Reset this setup to defaults');
+    expect($('#setup-bar').textContent).toContain('Duplicate makes a copy and opens it; this one stays as it is.');
+    expect($('#setup-save').textContent).toBe('Duplicate');
+    expect($('#share').textContent).toBe('Copy link to this setup');
+    expect($('#reset').textContent).toBe('Reset to defaults');
   });
 
   it('saves a copy as a new setup named after its species, opens it and offers to rename it', async () => {
@@ -52,7 +52,6 @@ describe('named setups', () => {
     await pause(500);
     expect(saved().setups[1].name).toBe('GL sweep');
     expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toEqual(['Medicham', 'GL sweep']);
-    expect($('#setup-delete').textContent).toBe('Delete "GL sweep"');
     type(box, '   ');
     await pause(500);
     expect(saved().setups[1].name).toBe('GL sweep');    type(box, 'medicham');

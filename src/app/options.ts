@@ -6,12 +6,12 @@ import { extraProblem } from './fields';
 import { langNow, shownTerm } from './gameLang';
 import { wordsFor } from './i18n';
 import { langHtml } from './langView';
-import { lowerFirst } from './linkSafety';
+import { KEEPS, lowerFirst } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
 import { byId, hasMega } from './plan';
 import { askFresh, askWhy, page, sharedPending, state } from './session';
-import { describeStarts, readStarts, sameStarts, startsOf } from './starts';
+import { describeStarts, offHere, readStarts, sameStarts, startsOf } from './starts';
 import {
   ageTerm, ANDROID_SAFE, BUILT, example, GUARD_LABELS, keepsStars, LEN_PRESETS, MAX_LEN, MIN_LEN, OPTIONAL_GUARDS, shadowsOf, typedTerms, withStars, type State,
 } from './state';
@@ -54,33 +54,38 @@ export function setDays(days: number) {
 
 /* ---------- what to keep, and this device ---------- */
 export function renderOpts(fresh = false) {
-  const guardsOn = GUARD_LABELS.filter(([t]) => !state.guardsOff.includes(t)).length;
   const stars = keepsStars(state.extraGuards), typed = typedTerms(state.extraGuards);
   const canaryNow = canaryTerms();
   const choice = lenChoice();
   const len = esc(n(state.maxLen));
-  paint($('#opts'), `<h2>What to keep</h2>
-  <p class="hint">For every species here, beside the best for its leagues.</p>
-  <div class="grid">
-    ${check('id="o-hundo"', state.keepHundo, 'Hundos (15/15/15)')}
-    ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
-    ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
-  </div>
-  <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
-  <details class="guards-box"${guardsOn < GUARD_LABELS.length || typed ? ' open' : ''}><summary><span>Keep Pokémon that are… <span class="meta" id="g-count">${guardCount()}</span></span></summary>
-    <div class="grid guards">${GUARD_LABELS.map(([term, label]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label))).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}${check('data-stars="1"', stars, STARS_LABEL)}</div>
-    ${state.guardsOn.includes(BUILT) ? '<p class="hint">Near a CP cap goes by CP alone, so it also keeps ones that just happened to be caught there.</p>' : ''}
-    ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
+  const guard = ([term, label]: [string, string]) => check(`data-guard="${esc(term)}"`, !state.guardsOff.includes(term), esc(label));
+  // It opens by itself only for what the player may not expect: something usually kept that is off, or terms of their own.
+  paint($('#keep'), `<details class="guards-box"${offHere(state).unexpected.length || typed ? ' open' : ''}><summary><h2 class="h-small" id="keep-h">What to keep</h2><span class="meta" id="g-count">${guardCount()}</span></summary>
+    <p class="hint">For every species here, beside the best for its leagues.</p>
+    <h3 class="group">By IVs</h3>
+    <div class="grid guards">
+      ${check('id="o-hundo"', state.keepHundo, 'Hundos (15/15/15)')}
+      ${check('id="o-func"', state.keepFunctional, 'Functional hundos')}
+      ${check('id="o-nundo"', state.keepNundo, 'Nundos (0/0/0)')}
+      ${check('data-stars="1"', stars, STARS_LABEL)}
+    </div>
+    <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
+    <h3 class="group">Rare or special</h3>
+    <div class="grid guards">${GUARD_LABELS.filter(([t]) => !MARKED.includes(t)).map(guard).join('')}</div>
     ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
-    <label>Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-  </details>
-  ${startsHtml()}
-  ${state.targets.length > 1 ? `<div class="grid">
-    <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
-  </div>
-  <p class="hint">"Fewest left to check" can take more pastes, each with room for sharper CP and HP filters.</p>` : ''}
-  <h2 class="part">This device</h2>
+    <h3 class="group">Ones you marked or put work into</h3>
+    <div class="grid guards">${GUARD_LABELS.filter(([t]) => MARKED.includes(t)).map(guard).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}</div>
+    ${state.guardsOn.includes(BUILT) ? '<p class="hint">Near a CP cap goes by CP alone, so it also keeps ones that just happened to be caught there.</p>' : ''}
+    ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
+    <label class="apart">Other search terms to exclude, separated by &amp; (for example !hatched)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    ${startsHtml()}
+    ${state.targets.length > 1 ? `<div class="grid apart">
+      <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>
+    </div>
+    <p class="hint">"Fewest left to check" can take more pastes, each with room for sharper CP and HP filters.</p>` : ''}
+  </details>`, fresh);
+  paint($('#opts'), `<h2 id="opts-h">This device</h2>
   <p class="hint">For every setup in this browser.</p>
   ${langHtml()}
   <h3>Paste length</h3>
@@ -104,12 +109,14 @@ export function renderOpts(fresh = false) {
 }
 
 export const STARS_LABEL = '3 stars or better';
-/** What the list of protections adds up to, naming what is off: "18 on" alone read as everything being covered. */
+/** Protections for what the player did to a Pokémon. Any other is listed under "Rare or special", so a new one always shows. */
+const MARKED = ['!favorite', '!#', '!hypertraining', 'buddy0', '!candyxl', '@3move', 'mega0'];
+/** What the choices under What to keep add up to, naming what is off: "18 on" alone read as everything being covered. */
 function guardCount(): string {
   const short = (l: string) => lowerFirst(l.replace(/ \(.*\)$/, ''));
-  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => short(l)),
+  const off = [...GUARD_LABELS.filter(([g]) => state.guardsOff.includes(g)).map(([, l]) => short(l)), ...KEEPS.filter(([k]) => !state[k]).map(([, l]) => short(l)),
     ...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g)).map(([, l]) => short(l)), ...(keepsStars(state.extraGuards) ? [] : [STARS_LABEL])];
-  const all = GUARD_LABELS.length + OPTIONAL_GUARDS.length + 1;
+  const all = GUARD_LABELS.length + KEEPS.length + OPTIONAL_GUARDS.length + 1;
   return `${all - off.length} on${off.length ? `, ${off.length} off: ${off.length > 4 ? `${off.slice(0, 3).join(', ')} and ${off.length - 3} more` : listNames(off)}` : ''}`;
 }
 

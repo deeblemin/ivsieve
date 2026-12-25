@@ -19,7 +19,6 @@ it('a name taken from the species follows a reset to defaults', async () => {
   await pause(50);
   expect(saved().setups[0].name).toBe('Azumarill');
   expect($<HTMLInputElement>('#setup-name').value).toBe('Azumarill');
-  expect($('#stays-name').textContent).toBe('Azumarill');
 });
 
 it('a reset keeps a typed name, says so and offers to rename it', async () => {

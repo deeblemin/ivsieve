@@ -6,7 +6,7 @@ async function twoSetups(page: Page) {
   const pick = async (name: string) => { const box = page.locator('[data-k="speciesName"]'); await box.fill(name); await box.press('Tab'); await expect(page.locator('.card h3')).toHaveText(name); };
   await pick('Medicham');
   await page.locator('#setup-manage > summary').click();
-  await page.getByRole('button', { name: 'Copy to a new setup' }).click();
+  await page.getByRole('button', { name: 'Duplicate' }).click();
   await page.locator('#setup-name').fill('UL team');
   await pick('Registeel');
   await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'UL team']);
@@ -16,7 +16,7 @@ async function copyAll(page: Page): Promise<string> {
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t; } } }); });
   if (!await page.locator('#bulk-copy').isVisible()) await page.locator('#setup-manage > summary').click();
   await page.locator('#bulk-copy').click();
-  const panel = page.getByRole('dialog', { name: 'Copy several setups' });
+  const panel = page.getByRole('dialog', { name: 'Copy link to several setups' });
   await panel.getByRole('button', { name: 'Copy link' }).click();
   await expect(panel.locator('#bulk-size')).toHaveText('Copied a link to 2 setups.');
   await page.keyboard.press('Escape');

@@ -8,8 +8,8 @@ beforeAll(async () => { await boot(); }, 60_000);
 
 describe('the share hint', () => {
   it('names what the link holds and what it leaves out', () => {
-    const hint = $('#share').nextElementSibling!.textContent!;
-    expect(hint).toMatch(/holds the species, options and game language, but not the setup's name, your word checks or the paste length/);
+    const hint = $('.link-about').textContent!;
+    expect(hint).toMatch(/holds the species, options and game language, but not your word checks or the paste length\. The setup's name stays out of it too/);
   });
   it('is true: game language and word fixes travel, the paste length does not, and a setup has no name in it', () => {
     const st: State = { ...example(), lang: 'spanish', words: { hp: 'ps' }, maxLen: 1234 };

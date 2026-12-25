@@ -8,7 +8,7 @@ const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await sett
 /** What a visit adds to the page, which opening a setup again rightly doesn't bring back. */
 const VISIT_ONLY = '.suggest, .field-err, .example-note, [data-shint], [data-ivout], [data-klist]';
 /** What the settings part of the page says, element by element. */
-const reads = () => $$('#targets *, #session *, #opts *').filter((x) => !x.closest(VISIT_ONLY)).map((x) => {
+const reads = () => $$('#targets *, #session *, #keep *, #opts *').filter((x) => !x.closest(VISIT_ONLY)).map((x) => {
   const own = [...x.childNodes].filter((c) => c.nodeType === 3).map((c) => c.nodeValue!.trim()).join('');
   const field = x as HTMLInputElement;
   const value = x.matches('select, input') ? (field.type === 'checkbox' ? String(field.checked) : field.value) : '';

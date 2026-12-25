@@ -40,10 +40,10 @@ export function eachHtml(each: Record<string, number | null> | undefined, total:
     <ul class="tight">${xs.map(([l, v]) => `<li>${esc(l)}: ${pct(v)}</li>`).join('')}</ul><p class="hint">To lower one, keep fewer IVs on its card: a smaller number, or one league less.${xs.every(([, v]) => v === null || v > total) ? ' The total above is lower because earlier evolutions they share count once there, but for each of them here.' : ''}</p></details>`;
 }
 
-/** The hint that a 20,000-character limit would leave noticeably fewer to check, when it would. */
+/** The hint that a 20,000-character limit would leave noticeably fewer to check, when it would: at least 2 in 100, enough to be worth a paste test. */
 export function upsellHtml(compare: Outcome | null, left: number, pieces: number): string {
   const cmpLeft = compare && compare.result.pieces.length <= pieces ? compare.check.leftoverShare * 100 : null;
-  return cmpLeft !== null && left - cmpLeft >= 0.5 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under This device, then run it.</p>` : '';
+  return cmpLeft !== null && left - cmpLeft >= 2 ? `<p class="hint">With a 20,000-character limit, about ${cmpLeft.toFixed(1)}% would be left instead. Only switch if the paste test passes on your device at 20,000 characters: choose 20,000 under This device, then run it.</p>` : '';
 }
 
 /** Runs of consecutive whole levels, e.g. [1,2,3,7] -> "1 to 3 and 7". */

@@ -61,7 +61,7 @@ function copyHtml(): string {
   const all = setups(), on = chosen(), long = link ? message().length : 0;
   const size = !on.length ? 'Tick at least one setup.' : broken ? "This browser can't make a link to several setups. Copy a link to each one instead." : !link ? 'Making the link…'
     : `${many(on.length)}, ${n(link.length)} characters${long > LONG_MESSAGE ? `. Too long for one Discord message (${n(LONG_MESSAGE)}): tick fewer to post it there` : ''}.`;
-  return page('Copy several setups', 'Close', `
+  return page('Copy link to several setups', 'Close', `
     <p class="hint">One link holds every setup you tick, with the names you gave them. Open it on another device, or post it: whoever opens it chooses which to add, and nothing they have is changed. "Never powered up", your word checks and the paste length stay out of it: they are about your own catches and this device.</p>
     ${ticks(all.length, on.length)}<ul class="bulk-list">${all.map((x) => row(x.id, !skip.has(x.id), x.name, x.state)).join('')}</ul>`, `
     <p class="meta" id="bulk-size" role="status">${esc(said || size)}</p>
