@@ -116,7 +116,8 @@ export function show(res: JobResult) {
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">
       <div class="phead"><b>${pieces.length > 1 ? `Paste ${i + 1} of ${pieces.length}` : 'Paste this'}${marks[i] ? ' <span class="copied">· copied ✓</span>' : ''}</b><span class="meta">${n(texts[i].length)} of ${n(input.maxLen)} characters</span></div>
       ${pieces.length > 1 ? `<p class="meta">${esc(p.note)}</p>` : ''}${batch}
-      <code translate="no" id="p-${i}" tabindex="0">${esc(texts[i])}</code>
+      <button type="button" class="sr" tabindex="-1" data-past="${i}">Skip the string text, to its Copy button</button>
+      <code translate="no" id="p-${i}" tabindex="0" role="group" aria-label="${pieces.length > 1 ? `String ${i + 1}` : 'The string'}, ${n(texts[i].length)} characters">${esc(texts[i])}</code>
       <button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>

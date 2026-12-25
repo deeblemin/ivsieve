@@ -21,18 +21,20 @@ function closeSuggestions(el: HTMLInputElement) {
   suggestions.delete(el);
 }
 
-function setActive(el: HTMLInputElement, active: number) {
+/** said: whether screen readers are told. They would read it in place of the box's own name when the box is only being arrived at. */
+function setActive(el: HTMLInputElement, active: number, said = true) {
   const st = suggestions.get(el);
   if (!st) return;
   st.active = active;
   const ul = listOf(el);
   ul.querySelectorAll('[role=option]').forEach((li, j) => li.setAttribute('aria-selected', String(j === active)));
   const li = active >= 0 ? (ul.children[active] as HTMLElement | undefined) : undefined;
-  if (li) { el.setAttribute('aria-activedescendant', li.id); li.scrollIntoView?.({ block: 'nearest' }); }
+  li?.scrollIntoView?.({ block: 'nearest' });
+  if (li && said) el.setAttribute('aria-activedescendant', li.id);
   else el.removeAttribute('aria-activedescendant');
 }
 
-export function showSuggestions(el: HTMLInputElement) {
+export function showSuggestions(el: HTMLInputElement, said = true) {
   const t = state.targets[+el.dataset.t!];
   const typed = el.value.trim();
   const scored = searchScored(typed), list = scored.map((x) => x.s);
@@ -55,7 +57,7 @@ export function showSuggestions(el: HTMLInputElement) {
   ul.hidden = false;
   el.setAttribute('aria-expanded', 'true');
   suggestions.set(el, { list, active: -1 });
-  setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1);
+  setActive(el, exact ? list.indexOf(exact) : sure ? 0 : -1, said);
 }
 
 /** The box a species was just picked in, which keeps the focus: tapping it again starts over, as tapping it from elsewhere does. */
@@ -144,7 +146,7 @@ export function listenToSpeciesBoxes() {
   // again (a half-typed "azu" left behind gets its suggestions back).
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLInputElement;
-    if (el.dataset?.k === 'speciesName' && !restoringFocus) selectSoon(el, () => { if (document.activeElement === el && el.value.trim()) showSuggestions(el); });
+    if (el.dataset?.k === 'speciesName' && !restoringFocus) selectSoon(el, () => { if (document.activeElement === el && el.value.trim()) showSuggestions(el, false); });
   });
 }
 

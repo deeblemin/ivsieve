@@ -24,10 +24,24 @@ export function markField(el: HTMLInputElement, problem: string | null): boolean
   return !!problem;
 }
 
-/** Tell screen readers about something that happened elsewhere on the page. */
+/** How long an announcement stays on the page: screen readers fetch it a moment after it appears. */
+const SAID_MS = 10_000;
+/**
+ * Tell screen readers about something that happened elsewhere on the page. Each message is added beside the last, not put in its
+ * place: strings often arrive within a moment of what a tap did, and the later message would keep the earlier from being read.
+ * With a panel open, it is said in the panel: screen readers skip everything behind it.
+ */
 export function announce(msg: string) {
-  const a = document.getElementById('announce');
-  if (!a) return;
-  a.textContent = '';
-  setTimeout(() => (a.textContent = msg), 50);
+  const dlg = document.querySelector('dialog[open]');
+  let box = dlg ? dlg.querySelector<HTMLElement>(':scope > .said') : document.getElementById('announce');
+  if (dlg && !box) {
+    box = document.createElement('div');
+    box.className = 'sr said';
+    for (const [k, v] of [['role', 'status'], ['aria-live', 'polite'], ['aria-atomic', 'false']]) box.setAttribute(k, v);
+    dlg.append(box);
+  }
+  if (!box || !msg) return;
+  const line = document.createElement('div');
+  line.textContent = msg;
+  setTimeout(() => { box.append(line); setTimeout(() => line.remove(), SAID_MS); }, 50); // a box made just now has to be known before it speaks
 }

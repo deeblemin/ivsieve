@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
 import axe from 'axe-core';
-import { $, $$, boot, settle, type } from './setup';
+import { announce } from '../../src/app/dom';
+import { $, $$, boot, pause, settle, type, until } from './setup';
 
 let clip: string[];
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
@@ -72,7 +73,7 @@ describe('keyboard focus', () => {
 });
 
 describe('screen reader announcements', () => {
-  const announced = () => new Promise<string>((r) => setTimeout(() => r($('#announce').textContent!), 80));
+  const announced = () => new Promise<string>((r) => setTimeout(() => r($('#announce').lastElementChild?.textContent ?? ''), 80));
   it('announces copies through a polite status region', async () => {
     expect($('#announce').getAttribute('aria-live')).toBe('polite');
     $<HTMLButtonElement>('[data-copy="0"]').click();
@@ -85,6 +86,49 @@ describe('screen reader announcements', () => {
     $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
     expect(await announced()).toMatch(/^Strings updated: \d+ pastes?, \d+\.\d% left to check\.$/);
+  });
+  it('keeps a message readable when another follows at once', async () => {
+    const league = () => $<HTMLButtonElement>('[data-league="ultra"]');
+    league().click();
+    await settle();
+    league().focus();
+    league().click();
+    await settle();
+    const said = () => [...$('#announce').children].map((x) => x.textContent!);
+    const off = () => said().findIndex((x) => /^Ultra League is off, .* Undo is available for 10 seconds\.$/.test(x));
+    await until(() => off() >= 0 && said().slice(off() + 1).some((x) => x.startsWith('Strings updated')));
+    expect($('#announce').getAttribute('aria-atomic')).toBe('false'); // or each new message would repeat the ones before it
+    $<HTMLButtonElement>('#undo-close').click();
+    expect(document.activeElement).toBe(league());
+  });
+  it('speaks inside an open panel, as everything behind it is silent', async () => {
+    const dlg = document.createElement('dialog');
+    dlg.setAttribute('open', '');
+    document.body.append(dlg);
+    announce('Copied');
+    await pause(80);
+    expect(dlg.querySelector('[role=status][aria-live=polite]')!.textContent).toBe('Copied');
+    dlg.remove();
+  });
+  it('names each string by its length, and offers a way past its text', () => {
+    const code = $('#p-0');
+    expect(code.getAttribute('role')).toBe('group');
+    expect(code.getAttribute('aria-label')).toMatch(/^(The string|String 1), [\d,]+ characters$/);
+    const past = $<HTMLButtonElement>('[data-past="0"]');
+    expect(past.tabIndex).toBe(-1); // not another stop for the Tab key
+    expect(past.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    past.click();
+    expect(document.activeElement).toBe($('[data-copy="0"]'));
+  });
+  it('leaves the species box its own name on arriving, before any suggestion', async () => {
+    const box = $<HTMLInputElement>('#sp-0');
+    box.focus();
+    await pause(30);
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    expect(box.hasAttribute('aria-activedescendant')).toBe(false);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.getElementById(box.getAttribute('aria-activedescendant')!)?.getAttribute('aria-selected')).toBe('true');
+    box.blur();
   });
   it('reads out the single-IV check as it changes', () => {
     expect($('[data-ivout="0"]').getAttribute('aria-live')).toBe('polite');
