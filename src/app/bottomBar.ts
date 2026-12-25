@@ -30,3 +30,7 @@ export function jumpToStrings() {
   r.focus({ preventScroll: true });
   r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
 }
+
+/** Firefox leaves a control where it is if any of it is in view, so a tall row (What to keep, at 200% zoom) could stay behind the
+ * bar when reached by keyboard. Not for a tap or a click: the row would move from under it. */
+document.addEventListener('focusin', (e) => { const el = e.target as Element; if (el.matches('summary:focus-visible')) el.scrollIntoView({ block: 'nearest' }); });
