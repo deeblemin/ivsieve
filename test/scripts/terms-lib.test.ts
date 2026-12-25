@@ -1,7 +1,9 @@
 /** The game's search words in each language, from its text files: which word is taken, and what is pointed out about it. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { LANGUAGES, TERM_KEYS, termsFor, textMap } from '../../scripts/terms-lib.mjs';
+import { TEXT_FILES, textUrl } from '../../scripts/game-sources.mjs';
+// @ts-expect-error plain JS module without types
+import { HELD_BACK, LANGUAGES, TERM_KEYS, termsFor, textMap } from '../../scripts/terms-lib.mjs';
 import built from '../../src/data/terms.json';
 
 const KEYS = TERM_KEYS as Record<string, string[]>;
@@ -16,6 +18,14 @@ it('covers the languages and words the site has, so a rebuild loses none', () =>
   const langs = Object.entries(built.languages);
   expect(LANGUAGES).toEqual(langs.map(([file, l]) => [file, l.name]));
   for (const [file, l] of langs) expect(Object.keys(l.terms), file).toEqual(Object.keys(KEYS));
+});
+it('has a text file for every language, at an address that can be fetched', () => {
+  const names = (LANGUAGES as [string, string][]).map(([file]) => file);
+  expect(Object.keys(TEXT_FILES).sort()).toEqual([...names].sort());
+  expect(textUrl('latinamericanspanish')).toMatch(/\/Release\/Latin%20American%20Spanish\/es-mx_raw\.json$/);
+});
+it('holds back the languages the site doesn\'t offer, so a rebuild can\'t add one nobody has checked', () => {
+  expect(HELD_BACK).toEqual(Object.entries(built.languages).filter(([, l]) => 'blocked' in l && l.blocked).map(([file]) => file));
 });
 it('looks for each word under a key of its own', () => {
   const first = Object.values(KEYS).map(([k]) => k);

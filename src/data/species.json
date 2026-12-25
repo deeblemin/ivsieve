@@ -859,7 +859,7 @@
 {"id":"sliggoo","name":"Sliggoo","dex":705,"base":{"atk":159,"def":176,"hp":169},"family":"FAMILY_GOOMY","from":704},
 {"id":"sliggoo_hisuian","name":"Sliggoo (Hisuian)","dex":705,"base":{"atk":153,"def":190,"hp":151},"family":"FAMILY_GOOMY","from":704},
 {"id":"goodra","name":"Goodra","dex":706,"base":{"atk":220,"def":242,"hp":207},"family":"FAMILY_GOOMY","from":705},
-{"id":"goodra_hisuian","name":"Goodra (Hisuian)","dex":706,"base":{"atk":211,"def":255,"hp":190},"family":"FAMILY_GOOMY","from":705},
+{"id":"goodra_hisuian","name":"Goodra (Hisuian)","dex":706,"base":{"atk":211,"def":255,"hp":190},"family":"FAMILY_GOOMY","from":705,"fromForms":["sliggoo_hisuian"]},
 {"id":"klefki","name":"Klefki","dex":707,"base":{"atk":160,"def":179,"hp":149},"family":"FAMILY_KLEFKI"},
 {"id":"phantump","name":"Phantump","dex":708,"base":{"atk":125,"def":103,"hp":125},"family":"FAMILY_PHANTUMP"},
 {"id":"trevenant","name":"Trevenant","dex":709,"base":{"atk":201,"def":154,"hp":198},"family":"FAMILY_PHANTUMP","from":708},

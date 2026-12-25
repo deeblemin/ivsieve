@@ -7,6 +7,7 @@ import { mon } from '../helpers';
 import { dexInfo } from '../../src/data';
 import { decodeState, guardsFor, GUARD_LABELS } from '../../src/app/state';
 import { plan } from '../../src/app/plan';
+import { longLink } from '../../src/app/zip';
 
 let clip: string[];
 const flush = () => new Promise((r) => setTimeout(r, 80));
@@ -88,7 +89,8 @@ describe('copying', () => {
   it('copies a share link', async () => {
     $<HTMLButtonElement>('#share').click();
     await Promise.resolve();
-    expect(clip.at(-1)).toBe(location.href);
+    const [address, short] = clip.at(-1)!.split('#z='); // the short form, or the long one in the moment before that is ready
+    expect(short ? `${address}#s=${longLink(short)}` : address).toBe(location.href);
   });
   it('offers a tag, review, then transfer path with the right searches', async () => {
     expect($('.review summary').textContent).toMatch(/Tag, review, then transfer/);

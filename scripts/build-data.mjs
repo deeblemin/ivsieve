@@ -1,7 +1,8 @@
-// Builds src/data/species.json from pvpoke's game master (MIT License, (c) 2019 pvpoke), with evolutions from PokeMiners' copy of the game's data.
-// Usage: node scripts/build-data.mjs [--source=pvpoke|pokeminers] [--accept] [--out=path]
+// Builds src/data/species.json from pvpoke's game master (MIT License, (c) 2019 pvpoke), with evolutions from the game's own data (alexelgt's copy: see game-sources.mjs).
+// Usage: node scripts/build-data.mjs [--source=pvpoke|game] [--accept] [--out=path]
 // Refuses to overwrite when the new data looks wrong, unless --accept is given.
 import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { GAME_MASTER, GAME_MASTER_TIME, getJson } from './game-sources.mjs';
 import { buildSpecies, changeProblems, serialize, staleGameData } from './data-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
@@ -9,7 +10,7 @@ const OUT = args.out ? new URL(args.out, 'file://' + process.cwd() + '/') : new 
 const OVERRIDES = new URL('../src/data/overrides.json', import.meta.url);
 const SOURCES = {
   pvpoke: 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/gamemaster.min.json',
-  pokeminers: 'https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/latest.json',
+  game: GAME_MASTER,
 };
 
 /** In the game, though pvpoke leaves them out of its PvP rankings (it marks them "released: false"). */
@@ -19,11 +20,11 @@ const INCLUDE = {
 };
 
 const source = args.source ?? 'pvpoke';
-const gm = await (await fetch(SOURCES[source])).json();
+const gm = await getJson(SOURCES[source]);
 // What evolves into what, and families, always come from the game's own data.
-const game = source === 'pokeminers' ? gm : await (await fetch(SOURCES.pokeminers)).json();
-// It is often behind the game: the refresh opens an issue when it is far behind.
-const stale = staleGameData(await fetch('https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/timestamp.txt').then((r) => r.text(), () => ''));
+const game = source === 'game' ? gm : await getJson(GAME_MASTER);
+// The copy could stop being updated: the refresh opens an issue when it is far behind the game.
+const stale = staleGameData(await getJson(GAME_MASTER_TIME).then((t) => t.uploadTime, () => ''));
 if (stale) console.warn(stale);
 if (stale && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `stale=${stale}\n`);
 const overrides = existsSync(OVERRIDES) ? JSON.parse(readFileSync(OVERRIDES, 'utf8')) : [];

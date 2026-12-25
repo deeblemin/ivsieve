@@ -14,7 +14,7 @@ Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, 
 4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters).
 5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number and form the string covers, and refuse to show a string that matches any keeper. Each species, and each form a search can tell apart (by region, size, gender, costume or type), is judged by its own keepers.
 
-Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from PokeMiners, and species names in each language in `src/data/names/`, which the daily refresh also rebuilds), and asks the player to check each word in their game, one at a time, before showing translated strings (with an optional side-by-side count against English for a word that seems off).
+Strings scope species by Pokédex number, but words such as shiny, lucky and attack are read in the game's own language. The Game language option translates them using the game's text files (`npm run terms` rebuilds `src/data/terms.json` from them, and species names in each language in `src/data/names/`, which the daily refresh also rebuilds), and asks the player to check each word in their game, one at a time, before showing translated strings (with an optional side-by-side count against English for a word that seems off).
 
 ## Development
 
@@ -22,10 +22,10 @@ Strings scope species by Pokédex number, but words such as shiny, lucky and att
 npm install
 npm run dev        # local site
 npm test           # unit and property tests (zero false negatives)
-npm run data       # rebuild src/data/species.json from pvpoke (evolutions and pumpkin size classes from PokeMiners)
+npm run data       # rebuild src/data/species.json from pvpoke (evolutions and pumpkin size classes from the game's own data)
 ```
 
-`node scripts/build-data.mjs --source=pokeminers` builds from PokeMiners' raw game master instead. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. It also reviews the data for new forms the search can't tell apart, or forms missing size classes. Anything it finds opens an issue, without holding back the update.
+`node scripts/build-data.mjs --source=game` builds the stats from the game's own data too, should pvpoke stop. Where that data and the game's text are downloaded from is set in `scripts/game-sources.mjs`. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. It also reviews the data for new forms the search can't tell apart, or forms missing size classes. Anything it finds opens an issue, without holding back the update.
 
 After each release, the `live` job in `.github/workflows/ci.yml` waits until [ivsieve.com](https://ivsieve.com/) serves the files built from that commit, then opens it in a browser, builds a string and copies it. If that fails it opens an issue, and closes it once a later check passes. The check never loads the visit counter, so it isn't counted as a visit.
 
@@ -33,7 +33,7 @@ Shared links and saved setups carry a settings version so they keep working afte
 
 ## Credits
 
-Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke). Evolutions, and search words and species names for other game languages, come from the game's data files as published by [PokeMiners](https://github.com/PokeMiners).
+Species data and CP multipliers come from [pvpoke](https://github.com/pvpoke/pvpoke) (MIT License, © 2019 pvpoke). Evolutions, and search words and species names for other game languages, come from the game's data files as published in [alexelgt/game_masters](https://github.com/alexelgt/game_masters) and [sora10pls/holoholo-text](https://github.com/sora10pls/holoholo-text) (until December 2026, by [PokeMiners](https://github.com/PokeMiners)).
 
 ## License
 
