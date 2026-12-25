@@ -9,7 +9,6 @@ import { decodeState, guardsFor, FRESH_LEVELS, GUARD_LABELS } from '../../src/ap
 import { plan } from '../../src/app/plan';
 
 let clip: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => {
   // These species can still evolve and can't reach Great League's cap: already confirmed, so their strings show.
   localStorage.setItem('ivsieve-under-cap-ok', JSON.stringify(['corsola_galarian|great', 'bulbasaur|great']));

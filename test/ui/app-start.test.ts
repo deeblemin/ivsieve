@@ -10,7 +10,6 @@ import { plan } from '../../src/app/plan';
 import { longLink } from '../../src/app/zip';
 
 let clip: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => { ({ clip } = await boot()); }, 60_000);
 
 /** Independently re-check what is on screen against the state saved in the URL. */

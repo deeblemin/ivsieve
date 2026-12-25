@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Species names follow the game language: on the card, in suggestions, in the setup's name; either name finds one. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, settle, type } from './setup';
+import { $, $$, boot, settle, type, pause } from './setup';
 import { example, rule, type State } from '../../src/app/state';
 import { fresh, serialize, type Store } from '../../src/app/setups';
 
@@ -63,7 +63,7 @@ describe('switching the game language', () => {
   });
   it('leaves a name the player typed alone', async () => {
     type($<HTMLInputElement>('#setup-name'), 'My medicham');
-    await new Promise((r) => setTimeout(r, 500)); // the name is saved once typing pauses
+    await pause(500); // the name is saved once typing pauses
     expect(saved().setups[0].name).toBe('My medicham');
     type($<HTMLSelectElement>('#o-lang'), 'french');
     await settle();

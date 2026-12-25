@@ -2,7 +2,7 @@
 /** Copying several setups in one link, and adding them from one: nothing already here is ever changed without a say-so. */
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { $, $$, pieces, reopen as open, settle, tick, type } from './setup';
+import { $, $$, pieces, reopen as open, settle, tick, type, until } from './setup';
 import { packSetups, unpackSetups } from '../../src/app/bundle';
 import { encodeState, example, rule, type State } from '../../src/app/state';
 import { MAX_SETUPS, addSetups, fresh, serialize, type Incoming, type Store } from '../../src/app/setups';
@@ -17,7 +17,6 @@ const device = () => JSON.parse(localStorage.getItem('ivsieve-lang') ?? 'null');
 const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await settle(); };
 const text = () => $('#bulk-panel').textContent!;
 const isOpen = () => !!document.querySelector('#bulk-panel[open]');
-const until = async (what: () => unknown) => { for (let i = 0; i < 400 && !what(); i++) await new Promise((r) => setTimeout(r, 10)); if (!what()) throw new Error(`never came: ${what}`); };
 const rows = () => $$('.bulk-list li').map((li) => `${li.querySelector('input')!.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}`);
 const box = (i: number) => $$<HTMLInputElement>('.bulk-list input')[i];
 const tickBox = (el: HTMLInputElement, on: boolean) => { el.checked = on; el.dispatchEvent(new Event('change', { bubbles: true })); };

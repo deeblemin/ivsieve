@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { $, boot, pieces } from './setup';
+import { $, boot, pieces, until } from './setup';
 import { encodeState, example, rule } from '../../src/app/state';
 import { handle, type Task } from '../../src/app/worker';
 
@@ -27,7 +27,7 @@ describe('background workers', () => {
   }, 60_000);
   it('shows the 20,000-character comparison when it is done', async () => {
     expect(posted.find((t) => t.kind === 'compare')).toMatchObject({ compareLen: 20000 });
-    await new Promise((r) => setTimeout(r, 200));
+    await until(() => $('#upsell')?.textContent);
     expect($('#upsell').textContent).toMatch(/With a 20,000-character limit.*Only switch if the paste test passes on your device at 20,000 characters/);
   }, 60_000);
 });

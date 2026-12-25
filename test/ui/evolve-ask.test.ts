@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { $, $$, boot, pieces, settle, type } from './setup';
 
 const sp = () => $<HTMLInputElement>('#sp-0');
-beforeAll(async () => { await boot(); }, 60_000);
+beforeAll(async () => { await boot(); });
 
 describe('a species that can still evolve', () => {
   it('names its evolutions under the species, with a button for each', async () => {
@@ -68,7 +68,7 @@ describe('sorting for all its evolutions at once', () => {
     expect(document.activeElement).toBe($('#card-h-0'));
     expect(pieces().length).toBeGreaterThan(0);
     for (let i = 7; i > 0; i--) { $<HTMLButtonElement>(`[data-del="${i}"]`).click(); await settle(); }
-  }, 60_000);
+  });
   it('is offered where the strings wait too', async () => {
     type(sp(), 'Bagon');
     await settle();

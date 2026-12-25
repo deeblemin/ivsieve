@@ -2,7 +2,7 @@
 /** What the page says and keeps must follow from the settings as they are now: not from the order they were made in, from what
  * was on screen before, or from which tab or link they came through. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { $, $$, openWords, pieces, reopen as open, settle, tick, type } from './setup';
+import { $, $$, openWords, pieces, reopen as open, settle, tick, type, pause } from './setup';
 import { BUILT, TRADED, decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 import { MAX_SETUPS, addSetup, fresh, serialize, type Store } from '../../src/app/setups';
 import { wordsToAsk } from '../../src/app/wordCheck';
@@ -18,7 +18,7 @@ const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await sett
 const set = async (s: string, v: string) => { type($<HTMLInputElement>(s), v); await settle(); };
 const card = (species: string, ...rules: State['targets'][0]['rules']) => ({ species, family: true, rules: rules.length ? rules : [rule('great')] });
 const medicham: State = { ...example(), targets: [card('medicham')] };
-const copy = async () => { $<HTMLButtonElement>('[data-copy="0"]').click(); await new Promise((r) => setTimeout(r, 50)); };
+const copy = async () => { $<HTMLButtonElement>('[data-copy="0"]').click(); await pause(50); };
 const changed = () => !!$('#changed-copy')?.textContent.includes('You changed what these strings keep');
 const note = () => $('.shared-note')?.textContent ?? '';
 const openCard = async () => { const t = $('[data-toggle="0"][aria-expanded="false"]'); if (t) { t.click(); await settle(); } };
@@ -38,7 +38,7 @@ describe('"never powered up"', () => {
     const id = saved().setups.find((x) => x.id !== list.current)!.id;
     expect($<HTMLInputElement>('#o-fresh').checked).toBe(true);
     expect(JSON.parse(localStorage.getItem('ivsieve-fresh-ok')!)[id]).toBe(said);
-  }, 30_000);
+  });
 });
 
 describe('"You changed what to keep since you copied"', () => {
@@ -54,7 +54,7 @@ describe('"You changed what to keep since you copied"', () => {
     expect(pieces()).toEqual(was);
     expect(changed()).toBe(false);
     expect($('.copied')).not.toBeNull();
-  }, 30_000);
+  });
   it('is said after a first visit\'s copy, and kept apart for a link and the setup it is shown over', async () => {
     await open();
     await copy();
@@ -69,7 +69,7 @@ describe('"You changed what to keep since you copied"', () => {
     await click('#shared-back');
     expect($<HTMLInputElement>('[data-k="topN"]').value).toBe('300');
     expect(changed()).toBe(false);
-  }, 30_000);
+  });
 });
 
 describe('what another tab did', () => {
@@ -83,7 +83,7 @@ describe('what another tab did', () => {
     expect($('#clash')).not.toBeNull();
     await elsewhere('ivsieve-setups', change({ topN: '50' }));
     expect($('#clash')).toBeNull();
-  }, 30_000);
+  });
   it('gives the strings here once the words are checked there', async () => {
     own({ ...medicham, lang: 'french' });
     await open();
@@ -92,13 +92,13 @@ describe('what another tab did', () => {
     expect(pieces().length).toBeGreaterThan(0);
     expect(pieces()[0]).toContain(translate('@3move', 'french'));
     expect(pieces()[0]).not.toContain('@3move');
-  }, 30_000);
+  });
   it('leaves a second first visit with a setup named after its species', async () => {
     await open();
     await elsewhere('ivsieve-setups', serialize(fresh({ ...example(), targets: [card('umbreon')] }, 'Umbreon')));
     await set('[data-k="topN"]', '40');
     expect(saved().setups.map((x) => x.name)).not.toContain('My setup');
-  }, 30_000);
+  });
 });
 
 describe('the IV checker', () => {
@@ -110,7 +110,7 @@ describe('the IV checker', () => {
     await click('#keep [data-stars]');
     expect(pieces()[0]).toContain('!3*');
     expect(await check()).toMatch(/The strings don't select it/);
-  }, 30_000);
+  });
 });
 
 describe('the note under the species box', () => {
@@ -127,7 +127,7 @@ describe('the note under the species box', () => {
     await click('[data-evo-to^="0|gardevoir"]');
     expect($('#shint-0').textContent).toBe('');
     expect($('#shint-0').classList.contains('warn')).toBe(false);
-  }, 30_000);
+  });
   it('counts the other species as they are now', async () => {
     own({ ...example(), targets: [card('ralts')] });
     await open();
@@ -141,7 +141,7 @@ describe('the note under the species box', () => {
       await click('[data-del="1"]');
     }
     expect($('#shint-0').textContent).toBe('');
-  }, 30_000);
+  });
 });
 
 describe('Undo', () => {
@@ -153,7 +153,7 @@ describe('Undo', () => {
     await click('#undo');
     await set('#sp-0', 'Medicham');
     expect($$<HTMLInputElement>('[data-k="topAtkMin"]').map((x) => x.value)).toContain('100');
-  }, 30_000);
+  });
 });
 
 describe('what depends on the species', () => {
@@ -163,12 +163,12 @@ describe('what depends on the species', () => {
     expect($('.guards-box').textContent).toContain('Turn off Mega Evolved only if');
     await set('#sp-0', 'Azumarill');
     expect($('.guards-box').textContent).not.toContain('Turn off Mega Evolved only if');
-  }, 30_000);
+  });
   it('is said of a link with a species this page does not know, without repeating what the link says', async () => {
     await open(`#s=${encodeState({ ...example(), targets: [card('fakemon'), card('medicham')] })}`);
     expect($('.shared-note').textContent).toContain("One species in this link isn't in our data, so its card is blank.");
     expect($('.shared-note').textContent).not.toContain('fakemon');
-  }, 30_000);
+  });
 });
 
 describe('the attack types', () => {
@@ -182,7 +182,7 @@ describe('the attack types', () => {
     }
     expect($('#result').textContent).not.toContain('Written with your word fixes'); // plain English: nothing to say about words
     expect($('.lang-note')).toBeNull();
-  }, 30_000);
+  });
   it('are checked with one search, and marked together after a yes', async () => {
     own({ ...medicham, lang: 'german' });
     await open();
@@ -192,7 +192,7 @@ describe('the attack types', () => {
     let copied = '';
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { copied = t; } } });
     all.querySelector('button')!.click();
-    await new Promise((r) => setTimeout(r, 80));
+    await pause(80);
     expect(copied).toBe(translate(TYPES_AT_ONCE, 'german'));
     $('[data-wall="Types"]').click();
     $('[data-wall-yes="Types"]').click();
@@ -201,7 +201,7 @@ describe('the attack types', () => {
     for (const t of TYPES) expect(words[t]?.s, t).toBe('ok');
     expect(wordsToAsk({ ...medicham }).filter((w) => !words[w]).length).toBeGreaterThan(0); // the other words wait for their own check
     expect(pieces()).toEqual([]);
-  }, 30_000);
+  });
 });
 
 describe('a page that was never changed', () => {
@@ -211,12 +211,12 @@ describe('a page that was never changed', () => {
     await open(location.hash);
     expect($('.shared-note')).toBeNull();
     expect($<HTMLInputElement>('#sp-0').value).toBe('Medicham');
-  }, 30_000);
+  });
   it('while the same settings from someone else still are a link', async () => {
     own(medicham);
     await open(`#s=${encodeState(example())}`);
     expect($('.shared-note')).not.toBeNull();
-  }, 30_000);
+  });
 });
 
 describe('Undo', () => {
@@ -232,7 +232,7 @@ describe('Undo', () => {
     type(box, 'Lanturn');
     await settle();
     expect($('#toast').hidden).toBe(true);
-  }, 30_000);
+  });
 });
 
 describe('a species box just picked in', () => {
@@ -246,9 +246,9 @@ describe('a species box just picked in', () => {
     await settle();
     box.click();
     type(box, 'L'); box.setSelectionRange(1, 1);
-    await new Promise((r) => setTimeout(r, 20));
+    await pause(20);
     expect([box.selectionStart, box.selectionEnd]).toEqual([1, 1]);
-  }, 30_000);
+  });
 });
 
 describe('own search terms', () => {
@@ -264,7 +264,7 @@ describe('own search terms', () => {
     await set('#o-extra', '!buddy0');
     await click('[data-only-ok="!buddy0"]');
     expect(pieces().every((x) => x.endsWith('&!buddy0'))).toBe(true);
-  }, 30_000);
+  });
   it('are said to be as typed only when they are', async () => {
     own(medicham);
     await open();
@@ -275,7 +275,7 @@ describe('own search terms', () => {
     expect(said()).not.toContain('“!hatched” is written');
     await set('#o-extra', '!hatched');
     expect(said()).toContain('(!hatched) are added as you typed them');
-  }, 30_000);
+  });
 });
 
 describe('another tab', () => {
@@ -296,7 +296,7 @@ describe('another tab', () => {
     expect(saved().setups[0].state.targets).toHaveLength(2);
     expect($<HTMLSelectElement>('#o-lang').value).toBe('german');
     expect(JSON.parse(localStorage.getItem('ivsieve-lang')!).lang).toBe('german');
-  }, 60_000);
+  });
   it('deleted the open setup, then brought it back: the note goes', async () => {
     const { list, id, other } = two();
     await open();
@@ -308,7 +308,7 @@ describe('another tab', () => {
     await set('[data-k="topN"]', '55');
     expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'Lanturn']);
     expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('55');
-  }, 60_000);
+  });
   it('deleted it and filled the list: never says it is saved, offers a link, and saves it once there is room', async () => {
     const { list, id, other } = two();
     await open();
@@ -325,7 +325,7 @@ describe('another tab', () => {
     await click('#deleted-keep');
     expect(note()).toBe('');
     expect(saved().setups.at(-1)!.state.targets[0].rules[0].topN).toBe('55');
-  }, 60_000);
+  });
   it('chose a theme, or answered a question: this one follows', async () => {
     own({ ...example(), targets: [card('ralts')] });
     await open();
@@ -334,7 +334,7 @@ describe('another tab', () => {
     expect([document.documentElement.dataset.theme, $<HTMLSelectElement>('#theme').value]).toEqual(['dark', 'dark']);
     await elsewhere('ivsieve-under-cap-ok', JSON.stringify(['ralts|great']));
     expect(pieces().length).toBeGreaterThan(0);
-  }, 60_000);
+  });
   it('has nothing to do with a link opened when the list is full: a link keeps it, with the changes made to it', async () => {
     localStorage.setItem('ivsieve-setups', serialize(full(two().list)));
     await open(`#s=${encodeState({ ...example(), targets: [card('skarmory')] })}`);
@@ -345,7 +345,7 @@ describe('another tab', () => {
     expect($('#share-full')).not.toBeNull();
     expect(decodeState(location.hash.slice(3)).targets[0].rules[0].topN).toBe('44');
     expect(saved().setups).toHaveLength(MAX_SETUPS);
-  }, 60_000);
+  });
 });
 
 describe('a change made just before', () => {
@@ -372,7 +372,7 @@ describe('a change made just before', () => {
     type($<HTMLSelectElement>('#setup-pick'), b.id);
     await settle();
     expect(topN()).toBe('63');
-  }, 60_000);
+  });
   it('opening a link over it is saved, and the link still opens', async () => {
     own(medicham);
     await open();
@@ -384,7 +384,7 @@ describe('a change made just before', () => {
     await settle();
     expect(location.hash).toBe(link);
     expect(saved().setups[0].state.targets[0].rules[0].topN).toBe('64');
-  }, 60_000);
+  });
 });
 
 describe('setup names after a link in another language', () => {
@@ -398,7 +398,7 @@ describe('setup names after a link in another language', () => {
     await vi.waitFor(() => expect(names()).toEqual(['Dragoran', 'Meditalis']), { timeout: 5000 });
     await click('#shared-back');
     expect(names()).toEqual(['Dragonite', 'Medicham']);
-  }, 60_000);
+  });
 });
 
 describe('the breakdown of the keeper IVs', () => {
@@ -409,5 +409,5 @@ describe('the breakdown of the keeper IVs', () => {
     const at = rows.indexOf('100 more for Medicham: Great top 100');
     expect(at).toBeGreaterThan(0);
     expect(rows[at + 1]).toBe('1 more tied for 100th place');
-  }, 60_000);
+  });
 });

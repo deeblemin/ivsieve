@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, tick, type, openWords } from './setup';
+import { $, $$, boot, pieces, settle, tick, type, openWords, flush } from './setup';
 import { verify, ALL_LEVELS } from '../../src/engine';
 import { dexInfo } from '../../src/data';
 import { decodeState } from '../../src/app/state';
@@ -8,7 +8,6 @@ import { plan } from '../../src/app/plan';
 
 let clip: string[];
 let english: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => {
   localStorage.setItem('ivsieve-check-here', JSON.stringify(['spanish'])); // check each word here, not used like English
   ({ clip } = await boot()); english = pieces();

@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, $$, boot, pieces, settle, type } from './setup';
+import { $, $$, boot, pieces, settle, type, flush, pause } from './setup';
 import { example, rule, type State } from '../../src/app/state';
 import { fresh, serialize, type Store } from '../../src/app/setups';
 
 const withSpecies = (species: string): State => ({ ...example(), targets: [{ species, family: true, rules: [rule('great')] }] });
 const saved = (): Store => JSON.parse(localStorage.getItem('ivsieve-setups')!);
 const click = (sel: string) => ($(sel) as HTMLButtonElement).click();
-const flush = () => new Promise((r) => setTimeout(r, 50));
 let first: Store;
 
 beforeAll(async () => {
@@ -50,19 +49,19 @@ describe('named setups', () => {
   it('renames as you type (blank keeps the old name)', async () => {
     const box = $<HTMLInputElement>('#setup-name');
     type(box, 'GL sweep');
-    await new Promise((r) => setTimeout(r, 500));
+    await pause(500);
     expect(saved().setups[1].name).toBe('GL sweep');
     expect($$<HTMLOptionElement>('#setup-pick option').map((o) => o.textContent)).toEqual(['Medicham', 'GL sweep']);
     type(box, '   ');
-    await new Promise((r) => setTimeout(r, 500));
+    await pause(500);
     expect(saved().setups[1].name).toBe('GL sweep');    type(box, 'medicham');
-    await new Promise((r) => setTimeout(r, 500));
+    await pause(500);
     expect(saved().setups[1].name).toBe('medicham (2)');
     expect($('#name-taken').textContent).toBe('Another setup has that name, so this one is “medicham (2)”.');
     box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     expect(box.value).toBe('medicham (2)');
     type(box, 'GL sweep');
-    await new Promise((r) => setTimeout(r, 500));
+    await pause(500);
     expect($('#name-taken').hidden).toBe(true);
     expect(saved().setups[1].name).toBe('GL sweep');
     type(box, '');
@@ -70,7 +69,7 @@ describe('named setups', () => {
     expect(saved().setups[1].name).toBe('Medicham (2)'); // cleared: named after its species again
     expect(box.value).toBe('Medicham (2)');
     type(box, 'GL sweep');
-    await new Promise((r) => setTimeout(r, 500));
+    await pause(500);
   });
 
   it('keeps edits to each setup separate', async () => {

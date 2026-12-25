@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** A word that seems off can be compared with English right in its row: the same search must find the same number. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, settle, tick, type, openWords } from './setup';
+import { $, boot, settle, tick, type, openWords, flush } from './setup';
 
 let clip: string[];
-const flush = () => new Promise((r) => setTimeout(r, 80));
 beforeAll(async () => {
   ({ clip } = await boot());
   type($<HTMLSelectElement>('#o-lang'), 'spanish');

@@ -19,14 +19,14 @@ it('puts everything that shapes the strings before them, and This device after',
   const order = ['#targets', '#session', '#keep', '#result', '#opts'].map((s) => $(s));
   for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect($('#opts h2').textContent).toBe('This device');
-}, 60_000);
+});
 
 it('lists every protection once, whichever group it is in', async () => {
   await open();
   expect($$('#keep [data-guard]').map((x) => x.dataset.guard).sort()).toEqual(GUARD_LABELS.map(([t]) => t).sort());
   expect($$('#keep [data-guard-on]').map((x) => x.dataset.guardOn).sort()).toEqual(OPTIONAL_GUARDS.map(([t]) => t).sort());
   expect($$('#keep h3').map((x) => x.textContent)).toEqual(['By IVs', 'Rare or special', 'Ones you marked or put work into']);
-}, 60_000);
+});
 
 it('What to keep is closed, and names what is off, unless something the player may not expect is off', async () => {
   await open();
@@ -41,7 +41,7 @@ it('What to keep is closed, and names what is off, unless something the player m
   await open({ guardsOff: ['!xxs'] }, JSON.stringify({ schema: 5, guardsOff: ['!xxs'] })); // the player's own choice for every setup
   expect(box().open).toBe(false);
   expect($('#g-count').textContent).toContain('XXS');
-}, 60_000);
+});
 
 it('names every Pokémon the strings select, and the rule that keeps some', async () => {
   await open();
@@ -52,14 +52,14 @@ it('names every Pokémon the strings select, and the rule that keeps some', asyn
   expect(takes()).toBe('Azumarill, Marill and Azurill, except your keepers: IVs within your stat limits for Great League and the top 100 for Ultra League.');
   await open(one('medicham', [{ ...rule('little'), topN: '20', rankBy: 'bulk' }]));
   expect(takes()).toBe('Medicham and Meditite, except your keepers: the top 20 by bulk for Little Cup.');
-}, 60_000);
+});
 
 it('with one paste, says its species and age once, above it', async () => {
   await open({ catchDays: 3 });
   expect(pieces()).toHaveLength(1);
   expect($('#before .age p').textContent).toBe('Only Pokémon caught in the last 3 days.');
   expect($$('.piece > .meta, .piece > .only-for')).toHaveLength(0);
-}, 60_000);
+});
 
 it('has the steps right under the strings, and one closed place for what stays and what was checked', async () => {
   await open();
@@ -67,4 +67,4 @@ it('has the steps right under the strings, and one closed place for what stays a
   expect(folds).toEqual(['Step by step in the game', 'Want to look before you transfer? Tag, review, then transfer', 'What stays, and what was checked']);
   expect($<HTMLDetailsElement>('.stays').open).toBe(false);
   for (const part of ['.keeps', '.why-count', '.checked']) expect($(`.stays ${part}`)).not.toBeNull();
-}, 60_000);
+});

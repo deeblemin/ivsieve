@@ -118,6 +118,7 @@ To test it:
 
 - `npm test` runs everything in `test/` but the sweep: small parts (`unit`), the page in a simulated browser (`ui`), whole strings, many
   for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
+  A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
 - `npm run sweep` builds strings for every species, and every related pair (about 8 minutes). Run it after changing how strings are built.
 
