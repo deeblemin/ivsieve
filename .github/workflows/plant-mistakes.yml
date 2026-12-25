@@ -37,7 +37,7 @@ jobs:
           if [ -z "$SINCE" ]; then
             SINCE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/plant-mistakes.yml/runs?branch=main&status=success&per_page=100" --jq '[.workflow_runs[] | select(.display_title == "Plant mistakes")][0].head_sha // empty')
           fi
-          # The first time: the commit that added this file. Everything before it was checked by hand (#31, #33).
+          # The first time: the commit that added this file. The code before it was checked in #31, #33 and #46.
           if [ -z "$SINCE" ]; then SINCE=$(git log --diff-filter=A --format=%H -- .github/workflows/plant-mistakes.yml | tail -1); fi
           SINCE=$(git rev-parse --verify "$SINCE^{commit}")
           echo "since=$SINCE" >> "$GITHUB_OUTPUT"
