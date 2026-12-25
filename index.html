@@ -118,7 +118,7 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
 </div>
 </main>
 <aside class="bar" id="bar" aria-label="Summary" hidden><span id="bar-text"></span><button type="button" id="bar-go" class="copy">Jump to strings ↓</button></aside>
-<div id="announce" class="sr" role="status" aria-live="polite"></div>
+<div id="announce" class="sr" role="status" aria-live="polite" aria-atomic="false"></div>
 <div id="toast" class="toast undo" hidden><span></span> <button type="button" id="undo">Undo</button><button type="button" id="undo-rename" hidden>Rename it</button><textarea id="toast-text" readonly rows="3" aria-label="Text to copy" hidden></textarea><button type="button" id="undo-close" class="x" aria-label="Dismiss">✕</button></div>
 <footer><div class="wrap">
   <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. Species data and CP multipliers come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). Evolutions, and search words for other game languages, come from the game's own data files, as published by <a href="https://github.com/alexelgt/game_masters">alexelgt</a> and <a href="https://github.com/sora10pls/holoholo-text">sora10pls</a>. Pokémon and Pokémon GO are trademarks of their respective owners.</p>

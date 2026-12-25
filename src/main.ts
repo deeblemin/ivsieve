@@ -196,7 +196,6 @@ document.addEventListener('input', (e) => {
     if (v !== 'wrong') forgetTyped(w);
     writeWords(answer(readWords(), lang, w, v, state.words));
     refreshWords();
-    announce(`Saved. ${leftText()}.`);
     return refresh();
   }
   if (el.dataset.word) {
@@ -321,6 +320,7 @@ document.addEventListener('click', (e) => {
   }
   if (undoState && b.closest('#app') && !b.closest('#setup-bar')) clearUndo();
   if (b.id === 'bar-go') return jumpToStrings();
+  if (b.dataset.past) return $(`[data-copy="${b.dataset.past}"]`).focus(); // a screen reader would read thousands of characters on the way there
   if (b.dataset.del) {
     const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
     return withUndo(`Removed ${name}.`, () => { state.targets.splice(+b.dataset.del!, 1); });
@@ -460,7 +460,6 @@ document.addEventListener('click', (e) => {
     forgetTyped(w);
     writeWords(answer(readWords(), langNow(), w, 'ok', state.words));
     refreshWords();
-    announce(`Saved. ${leftText()}.`);
     return refresh();
   }
   if (b.dataset.langPick) {
@@ -475,8 +474,8 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.trust) {
     setTrusted(langNow(), b.dataset.trust === 'on');
-    announce(b.dataset.trust === 'on' ? 'Using the default words without checking.' : 'Checking the words on this device.');
     if (document.getElementById('word-panel')?.hasAttribute('open')) openWordPanel(false);
+    announce(b.dataset.trust === 'on' ? 'Using the default words without checking.' : 'Checking the words on this device.');
     return refresh(true);
   }
   if (b.hasAttribute('data-wall-no')) { const g = wallAsk; setWallAsk(null); openWordPanel(false); (document.querySelector(`[data-wall="${g}"]`) as HTMLElement | null)?.focus(); return; }
@@ -487,8 +486,8 @@ document.addEventListener('click', (e) => {
     let store = readWords();
     for (const w of askNow()) if ((WORD_INFO[w]?.group ?? 'Other') === g && !answerOf(store, lang, w, wordIn(lang, w)) && !isFix(lang, w)) store = answer(store, lang, w, 'ok', state.words);
     writeWords(store);
-    announce(`Marked as working. ${leftText()}.`);
     openWordPanel(false);
+    announce(`Marked as working. ${leftText()}.`);
     return refresh();
   }
   if (b.id === 'words-done' || b.id === 'words-done-2') return closeWordPanel();
