@@ -85,7 +85,7 @@ function setupActionsHtml(): string {
   const own = readStarts();
   return `<div class="setup-actions">
     <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button><button type="button" id="reset" class="ghost">Reset to ${own ? 'your own choices' : 'defaults'}</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species belong in one setup: its strings would transfer the keepers of any league it doesn\'t list.'}`}</p></div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn\'t list.'}`}</p></div>
     <div><h3 class="group">Share or back up</h3>
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
       <details class="link-about"><summary>What a link holds, and what someone sees</summary>

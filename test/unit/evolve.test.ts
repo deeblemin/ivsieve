@@ -93,13 +93,25 @@ describe('keepers these strings would select', () => {
   const st = (species: string, ...rules: ReturnType<typeof rule>[]) => ({ ...example(), targets: [{ species, family: true, rules }] });
   it('finds setups that sort the same Pokémon by other rules', () => {
     const great = st('umbreon', rule('great'));
-    const hit = (other: ReturnType<typeof st>) => clashingSetups(great, [{ name: 'x', state: other }]).map((x) => x.species.id);
+    const hit = (other: ReturnType<typeof st>) => clashingSetups(great, [{ name: 'x', state: other }]).flatMap((x) => x.species.map((s) => s.id));
     expect(hit(st('umbreon', rule('ultra')))).toEqual(['umbreon']);
     expect(hit(st('espeon', rule('great')))).toEqual(['espeon']); // both sort Eevee
     expect(hit(st('umbreon', rule('great')))).toEqual([]); // the same rules: nothing lost
     expect(hit(st('medicham', rule('ultra')))).toEqual([]);
     expect(clashingSetups(st('stunfisk', rule('great')), [{ name: 'x', state: st('stunfisk_galarian', rule('great')) }])).toEqual([]);
     expect(clashingSetups(st('umbreon', rule('great'), rule('ultra')), [{ name: 'x', state: st('umbreon', rule('ultra')) }])).toEqual([]);
+  });
+  it('names every such species, and adding them with their rules protects them', () => {
+    const here = st('flareon', rule('great')), there = { ...example(), targets: ['jolteon', 'azumarill', 'vaporeon'].flatMap((s) => st(s, rule('great')).targets) };
+    expect(clashingSetups(here, [{ name: 'x', state: there }]).map((x) => x.species.map((s) => s.id))).toEqual([['jolteon', 'vaporeon']]);
+    expect(clashingSetups({ ...here, targets: [...here.targets, there.targets[0], there.targets[2]] }, [{ name: 'x', state: there }])).toEqual([]);
+  });
+  it('counts what a species can become only during some events', () => {
+    const hit = (a: string, b: string) => clashingSetups(st(a, rule('great')), [{ name: 'x', state: st(b, rule('great')) }]).flatMap((x) => x.species.map((s) => s.id));
+    expect(hit('raichu', 'raichu_alolan')).toEqual(['raichu_alolan']); // these strings take the Pikachu it could come from
+    expect(hit('exeggutor', 'exeggutor_alolan')).toEqual(['exeggutor_alolan']);
+    expect(hit('raichu_alolan', 'raichu')).toEqual([]); // its strings leave Pikachu alone
+    expect(clashingSetups({ ...example(), targets: [...st('raichu', rule('great')).targets, ...st('raichu_alolan', rule('great')).targets] }, [{ name: 'x', state: st('raichu_alolan', rule('great')) }])).toEqual([]);
   });
   it('goes by what each setup keeps, not by how its numbers are written', () => {
     const top = (topN: string, over = {}) => ({ ...rule('great'), topN, ...over });

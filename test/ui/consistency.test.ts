@@ -84,6 +84,16 @@ describe('what another tab did', () => {
     await elsewhere('ivsieve-setups', change({ topN: '50' }));
     expect($('#clash')).toBeNull();
   });
+  it.each([
+    ['another evolution of the same Pokémon', 'flareon', card('jolteon'), 'add Jolteon to this setup, with the same leagues.'],
+    ['another league', 'flareon', card('flareon', rule('ultra')), 'put everything you keep for Flareon in one setup.'],
+  ])('shows in a warning that says how to protect both: %s', async (_, here, there, how) => {
+    const list = own({ ...example(), targets: [card(here)] }), two = addSetup(list, { ...example(), targets: [there] }, 'Two').store;
+    localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
+    await open();
+    expect($('#clash').textContent).toMatch(/^Your setup “Two” \((Jolteon|Flareon)\) also keeps some of these Pokémon, and these strings don't protect its keepers\. To protect them too, /);
+    expect($('#clash').textContent!.endsWith(how)).toBe(true);
+  });
   it('gives the strings here once the words are checked there', async () => {
     own({ ...medicham, lang: 'french' });
     await open();
