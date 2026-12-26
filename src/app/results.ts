@@ -8,7 +8,7 @@ import { cardSummary, listNames } from './cardText';
 import { copiedLately } from './copies';
 import { restoreLabel, tempLabel } from './copyText';
 import { isTrusted, readWords } from './device';
-import { $, announce, esc, focusQuietly } from './dom';
+import { $, announce, asIs, esc, focusQuietly } from './dom';
 import { langNow, meaningOf } from './gameLang';
 import { langName, translatePiece, translateWith, VERIFIED } from './i18n';
 import { ivCheck } from './ivCheck';
@@ -137,11 +137,11 @@ export function show(res: JobResult) {
     ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
-        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else. Rename any other tag that starts with “${REVIEW_TAG}”, such as “${REVIEW_TAG} keepers”: the search in the next step finds its Pokémon too, so you could transfer them.)</li>
-        <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${REVIEW_TAG} tag: without the favorite, the next round would tag it again.
+        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b translate="no">${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else. Rename any other tag that starts with “${asIs(REVIEW_TAG)}”, such as “${asIs(`${REVIEW_TAG} keepers`)}”: the search in the next step finds its Pokémon too, so you could transfer them.)</li>
+        <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${asIs(REVIEW_TAG)} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
-          <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
-        <li>Happy with what's left? Paste #${REVIEW_TAG} again, tap Select All, then transfer.</li>
+          <button type="button" class="ghost" data-xcopy="1">Copy ${asIs(`#${REVIEW_TAG}`)}</button></li>
+        <li>Happy with what's left? Paste ${asIs(`#${REVIEW_TAG}`)} again, tap Select All, then transfer.</li>
       </ol>
       <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
       <code translate="no" class="mini">${esc(reviewText)}</code>

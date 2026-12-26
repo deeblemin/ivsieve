@@ -4,7 +4,7 @@ import { room } from './cardNotes';
 import { lineNames, listNames, orList, prose } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
-import { esc } from './dom';
+import { asIs, esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
 import { shownOwn } from './gameLang';
 import { lowerFirst } from './linkSafety';
@@ -56,14 +56,14 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const { unexpected: off, chosen: asChosen } = offHere(state);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
-  const written = typed.filter((t) => shownOwn(t) !== t), code = (t: string) => `<span translate="no">${esc(t)}</span>`;
-  const ownTyped = typed.length ? `<p class="hint">Your own search terms (${code(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${code(t)}” is written as “${code(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
+  const written = typed.filter((t) => shownOwn(t) !== t);
+  const ownTyped = typed.length ? `<p class="hint">Your own search terms (${asIs(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${asIs(t)}” is written as “${asIs(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
   // Not where every part of it is left out anyway, by a protection or another term: then nothing is lost.
   const lossy = (t: string) => leftOut(t)!.split('&').some((x) => shownPieces.some((p) => !p.split('&').includes(shownOwn(x))));
   const loose = typed.filter((t) => (looseOr(t) || tidied(t)) && !onlyThese.read().has(t) && lossy(t)).map((t) => {
     const out = leftOut(t)!, parts = out.replace(/!/g, '').split('&'), slip = tidied(t);
-    return `<div class="evo-ask"><p class="warn">${slip ? `The game may not read “${code(t)}” as you mean it, so these strings could still select those Pokémon. Put “&amp;” between terms, and “!” right before each.`
-      : `In ${code(t)}, the “${/[,;:]/.exec(t)![0]}” means “or”, so these strings can still select Pokémon that match ${parts.length > 2 ? 'only some' : 'just one'} of ${code(listNames(parts))}.`}</p>
+    return `<div class="evo-ask"><p class="warn">${slip ? `The game may not read “${asIs(t)}” as you mean it, so these strings could still select those Pokémon. Put “&amp;” between terms, and “!” right before each.`
+      : `In ${asIs(t)}, the “${/[,;:]/.exec(t)![0]}” means “or”, so these strings can still select Pokémon that match ${parts.length > 2 ? 'only some' : 'just one'} of ${asIs(listNames(parts))}.`}</p>
       <div class="row"><button type="button" data-only-out="${esc(t)}">${slip ? `Write it as ${esc(out)}` : `Leave out every match (${esc(out)})`}</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
   }).join('');
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
@@ -136,23 +136,23 @@ type Risk = { html: string; finds: string[] };
  */
 export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
-  const says = (x: string) => `<span translate="no">${esc(x)}</span>`, name = (t: string) => t.replace(/^!?(@\d?)?/, '');
+  const name = (t: string) => t.replace(/^!?(@\d?)?/, '');
   const slots = terms.filter((t) => /^!@3\D/.test(t)), types = slots.length === TYPES.length ? slots.map((t) => t.slice(3)) : [];
   const risks = new Map<string, Risk>();
   for (const t of terms) {
     const x = name(t);
-    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: says(x), finds: [x] });
+    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: asIs(x), finds: [x] });
   }
-  if (types.length) risks.set('@type', { html: `any type (such as ${says(types[types.length - 1])})`, finds: types });
+  if (types.length) risks.set('@type', { html: `any type (such as ${asIs(types[types.length - 1])})`, finds: types });
   const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
-  if (left) risks.set('@number', { html: `any number (such as ${says(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
+  if (left) risks.set('@number', { html: `any number (such as ${asIs(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
   return risks;
 }
 export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
 /** "Shiny" breaks "!shiny" too (device test, Dec 2026). Said with one of the player's own words; nothing for a language without capitals. */
 export function capitalsHtml(risks: Iterable<Risk>): string {
   const word = [...risks].flatMap((r) => r.finds).find((x) => x[0].toUpperCase() !== x[0]);
-  return word ? `With capitals too: “<span translate="no">${esc(word[0].toUpperCase() + word.slice(1))}</span>” is just as risky as “<span translate="no">${esc(word)}</span>”.` : '';
+  return word ? `With capitals too: “${asIs(word[0].toUpperCase() + word.slice(1))}” is just as risky as “${asIs(word)}”.` : '';
 }
 /** What the strings could take with such a tag. A number is what holds the keepers of a species apart ("!183,0-3attack…"). */
 export const couldLose = (risks: Risk[]) => `Pokémon you want to keep${risks.some((r) => r.finds.includes('1')) ? ', even your PvP keepers' : ''}`;
@@ -162,7 +162,7 @@ export function tagSearchHtml(risks: Iterable<Risk>, at: number): string {
   return `<div class="row"><button type="button" class="ghost small" data-xcopy="${at}">Copy tag search</button></div>`;
 }
 /** What that search finds and misses. */
-export const TAG_SEARCH_NOTE = 'this search finds Pokémon with such a tag. It also finds longer names, such as “shiny trades” or “100 IV”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.';
+export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
 
 /** Those among them the player hasn't been asked about. */
 export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));

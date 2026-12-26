@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 const src = ['src/main.ts', ...readdirSync(new URL('../../src/app', import.meta.url)).map((f) => `src/app/${f}`)].map(read).join('\n');
 const page = read('index.html');
 const at = page.indexOf('<section class="faq"');
-const faq = page.slice(at, page.indexOf('</section>', at));
+const faq = page.slice(at, page.indexOf('</section>', at)).replace(/<\/?span[^>]*>/g, ''); // a word marked translate="no" is still that word
 
 it('names only what is on the page', () => {
   const named = [...new Set([...faq.matchAll(/“([^”]{2,})”/g)].map((m) => m[1]))];

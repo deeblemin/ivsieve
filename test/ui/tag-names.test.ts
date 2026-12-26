@@ -113,3 +113,23 @@ describe('the question about tags', () => {
     expect($('#tag-names').textContent).not.toContain('PvP keepers'); // only a number, or a word for a form, can cost those
   });
 });
+
+describe('a browser that translates the page', () => {
+  /** The text a translator may change: all but what is marked translate="no". */
+  const translatable = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('[translate="no"]').forEach((x) => x.remove()); return c.textContent!; };
+  it('leaves alone every tag name to look for, to avoid or to create, and every search', () => {
+    // The question is still open, for "traded". Its words also explain the names, so only the names in quotes and lists count.
+    for (const box of ['#tag-names', '.stays']) expect(translatable($(box))).not.toMatch(/“[^”]+”|\(such as [^)]+\)|#\w/);
+    expect(translatable($('#tag-names .names')).trim()).toBe('');
+    expect(translatable($('.stays .names')).replace(/any type|any number|such as|[\s,()]/g, '')).toBe('');
+    expect(translatable($('.review'))).not.toMatch(/sieve/i);
+  });
+  it('still does once a copy button has its own words back', async () => {
+    const b = $<HTMLButtonElement>('[data-xcopy="1"]');
+    const { tempLabel, restoreLabel } = await import('../../src/app/copyText');
+    tempLabel(b, 'Copied ✓');
+    restoreLabel(b);
+    expect(b.textContent).toBe('Copy #sieve');
+    expect(translatable(b)).toBe('Copy ');
+  });
+});
