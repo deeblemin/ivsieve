@@ -2,7 +2,7 @@
 import { displayName } from '../data';
 import { coreOf } from '../engine/piece';
 import { byStatsAlone } from '../engine/simulate';
-import { beforeHtml, branchHtml, capitalsHtml, changedCopyHtml, clashHtml, couldLose, coverHtml, risksHtml, tagNamesHtml, tagRisks, TAG_SEARCH_NOTE, tagSearchHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
+import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, tagNamesHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
 import { bar } from './bottomBar';
 import { cardSummary, listNames } from './cardText';
 import { copiedLately } from './copies';
@@ -100,7 +100,7 @@ export function show(res: JobResult) {
   const batch = !state.catchDays ? '' : input.keeperLevels
     ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${byHand.favorite ? ' Favorite it' : byHand.tag ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
     : pieces.length < 2 ? '' : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
-  const cover = coverHtml(), risks = [...tagRisks(texts).values()];
+  const cover = coverHtml();
   restoreLabels();
   drawResult(`
     <p class="meta" id="status" role="status"></p>
@@ -153,11 +153,7 @@ export function show(res: JobResult) {
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-      ${risks.length ? `<h3 class="group">Tag names to avoid</h3>
-      <p class="meta">The page can't see your tags. In the game, don't give one any of these names: with such a tag, these strings could transfer ${couldLose(risks)}.</p>
-      <p class="meta names">${risksHtml(risks)}</p>
-      <p class="meta">${capitalsHtml(risks)} To check again after you add a tag: ${TAG_SEARCH_NOTE}</p>
-      ${tagSearchHtml(risks, 4)}` : ''}</details>
+    </details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;
