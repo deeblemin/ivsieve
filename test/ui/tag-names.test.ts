@@ -46,6 +46,12 @@ describe('the full list of names to avoid', () => {
       const listed = finds(tagRisks(EVERY_TERM.map((t) => translate(t, lang))));
       expect(finds(tagRisks(canWrite.map((t) => translate(t, lang)))).filter((x) => !listed.includes(x)), lang).toEqual([]);
     }
+    // Any new search word goes in WORD_LIST: it is in the list of tag names too, unless it is named here with the reason.
+    const { WORD_LIST } = await import('../../src/app/i18n');
+    const withNumbers = ['age', 'cp', 'hp', 'attack', 'defense', 'buddy', 'mega'], neverWritten = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
+    const listed = finds(tagRisks(EVERY_TERM.map((t) => translate(t, 'english'))));
+    expect(WORD_LIST.map(([w]) => w).filter((w) => !listed.includes(w)).sort()).toEqual([...withNumbers, ...neverWritten].sort());
+    for (const w of neverWritten) expect(canWrite.filter((t) => t.replace('!', '') === w)).toEqual([]);
     expect([...everyTagRisk(['183&!ghost&!galar']).keys()]).toEqual([...everyTagRisk([]).keys()]);
     expect([...everyTagRisk(['183&!hatched&!year2020']).keys()].filter((x) => !everyTagRisk([]).has(x))).toEqual(['hatched', 'year2020']); // what the player typed
   });

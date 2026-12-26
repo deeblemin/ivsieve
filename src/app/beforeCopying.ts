@@ -153,7 +153,8 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   if (left) risks.set('@number', { html: `any number (such as ${asIs(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
   return risks;
 }
-/** Every word the strings can have, whatever the settings (a test goes through every species), stars, and a number to stand for all. */
+/** Every word the strings can have, whatever the settings, stars, and a number to stand for all. A new protection is in it by itself.
+ * The words for forms are written out, as finding them takes a look at every species: a test does that, and fails if one is missing. */
 export const EVERY_TERM = [...GUARD_LABELS, ...OPTIONAL_GUARDS].map(([t]) => t).concat('alola', 'galar', 'hisui', 'paldea', 'male', 'female', 'xs', 'xl', KEEP_STARS, '!183');
 /**
  * The full list, for "Tag names to avoid": the same whatever is chosen, as a player who has read it once won't expect it to change.
