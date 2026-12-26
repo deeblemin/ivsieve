@@ -31,7 +31,8 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!favorite', 'Favorited'],
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
   ['!xxl', 'XXL'], ['!xxs', 'XXS'],
-  // !background leaves out as many as the other two together (device test, Dec 2026). They are a backup: a tag named "background" breaks it.
+  // !background leaves out as many as the other two together (device test, Dec 2026, with no location backgrounds to try). They are a
+  // backup: a tag named "background" breaks it.
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (favorite it when it finishes)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
