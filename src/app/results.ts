@@ -2,7 +2,7 @@
 import { displayName } from '../data';
 import { coreOf } from '../engine/piece';
 import { byStatsAlone } from '../engine/simulate';
-import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, risksHtml, tagNamesHtml, tagRisks, tagsToAsk, twoMegasHtml } from './beforeCopying';
+import { beforeHtml, branchHtml, capitalsHtml, changedCopyHtml, clashHtml, couldLose, coverHtml, risksHtml, tagNamesHtml, tagRisks, TAG_SEARCH_NOTE, tagSearchHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
 import { bar } from './bottomBar';
 import { cardSummary, listNames } from './cardText';
 import { copiedLately } from './copies';
@@ -98,7 +98,7 @@ export function show(res: JobResult) {
   const batch = !state.catchDays ? '' : input.keeperLevels
     ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${!state.guardsOff.includes('!favorite') ? ' Favorite it' : !state.guardsOff.includes('!#') ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
     : pieces.length < 2 ? '' : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
-  const cover = coverHtml();
+  const cover = coverHtml(), risks = [...tagRisks(texts).values()];
   restoreLabels();
   drawResult(`
     <p class="meta" id="status" role="status"></p>
@@ -137,7 +137,7 @@ export function show(res: JobResult) {
     ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
-        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else.)</li>
+        <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b>${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else. Rename any other tag that starts with “${REVIEW_TAG}”, such as “${REVIEW_TAG} keepers”: the search in the next step finds its Pokémon too, so you could transfer them.)</li>
         <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${REVIEW_TAG} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy #${REVIEW_TAG}</button></li>
@@ -151,7 +151,11 @@ export function show(res: JobResult) {
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-      <p class="meta">The page can't see your tags. In the game, don't give one any of these names, in capitals or not, because a tag can stop these strings from protecting what they should: ${risksHtml(tagRisks(texts).values())}.</p></details>
+      <h3 class="group">Tag names to avoid</h3>
+      <p class="meta">The page can't see your tags. In the game, don't give one any of these names: with such a tag, these strings could transfer ${couldLose(risks)}.</p>
+      <p class="meta names">${risksHtml(risks)}</p>
+      <p class="meta">${capitalsHtml(risks)} To check again after you add a tag: ${TAG_SEARCH_NOTE}</p>
+      ${tagSearchHtml(risks, 4)}</details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

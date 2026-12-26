@@ -149,6 +149,20 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   return risks;
 }
 export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
+/** "Shiny" breaks "!shiny" too (device test, Dec 2026). Said with one of the player's own words; nothing for a language without capitals. */
+export function capitalsHtml(risks: Iterable<Risk>): string {
+  const word = [...risks].flatMap((r) => r.finds).find((x) => x[0].toUpperCase() !== x[0]);
+  return word ? `With capitals too: “<span translate="no">${esc(word[0].toUpperCase() + word.slice(1))}</span>” is just as risky as “<span translate="no">${esc(word)}</span>”.` : '';
+}
+/** What the strings could take with such a tag. A number is what holds the keepers of a species apart ("!183,0-3attack…"). */
+export const couldLose = (risks: Risk[]) => `Pokémon you want to keep${risks.some((r) => r.finds.includes('1')) ? ', even your PvP keepers' : ''}`;
+/** The button that copies the search for tags with these names. at: its place in extraCopies. */
+export function tagSearchHtml(risks: Iterable<Risk>, at: number): string {
+  extraCopies[at] = [...new Set([...risks].flatMap((r) => r.finds))].map((x) => `#${x}`).join(',');
+  return `<div class="row"><button type="button" class="ghost small" data-xcopy="${at}">Copy tag search</button></div>`;
+}
+/** What that search finds and misses. */
+export const TAG_SEARCH_NOTE = 'this search finds Pokémon with such a tag. It also finds longer names, such as “shiny trades” or “100 IV”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.';
 
 /** Those among them the player hasn't been asked about. */
 export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
@@ -162,13 +176,13 @@ export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tag
  * ("#sie" finds "sieve"), and nothing for a name no tag starts with, but it misses empty tags.
  */
 export function tagNamesHtml(i: number): string {
-  const ask = tagsToAsk(shownPieces).map(([, r]) => r), finds = [...new Set(ask.flatMap((r) => r.finds))];
-  extraCopies[3] = finds.map((x) => `#${x}`).join(',');
-  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${finds.length === 1 ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
+  const ask = tagsToAsk(shownPieces).map(([, r]) => r), one = ask.length === 1 && ask[0].finds.length === 1, capitals = capitalsHtml(ask);
+  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b></p>
       <div id="tag-names-w"><p class="names">${risksHtml(ask)}</p>
-      <p class="hint">If so, rename or delete it first: it can stop that word from protecting anything.</p>
-      <p class="hint"><b>Quick check:</b> this search finds Pokémon with such a tag. It also finds longer names, such as “shiny trades” or “100 IV”, which are fine. It misses tags no Pokémon has, so look for those in your list of tags.</p></div>
-      <div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>
+      ${capitals && `<p>${capitals}</p>`}
+      <p><b>If you do, rename or delete it first.</b> With that tag, these strings could transfer ${couldLose(ask)}.</p>
+      <p class="hint"><b>Quick check:</b> ${TAG_SEARCH_NOTE}</p></div>
+      ${tagSearchHtml(ask, 3)}
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 
