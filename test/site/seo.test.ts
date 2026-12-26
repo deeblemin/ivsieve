@@ -50,7 +50,7 @@ describe('search engine basics', () => {
     const visible = [...doc.querySelectorAll('.faq summary')].map((s) => s.textContent!.trim());
     for (const q of faq) expect(visible).toContain(q);
     expect(faq).toEqual(visible);
-    const answers = [...doc.querySelectorAll('.faq details p')].map((p) => p.textContent!.trim());
+    const answers = [...doc.querySelectorAll('.faq details > p')].map((p) => p.textContent!.trim());
     expect(ld['@graph'][1].mainEntity.map((q: { acceptedAnswer: { text: string } }) => q.acceptedAnswer.text)).toEqual(answers);
   });
   it('has crawlable text content without JavaScript', () => {

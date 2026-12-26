@@ -4,17 +4,19 @@ import { room } from './cardNotes';
 import { lineNames, listNames, orList, prose } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
-import { asIs, esc } from './dom';
+import { $, asIs, esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
-import { shownOwn } from './gameLang';
+import { langNow, shownOwn, shownTerm } from './gameLang';
+import { langName } from './i18n';
 import { lowerFirst } from './linkSafety';
 import { n } from './num';
 import type { OptimizeInput } from './optimize';
+import { paint } from './paint';
 import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
-import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
+import { BUILT, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 import { TYPES } from './translate';
 
@@ -160,6 +162,18 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   if (left) risks.set('@number', { html: `any number (such as ${asIs(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
   return risks;
 }
+/** Every word the strings can have, whatever the settings, stars, and a number to stand for all. A new protection is in it by itself.
+ * The words for forms are written out, as finding them takes a look at every species: a test does that, and fails if one is missing. */
+export const EVERY_TERM = [...GUARD_LABELS, ...OPTIONAL_GUARDS].map(([t]) => t).concat('alola', 'galar', 'hisui', 'paldea', 'male', 'female', 'xs', 'xl', KEEP_STARS, '!183');
+/**
+ * The full list, for the question "Which tag names should I avoid?": the same whatever is chosen, as a player who has read it once
+ * won't expect it to change. Only terms the player typed (own) add to it.
+ */
+export function everyTagRisk(own: string): Map<string, Risk> {
+  const all = tagRisks([...EVERY_TERM.map(shownTerm), own]);
+  for (const t of all.get('@type')!.finds) all.delete(t); // a form's "!ghost" is one of "any type"
+  return all;
+}
 export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
 /** "Shiny" breaks "!shiny" too (device test, Dec 2026). Said with one of the player's own words; nothing for a language without capitals. */
 export function capitalsHtml(risks: Iterable<Risk>): string {
@@ -168,13 +182,22 @@ export function capitalsHtml(risks: Iterable<Risk>): string {
 }
 /** What the strings could take with such a tag. A number is what holds the keepers of a species apart ("!183,0-3attack…"). */
 export const couldLose = (risks: Risk[]) => `Pokémon you want to keep${risks.some((r) => r.finds.includes('1')) ? ', even your PvP keepers' : ''}`;
-/** The button that copies the search for tags with these names. at: its place in extraCopies. */
-export function tagSearchHtml(risks: Iterable<Risk>, at: number): string {
-  extraCopies[at] = [...new Set([...risks].flatMap((r) => r.finds))].map((x) => `#${x}`).join(',');
-  return `<div class="row"><button type="button" class="ghost small" data-xcopy="${at}">Copy tag search</button></div>`;
-}
+/** The search for tags with these names. */
+const tagSearch = (risks: Iterable<Risk>) => [...new Set([...risks].flatMap((r) => r.finds))].map((x) => `#${x}`).join(',');
 /** What that search finds and misses. */
 export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names that aren't listed above, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
+
+/** The search for all of them, which the button in that question copies: it needs no strings on the page. */
+export let fullTagSearch = '';
+/** The full list, in that question. What the question says without it is in index.html. */
+export function renderTagNames() {
+  const risks = [...everyTagRisk(shownOwn(state.extraGuards)).values()], lang = langNow(), capitals = capitalsHtml(risks);
+  fullTagSearch = tagSearch(risks);
+  paint($('#every-tag-name'), `<p><b>All the names to avoid${lang === 'english' ? '' : `, for a game in ${esc(langName(lang))}`}:</b> <span class="names">${risksHtml(risks)}</span></p>
+    ${capitals && `<p>${capitals}</p>`}
+    <p><b>To check your tags:</b> ${TAG_SEARCH_NOTE}</p>
+    <div class="row"><button type="button" class="ghost small" id="copy-every-tag">Copy tag search</button></div>`);
+}
 
 /** Those among them the player hasn't been asked about. */
 export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
@@ -189,12 +212,13 @@ export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tag
  */
 export function tagNamesHtml(i: number): string {
   const ask = tagsToAsk(shownPieces).map(([, r]) => r), one = ask.length === 1 && ask[0].finds.length === 1, capitals = capitalsHtml(ask);
+  extraCopies[3] = tagSearch(ask);
   return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}?</b></p>
       <div id="tag-names-w"><p class="names">${risksHtml(ask)}</p>
       ${capitals && `<p>${capitals}</p>`}
       <p><b>If you do, rename or delete it first.</b> With that tag, these strings could transfer ${couldLose(ask)}.</p>
-      <p class="hint"><b>Quick check:</b> ${TAG_SEARCH_NOTE}</p></div>
-      ${tagSearchHtml(ask, 3)}
+      <p class="hint"><b>Quick check:</b> ${TAG_SEARCH_NOTE} For the names other settings add, see <a href="#tags-to-avoid">Which tag names should I avoid?</a></p></div>
+      <div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 

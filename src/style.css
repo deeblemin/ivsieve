@@ -105,7 +105,7 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .faq{border-top:1px solid var(--line);padding-top:20px;margin-top:8px;max-width:75ch}
 .faq details{border-bottom:1px solid var(--line);margin:0;padding:4px 0}
 .faq summary{font-weight:500}
-.faq p{margin:4px 0 10px 22px;color:var(--mute)}
+.faq p{margin:4px 0 10px 22px;color:var(--mute)}.faq .row{margin:0 0 10px 22px}
 .bar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--ink);font-size:15px;font-weight:500}
 .bar button{flex:0 1 auto}
 /* At 200% zoom, or with large text, the button goes under the text instead of over it. */
