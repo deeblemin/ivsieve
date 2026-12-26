@@ -184,10 +184,10 @@ export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It a
 export let fullTagSearch = '';
 /** The full list, in that question. What the question says without it is in index.html. */
 export function renderTagNames() {
-  const risks = [...everyTagRisk(shownOwn(state.extraGuards)).values()], lang = langNow();
+  const risks = [...everyTagRisk(shownOwn(state.extraGuards)).values()], lang = langNow(), capitals = capitalsHtml(risks);
   fullTagSearch = tagSearch(risks);
   paint($('#every-tag-name'), `<p><b>All the names to avoid${lang === 'english' ? '' : `, for a game in ${esc(langName(lang))}`}:</b> <span class="names">${risksHtml(risks)}</span></p>
-    <p>The list is the same whatever you choose on this page, and search terms you type yourself are added to it. ${capitalsHtml(risks)}</p>
+    ${capitals && `<p>${capitals}</p>`}
     <p><b>To check your tags:</b> ${TAG_SEARCH_NOTE}</p>
     <div class="row"><button type="button" class="ghost small" id="copy-every-tag">Copy tag search</button></div>`);
 }
