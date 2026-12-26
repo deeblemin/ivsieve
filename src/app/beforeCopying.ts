@@ -1,11 +1,11 @@
 /* What the strings can take and what stays, said beside them before they are copied. */
 import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../data';
 import { ownLimits, room, sameBest } from './cardNotes';
-import { lineNames, listNames, orList, prose } from './cardText';
+import { lineNames, listNames, orList, prose, stageName } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
 import { $, asIs, esc } from './dom';
-import { eventOnly, laterForms, otherBranches } from './evolve';
+import { branchesAt, eventOnly, otherBranches } from './evolve';
 import { langNow, shownOwn, shownTerm } from './gameLang';
 import { langName } from './i18n';
 import { KEEPS, lowerFirst } from './linkSafety';
@@ -111,20 +111,27 @@ export function beforeHtml(cover: ReturnType<typeof coverHtml>): string {
 export function branchHtml(hits: Clashing): string {
   const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
   const said = new Set(hits.flatMap((h) => h.clashes.filter((c) => c.leagues.length).map((c) => c.species.id)));
-  const by = new Map<string, { i: number; missing: SpeciesRow[]; same: SpeciesRow[]; some: boolean }>();
+  const by = new Map<string, { i: number; missing: SpeciesRow[]; same: SpeciesRow[]; some: boolean; own: boolean }>();
   state.targets.forEach((t, i) => {
     const s = byId.get(t.species);
     if (!s || !t.family) return;
-    const stored = storageForm(s), pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-    const all = otherBranches(stored).filter((x) => !on.has(x.id) && !eventOnly(x)), rest = all.filter((x) => !said.has(x.id));
-    const same = rest.filter((x) => sameBest(t, x)), missing = rest.filter((x) => !same.includes(x));
-    if (pre && rest.length) by.set(prose(pre).replace(/ \(.*\)$/, ''), { i, missing, same, some: rest.length < all.length });
+    const stored = storageForm(s);
+    for (const x of otherBranches(stored)) {
+      const pre = branchesAt(stored, x);
+      if (!pre || on.has(x.id) || eventOnly(x)) continue;
+      const name = stageName(pre), g = by.get(name) ?? { i, missing: [], same: [], some: false, own: false };
+      by.set(name, g);
+      if (said.has(x.id)) { g.some = true; continue; }
+      g.own ||= ownLimits(t);
+      // Several cards can share Eevee: its best for Umbreon are kept only if they are for the leagues of every one of them.
+      if (!sameBest(t, x)) { g.same = g.same.filter((y) => y !== x); if (!g.missing.includes(x)) g.missing.push(x); g.i = i; } else if (!g.missing.includes(x) && !g.same.includes(x)) g.same.push(x);
+    }
   });
   const add = (i: number, xs: SpeciesRow[]) => (xs.length <= room() ? ` <button type="button" class="ghost small" data-evo-add="${i}|${xs.map((x) => x.id).join(',')}">Add ${xs.length === 1 ? esc(displayName(xs[0])) : `all ${xs.length}`}</button>` : '');
-  return [...by].map(([pre, { i, missing, same, some }]) => {
+  return [...by].map(([pre, { i, missing, same, some, own }]) => {
     const one = missing.length === 1, many = some ? `${missing.length} of its other evolutions` : `its ${missing.length} other evolutions`, it = same.length === 1 ? 'it' : 'them';
     return `${missing.length ? `<p class="warn">${esc(pre)}'s best for ${missing.length > 3 ? many : esc(orList(missing.map(prose)))} ${one ? "isn't" : "aren't"} protected. If you want any, add ${one ? 'it' : 'them'} before you transfer.${add(i, missing)}</p>` : ''}${
-      same.length ? `<p class="${ownLimits(state.targets[i]) ? 'warn' : 'hint'} same-best">These strings also keep ${esc(pre)}'s top-ranked IVs for ${esc(orList(same.map(prose)))}, as they are among the ones kept here. ${ownLimits(state.targets[i])
+      same.length ? `<p class="${own ? 'warn' : 'hint'} same-best">These strings also keep ${esc(pre)}'s top-ranked IVs for ${esc(orList(same.map(prose)))}, as they are among the ones kept here. ${own
         ? `But you set limits of your own, and moves and typing can call for others there. If so, add ${it} with those before you transfer.` : `Moves and typing can make others worth keeping, so if you choose IVs for certain matchups, add ${it} with your own.`}${add(i, same)}</p>` : ''}`;
   }).join('');
 }

@@ -176,8 +176,14 @@ export function rangeHint(s: SpeciesRow, r: Rule): string {
   return hintMemo(`${s.id}|${r.league}|${r.maxLevel}`, () => computeRangeHint(s, r));
 }
 
-/** The highest bulk product is rounded down like the lowest, so that it can be typed as the least to keep. */
+/** For each form the strings judge by its own stats, or a limit read off one of them would leave none of another (Zacian). */
 function computeRangeHint(s: SpeciesRow, r: Rule): string {
+  const kinds = kindsOf(storageForm(s));
+  if (s.mega || kinds.length < 2) return rangeOf(s, r);
+  return kinds.map(([f]) => `${sameStatsName(f, s)}: ${rangeOf(f, r)}`).join(' ');
+}
+/** The highest bulk product is rounded down like the lowest, so that it can be typed as the least to keep. */
+function rangeOf(s: SpeciesRow, r: Rule): string {
   const st = ALL_IVS.map((iv) => bestStats(s.base, iv, CAPS[r.league], r.maxLevel)).filter(Boolean) as NonNullable<ReturnType<typeof bestStats>>[];
   if (!st.length) return 'No IV combination fits under this cap.';
   const f = (k: 'atk' | 'def' | 'hp') => { const v = st.map((x) => x[k]); return `${Math.min(...v).toFixed(k === 'hp' ? 0 : 1)} to ${Math.max(...v).toFixed(k === 'hp' ? 0 : 1)}`; };
@@ -363,7 +369,14 @@ export function plan(state: State, only?: number): { entries: Entry[]; targets: 
     t.rules.forEach((r, ri) => {
       if (ruleKeepers(s, r).length === ALL_IVS.length) warnings.push(`${displayName(s)}, ${inLeague(spreadName(t.rules, ri))}: every IV combination qualifies${r.mode !== 'stats' ? '' : hasLimits(r) ? ' (they all meet the stat limits)' : ' (no stat limits are set yet)'}, so nothing of this species can be transferred.`);
     });
-    const kinds = kindsOf(stored).map((forms) => {
+    const apart = kindsOf(stored);
+    // Limits that suit one form can leave another, judged by its own stats, with nothing kept: said, as its best would go.
+    if (apart.length > 1) for (const l of new Set(t.rules.map((r) => r.league))) {
+      const rules = t.rules.filter((r) => r.league === l), league = inLeague(SHORT[l]);
+      const none = apart.filter((forms) => !(forms.some((f) => f.id === stored.id) ? [s, ...forms] : forms).some((f) => rules.some((r) => ruleKeepers(f, r).length || ruleKeepers(f, { ...r, bestBuddy: false }).length)));
+      if (none.length && none.length < apart.length) warnings.push(`None of ${none.map((k) => sameStatsName(k[0], s)).join(' or ')}'s IVs meet your limits for ${league}, so its best for that league can be transferred. To keep them, add a second ${league} rule under More options, with limits only it can meet.`);
+    }
+    const kinds = apart.map((forms) => {
       const kept = keepersOf(state, s, t.rules, forms);
       const levelCaps = Object.fromEntries([...kept.caps].filter(([, c]) => Number.isFinite(c)).map(([k, c]) => [k.replace(/\//g, ','), c]));
       owners.push(ti);
