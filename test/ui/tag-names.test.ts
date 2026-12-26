@@ -19,11 +19,11 @@ describe('names a tag can break', () => {
     expect(risks(['!caramelo++&!doce gg&!きょだいまっくす&!@わざ&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす', 'わざ']);
   });
   it('are numbers left out, as one entry, and types: one by one, or as one entry when all 18 are there', () => {
-    expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['1fire', 'ghost', '@number']);
+    expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['fire', 'ghost', '@number']);
     expect(risks(['52,53&!ghost'])).toEqual(['ghost']);
     const all = tagRisks([`52,53&${TYPES.map((t) => `!@3${t}`).join('&')}&!@special`]);
     expect([...all.keys()]).toEqual(['special', '@type', '@number']); // numbers with the types, so that a new species isn't a new question
-    expect([...all.values()].map((r) => Object.assign(document.createElement('p'), { innerHTML: r.html }).textContent)).toEqual(['special', 'any type (such as fairy or 3fairy)', 'any number (such as 52)']);
+    expect([...all.values()].map((r) => Object.assign(document.createElement('p'), { innerHTML: r.html }).textContent)).toEqual(['special', 'any type (such as fairy)', 'any number (such as 52)']);
   });
 });
 
@@ -50,7 +50,7 @@ describe('the question about tags', () => {
     vi.mocked(navigator.clipboard.writeText).mockClear();
     // The game finds every tag that starts with what follows "#" (device test): each risky name has to start with one of them.
     const finds = search.split(',').map((x) => x.replace(/^#/, ''));
-    for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, ...TYPES.map((x) => `3${x}`), '1', '25', '183', '1025']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
+    for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '1', '25', '183', '1025']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
     expect(search.length).toBeLessThan(500);
     expect($('#tag-names').textContent).toContain('It misses tags no Pokémon has');
     expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer

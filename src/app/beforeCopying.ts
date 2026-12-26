@@ -136,16 +136,16 @@ type Risk = { html: string; finds: string[] };
  */
 export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
-  const says = (x: string) => `<span translate="no">${esc(x)}</span>`, name = (t: string) => t.replace(/^!?@?/, '');
+  const says = (x: string) => `<span translate="no">${esc(x)}</span>`, name = (t: string) => t.replace(/^!?(@\d?)?/, '');
   const slots = terms.filter((t) => /^!@3\D/.test(t)), types = slots.length === TYPES.length ? slots.map((t) => t.slice(3)) : [];
   const risks = new Map<string, Risk>();
   for (const t of terms) {
     const x = name(t);
-    if (!(types.length && slots.includes(t)) && (/^!@\d\D+$/.test(t) || /^[^\d@#+*-][^\d@#*]*$/.test(x))) risks.set(x, { html: says(x), finds: [x] });
+    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: says(x), finds: [x] });
   }
-  if (types.length) risks.set('@type', { html: `any type (such as ${says(types[types.length - 1])} or ${says(`3${types[types.length - 1]}`)})`, finds: types });
+  if (types.length) risks.set('@type', { html: `any type (such as ${says(types[types.length - 1])})`, finds: types });
   const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
-  if (left) risks.set('@number', { html: `any number (such as ${says(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1: "3fairy" too
+  if (left) risks.set('@number', { html: `any number (such as ${says(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
   return risks;
 }
 export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
@@ -155,8 +155,8 @@ export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tag
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183". One named
- * "special trades" or "@special" did no harm (device tests, Dec 2026). The page can't see the player's tags and no string can work
+ * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183". Ones named
+ * "special trades", "@special" or "3fairy" did no harm (device tests, Dec 2026). The page can't see the player's tags and no string can work
  * around one, so it asks, once for each name. It asks in place of the Copy button that was tapped: that can't be missed, and takes no
  * room before or after. The tag search is quicker than reading the game's list of tags. It finds every tag that starts with a name
  * ("#sie" finds "sieve"), and nothing for a name no tag starts with, but it misses empty tags.
