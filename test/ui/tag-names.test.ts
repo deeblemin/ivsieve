@@ -2,19 +2,28 @@
 /** A tag in the game named like a search word breaks that word, and no string can work around it: the page asks once, for each word. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodeState, example, rule } from '../../src/app/state';
+import { TYPES } from '../../src/app/translate';
 import { $, boot, flush, pieces, settle, tick } from './setup';
 
-let bareWords: typeof import('../../src/app/beforeCopying').bareWords;
-const listed = () => $('#tag-names p[translate]').textContent!.split(', ');
+let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
+const risks = (texts: string[]) => [...tagRisks(texts).keys()];
+const listed = () => $('#tag-names .names').textContent!.split(', ').map((x) => (x.startsWith('any type') ? '@type' : x.startsWith('any number') ? '@number' : x));
 beforeAll(async () => {
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'persian', family: true, rules: [rule('great')] }] })}`, false);
-  ({ bareWords } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
+  ({ tagRisks } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
 }, 60_000);
 
-describe('words a tag can be named like', () => {
-  it('are those that stand alone, in any language, and never a number, a tag or an attack', () => {
-    expect(bareWords(['52,53&!53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0&!@3fire&53,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny']);
-    expect(bareWords(['!caramelo++&!doce gg&!きょだいまっくす&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす']);
+describe('names a tag can break', () => {
+  it('are words, in any language, and what follows "@", and never a player\'s own tag', () => {
+    expect(risks(['52,53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny', 'special']);
+    expect(risks(['!caramelo++&!doce gg&!きょだいまっくす&!@わざ&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす', 'わざ']);
+  });
+  it('are numbers left out, as one entry, and types: one by one, or as one entry when all 18 are there', () => {
+    expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['fire', 'ghost', '@number']);
+    expect(risks(['52,53&!ghost'])).toEqual(['ghost']);
+    const all = tagRisks([`52,53&${TYPES.map((t) => `!@3${t}`).join('&')}&!@special`]);
+    expect([...all.keys()]).toEqual(['special', '@type', '@number']); // numbers with the types, so that a new species isn't a new question
+    expect([...all.values()].map((r) => Object.assign(document.createElement('p'), { innerHTML: r.html }).textContent)).toEqual(['special', 'any type (such as fairy)', 'any number (such as 52)']);
   });
 });
 
@@ -31,8 +40,20 @@ describe('the question about tags', () => {
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
-    expect(listed()).toEqual(bareWords(pieces()));
-    for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola']) expect(listed()).toContain(w);
+    expect(listed()).toEqual(risks(pieces()));
+    for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola', 'special', '@type']) expect(listed()).toContain(w);
+  });
+  it('offers a search for Pokémon with any of those tags, every type in full, and says what it can\'t find', async () => {
+    $('#tag-names [data-xcopy]').click();
+    await flush();
+    const search = copies().pop()!;
+    vi.mocked(navigator.clipboard.writeText).mockClear();
+    // The game finds every tag that starts with what follows "#" (device test): each risky name has to start with one of them.
+    const finds = search.split(',').map((x) => x.replace(/^#/, ''));
+    for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '1', '25', '183', '1025']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
+    expect(search.length).toBeLessThan(500);
+    expect($('#tag-names').textContent).toContain('It misses tags no Pokémon has');
+    expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer
   });
   it('is where the way past the string leads while it stands in for the Copy button', () => {
     $('#go-keep').focus();

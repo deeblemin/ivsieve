@@ -16,6 +16,7 @@ import { openId, returning, sharedPending, slot, state, store } from './session'
 import { offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
+import { TYPES } from './translate';
 
 const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
 /** Every Pokémon a card's strings select: its own, then what it evolves from ("Azumarill, Marill and Azurill"). */
@@ -125,22 +126,49 @@ export function clashHtml(): string {
   return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
 }
 
-/** The search words in these strings that stand alone ("!shiny", "galar"), as the game shows them: a tag can have the same name. */
-export const bareWords = (texts: readonly string[]): string[] => [...new Set(texts.flatMap((t) => t.split(/[&|,;:]/)).map((t) => t.trim().replace(/^!/, '').toLowerCase()))].filter((t) => /^[^\d@#+*-][^\d@#*]*$/.test(t));
+/** What a tag can't be named beside these strings: how the page says it, and what the tag search looks for. */
+type Risk = { html: string; finds: string[] };
+/**
+ * Search words ("!shiny", "galar", "!@special"), as the game shows them. The 18 types, which the strings use after "@3", are one entry,
+ * '@type', and so are Pokédex numbers left out ("!6"), '@number': one by one they would bury the rest. Numbers come with the types, needed
+ * yet or not, so that a new species doesn't bring the question back. A broken term finds less, so numbers and ranges without "!" can't
+ * take more than they should.
+ */
+export function tagRisks(texts: readonly string[]): Map<string, Risk> {
+  const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
+  const says = (x: string) => `<span translate="no">${esc(x)}</span>`, name = (t: string) => t.replace(/^!?(@\d?)?/, '');
+  const slots = terms.filter((t) => /^!@3\D/.test(t)), types = slots.length === TYPES.length ? slots.map((t) => t.slice(3)) : [];
+  const risks = new Map<string, Risk>();
+  for (const t of terms) {
+    const x = name(t);
+    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: says(x), finds: [x] });
+  }
+  if (types.length) risks.set('@type', { html: `any type (such as ${says(types[types.length - 1])})`, finds: types });
+  const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
+  if (left) risks.set('@number', { html: `any number (such as ${says(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
+  return risks;
+}
+export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
 
 /** Those among them the player hasn't been asked about. */
-export const tagsToAsk = (texts: readonly string[]) => bareWords(texts).filter((w) => !tagNames.read().has(w));
+export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out (device test, Dec 2026). The page can't see the player's tags and no string can work around one, so it asks,
- * once for each word. It asks in place of the Copy button that was tapped: that can't be missed, and takes no room before or after.
+ * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183". Ones named
+ * "special trades", "@special" or "3fairy" did no harm (device tests, Dec 2026). The page can't see the player's tags and no string can work
+ * around one, so it asks, once for each name. It asks in place of the Copy button that was tapped: that can't be missed, and takes no
+ * room before or after. The tag search is quicker than reading the game's list of tags. It finds every tag that starts with a name
+ * ("#sie" finds "sieve"), and nothing for a name no tag starts with, but it misses empty tags.
  */
 export function tagNamesHtml(i: number): string {
-  const ask = tagsToAsk(shownPieces), one = ask.length === 1;
-  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${one ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
-      <div id="tag-names-w"><p translate="no">${esc(ask.join(', '))}</p>
-      <p class="hint">If so, rename or delete it first, even if no Pokémon has it: it can stop that word from protecting anything.</p></div>
+  const ask = tagsToAsk(shownPieces).map(([, r]) => r), finds = [...new Set(ask.flatMap((r) => r.finds))];
+  extraCopies[3] = finds.map((x) => `#${x}`).join(',');
+  return `<div id="tag-names" tabindex="-1" role="group" aria-labelledby="tag-names-q" aria-describedby="tag-names-w"><p id="tag-names-q"><b class="warn">Not copied yet.</b> <b>Do you have a tag in the game with ${finds.length === 1 ? 'this name' : 'one of these names'}, in capitals or not?</b></p>
+      <div id="tag-names-w"><p class="names">${risksHtml(ask)}</p>
+      <p class="hint">If so, rename or delete it first: it can stop that word from protecting anything.</p>
+      <p class="hint"><b>Quick check:</b> this search finds Pokémon with such a tag. It also finds longer names, such as “shiny trades” or “100 IV”, which are fine. It misses tags no Pokémon has, so look for those in your list of tags.</p></div>
+      <div class="row"><button type="button" class="ghost small" data-xcopy="3">Copy tag search</button></div>
       <button type="button" class="copy" data-tags-ok="${i}">No such tag: copy</button></div>`;
 }
 

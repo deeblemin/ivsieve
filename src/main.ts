@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { bareWords, tagsToAsk } from './app/beforeCopying';
+import { tagRisks, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -341,7 +341,7 @@ document.addEventListener('click', (e) => {
     return announce('Strings are updating. Copy again in a second.');
   }
   if (b.dataset.tagsOk) { // answered, and copied with the same tap
-    tagNames.add(bareWords(shownPieces)); setTagAsk(null); show(shown!);
+    tagNames.add([...tagRisks(shownPieces).keys()]); setTagAsk(null); show(shown!);
     const copy = $<HTMLButtonElement>(`[data-copy="${b.dataset.tagsOk}"]`);
     focusQuietly(copy); return copy.click();
   }
