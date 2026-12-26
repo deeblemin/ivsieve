@@ -208,19 +208,19 @@ function takesFrom(mine: Entry[], other: Entry): boolean {
 }
 /**
  * Setups with keepers these strings can select (Umbreon for Ultra League there, only for Great League here). For each, its name
- * and the species. Judged by what each keeps, never by how its settings are written: other numbers can keep the same, or less.
+ * and each such species. Judged by what each keeps, never by how its settings are written: other numbers can keep the same, or less.
  */
-export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow }[] {
+export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow[] }[] {
   let mine: Entry[] | undefined; // worked out only if there is something to compare
   const here = new Set(state.targets.flatMap((t) => { const s = byId.get(t.species); return s ? coveredLine(storageForm(s)) : []; })), sorts = shadowsOf(state);
   return others.flatMap(({ name, state: st }) => {
     const theirs = shadowsOf(st);
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
-    const hit = st.targets.findIndex((t, i) => {
+    const hit = st.targets.flatMap((t, i) => {
       const s = byId.get(t.species);
-      return !!s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e));
+      return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e)) ? [s] : [];
     });
-    return hit < 0 ? [] : [{ name, species: byId.get(st.targets[hit].species)! }];
+    return hit.length ? [{ name, species: [...new Set(hit)] }] : [];
   });
 }
 
