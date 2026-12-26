@@ -27,14 +27,14 @@ export function copyText(text: string, b: HTMLButtonElement, done: string, copie
 
 /**
  * A button's words for a moment ("Copied ✓", "Updating…"). Its own words are remembered once, when it first changes, so
- * however often and in whatever order it changes, it always gets them back. Shorter words don't make it narrower, so
- * nothing beside it moves.
+ * however often and in whatever order it changes, it always gets them back. Shorter words don't make it smaller, so
+ * nothing around it moves.
  */
 const ownLabel = new Map<HTMLButtonElement, { words: string; timer: number }>();
 export function tempLabel(b: HTMLButtonElement, words: string, ms = 0) {
   const own = ownLabel.get(b);
   clearTimeout(own?.timer);
-  if (!own) b.style.minWidth = `${b.getBoundingClientRect().width}px`;
+  if (!own) { const { width, height } = b.getBoundingClientRect(); b.style.minWidth = `${width}px`; if (height) b.style.minHeight = `${height}px`; } // its words can be on two lines
   ownLabel.set(b, { words: own?.words ?? b.textContent ?? '', timer: ms ? window.setTimeout(() => restoreLabel(b), ms) : 0 });
   b.textContent = words;
 }
@@ -45,6 +45,6 @@ export function restoreLabel(b: HTMLButtonElement) {
   clearTimeout(own.timer);
   ownLabel.delete(b);
   b.textContent = own.words;
-  b.style.minWidth = '';
+  b.style.minWidth = b.style.minHeight = '';
   b.classList.remove('done');
 }

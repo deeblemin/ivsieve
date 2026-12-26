@@ -95,9 +95,14 @@ test('a button in the note under the species box works by touch or mouse, though
   await expect(page.locator('#shint-0')).toHaveText('');
 });
 
-for (const width of [195, 320, 390, 1280]) test(`the Mega search: what “Why” opens is as wide as the note, and copying moves nothing: ${width} px wide`, async ({ page }) => {
+for (const width of [170, 195, 320, 390, 1280]) test(`the Mega search: what “Why” opens is as wide as the note, and copying moves nothing: ${width} px wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }));
+  // The page's own font, however late: its taller lines matter where the button's words take two.
+  await page.route('**/*.css', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replaceAll('font-display:optional', 'font-display:block') });
+  });
   await page.goto(`/#s=5.${Buffer.from(JSON.stringify({ t: [{ species: 'charizard' }] })).toString('base64url')}`);
   const button = page.locator('#two-megas [data-xcopy]'), why = page.locator('#two-megas summary');
   const boxes = () => page.evaluate(() => ['', ' [data-xcopy]', ' summary', ' details p', ' code'].map((s) => {
