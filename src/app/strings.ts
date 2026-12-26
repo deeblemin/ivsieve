@@ -35,6 +35,8 @@ export let shownNames: string[] = [];
 export let shownEach: Record<string, number | null> = {};
 /** Copy was refused until it is answered: brought into view with the new strings. */
 export let askAtCopy = false;
+/** The settings (as in jobKey) whose Copy was refused, so the question keeps saying so however often it is drawn again; '' once copied. */
+export let refusedFor = '';
 /** The paste whose Copy waits for an answer about the player's tags (see tagNamesHtml), or null. */
 export let tagAsk: number | null = null;
 
@@ -49,4 +51,5 @@ export function setShownNames(v: typeof shownNames) { shownNames = v; }
 export function setShownEach(v: typeof shownEach) { shownEach = v; }
 export function setShownUserTerms(v: typeof shownUserTerms) { shownUserTerms = v; }
 export function setAskAtCopy(v: typeof askAtCopy) { askAtCopy = v; }
+export function setRefusedFor(v: typeof refusedFor) { refusedFor = v; }
 export function setTagAsk(v: typeof tagAsk) { tagAsk = v; }

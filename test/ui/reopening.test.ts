@@ -49,6 +49,11 @@ describe('"never powered up"', () => {
     expect($('#ask-fresh-here').textContent).toMatch(/^Not copied yet\. Last time, you said none of your catches had been powered up\./);
     expect(shown.mock.instances).toContain($('#ask-fresh-here'));
     shown.mockRestore();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-setups' })); // drawn again, as it is a moment later in a browser
+    expect($('#ask-fresh-here').textContent).toMatch(/^Not copied yet\./);
+    $('[data-copy]').click(); // "If not, just copy"
+    await settle();
+    expect($('#ask-fresh-here').textContent).toMatch(/^Last time, /);
     $('#fresh-yes').click();
     await settle();
     expect($('#ask-fresh-here')).toBeNull();

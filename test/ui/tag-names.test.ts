@@ -55,6 +55,23 @@ describe('the question about tags', () => {
     expect($('#tag-names').textContent).toContain('It misses tags no Pokémon has');
     expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer
   });
+  it('is where the way past the string leads while it stands in for the Copy button', () => {
+    $('#go-keep').focus();
+    $('[data-past="0"]').click();
+    expect(document.activeElement).toBe($('#tag-names'));
+  });
+  it('says the strings are updating after a change, as the Copy button does, and works again after', async () => {
+    tick($<HTMLInputElement>('[data-guard="!xxl"]'), false);
+    expect($('#result').classList.contains('stale')).toBe(true);
+    expect($('[data-tags-ok]').textContent).toBe('Updating…');
+    expect($('#bar-text').textContent).toBe('Updating…');
+    $('[data-tags-ok]').click();
+    await settle();
+    expect(copies()).toEqual([]);
+    expect($('[data-tags-ok]').textContent).toBe('No such tag: copy');
+    expect($('[data-tags-ok]').hasAttribute('aria-disabled')).toBe(false);
+    expect(listed()).not.toContain('xxl');
+  });
   it('copies with the same tap that answers it, and is not asked again', async () => {
     $('[data-tags-ok]').click();
     await flush();
