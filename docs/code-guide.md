@@ -115,6 +115,8 @@ Each part of the page has one job, so that a new feature has a place without mov
 - **Settings that shape the strings come before the strings**, on a phone too.
 - **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
   What is the same whatever the settings goes among the questions, in `index.html`.
+- **A list beside the strings never looks complete when it isn't.** It names the first few, the ones players would regret most, then “and 3 more”
+  (`few` in `src/app/beforeCopying.ts`). All of it is under “What stays, and what was checked”.
 
 ## Changing something
 

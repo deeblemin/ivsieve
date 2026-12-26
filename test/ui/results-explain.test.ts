@@ -29,13 +29,13 @@ describe('good raid Pokémon', () => {
   const listed = () => $<HTMLInputElement>('#keep [data-stars]');
   const kept = () => pieces().every((p) => p.includes('&!3*&!4*'));
   it('says they are not kept, until 3 stars or better is on under What to keep', async () => {
-    expect($('#before').textContent).toContain('Not kept: traded and 3 stars or better (for raids). Change what to keep');
+    expect($('#before').textContent).toContain('Not kept: traded, near the Great or Ultra League CP cap and 3 stars or better (for raids). Change what to keep');
     expect($('#before input')).toBeNull(); // chosen in one place only
     tick(listed(), true);
     await settle();
     expect(kept()).toBe(true);
     expect($('#before').textContent).toContain('Always kept: 3 stars or better, shiny, shadow, costume, Dynamax and');
-    expect($('#before').textContent).toContain('Not kept: traded. ');
+    expect($('#before').textContent).toContain('Not kept: traded and near the Great or Ultra League CP cap. ');
     expect(extra().value).toBe(''); // a choice of its own, not something the player typed
     expect($('#result').textContent).not.toContain('Your own search terms');
     expect($('#result .keeps').textContent).toContain('3 stars or better');
