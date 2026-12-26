@@ -36,7 +36,8 @@ const budgets = [
   // 68 KB since 25 Dec 2026: what a risky tag can cost said in full, and its search kept under the strings (0.2 KB).
   // 68.5 KB since 26 Dec 2026: the full list of tag names to avoid, the same for all settings (0.2 KB).
   // 69.5 KB since 26 Dec 2026: evolutions whose best IVs are kept already told apart, and what to add for another setup's keepers (0.9 KB).
-  ['main script', pick(/^index-.*\.js$/), 69.5 * KB],
+  // 70 KB since 26 Dec 2026: top lists remembered, and names prepared only when searched (0.1 KB, for a third less start-up work on a slow phone).
+  ['main script', pick(/^index-.*\.js$/), 70 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
