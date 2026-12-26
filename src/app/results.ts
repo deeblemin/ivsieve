@@ -2,7 +2,7 @@
 import { displayName } from '../data';
 import { coreOf } from '../engine/piece';
 import { byStatsAlone } from '../engine/simulate';
-import { beforeHtml, branchHtml, changedCopyHtml, clashHtml, coverHtml, tagNamesHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
+import { beforeHtml, branchHtml, changedCopyHtml, clashesNow, clashHtml, coverHtml, tagNamesHtml, tagsToAsk, twoMegasHtml } from './beforeCopying';
 import { bar } from './bottomBar';
 import { cardSummary, listNames } from './cardText';
 import { copiedLately } from './copies';
@@ -100,7 +100,7 @@ export function show(res: JobResult) {
   const batch = !state.catchDays ? '' : input.keeperLevels
     ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${byHand.favorite ? ' Favorite it' : byHand.tag ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
     : pieces.length < 2 ? '' : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
-  const cover = coverHtml();
+  const cover = coverHtml(), hits = clashesNow();
   restoreLabels();
   drawResult(`
     <p class="meta" id="status" role="status"></p>
@@ -111,9 +111,9 @@ export function show(res: JobResult) {
     </div>
     <p class="ok">✓ Checked: no keeper under its CP cap is selected.</p>
     ${cover.off}${langWarn}${all.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
-    ${clashHtml()}
+    ${clashHtml(hits)}
     ${twoMegasHtml(input.entries, dexes, tr)}
-    ${branchHtml()}${changedCopyHtml()}
+    ${branchHtml(hits)}${changedCopyHtml()}
     ${askFresh && state.catchDays ? `<div class="note-ask" id="ask-fresh-here"><p>${refusedFor === jobKey ? '<b class="warn">Not copied yet.</b> ' : ''}${freshAsk()} Is that true of all the ones you're sorting now? If not, just copy: these strings allow for any level.</p><div class="row"><button type="button" class="ghost small" id="fresh-yes">None of them were powered up</button></div></div>` : ''}
     ${beforeHtml(cover)}
     <ol class="pieces">${pieces.map((p, i) => `<li class="piece${marks[i] ? ' done' : ''}" data-key="${i}" id="piece-${i}">

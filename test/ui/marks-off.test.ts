@@ -15,12 +15,12 @@ describe('how to keep a Pokémon by hand', () => {
   it('is a tag or a favorite while both are protected', () => {
     expect(said('.how-steps')).toContain('tag real keepers: later strings skip tagged Pokémon');
     expect(said('.review')).toContain('To keep one, favorite it first');
-    expect(said('.stays')).toContain('Not protected unless you favorite or tag them');
+    expect(said('.stays')).toContain('Unless you favorite or tag them');
   });
   it('is a favorite alone with Tagged off, unless "!#" is typed by hand', async () => {
     await guard('!#', false);
     expect(said('.how-steps')).toContain('favorite real keepers: later strings skip favorites');
-    expect(said('.stays')).toContain('Not protected unless you favorite them');
+    expect(said('.stays')).toContain('Unless you favorite them');
     type($<HTMLInputElement>('#o-extra'), '!#'); await settle();
     expect(said('.how-steps')).toContain('later strings skip tagged Pokémon');
     type($<HTMLInputElement>('#o-extra'), ''); await settle();
@@ -29,7 +29,7 @@ describe('how to keep a Pokémon by hand', () => {
     await guard('!favorite', false);
     expect(said('.how-steps')).toContain('turn on Favorited or Tagged under What to keep');
     expect(said('.review')).toContain('To keep one, turn on Favorited under What to keep and favorite it');
-    expect(said('.stays')).toContain('Not protected unless you turn it on');
+    expect(said('.stays')).toContain('Unless you turn it on');
   });
 });
 

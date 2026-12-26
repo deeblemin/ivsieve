@@ -1,16 +1,21 @@
 /* What a card says of the Pokémon's evolutions, with the buttons to add them, and the questions asked before strings are built. */
 import { displayName, genderOf, kindsOf, pickedForms, SPECIES, storageForm, type SpeciesRow } from '../data';
-import { capFacts, levelText, lineNames, listNames, notFrom, orList, prose, stagesText, topRules, usableAsIs } from './cardText';
+import { capFacts, levelText, lineNames, listNames, notFrom, orList, prose, spreadsFor, stagesText, topRules, usableAsIs } from './cardText';
 import { onlyThese, underCap } from './device';
 import { asIs, esc } from './dom';
 import { askLeagues, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './evolve';
 import { n } from './num';
-import { byId } from './plan';
+import { byId, keptAlready } from './plan';
 import { state } from './session';
-import { CAPS, inLeague, leftOut, MAX_TARGETS, onlyTerms, SHORT, starsApart, turnedAround, type League } from './state';
+import { CAPS, inLeague, leftOut, MAX_TARGETS, onlyTerms, SHORT, starsApart, turnedAround, type League, type Target } from './state';
 
 /** Cards that still fit on the list. */
 export const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
+/** Whether x's best are among the IVs kept here already (Gallade beside Gardevoir): its top list for each of this card's leagues, without a
+ * Min Attack, as long as the one here, or 100 where this card has stat limits. A Min Attack or limits here can leave some of them out. */
+export const sameBest = (t: Target, x: SpeciesRow) => keptAlready(state, { species: x.id, family: true, rules: spreadsFor(x, t.rules).rules.map((r) => (r.mode === 'stats' ? { ...r, mode: 'top', topN: '100', rankBy: 'product' } : r)) });
+/** Whether the player picks IVs on this card by more than a rank: then those for a related species may well be others, whatever its stats. */
+export const ownLimits = (t: Target) => t.rules.some((r) => r.mode === 'stats' || Number(r.topAtkMin) > 0);
 /** Up to three evolutions get a button each; Eevee's eight are named only. */
 const EVO_BUTTONS = 3;
 /** Up to this many evolutions and their Megas get their own buttons (Ralts: Gardevoir and Gallade, each with its Mega, and Kirlia). */
@@ -109,7 +114,10 @@ function famBody(i: number): string {
   const onList = new Set(state.targets.map((x) => storageForm(byId.get(x.species) ?? stored).id));
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
   const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
-  const branch = others.length && preName ? ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}. Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
+  const same = preName ? others.filter((x) => sameBest(t, x)) : [], apartFrom = [...others.filter((x) => !same.includes(x)).map(prose), ...otherMegas.map(displayName)].map(esc);
+  const become = ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}.`;
+  const branch = same.length ? `${become} Its best IVs for ${orList(same.map((x) => esc(prose(x))))} are among those kept here: add ${same.length === 1 ? 'it' : 'them'} only to keep others too, for ${same.length === 1 ? 'its' : 'their'} own moves or matchups.${
+    apartFrom.length ? ` Its best IVs for ${orList(apartFrom)} aren't protected unless you add ${apartFrom.length === 1 ? 'it' : 'them'}.` : ''}` : others.length && preName ? `${become} Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.
   const stages = [...regular, ...earlierStages(stored).filter((x) => !onList.has(x.id) && !sortedAsEvolutions.has(x.id))];
   const adds = addsHtml(i, s, stages, [...ownMegas, ...(preName ? withMegas(others).filter((x) => !listedIds.has(x.id)) : [])], megaText + branch);

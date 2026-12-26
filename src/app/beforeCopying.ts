@@ -1,6 +1,6 @@
 /* What the strings can take and what stays, said beside them before they are copied. */
 import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../data';
-import { room } from './cardNotes';
+import { ownLimits, room, sameBest } from './cardNotes';
 import { lineNames, listNames, orList, prose } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
@@ -8,12 +8,12 @@ import { $, asIs, esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
 import { langNow, shownOwn, shownTerm } from './gameLang';
 import { langName } from './i18n';
-import { lowerFirst } from './linkSafety';
+import { KEEPS, lowerFirst } from './linkSafety';
 import { n } from './num';
 import type { OptimizeInput } from './optimize';
 import { paint } from './paint';
 import { daysText, STARS_LABEL } from './options';
-import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
+import { byId, clashingSetups, hasMega, strongElsewhere, type Clash } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
@@ -54,6 +54,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
   const on = [...GUARD_LABELS.filter(([g]) => !state.guardsOff.includes(g)), ...OPTIONAL_GUARDS.filter(([g]) => state.guardsOn.includes(g))].map(([g, l]) => lowerFirst(g === BUILT ? l : short(l)));
   if (keepsStars(state.extraGuards)) on.push(STARS_LABEL);
+  const byIvs = KEEPS.filter(([k]) => state[k]).map(([, l]) => lowerFirst(l)); // keepers, so the percentage counts them, unlike the rest
   // Named first: what the player switched on, then the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
   const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === lowerFirst(g === BUILT ? o : short(o))));
   const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
@@ -79,16 +80,19 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
-  stays: `<p class="hint">${names.length ? `Always kept: ${esc(few(names, shown))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
+  stays: `<p class="hint">${names.length + byIvs.length ? `Always kept: ${esc(few([...names, ...byIvs], shown))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
   off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(few(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(few(asChosen.map(lowerFirst)))}.</p>` : ''}`,
   full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
+      ${byIvs.length ? `<li>${esc(listNames(byIvs).replace(/^./, (c) => c.toUpperCase()))}</li>` : ''}
       <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
       ${state.catchDays ? '<li>Older catches</li>' : ''}
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
       ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${esc(listNames([...[...off, ...asChosen].map((l) => lowerFirst(short(l))), ...notKept, 'old Pokémon', 'ones you like for other reasons']))}.</li></ul></div>` };
+      ${typed.length ? `<li>Anything your own search terms leave out (${asIs(listNames(typed))}). The percentage doesn't count it.</li>` : ''}</ul>
+    <h3 class="group">What isn't protected</h3><ul class="tight">
+      <li>Unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${esc(listNames([...[...off, ...asChosen].map((l) => lowerFirst(short(l))), ...notKept, 'old Pokémon', 'ones you like for other reasons']))}.</li></ul></div>` };
 }
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen
@@ -101,18 +105,28 @@ export function beforeHtml(cover: ReturnType<typeof coverHtml>): string {
     ${cover.stays}</div>`;
 }
 
-/** Evolutions of the same Pokémon that aren't on the list: these strings take their keepers too, and a later string can't bring them back. */
-export function branchHtml(): string {
+/** Evolutions of the same Pokémon that aren't on the list: these strings take their keepers too, and a later string can't bring them
+ * back. Those another setup keeps have a warning of their own (clashHtml). Where the same choices would keep nothing more, as for
+ * Gallade beside Gardevoir, that is said instead: the best by stats are the same, but a player may want others for its moves. */
+export function branchHtml(hits: Clashing): string {
   const on = new Set(state.targets.flatMap((t) => { const r = byId.get(t.species); return r ? [storageForm(r).id] : []; }));
-  const by = new Map<string, { i: number; missing: SpeciesRow[] }>();
+  const said = new Set(hits.flatMap((h) => h.clashes.filter((c) => c.leagues.length).map((c) => c.species.id)));
+  const by = new Map<string, { i: number; missing: SpeciesRow[]; same: SpeciesRow[]; some: boolean }>();
   state.targets.forEach((t, i) => {
     const s = byId.get(t.species);
     if (!s || !t.family) return;
     const stored = storageForm(s), pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-    const missing = otherBranches(stored).filter((x) => !on.has(x.id) && !eventOnly(x));
-    if (pre && missing.length) by.set(prose(pre).replace(/ \(.*\)$/, ''), { i, missing });
+    const all = otherBranches(stored).filter((x) => !on.has(x.id) && !eventOnly(x)), rest = all.filter((x) => !said.has(x.id));
+    const same = rest.filter((x) => sameBest(t, x)), missing = rest.filter((x) => !same.includes(x));
+    if (pre && rest.length) by.set(prose(pre).replace(/ \(.*\)$/, ''), { i, missing, same, some: rest.length < all.length });
   });
-  return [...by].map(([pre, { i, missing }]) => `<p class="warn">${esc(pre)}'s best for ${missing.length > 3 ? `its ${missing.length} other evolutions` : esc(orList(missing.map(prose)))} ${missing.length === 1 ? "isn't" : "aren't"} protected. If you want any, add ${missing.length === 1 ? 'it' : 'them'} before you transfer.${missing.length <= room() ? ` <button type="button" class="ghost small" data-evo-add="${i}|${missing.map((x) => x.id).join(',')}">Add ${missing.length === 1 ? esc(displayName(missing[0])) : `all ${missing.length}`}</button>` : ''}</p>`).join('');
+  const add = (i: number, xs: SpeciesRow[]) => (xs.length <= room() ? ` <button type="button" class="ghost small" data-evo-add="${i}|${xs.map((x) => x.id).join(',')}">Add ${xs.length === 1 ? esc(displayName(xs[0])) : `all ${xs.length}`}</button>` : '');
+  return [...by].map(([pre, { i, missing, same, some }]) => {
+    const one = missing.length === 1, many = some ? `${missing.length} of its other evolutions` : `its ${missing.length} other evolutions`, it = same.length === 1 ? 'it' : 'them';
+    return `${missing.length ? `<p class="warn">${esc(pre)}'s best for ${missing.length > 3 ? many : esc(orList(missing.map(prose)))} ${one ? "isn't" : "aren't"} protected. If you want any, add ${one ? 'it' : 'them'} before you transfer.${add(i, missing)}</p>` : ''}${
+      same.length ? `<p class="${ownLimits(state.targets[i]) ? 'warn' : 'hint'} same-best">These strings also keep ${esc(pre)}'s top-ranked IVs for ${esc(orList(same.map(prose)))}, as they are among the ones kept here. ${ownLimits(state.targets[i])
+        ? `But you set limits of your own, and moves and typing can call for others there. If so, add ${it} with those before you transfer.` : `Moves and typing can make others worth keeping, so if you choose IVs for certain matchups, add ${it} with your own.`}${add(i, same)}</p>` : ''}`;
+  }).join('');
 }
 
 /** Strings live on in the game, in its saved searches: says when these keep more or other Pokémon than the ones copied did. */
@@ -127,17 +141,28 @@ export function changedCopyHtml(): string {
     late.length ? `<b>Protections were added recently</b>, for Pokémon that match: ${label(late)}. ` : ''}If you saved strings for ${state.targets.length > 1 ? 'these species' : 'this species'} in the game, save these instead.</p><div class="row"><button type="button" class="ghost small" id="changes-seen">Got it</button></div></div>`;
 }
 
+type Clashing = ReturnType<typeof clashingSetups>;
+/** The other setups here whose keepers these strings can select. */
+export const clashesNow = (): Clashing => clashingSetups(state, (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId));
+/** What to add for them, with the leagues they are kept for there: "Jolteon to this setup for Great League, with the settings it has there". */
+function toAdd(clashes: Clash[]): string {
+  const by = new Map<SpeciesRow, Set<string>>();
+  for (const c of clashes) by.set(c.species, new Set([...(by.get(c.species) ?? []), ...c.leagues.map((l) => inLeague(SHORT[l]))]));
+  if (by.size > 3) return 'those species to this setup, for the leagues and with the settings they have there';
+  const each = [...by].map(([s, ls]) => ({ name: displayName(s), ls: listNames([...ls]) })), alike = each.every((x) => x.ls === each[0].ls);
+  return `${esc(listNames(each.map((x) => (alike ? x.name : `${x.name} (${x.ls})`))))} to this setup${alike ? ` for ${each[0].ls}` : ''}, with the settings ${by.size === 1 ? 'it has' : 'they have'} there`;
+}
 /** Another setup here keeps some of these Pokémon too, for other leagues (Flareon) or for another evolution (Jolteon, which shares
  * Eevee): these strings select its keepers. */
-export function clashHtml(): string {
-  const others = (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
-  const hit = clashingSetups(state, others);
+export function clashHtml(hit: Clashing): string {
   if (!hit.length) return '';
   const first = (xs: string[]) => listNames(xs.length > 3 ? [...xs.slice(0, 3), `${xs.length - 3} more`] : xs);
   const names = hit.map((x) => `“${esc(x.name)}” (${esc(first(x.species.map(displayName)))})`);
-  const all = [...new Set(hit.flatMap((x) => x.species))], what = all.length > 3 ? 'those species' : esc(listNames(all.map(displayName)));
+  const clashes = hit.flatMap((x) => x.clashes), byLeague = clashes.filter((c) => c.leagues.length), keeps = KEEPS.map(([, l]) => l).filter((l) => clashes.some((c) => c.keeps.includes(l)));
+  const all = [...new Set(byLeague.map((x) => x.species))], what = all.length > 3 ? 'those species' : esc(listNames(all.map(displayName)));
   const listed = all.some((s) => state.targets.some((t) => t.species === s.id)); // then adding it isn't the way: its card needs the rest
-  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${first(names)} also ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To protect them too, ${listed ? `put everything you keep for ${what} in one setup` : `add ${what} to this setup, with the same leagues`}.</p>`;
+  const how = [...(all.length ? [listed ? `put everything you keep for ${what} in one setup` : `add ${toAdd(byLeague)}`] : []), ...(keeps.length ? [`turn on ${listNames(keeps)} under What to keep`] : [])];
+  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${first(names)} also ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers.${how.length ? ` To protect them too, ${how.join(', and ')}.` : ''}</p>`;
 }
 
 /** What a tag can't be named beside these strings: how the page says it, and what the tag search looks for. */
@@ -229,10 +254,10 @@ export function tagNamesHtml(i: number): string {
 export function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[], tr: (t: string) => string): string {
   const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => entries.some((e) => e.scope.includes(d) && megasOf(d, e.formTerms ?? []).length > 1));
   if (!two.length) return '';
-  const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
+  const each = two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)), names = listNames(each);
   extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
   const kept = marksKept(state), how = kept.favorite ? 'favorite the ones it finds' : kept.tag ? 'give the ones it finds a tag' : 'turn on Favorited under What to keep, then favorite the ones it finds';
-  return `<div class="warn" id="two-megas"><p><b>First: have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}?</b> Paste this search, then ${how}, or these strings could transfer ${two.length > 1 ? 'them' : 'it'}. Do it again after each new Mega Evolution.</p>
+  return `<div class="warn" id="two-megas"><p><b>First: have you ever Mega Evolved ${esc(orList(each))}?</b> Paste this search, then ${how}, or these strings could transfer ${two.length > 1 ? 'them' : 'it'}. Do it again after each new Mega Evolution.</p>
       <div class="beside"><button type="button" class="ghost small" data-xcopy="2">Copy Mega search</button><details class="why"><summary>Why, and the search</summary><p>${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Once the ones it finds are protected, the strings leave them alone.</p>
       <code translate="no" class="mini">${esc(extraCopies[2])}</code></details></div></div>`;
 }

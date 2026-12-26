@@ -13,6 +13,7 @@ const HARMLESS = new Set([
   'text-size-adjust',   // prefixed version is also set; only stops iOS from enlarging text
   'css-clip-path',      // only partial for url() masks; we use inset(), which all targets support
   'css-masks',          // same as above
+  'css-has',            // Firefox before 121 ignores it; only leaves the short steps showing above the open full ones
   'css-touch-action',   // desktop Safari ignores it; only removes the tap delay on phones
 ]);
 

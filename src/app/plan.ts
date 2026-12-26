@@ -6,8 +6,9 @@ import { judgedBy, union, usesGender, type Entry } from '../engine/judge';
 import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, megasOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, inLeague, minCp, rule, shadowsOf, spreadName, type Rule, type State } from './state';
+import { CAPS, GUARD_LABELS, SHORT, inLeague, minCp, rule, shadowsOf, spreadName, type League, type Rule, type State, type Target } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
+import { KEEPS } from './linkSafety';
 import { n } from './num';
 import { inUse, ruleProblems, type FieldProblem } from './fields';
 
@@ -206,21 +207,46 @@ function takesFrom(mine: Entry[], other: Entry): boolean {
     return other.keepers.some((iv) => !ours.has(String(iv)) || upTo(kept, iv) < upTo(other, iv));
   });
 }
+const planMemo = memo<Entry[]>(4);
+/** What these settings keep, worked out once however many cards ask. */
+const entriesOf = (st: State) => planMemo(JSON.stringify([st.targets, st.keepHundo, st.keepFunctional, st.keepNundo]), () => plan(st).entries);
+/**
+ * Whether the strings already leave alone everything this card would keep, were it added (Gallade beside Gardevoir, whose stats are
+ * the same). Judged by the IVs kept, never by a list of species: a pair new to the game counts by itself, and one whose stats
+ * change apart no longer does.
+ */
+export function keptAlready(state: State, card: Target): boolean {
+  const s = byId.get(card.species);
+  if (!s || card.rules.some((r) => !ruleKeepers(s, r).length)) return false; // a field that can't be read keeps nothing
+  return !plan({ ...state, targets: [card] }).entries.some((e) => takesFrom(entriesOf(state), e));
+}
+
+/** What another setup keeps of a species that these strings can select: the leagues it is for, and the choices under What to keep. */
+export interface Clash { species: SpeciesRow; leagues: League[]; keeps: string[] }
 /**
  * Setups with keepers these strings can select (Umbreon for Ultra League there, only for Great League here). For each, its name
  * and each such species. Judged by what each keeps, never by how its settings are written: other numbers can keep the same, or less.
  */
-export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow[] }[] {
+export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow[]; clashes: Clash[] }[] {
   let mine: Entry[] | undefined; // worked out only if there is something to compare
+  const takes = (st: State, i: number) => plan(st, i).entries.some((e) => takesFrom(mine ??= entriesOf(state), e));
+  /** Which of its leagues, and which of the choices for every species, hold keepers these strings can select: each tried alone. */
+  const causes = (st: State, t: Target) => {
+    const none = { keepHundo: false, keepFunctional: false, keepNundo: false };
+    return {
+      leagues: [...new Set(t.rules.filter((r) => takes({ ...st, ...none, targets: [{ ...t, rules: [r] }] }, 0)).map((r) => r.league))],
+      keeps: KEEPS.filter(([k]) => st[k] && !state[k] && takes({ ...st, ...none, [k]: true, targets: [{ ...t, rules: [] }] }, 0)).map(([, l]) => l),
+    };
+  };
   const here = new Set(state.targets.flatMap((t) => { const s = byId.get(t.species); return s ? coveredLine(storageForm(s)) : []; })), sorts = shadowsOf(state);
   return others.flatMap(({ name, state: st }) => {
     const theirs = shadowsOf(st);
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
     const hit = st.targets.flatMap((t, i) => {
       const s = byId.get(t.species);
-      return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e)) ? [s] : [];
+      return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && takes(st, i) ? [{ species: s, ...causes(st, t) }] : [];
     });
-    return hit.length ? [{ name, species: [...new Set(hit)] }] : [];
+    return hit.length ? [{ name, species: [...new Set(hit.map((x) => x.species))], clashes: hit }] : [];
   });
 }
 
