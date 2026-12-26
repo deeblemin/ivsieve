@@ -7,7 +7,7 @@ import { langLine, noteLines, wordDiff } from './linkSafety';
 import { keepingFocus, paint } from './paint';
 import { byId } from './plan';
 import {
-  anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, onScreen, openId, openSetup,
+  anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, keepShared, linkShown, onScreen, openId, openSetup,
   ownLink, page, persist, saveLang, saveNow, see, setLangSeen, setPendingCopy, setStore, setupNames, sharedPending, slot, speciesName, state, store,
 } from './session';
 import { carryFresh, readStore } from './setupStore';
@@ -43,13 +43,13 @@ export function renderSetupBar() {
     ? `${items.length ? `<p>Check before you transfer:</p><ul class="tight">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${langAsk}` : '';
   if (sharedPending) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : goneLink ? '<b>This address has the settings of a setup you deleted.</b> Your saved settings are unchanged.' : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
-      <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Keep as a new setup</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
+      <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Add to my setups</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
   } else if (about && !keptName) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
       <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (linkNote && !keptName && byLink) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>Opened from a shared link, and saved on this device.</p>
-      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+      <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (deletedName) {
     note = `<div class="shared-note" role="region" aria-label="Deleted setup"><p><b>“${esc(deletedName)}” was deleted in another tab.</b> Its settings are still here${full ? `, but not saved.${noRoom}` : '; any change saves them again.'}</p>
       <div class="row">${full ? copyLink : '<button type="button" id="deleted-keep" class="ghost">Keep it</button>'}${store?.setups.length ? `<button type="button" id="deleted-open" class="ghost">Open “${esc(setupById(store, store.current)?.name ?? '')}”</button>` : ''}</div></div>`;
@@ -90,7 +90,7 @@ function setupActionsHtml(): string {
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
       <details class="link-about"><summary>What a link holds, and what someone sees</summary>
         <p class="hint">A link holds the species, options and game language, but not your word checks or the paste length. ${several ? 'A link to several has their names too; a link to one leaves its name out.' : "The setup's name stays out of it too."}</p>
-        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it.${several ? ' With a link to several, they choose which to add.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
+        <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose.${several ? ' With a link to several, they choose which to add, and can rename each.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><h3 class="group">Add a setup</h3>
       <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank one</button></div>${own ? `
       <p class="hint">Blank and reset setups start with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
@@ -175,7 +175,14 @@ export function addSent(list: Incoming[], lang: Pick<State, 'lang' | 'words'> | 
   const stays = sharedPending || !!deletedName;
   if (stays) { page.renderSetups(); page.refresh(true); } else openSetup(added[0].id, true);
   const left = list.length - added.length;
-  showUndo(`Added ${added.length === 1 ? `“${added[0].name}”` : `${added.length} setups`}${left ? `; ${left} didn't fit` : ''}.${stays ? ' Keep or leave the settings on screen to get to your setups.' : added.length > 1 ? ' Switch between them in the Setup list at the top.' : ''}${canStore ? '' : " This browser isn't saving them."}`, { kind: 'added', setups: added, before, open: was, lang: langBefore });
+  showUndo(`Added ${added.length === 1 ? `“${added[0].name}”` : `${added.length} setups`}${left ? `; ${left} didn't fit` : ''}.${stays ? ' Add or leave the settings on screen to get to your setups.' : added.length > 1 ? ' Switch between them in the Setup list at the top.' : ''}${canStore ? '' : NOT_SAVING}`, { kind: 'added', setups: added, before, open: was, lang: langBefore });
+}
+const NOT_SAVING = " This browser isn't saving them.";
+
+/** Adds the settings a link put on screen, under the name the player gave them ('' for their species). Undo brings the link back. */
+export function addShown(name: string) {
+  const before = readStore() ?? store, link = linkShown(), kept = keepShared(name);
+  if (kept) showUndo(`Added “${kept.name}”.${canStore ? '' : NOT_SAVING}`, { kind: 'added', setups: [kept], before, open: link.open, lang: null, link });
 }
 
 export function deleteOpenSetup() {

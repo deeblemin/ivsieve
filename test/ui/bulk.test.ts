@@ -17,8 +17,10 @@ const device = () => JSON.parse(localStorage.getItem('ivsieve-lang') ?? 'null');
 const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await settle(); };
 const text = () => $('#bulk-panel').textContent!;
 const isOpen = () => !!document.querySelector('#bulk-panel[open]');
-const rows = () => $$('.bulk-list li').map((li) => `${li.querySelector('input')!.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}`);
-const box = (i: number) => $$<HTMLInputElement>('.bulk-list input')[i];
+/** Each setup in the panel. One on its own has nothing to tick, only its name. */
+const rows = () => $$('.bulk-list li').map((li) => { const tick = li.querySelector<HTMLInputElement>('[data-bulk]'); return tick ? `${tick.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}` : nameBox().value; });
+const nameBox = (i = 0) => $<HTMLInputElement>(`[data-bulk-name="${i}"]`);
+const box = (i: number) => $$<HTMLInputElement>('[data-bulk]')[i];
 const tickBox = (el: HTMLInputElement, on: boolean) => { el.checked = on; el.dispatchEvent(new Event('change', { bubbles: true })); };
 const openLink = async (list: Incoming[], lang = ENGLISH) => { await open(`#b=${await packSetups(list, lang)}`); await until(() => $$('.bulk-list li').length); };
 const openCopy = async () => { $<HTMLButtonElement>('#bulk-copy').click(); await until(() => document.querySelector('#bulk-link:not([disabled])')); };
@@ -133,7 +135,7 @@ describe('opening a link to several setups', () => {
     have({ name: 'GL sweep', state: of('swampert') }, { name: 'Lanterns', state: { ...of('lanturn'), catchDays: 0 } });
     await openLink(sent);
     expect(rows()).toEqual(['[x] GL sweep (2)', '[ ] Lanturn', '[x] UL']);
-    expect(text()).toContain('You have another “GL sweep”, so this one gets a number.');
+    expect(text()).toContain('Another setup has that name, so this one will be “GL sweep (2)”.');
     expect(text()).toContain('You already have this one, as “Lanterns”.');
     await click('#bulk-add');
     expect(names()).toEqual(['GL sweep', 'Lanterns', 'GL sweep (2)', 'UL']);
@@ -176,7 +178,7 @@ describe('opening a link to several setups', () => {
     have({ name: 'Mine', state: of('swampert') });
     speaking('german');
     await openLink([{ name: '', state: of('skarmory') }], { lang: 'german', words: {} });
-    await until(() => rows()[0] === '[x] Panzaeron');
+    await until(() => rows()[0] === 'Panzaeron');
     expect(text()).toContain('Panzaeron · Great');
     await click('#bulk-add');
     expect(names()).toEqual(['Mine', 'Panzaeron']);
@@ -187,7 +189,7 @@ describe('opening a link to several setups', () => {
     expect(text()).toContain('Doesn\'t protect Shiny and Nundos.');
     expect(text()).toContain("One species isn't in our data");
     expect($('#bulk-panel img')).toBeNull();
-    expect(rows()).toEqual(['[x] <img src=x>']);
+    expect(rows()).toEqual(['<img src=x>']);
   }, 60_000);
 
   it('unticks what another tab adds meanwhile, but not what the player ticked to have twice', async () => {
@@ -236,19 +238,108 @@ describe('opening a link to several setups', () => {
     expect(names()).toEqual(['Mine', 'Medicham', 'UL']);
     expect($('.card h3').textContent).toBe('Umbreon');
     expect($('.shared-note')).not.toBeNull();
-    expect($('#toast').textContent).toContain('Added 2 setups. Keep or leave the settings on screen to get to your setups.');
+    expect($('#toast').textContent).toContain('Added 2 setups. Add or leave the settings on screen to get to your setups.');
     await click('#undo');
     expect(names()).toEqual(['Mine']);
     expect($('.card h3').textContent).toBe('Umbreon');
   }, 60_000);
 });
 
+describe('names, before anything is saved', () => {
+  const press = (el: HTMLElement, key: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const shown = async (st: State) => { await open(`#s=${encodeState(st)}`); await click('#shared-keep'); await until(isOpen); };
+
+  it('a link to several: each can be renamed, and shows the name it will get', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    await openLink([{ name: 'GL sweep', state: of('medicham') }, { name: '', state: of('lanturn') }, { name: 'UL', state: of('registeel') }]);
+    await click('[data-bulk-rename="0"]');
+    expect(document.activeElement).toBe(nameBox(0));
+    type(nameBox(0), 'mine');
+    expect(rows()[0]).toBe('[x] mine (2)');
+    expect(text()).toContain('Another setup has that name, so this one will be “mine (2)”.');
+    type(nameBox(0), 'GL sweep, from Reddit');
+    press(nameBox(0), 'Enter');
+    expect(nameBox(0)).toBeNull();
+    expect(document.activeElement).toBe($('[data-bulk-rename="0"]'));
+    await click('[data-bulk-rename="2"]');
+    type(nameBox(2), ' '); // no name: after its species
+    tickBox(box(1), false);
+    expect($('[data-bulk-rename="1"]')).toBeNull();
+    expect(names()).toEqual(['Mine']);
+    await click('#bulk-add');
+    expect(names()).toEqual(['Mine', 'GL sweep, from Reddit', 'Registeel']);
+    expect(saved().setups.map((x) => !!x.typed)).toEqual([true, true, false]);
+  }, 60_000);
+
+  it('a link to one: seen first, then added in the same panel, and Undo brings the link back', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    const link = encodeState(of('medicham'));
+    await shown(of('medicham'));
+    expect($('.card h3').textContent).toBe('Medicham');
+    expect(rows()).toEqual(['Medicham']); // no "Shared: ": the player says where it is from, if they like
+    expect($('#bulk-add').textContent).toBe('Add setup');
+    type(nameBox(), 'From Kim');
+    await click('#bulk-close');
+    expect(names()).toEqual(['Mine']);
+    expect(document.activeElement?.id).toBe('shared-keep');
+    await click('#shared-keep');
+    type(nameBox(), 'From Kim');
+    press(nameBox(), 'Enter');
+    await settle();
+    expect(isOpen()).toBe(false);
+    expect(names()).toEqual(['Mine', 'From Kim']);
+    expect($<HTMLInputElement>('#setup-name').value).toBe('From Kim');
+    expect($('.shared-note')).toBeNull();
+    expect($('#toast').textContent).toContain('Added “From Kim”.');
+    await click('#undo');
+    expect(names()).toEqual(['Mine']);
+    expect($('.card h3').textContent).toBe('Medicham');
+    expect($('.shared-note').textContent).toContain('You opened settings from a link.');
+    expect(location.hash).toBe(`#s=${link}`);
+    await click('#shared-back');
+    expect($('.card h3').textContent).toBe('Swampert');
+    expect(saved().setups[0].state.targets[0].species).toBe('swampert');
+  }, 60_000);
+
+  it('a link to one, its name left alone, follows its species like any other', async () => {
+    have({ name: 'Mine', state: of('swampert') }, { name: '', state: { ...of('medicham'), catchDays: 7 } });
+    await shown(of('medicham'));
+    expect(text()).toContain('Another setup has that name, so this one will be “Medicham (2)”.');
+    await click('#bulk-add');
+    expect(names()).toEqual(['Mine', 'Medicham', 'Medicham (2)']);
+    expect(saved().setups[2].typed).toBeUndefined();
+  }, 60_000);
+
+  it('an edit made just before is saved by itself, once', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    await open(`#s=${encodeState(of('medicham'))}`);
+    type($<HTMLInputElement>('[data-k="topN"]'), '33');
+    await click('#shared-keep');
+    expect(isOpen()).toBe(false);
+    expect(names()).toEqual(['Mine', 'Medicham']);
+    expect($('.shared-note').textContent).toContain('Saved as a new setup, Medicham.');
+  }, 60_000);
+
+  it('says what a link to one leaves unprotected, and that it is here already', async () => {
+    have({ name: 'Mine', state: of('swampert') }, { name: 'Old', state: { ...of('medicham'), guardsOff: ['!shiny'] } });
+    await openLink([{ name: 'Psychic', state: { ...of('medicham'), guardsOff: ['!shiny'] } }]);
+    expect(rows()).toEqual(['Psychic']);
+    expect(text()).toContain("Doesn't protect Shiny.");
+    expect(text()).toContain('You already have this one, as “Old”.');
+    expect($<HTMLButtonElement>('#bulk-add').disabled).toBe(false);
+  }, 60_000);
+});
+
 describe('accessibility (axe)', () => {
   const audit = async () => (await axe.run($('#bulk-panel'), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'], rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })).violations.map((v) => `${v.id}: ${v.nodes.map((x) => x.target.join(' ')).join(', ')}`);
-  it('both panels', async () => {
+  it('every panel', async () => {
     have({ name: 'A', state: of('medicham') }, { name: 'B', state: of('lanturn') }, { name: 'C', state: of('registeel') });
     speaking('german');
     await openLink([{ name: 'A', state: of('umbreon') }], { lang: 'spanish', words: {} });
+    expect(await audit()).toEqual([]);
+    await click('#bulk-close');
+    await openLink([{ name: 'A', state: of('umbreon') }, { name: 'D', state: of('swampert') }]);
+    await click('[data-bulk-rename="0"]');
     expect(await audit()).toEqual([]);
     await click('#bulk-close');
     await openCopy();

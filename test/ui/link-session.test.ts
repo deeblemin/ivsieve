@@ -48,7 +48,7 @@ describe('Undo after each kind of change', () => {
     expect(encodeState(open.state)).toBe(before.replace('#s=', '')); // and saved as it is on screen
   });
   it('kept the link as one new setup, and left the others alone', () => {
-    expect(names()).toEqual(['Medicham', 'Lanturn', expect.stringMatching(/^Shared: /)]);
+    expect(names()).toEqual(['Medicham', 'Lanturn', 'Registeel, Bastiodon']);
   });
 });
 

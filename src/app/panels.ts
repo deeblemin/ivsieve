@@ -6,7 +6,7 @@ import { badWords, langNow, meaningOf, setLangNote } from './gameLang';
 import { renderOpts } from './options';
 import { reportUrl, reportWorksHtml } from './reports';
 import { adding, englishName, page, save, saveNow, setAdding, speciesName, state, store } from './session';
-import { addSent, flushRename } from './setupBar';
+import { addSent, addShown, flushRename } from './setupBar';
 import { isUntouchedExample } from './setups';
 import { lookUpTyped } from './speciesBox';
 import { buildId, reloadIfStale, STALE_KEY, type StaleWhere } from './stale';
@@ -91,11 +91,11 @@ export function withBulk(f: (m: Bulk) => void) {
       store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName,
       address: () => location.href.split(/[?#]/)[0],
       copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
-      add: addSent,
+      add: addSent, addShown,
       closed: (mode, added) => {
         const byAddress = adding;
         if (adding) { setAdding(false); save(); }
-        if (!added) (byAddress ? $('#app') : document.getElementById(mode === 'copy' ? 'bulk-copy' : 'link-in'))?.focus({ preventScroll: byAddress });
+        if (!added) (byAddress ? $('#app') : document.getElementById({ copy: 'bulk-copy', add: 'link-in', shown: 'shared-keep' }[mode]))?.focus({ preventScroll: byAddress });
       },
     });
     bulk = m;

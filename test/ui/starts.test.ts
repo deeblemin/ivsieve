@@ -88,6 +88,8 @@ it('a link means the same on a device with its own choices, whichever way it goe
   expect(pieces()[0]).toContain('!xxs');
   expect($('#starts-save') ?? $('#starts-clear')).toBeNull(); // not over someone else's settings
   await click('#shared-keep');
+  await until(() => $('#bulk-add'));
+  await click('#bulk-add');
   expect(last().guardsOff).toEqual([]);
   // out: a setup started with them says so in its link, so it opens the same where nobody chose anything
   await click('#setup-new');

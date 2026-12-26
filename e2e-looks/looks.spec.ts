@@ -3,6 +3,7 @@
  * (scripts/looks.mjs), which first runs this on the page as it was. To add a picture, add a scene below.
  */
 import { existsSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 
 // Links keep opening the same settings after every release (docs/compatibility.md), so both pages can show these.
@@ -33,6 +34,17 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('about:blank');
     await page.goto(SEVERAL);
     await expect(page.locator('.shared-note')).toBeVisible();
+  },
+  // Adding setups from a link to several, one being renamed.
+  'add-several': async (page) => {
+    await page.goto(`./#b=5.${deflateSync(JSON.stringify({ s: [{ n: 'GL sweep', t: [{ species: 'medicham' }] }, { t: [{ species: 'registeel' }] }] })).toString('base64url')}`);
+    await page.locator('[data-bulk-rename="0"]').click({ timeout: 15_000 });
+  },
+  // The one a link put on screen.
+  'add-one': async (page) => {
+    await SCENES['shared-link'](page);
+    await page.locator('#shared-keep').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
   },
   'two-setups': async (page) => {
     await page.goto('./');
@@ -69,7 +81,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 /** Panels cover the screen, so theirs is a picture of the screen. The others are of the whole page. */
-const SCREEN = ['copy-several', 'check-words'];
+const SCREEN = ['add-several', 'add-one', 'copy-several', 'check-words'];
 
 /** The page has the answer to everything it asked its background workers, and has drawn it. */
 async function settled(page: Page) {

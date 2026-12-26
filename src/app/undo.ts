@@ -5,8 +5,8 @@ import { writeDeviceLang, type DeviceLang } from './device';
 import { $, announce } from './dom';
 import { leavingLang, myLang, setWords } from './gameLang';
 import {
-  askFresh, commit, deletedName, deviceLen, freshRunsOut, langKey, noteSaid, openSetup, page, setAskFresh, setDrafts, setLangSeen, setState, sharedPending, state,
-  store, view,
+  askFresh, commit, deletedName, deviceLen, freshRunsOut, langKey, linkShown, noteSaid, openSetup, page, setAskFresh, setDrafts, setLangSeen, setState, sharedPending, state,
+  store, unkeep, view,
 } from './session';
 import { readStore } from './setupStore';
 import { byId as setupById, removeAdded, restoreSetup, type Setup, type Store } from './setups';
@@ -24,7 +24,7 @@ function noteFocus() {
   if (!at?.closest('#toast')) cameFrom = at;
 }
 type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' }
-  | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null };
+  | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null; link?: ReturnType<typeof linkShown> };
 
 /** What Undo puts back: the open setup's settings, or a deleted setup; or only something said there. Cleared by the next change. */
 export let undoState: Undo | null = null;
@@ -98,6 +98,7 @@ export function applyUndo() {
   } else if (u.kind === 'added') {
     if (u.lang) { if (u.lang.lang !== state.lang) leavingLang(); writeDeviceLang(u.lang, true); setWords(u.lang.lang, u.lang.words); setLangSeen(langKey(u.lang)); }
     commit((now) => removeAdded(now, u.setups, u.before));
+    if (u.link && !setupById(store!, u.setups[0].id)) unkeep(u.link);
     if (sharedPending || deletedName) { page.renderSetups(); page.refresh(true); } else openSetup(setupById(store!, u.open) ? u.open : store!.current, true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);

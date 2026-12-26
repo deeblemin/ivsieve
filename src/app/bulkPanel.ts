@@ -1,13 +1,16 @@
-/* Copying several setups in one link, and adding them from one. Loaded the first time it is needed, so the main script stays
+/* Copying several setups in one link, and adding setups from links, each under a name the player can change first: those of a link
+   to several, or the one a link put on screen. Loaded the first time it is needed, so the main script stays
    small. The page hands it the setups and does the saving, through init(). */
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
 import { langLine, list, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
-import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, type Incoming, type Store } from './setups';
+import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Store } from './setups';
 import { SHORT, typedTerms, type PastedLink, type State } from './state';
 
+/** shown: adding the one setup that a link put on screen, whose game language the page has asked about already. */
+type Mode = 'copy' | 'add' | 'shown';
 export interface BulkPage {
   store: () => Store | null;
   /** This device's game language, and whether the player chose it. */
@@ -20,8 +23,10 @@ export interface BulkPage {
   address: () => string;
   copy: (text: string, b: HTMLButtonElement, copied: () => void, failed: () => void) => void;
   add: (setups: Incoming[], lang: GameLang | null) => void;
+  /** Adds the settings a link put on screen. */
+  addShown: (name: string) => void;
   /** added: the page has moved on to the new setups, so the focus is not to be put back. */
-  closed: (mode: 'copy' | 'add', added: boolean) => void;
+  closed: (mode: Mode, added: boolean) => void;
 }
 let p: BulkPage;
 export const init = (page: BulkPage) => { p = page; };
@@ -29,7 +34,7 @@ export const init = (page: BulkPage) => { p = page; };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const many = (k: number, one = 'setup', more = `${one}s`) => `${n(k)} ${k === 1 ? one : more}`;
 
-let mode: 'copy' | 'add' = 'copy';
+let mode: Mode = 'copy';
 let added = false;
 /** Each opening's own work: what an earlier one was still reading or packing is dropped. */
 let turn = 0;
@@ -40,7 +45,7 @@ function about(st: State): string {
   const leagues = [...new Set(st.targets.flatMap((t) => t.rules.map((r) => SHORT[r.league])))];
   return names.length ? `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''} · ${leagues.join(', ')}` : 'No species yet';
 }
-const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '') => `<li data-key="${esc(key)}"><label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b><span class="meta">${esc(about(st))}</span></span></label>${
+const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b><span class="meta">${esc(about(st))}</span></span></label>`}${naming}${
   warn ? `<p class="warn">${esc(warn)}</p>` : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
 const ticks = (all: number, on: number) => (all > 2 ? `<div class="row"><button type="button" class="ghost small" data-bulk-all="1"${on === all ? ' disabled' : ''}>Tick all</button><button type="button" class="ghost small" data-bulk-all=""${on ? '' : ' disabled'}>Untick all</button></div>` : '');
 const page = (title: string, close: string, body: string, foot: string) => `<div class="wp-head"><h2 id="bulk-h">${title}</h2><button type="button" id="bulk-close">${close}</button></div>${body}${foot ? `<div class="bulk-foot">${foot}</div>` : ''}`;
@@ -95,6 +100,22 @@ let sent: Sent[] = [], sentLang: GameLang | undefined, lost: string[] = [], fail
 let keys: string[] = [];
 let ticked = new Set<number>();
 let useLang = false;
+/** Names as typed here, by place in the link, and the boxes open to type them in. A single setup's is always open. */
+let typed = new Map<number, string>(), naming = new Set<number>();
+/** One setup: its name is all there is to choose. */
+const one = () => mode !== 'copy' && sent.length === 1;
+const ofSpecies = (i: number) => autoName(sent[i].state, p.speciesName, []);
+/** The name to add a setup under: '' if it is only its species', which follows them (and the player's language). */
+function nameOf(i: number): string {
+  const name = cleanName(typed.get(i) ?? sent[i].name);
+  return name === ofSpecies(i) ? '' : name;
+}
+const taken = () => [...ticked].sort((a, b) => a - b).map((i) => ({ i, name: nameOf(i), state: sent[i].state }));
+function namingHtml(i: number, name: string): string {
+  if (!one() && !naming.has(i)) return `<button type="button" class="ghost small" data-bulk-rename="${i}" aria-label="Rename ${esc(name)}">Rename</button>`;
+  return `<label class="bulk-name">Name<input data-bulk-name="${i}" value="${esc(typed.get(i) ?? (sent[i].name || ofSpecies(i)))}" placeholder="${esc(ofSpecies(i))}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>${
+    one() ? `<p class="hint">Change the name if you like, for example to note where the link came from.</p><p class="meta">${esc(about(sent[i].state))}</p>` : ''}`;
+}
 
 const UNREAD: Record<Unread, string> = {
   damaged: 'It may have been cut off or changed when it was copied. Copy the whole link again.',
@@ -104,7 +125,7 @@ const UNREAD: Record<Unread, string> = {
 /** The link's game language where this device could take it over: another language, or word fixes of its own. */
 function offered(): GameLang | null {
   const own = p.lang();
-  if (!sentLang || !LANGUAGES[sentLang.lang] || usableLang(sentLang.lang) !== sentLang.lang) return null;
+  if (mode === 'shown' || !sentLang || !LANGUAGES[sentLang.lang] || usableLang(sentLang.lang) !== sentLang.lang) return null;
   const words = Object.keys(sentLang.words).length ? sentLang.words : p.wordsFor(sentLang.lang);
   return langSig(own.lang, own.words) === langSig(sentLang.lang, words) || (sentLang.lang === own.lang && words !== sentLang.words) ? null : { lang: sentLang.lang, words };
 }
@@ -126,8 +147,8 @@ function findTwin(key: string, i: number): number {
 }
 /** The setups as they would be named beside the ones here, by their place in the link. */
 function namesIfAdded(): Map<number, string> {
-  const at = [...ticked].sort((a, b) => a - b);
-  return new Map(addSetups(p.store(), at.map((i) => sent[i]), p.speciesName).added.map((x, k) => [at[k], x.name]));
+  const take = taken();
+  return new Map(addSetups(p.store(), take, p.speciesName).added.map((x, k) => [take[k].i, x.name]));
 }
 /** The names of the setups here by what they ask for, but for an example that gives up its place: it won't be here.
  * Worked out again only when the list changes: every tick draws the panel. */
@@ -143,23 +164,24 @@ function addHtml(): string {
   const have = namesHere(), names = namesIfAdded(), space = roomFor(p.store()), k = ticked.size;
   const lang = (useLang ? offered() : null)?.lang ?? p.lang().lang;
   const rows = sent.map((x, i) => {
-    const plain = x.name || autoName(x.state, p.speciesName, []), name = names.get(i) ?? plain, same = have.get(keys[i]);
+    const plain = nameOf(i) || ofSpecies(i), name = names.get(i) ?? plain, same = have.get(keys[i]);
     const off = unprotected(x.state), unknown = x.state.targets.filter((t) => t.species && !p.speciesName(t.species)).length;
     return row(String(i), ticked.has(i), name, x.state, [
-      ...(same ? [`You already have this one${same === plain ? '' : `, as “${same}”`}.`] : twins[i] >= 0 ? [`Twice in what you opened: the same as “${names.get(twins[i]) ?? (sent[twins[i]].name || plain)}”.`] : name !== plain && x.name ? [`You have another “${plain}”, so this one gets a number.`] : []),
+      ...(same ? [`You already have this one${same === plain ? '' : `, as “${same}”`}.`] : twins[i] >= 0 ? [`Twice in what you opened: the same as “${names.get(twins[i]) ?? (nameOf(twins[i]) || plain)}”.`] : []),
+      ...(name !== plain ? [`Another setup has that name, so this one will be “${name}”.`] : []),
       ...(unknown ? [`${unknown === 1 ? 'One species isn\'t' : `${unknown} species aren't`} in our data, so ${unknown === 1 ? 'its card is' : 'their cards are'} blank.`] : []),
       ...(typedTerms(x.state.extraGuards).trim() && sentLang?.lang !== lang ? ['Has custom exclusions that may need translating for your game. Check them under What to keep.'] : []),
       ...x.notes,
-    ], off.length ? `Doesn't protect ${list(off)}.` : '');
+    ], off.length ? `Doesn't protect ${list(off)}.` : '', ticked.has(i) ? namingHtml(i, name) : '');
   });
   const over = k > space;
   const foot = over ? (space ? `You have room for ${n(space)} more (${MAX_SETUPS} at most). Tick fewer, or delete some of yours first.` : `You have ${MAX_SETUPS} setups, the most this page keeps. Delete some first.`) : k ? '' : 'Tick at least one setup.';
-  return page('Add setups', 'Cancel', `
-    <p>${sent.length === 1 ? 'This link holds 1 setup.' : `This link holds ${many(sent.length)}.`} Nothing is saved until you add ${sent.length === 1 ? 'it' : 'them'}, and your own setups stay as they are.</p>
+  return page(one() ? 'Add setup' : 'Add setups', 'Cancel', `
+    <p>${one() ? '' : `This link holds ${many(sent.length)}. `}Nothing is saved until you add ${one() ? 'it' : 'them'}, and your own setups stay as they are.</p>
     ${lost.map((x) => `<p class="warn">${esc(x)}</p>`).join('')}
     ${ticks(sent.length, k)}<ul class="bulk-list">${rows.join('')}</ul>${langHtml()}`, `
     <p class="meta" id="bulk-size" role="status">${esc(foot)}</p>
-    <button type="button" class="copy wide" id="bulk-add"${over || !k ? ' disabled' : ''}>${k ? `Add ${many(k)}` : 'Add setups'}</button>`);
+    <button type="button" class="copy wide" id="bulk-add"${over || !k ? ' disabled' : ''}>${one() ? 'Add setup' : k ? `Add ${many(k)}` : 'Add setups'}</button>`);
 }
 
 /* ---------- the panel ---------- */
@@ -172,7 +194,7 @@ function draw(fresh = false) {
 export function follow() {
   if (!panel()?.open) return;
   if (mode === 'copy') pack();
-  else if (!reading && !failed) {
+  else if (!reading && !failed && !one()) {
     // Added in another tab meanwhile, from the same link perhaps: once is enough.
     const before = here?.names;
     ticked = new Set([...ticked].filter((i) => !namesHere().has(keys[i]) || before?.has(keys[i])));
@@ -200,22 +222,41 @@ function open(as: typeof mode) {
       if (mode === 'copy') { if (el.checked) skip.delete(key); else skip.add(key); pack(); } else if (el.checked) ticked.add(+key); else ticked.delete(+key);
       draw();
     });
+    dlg.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.dataset.bulkName) { typed.set(+el.dataset.bulkName, el.value); draw(); }
+    });
+    // Enter is done with the name: for one setup that is all there is to choose.
+    dlg.addEventListener('keydown', (e) => {
+      const i = (e.target as HTMLElement).dataset.bulkName;
+      if (!i || e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      if (one()) return document.getElementById('bulk-add')!.click();
+      naming.delete(+i); draw();
+      dlg!.querySelector<HTMLElement>(`[data-bulk-rename="${i}"]`)?.focus();
+    });
     dlg.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b) return;
       if (b.id === 'bulk-close') return close();
       if (b.dataset.bulkAll !== undefined) return tickAll(!!b.dataset.bulkAll);
+      if (b.dataset.bulkRename) {
+        const i = b.dataset.bulkRename;
+        naming.add(+i); draw();
+        const box = dlg!.querySelector<HTMLInputElement>(`[data-bulk-name="${i}"]`)!;
+        box.focus(); return box.select();
+      }
       if (b.id === 'bulk-link' || b.id === 'bulk-message') return copy(b);
       if (b.id === 'bulk-add') {
-        const take = sent.filter((_, i) => ticked.has(i)), lang = useLang ? offered() : null;
+        const take = taken().map(({ name, state }) => ({ name, state })), lang = useLang ? offered() : null, shown = mode === 'shown';
         added = true;
         close();
-        p.add(take, lang);
+        if (shown) p.addShown(take[0].name); else p.add(take, lang);
       }
     });
     document.body.append(dlg);
   }
-  mode = as; added = false; turn++;
+  mode = as; typed = new Map(); naming = new Set(); added = false; turn++;
   draw(true);
   if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
   document.documentElement.classList.add('panel-open');
@@ -234,6 +275,13 @@ export function openCopy() {
   pack();
   draw();
 }
+/** Adding the settings a link put on screen. lang: the game language it came with. */
+export function openShown(state: State, lang: string) {
+  sent = [{ name: '', state, notes: [] }]; sentLang = { lang, words: {} };
+  failed = ''; reading = false; useLang = false; lost = [];
+  keys = [sentKey(state)]; twins = [-1]; ticked = new Set([0]);
+  open('shown');
+}
 export function openAdd(links: PastedLink[]) {
   sent = []; failed = ''; reading = true; useLang = false; lost = [];
   open('add');
@@ -245,10 +293,10 @@ export function openAdd(links: PastedLink[]) {
       ...(b.unread ? [`${b.unread === 1 ? 'One link' : `${b.unread} links`} couldn't be read, so ${b.unread === 1 ? 'its setups are' : 'their setups are'} missing here.`] : []),
       ...(b.more ? [`${many(b.more, 'more setup')} didn't fit: a device keeps ${MAX_SETUPS} at most.`] : []),
     ];
-    // Ticked: all that are new here, once each, as far as they fit.
+    // Ticked: all that are new here, once each, as far as they fit. A single one is what was asked for.
     keys = sent.map((x) => sentKey(x.state));
     twins = keys.map(findTwin);
-    ticked = new Set([...sent.keys()].filter((i) => !namesHere().has(keys[i]) && twins[i] < 0).slice(0, roomFor(p.store())));
+    ticked = new Set([...sent.keys()].filter((i) => one() || !namesHere().has(keys[i]) && twins[i] < 0).slice(0, one() ? 1 : roomFor(p.store())));
     useLang = !p.lang().chosen && !!offered();
     draw();
   }, (e) => { if (mine === turn) { reading = false; failed = e instanceof UnreadError ? e.why : 'damaged'; draw(); } });

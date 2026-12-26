@@ -39,8 +39,12 @@ test('a shared link never overwrites saved settings, and setups survive a reload
   await expect(page.locator('.card h3')).toHaveText('Medicham');
 
   await open(page, link);
-  await page.getByRole('button', { name: 'Keep as a new setup' }).click();
-  await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'Shared: Registeel']);
+  await page.getByRole('button', { name: 'Add to my setups' }).click();
+  const panel = page.getByRole('dialog', { name: 'Add setup' });
+  await expect(panel.getByLabel('Name')).toHaveValue('Registeel');
+  await panel.getByLabel('Name').fill('From a friend');
+  await panel.getByRole('button', { name: 'Add setup' }).click();
+  await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'From a friend']);
   await page.reload();
   await strings(page);
   await expect(page.locator('.card h3')).toHaveText('Registeel');

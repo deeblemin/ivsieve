@@ -30,7 +30,7 @@ import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWord
 import { byId, findSpecies } from './app/plan';
 import { markStale, show } from './app/results';
 import {
-  adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keepShared, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
+  adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
   openSetup, persist, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAskFresh, setBrokenLink, setDeletedName, setDrafts, setFirstVisit, setKeptName,
   setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView, sharedPending, shareLink, slot, speciesName, state, store,
 } from './app/session';
@@ -294,7 +294,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'setup-save' || b.id === 'setup-dup') return newSetup(true);
   if (b.id === 'setup-new') return newSetup(false);
   if (b.id === 'setup-delete') return deleteOpenSetup();
-  if (b.id === 'shared-keep') { keepShared(); return; }
+  if (b.id === 'shared-keep') { saveNow(); return withBulk((m) => { if (sharedPending) m.openShown(state, linkNote?.from.lang ?? state.lang); }); } // an edit from a moment ago has saved them by now
   if (b.id === 'shared-back') { restoreOwnLang(); setSharedPending(false); setView({}); if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { setKeptName(''); renderSetupBar(); return; }
   if (b.id === 'link-close') { setLinkNote(null); setBrokenLink(false); renderSetupBar(); return; }
