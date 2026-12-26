@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { tagRisks, tagsToAsk } from './app/beforeCopying';
+import { fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -72,6 +72,13 @@ addEventListener('online', () => { if (namesWait) { setNamesWait(false); setLang
 window.addEventListener('hashchange', () => { if (LINK.test(location.hash)) { flushRename(); location.reload(); } });
 // The skip link would replace the settings in the address with "#result": move to the strings without it.
 document.querySelector('a.skip')?.addEventListener('click', (e) => { e.preventDefault(); jumpToStrings(); });
+// Nor may a link to the question about tag names, which opens it.
+document.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('a[href="#tags-to-avoid"]')) return;
+  e.preventDefault();
+  const q = $<HTMLDetailsElement>('#tags-to-avoid');
+  q.open = true; q.scrollIntoView({ block: 'start' }); q.querySelector('summary')!.focus({ preventScroll: true });
+});
 
 /**
  * Run work after the browser has painted the response to the user's input (keeps INP low):
@@ -113,7 +120,7 @@ function draw() {
   followChoice();
   dropStaleText();
   setRestoringFocus(true);
-  renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh);
+  renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh); renderTagNames();
   setRestoringFocus(false);
 }
 /** After any change to the settings: draws the page (at once if the caller needs the result, otherwise right after the tap or
@@ -356,6 +363,7 @@ document.addEventListener('click', (e) => {
     const text = shownPieces[i] ?? '', all = shownPieces;
     return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { setRefusedFor(''); noteCopy(slot(), text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
+  if (b.id === 'copy-every-tag') return copyText(fullTagSearch, b, 'Copied ✓', undefined, undefined, true);
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
   if (b.dataset.canary) return copyText(canary(state.maxLen, ...canaryTerms()), b, 'Test copied ✓', undefined, undefined, true);
   if (b.dataset.ccopy) {

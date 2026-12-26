@@ -61,11 +61,10 @@ it('with one paste, says its species and age once, above it', async () => {
   expect($$('.piece > .meta, .piece > .only-for')).toHaveLength(0);
 });
 
-it('has the steps right under the strings, and one closed place each for what was checked and for the tag names only the player can check', async () => {
+it('has the steps right under the strings, and one closed place for what stays and what was checked', async () => {
   await open();
   const folds = $$('#result > details').map((d) => d.querySelector('summary')!.textContent);
-  expect(folds).toEqual(['Step by step in the game', 'Want to look before you transfer? Tag, review, then transfer', 'What stays, and what was checked', 'Tag names to avoid']);
-  for (const closed of ['.stays', '.tags-avoid']) expect($<HTMLDetailsElement>(closed).open).toBe(false);
-  expect($('.stays').textContent).not.toMatch(/tag names/i);
+  expect(folds).toEqual(['Step by step in the game', 'Want to look before you transfer? Tag, review, then transfer', 'What stays, and what was checked']);
+  expect($<HTMLDetailsElement>('.stays').open).toBe(false);
   for (const part of ['.keeps', '.why-count', '.checked']) expect($(`.stays ${part}`)).not.toBeNull();
 });

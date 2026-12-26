@@ -34,11 +34,11 @@ describe('how to keep a Pokémon by hand', () => {
 });
 
 it('lists the same tag names to avoid when no tag can break these strings', async () => {
-  const before = said('.tags-avoid');
+  const before = said('#every-tag-name');
   expect(before).toContain('shiny, lucky, shadow');
   for (const [term] of GUARD_LABELS) if ($<HTMLInputElement>(`[data-guard="${term}"]`).checked) tick($<HTMLInputElement>(`[data-guard="${term}"]`), false);
   await settle();
-  expect(said('.tags-avoid')).toBe(before);
+  expect(said('#every-tag-name')).toBe(before);
 });
 
 it("marks the player's own terms as text a translator must leave alone, on buttons too", async () => {

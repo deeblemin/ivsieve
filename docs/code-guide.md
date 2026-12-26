@@ -34,9 +34,9 @@ error, never a guess.
   `!shadow` may leave no Shadow out, even if nothing has the tag. Tags named “special”, “fairy” or “183” break `!@special`,
   `!@3fairy` and `!183` the same way, and “4*” breaks `!4*`, which “3 stars or better” adds. With a tag named “183” the strings
   can select even the Marill you keep for PvP. No string can work around it, so the first time you copy, the page lists the
-  names in your strings and asks about your tags (`tagNamesHtml` in `src/app/beforeCopying.ts`). “Tag names to avoid”, below the
-  strings, lists every name that could break any string of this site, whatever your settings (`everyTagRisk`). The search beside
-  each list finds Pokémon with such a tag, and with longer names that start the same way, which do no harm. It misses a tag no
+  names in your strings and asks about your tags (`tagNamesHtml` in `src/app/beforeCopying.ts`). “Which tag names should
+  I avoid?”, among the questions, lists every name that could break any string of this site, whatever your settings
+  (`everyTagRisk`). The search beside each list finds Pokémon with such a tag, and with longer names that start the same way, which do no harm. It misses a tag no
   Pokémon has, so the page says to look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
@@ -114,7 +114,7 @@ Each part of the page has one job, so that a new feature has a place without mov
   **About every setup on the device:** This device. Saving, sharing and adding setups: the panel at the top.
 - **Settings that shape the strings come before the strings**, on a phone too.
 - **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
-  What the page can't check and the player has to, such as tag names, has a line of its own below that.
+  What is the same whatever the settings goes among the questions, in `index.html`.
 
 ## Changing something
 
@@ -122,7 +122,7 @@ Each part of the page has one job, so that a new feature has a place without mov
 | --- | --- | --- |
 | A species' stats or a missing form | `src/data/overrides.json` | Give the whole row, as in `species.json`, then `npm run data`. Don't edit `species.json` itself: the daily refresh rebuilds it. |
 | How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
-| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. “Tag names to avoid” gets it by itself. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
+| A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. The list of tag names to avoid gets it by itself. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:
