@@ -90,12 +90,12 @@ export const isTrusted = (lang: string) => canTrust(lang) && !checkHere().includ
 function answered(key: string) {
   const known = new Set<string>(); // and for this visit, in case storage is unavailable
   const read = () => { try { const v = JSON.parse(localStorage.getItem(key) ?? '[]'); if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && known.add(x)); } catch { /* this visit only */ } return known; };
-  return { read, add(xs: string[]) { xs.forEach((x) => read().add(x)); try { localStorage.setItem(key, JSON.stringify([...known].slice(-200))); } catch { /* kept for this visit */ } } };
+  return { read, add(xs: string[]) { xs.forEach((x) => read().add(x)); try { localStorage.setItem(key, JSON.stringify([...known].slice(-2000))); } catch { /* kept for this visit */ } } };
 }
 
 /** Species and leagues to sort for as they are, under the cap. */
 export const CAP_KEY = 'ivsieve-under-cap-ok', underCap = answered(CAP_KEY);
-/** Search words that none of the player's tags in the game is named like (see tagNamesHtml). */
+/** Search words, types and Pokédex numbers that none of the player's tags in the game is named (see tagNamesHtml): over 1,000 of them. */
 export const TAGS_KEY = 'ivsieve-tag-names-ok', tagNames = answered(TAGS_KEY);
 /** Extra search terms meant as typed: to select only what they find, or with their "or" (see looseOr). */
 export const ONLY_KEY = 'ivsieve-only-ok', onlyThese = answered(ONLY_KEY);

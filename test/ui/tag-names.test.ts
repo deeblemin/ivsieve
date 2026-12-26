@@ -5,12 +5,12 @@ import { encodeState, example, rule } from '../../src/app/state';
 import { TYPES } from '../../src/app/translate';
 import { $, boot, flush, pieces, settle, tick } from './setup';
 
-let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
+let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks, tagsCovered: typeof import('../../src/app/beforeCopying').tagsCovered;
 const risks = (texts: string[]) => [...tagRisks(texts).keys()];
 const listed = () => $('#tag-names .names').textContent!.split(', ').map((x) => (x.startsWith('any type') ? '@type' : x.startsWith('any number') ? '@number' : x));
 beforeAll(async () => {
   await boot(`#s=${encodeState({ ...example(), targets: [{ species: 'persian', family: true, rules: [rule('great')] }] })}`, false);
-  ({ tagRisks } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
+  ({ tagRisks, tagsCovered } = await import('../../src/app/beforeCopying')); // after the address is set: it reads the settings there
 }, 60_000);
 
 describe('names a tag can break', () => {
@@ -41,7 +41,7 @@ describe('the question about tags', () => {
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
-    expect(listed()).toEqual(risks(pieces()));
+    expect(listed()).toEqual([...risks(pieces()).filter((x) => x !== '@number'), '@number']); // numbers are asked about at once, needed yet or not
     for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola', 'special', '@type']) expect(listed()).toContain(w);
   });
   it('offers a search for Pokémon with any of those tags, every type in full, and says what it can\'t find', async () => {
@@ -49,7 +49,9 @@ describe('the question about tags', () => {
     await flush();
     const search = copies().pop()!;
     vi.mocked(navigator.clipboard.writeText).mockClear();
-    expect(search.split(',').sort()).toEqual([...new Set([...tagRisks(pieces()).values()].flatMap((r) => r.names))].map((x) => `#${x}`).sort());
+    for (const x of [...tagRisks(pieces()).values()].flatMap((r) => r.names)) expect(search.split(',')).toContain(`#${x}`);
+    expect(search.length).toBeLessThanOrEqual(5000);
+    expect(search.length).toBeGreaterThan(4990); // filled with Pokédex numbers
     for (const w of ['#shadow', '#special', '#fairy', '#3fairy']) expect(search.split(',')).toContain(w);
     expect($('#tag-names').textContent).toContain('It misses tags no Pokémon has');
     expect($('[data-tags-ok]')).not.toBeNull(); // still waiting for the answer
@@ -73,5 +75,18 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(listed()).toEqual(['traded']);
     expect($('#tag-names').textContent).toContain('with this name');
+  });
+  it('is not asked again for a species whose number was in the search, and is for one that didn\'t fit, with all the rest', async () => {
+    const { tagNames } = await import('../../src/app/device');
+    const { SPECIES } = await import('../../src/data');
+    const known = tagNames.read(), rest = [...new Set(SPECIES.map((s) => String(s.dex)))].filter((d) => !known.has(d));
+    expect(JSON.parse(localStorage.getItem('ivsieve-tag-names-ok')!)).toEqual([...known]); // all of them kept
+    expect(known.has('183')).toBe(true);
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest.length).toBeLessThan(60);
+    expect(tagsCovered(['!183,0-1attack'])).toEqual([]);
+    expect(tagsCovered(['!male'])).toEqual(['male']); // a new word alone doesn't bring numbers back
+    expect(tagsCovered([`!${rest[3]},0-1attack`])[0]).toBe(rest[3]);
+    expect(tagsCovered([`!${rest[3]},0-1attack`]).sort()).toEqual(rest.sort());
   });
 });

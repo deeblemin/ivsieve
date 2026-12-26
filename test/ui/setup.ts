@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import TERMS from '../../src/data/terms.json';
 
-const TAG_WORDS = [...new Set(Object.values(TERMS.languages).flatMap((l) => Object.values(l.terms))), '@type', '@number'];
+const TAG_WORDS = [...new Set(Object.values(TERMS.languages).flatMap((l) => Object.values(l.terms)).flatMap((w) => [w, `3${w}`])), ...Array.from({ length: 1100 }, (_, i) => String(i))];
 
 /** Load the real page markup into jsdom, stub browser APIs jsdom lacks, then start the app. */
 export async function boot(search = '', tagsAnswered = true) {
