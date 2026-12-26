@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
 import { TEXT_FILES, textUrl } from '../../scripts/game-sources.mjs';
 // @ts-expect-error plain JS module without types
-import { HELD_BACK, LANGUAGES, TERM_KEYS, termsFor, textMap } from '../../scripts/terms-lib.mjs';
+import { changedWords, HELD_BACK, LANGUAGES, newWords, NOT_USED, TERM_KEYS, termsFor, textMap } from '../../scripts/terms-lib.mjs';
 import built from '../../src/data/terms.json';
 
 const KEYS = TERM_KEYS as Record<string, string[]>;
@@ -65,5 +65,26 @@ describe('what needs a closer look', () => {
   it('text nobody can type: a placeholder, or the game\'s own font codes, which block the language', () => {
     expect(found({ filter_key_shiny: '???' })).toMatchObject({ notes: ['shiny: placeholder text'], blocked: false });
     expect(found({ filter_key_shiny: 'a\ue001' })).toMatchObject({ blocked: true, notes: [expect.stringMatching(/^shiny: .*private font codes/)] });
+  });
+});
+
+describe('what the daily refresh points out', () => {
+  const ours = { shiny: 'variocolor', hypertraining: 'hypertraining' };
+  it('is nothing while the words are the same', () => {
+    expect(changedWords('Español', ours, { ...ours })).toEqual([]);
+  });
+  it('a word that changed, as Spanish "hypertraining" did in June 2025, one that is gone, and one the site hasn\'t got', () => {
+    expect(changedWords('Español', ours, { shiny: 'variocolor', hypertraining: 'entrenamientoextremo' })).toEqual(['Español, the word for "hypertraining": the site writes `hypertraining`, the game\'s text now has `entrenamientoextremo`']);
+    expect(changedWords('Español', ours, { shiny: 'variocolor' })).toEqual([expect.stringMatching(/`hypertraining`, the game's text now has nothing$/)]);
+    expect(changedWords('Español', ours, { ...ours, lucky: 'suerte' })).toEqual([expect.stringMatching(/the site writes nothing, .* `suerte`$/)]);
+  });
+  it('a search word nobody has looked at, and no other text', () => {
+    const text = new Map([['filter_key_shiny', 'shiny'], [NOT_USED[0], 'eggsonly'], ['filter_button_see_all', 'See More'], ['filter_key_glow', 'glow']]);
+    expect(newWords(text)).toEqual(['New in the game: `glow` (`filter_key_glow`)']);
+  });
+  it('never a word the site uses: each is in one list only', () => {
+    const used = new Set(Object.values(KEYS).flat());
+    expect(NOT_USED.filter((k: string) => used.has(k))).toEqual([]);
+    expect(new Set(NOT_USED).size).toBe(NOT_USED.length);
   });
 });

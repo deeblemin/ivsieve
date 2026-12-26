@@ -27,7 +27,8 @@ error, never a guess.
 
 ### What the check can't promise
 
-- **It is only as right as that copy of the search.** If a game update changes how searches work, the check won't know.
+- **It is only as right as that copy of the search.** If a game update changes how searches work, the check won't know. A daily
+  comparison with the game's own text does point out search words that changed or are new.
 - **It tests ordinary Pokémon.** Shiny, lucky, favorite and the rest are kept by terms such as `!shiny`, added to every
   string while that protection is on. Tests cover those terms; the check on the page doesn't.
 - **It can't see your tags.** A tag in the game with the same name as a search word breaks that word: with a tag named “shadow”,
@@ -125,6 +126,7 @@ Each part of the page has one job, so that a new feature has a place without mov
 | A species' stats or a missing form | `src/data/overrides.json` | Give the whole row, as in `species.json`, then `npm run data`. Don't edit `species.json` itself: the daily refresh rebuilds it. |
 | How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
 | A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. The list of tag names to avoid gets it by itself. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
+| A search word the game changed or added | `scripts/terms-lib.mjs` | The daily refresh opens an issue for each, and leaves the site alone. Try the word in the game, then `npm run terms` for a changed one. A new one is either a protection (above) or goes in the list of words not used. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:

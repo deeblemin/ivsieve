@@ -98,6 +98,17 @@ export const TERM_KEYS = {
   traded: ['filter_key_traded'],
 };
 
+/**
+ * The game's other search words (keys "filter_key_…"), looked at and not used. One that is in neither list is new to the game: the
+ * daily refresh opens an issue, as it may be a kind of Pokémon worth protecting. Once decided, put its key here or in TERM_KEYS.
+ */
+export const NOT_USED = [
+  'baby', 'bread_move_a', 'bread_move_b', 'bread_move_c', 'can_evolve_with_trading', 'candy_km', 'caught_in_party', 'count', 'day', 'defender',
+  'distance', 'evolve_mega', 'evolve_to_new', 'evolve_with_item', 'evolve_with_quest', 'evolvemega', 'fusion', 'gbl', 'gender_none', 'has_duplicate',
+  'hatched', 'legendary', 'location_card_old', 'mythical', 'night', 'photobomb', 'raid', 'raid_ex', 'raid_mega', 'raid_primal', 'raid_remote',
+  'research', 'rocket', 'ultra_beast', 'ultra_beasts', 'year',
+].map((k) => `filter_key_${k}`);
+
 /** The game's text file is a flat [key, value, key, value, ...] list. */
 export function textMap(json) {
   const d = json.data;
@@ -130,4 +141,17 @@ export function termsFor(map) {
   // Some copies of the game's text hold Thai and Hindi in the game's own font encoding, not in the letters people type.
   const blocked = notes.some((n) => n.includes('private font codes'));
   return { terms, notes, fromName, blocked };
+}
+
+/** What differs between the search words the site uses in one language (terms.json) and those in the game's text now, a line for each. */
+export function changedWords(language, ours, now) {
+  const say = (v) => (v === undefined ? 'nothing' : `\`${v}\``);
+  return [...new Set([...Object.keys(ours), ...Object.keys(now)])].filter((w) => ours[w] !== now[w])
+    .map((w) => `${language}, the word for "${w}": the site writes ${say(ours[w])}, the game's text now has ${say(now[w])}`);
+}
+
+/** Search words in the game's English text that nobody has looked at yet, a line for each. */
+export function newWords(english) {
+  const known = new Set([...Object.values(TERM_KEYS).flat(), ...NOT_USED]);
+  return [...english].filter(([k]) => k.startsWith('filter_key_') && !known.has(k)).map(([k, v]) => `New in the game: \`${v}\` (\`${k}\`)`);
 }
