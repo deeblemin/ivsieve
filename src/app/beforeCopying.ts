@@ -14,7 +14,7 @@ import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
-import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
+import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 import { TYPES } from './translate';
 
@@ -35,6 +35,12 @@ function takesOne(t: Target): string {
   return `<b>${esc(listNames(family(t)))}</b>, except your keepers: ${esc(listNames([...by].map(([what, ls]) => `${what} for ${listNames(ls)}`)) + as)}`;
 }
 
+/** A list beside the strings names its first few, then how many more: a list that is cut short must never read as complete. All of it is in coverHtml's full. */
+const few = (xs: string[], shown = 4) => listNames(xs.length > shown + 1 ? [...xs.slice(0, shown), `${xs.length - shown} more`] : xs);
+/** Named first among the protections that are off: the ones players would regret most. The others follow in their usual order. */
+const REGRET = ['Favorited', 'Tagged (any tag)', 'Shiny', 'Hundos'];
+const worstFirst = (labels: string[]) => [...new Set([...REGRET.filter((l) => labels.includes(l)), ...labels])];
+
 /**
  * What the strings select, and what stays, said once above them. A default protection that is off here is a warning, since the player may expect it.
  */
@@ -50,11 +56,12 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === lowerFirst(g === BUILT ? o : short(o))));
   const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
   const shown = 4 + chosen.length;
-  // Good raid Pokémon are not PvP keepers: said for strong species only.
-  const said = typedToo(state), traded = state.guardsOn.includes(TRADED) || said(TRADED); // a protection typed by hand is one too
-  const notKept = [...(traded ? [] : ['traded']), ...(!keepsStars(state.extraGuards) && strongElsewhere(state).length ? ['3 stars or better (for raids)'] : [])];
+  // Every optional protection that is off, as a list that names only some reads as all of them. One typed by hand is on too. A usual one that is off has a line of its own (offHere).
+  const said = typedToo(state);
+  const notKept = [...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g) && !said(g)).map(([, l]) => lowerFirst(short(l))),
+    ...(keepsStars(state.extraGuards) ? [] : [`${STARS_LABEL}${strongElsewhere(state).length ? ' (for raids)' : ''}`])]; // why they matter, for species that are good there
   const names = [...first, ...on.filter((l) => !first.includes(l))];
-  const { unexpected: off, chosen: asChosen } = offHere(state);
+  const here = offHere(state), off = worstFirst(here.unexpected), asChosen = worstFirst(here.chosen);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t);
   const ownTyped = typed.length ? `<p class="hint">Your own search terms (${asIs(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${asIs(t)}” is written as “${asIs(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
@@ -70,8 +77,8 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
-  stays: `<p class="hint">${names.length ? `Always kept: ${esc(listNames(names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
-  off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(listNames(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(listNames(asChosen.map(lowerFirst)))}.</p>` : ''}`,
+  stays: `<p class="hint">${names.length ? `Always kept: ${esc(few(names, shown))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
+  off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(few(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(few(asChosen.map(lowerFirst)))}.</p>` : ''}`,
   full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">
       <li>Keepers for ${each.join(', ')}</li>
       <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
@@ -79,7 +86,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
       ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${traded ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
+      <li>Not protected unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${esc(listNames([...[...off, ...asChosen].map((l) => lowerFirst(short(l))), ...notKept, 'old Pokémon', 'ones you like for other reasons']))}.</li></ul></div>` };
 }
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen

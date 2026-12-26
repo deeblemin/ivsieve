@@ -114,6 +114,8 @@ Each part of the page has one job, so that a new feature has a place without mov
   **About every setup on the device:** This device. Saving, sharing and adding setups: the panel at the top.
 - **Settings that shape the strings come before the strings**, on a phone too.
 - **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
+- **A list beside the strings never looks complete when it isn't.** It names the first few, the ones players would regret most, then “and 3 more”
+  (`few` in `src/app/beforeCopying.ts`). All of it is under “What stays, and what was checked”.
 
 ## Changing something
 
