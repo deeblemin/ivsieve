@@ -6,7 +6,7 @@ import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
 import { asIs, esc } from './dom';
 import { eventOnly, laterForms, otherBranches } from './evolve';
-import { shownOwn } from './gameLang';
+import { shownOwn, shownTerm } from './gameLang';
 import { lowerFirst } from './linkSafety';
 import { n } from './num';
 import type { OptimizeInput } from './optimize';
@@ -14,7 +14,7 @@ import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
-import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
+import { BUILT, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 import { TYPES } from './translate';
 
@@ -152,6 +152,17 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
   if (left) risks.set('@number', { html: `any number (such as ${asIs(name(left))})`, finds: [...'123456789'] }); // "#1" finds every tag that starts with 1
   return risks;
+}
+/** Every word the strings can have, whatever the settings (a test goes through every species), stars, and a number to stand for all. */
+export const EVERY_TERM = [...GUARD_LABELS, ...OPTIONAL_GUARDS].map(([t]) => t).concat('alola', 'galar', 'hisui', 'paldea', 'male', 'female', 'xs', 'xl', KEEP_STARS, '!183');
+/**
+ * The full list, for "Tag names to avoid": the same whatever is chosen, as a player who has read it once won't expect it to change.
+ * Only terms the player typed, which are in these strings (texts), add to it.
+ */
+export function everyTagRisk(texts: readonly string[]): Map<string, Risk> {
+  const all = tagRisks([...EVERY_TERM.map(shownTerm), ...texts]);
+  for (const t of all.get('@type')!.finds) all.delete(t); // a form's "!ghost" is one of "any type"
+  return all;
 }
 export const risksHtml = (risks: Iterable<Risk>) => [...risks].map((r) => r.html).join(', ');
 /** "Shiny" breaks "!shiny" too (device test, Dec 2026). Said with one of the player's own words; nothing for a language without capitals. */

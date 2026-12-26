@@ -32,6 +32,25 @@ describe('names a tag can break', () => {
   });
 });
 
+describe('the full list of names to avoid', () => {
+  it('has every word the strings can have, for every species and protection, in every game language', async () => {
+    const { EVERY_TERM, everyTagRisk } = await import('../../src/app/beforeCopying');
+    const { SPECIES, formTerms, lineDex, storageForm } = await import('../../src/data');
+    const { GUARD_LABELS, KEEP_STARS, ONLY_SHADOW, OPTIONAL_GUARDS } = await import('../../src/app/state');
+    const { LANGUAGES, translate } = await import('../../src/app/i18n');
+    const forms = SPECIES.flatMap((x) => [x, storageForm(x)]).flatMap((s) => [...formTerms(s, [s.dex]), ...formTerms(s, lineDex(s))]);
+    const canWrite = [...new Set([...forms.flatMap((t) => t.split(',')), ...[...GUARD_LABELS, ...OPTIONAL_GUARDS].map(([t]) => t), ONLY_SHADOW, ...KEEP_STARS])];
+    expect(canWrite).toEqual(expect.arrayContaining(['!alola', 'male', '!ghost', '!xs'])); // or this compares nothing
+    const finds = (r: Map<string, { finds: string[] }>) => [...r].flatMap(([k, x]) => (k === '@number' ? [k] : x.finds));
+    for (const lang of Object.keys(LANGUAGES)) {
+      const listed = finds(tagRisks(EVERY_TERM.map((t) => translate(t, lang))));
+      expect(finds(tagRisks(canWrite.map((t) => translate(t, lang)))).filter((x) => !listed.includes(x)), lang).toEqual([]);
+    }
+    expect([...everyTagRisk(['183&!ghost&!galar']).keys()]).toEqual([...everyTagRisk([]).keys()]);
+    expect([...everyTagRisk(['183&!hatched&!year2020']).keys()].filter((x) => !everyTagRisk([]).has(x))).toEqual(['hatched', 'year2020']); // what the player typed
+  });
+});
+
 describe('capitals', () => {
   it('are said with a word of the player\'s own, and not in a language without them', async () => {
     const { capitalsHtml } = await import('../../src/app/beforeCopying');
@@ -106,7 +125,9 @@ describe('the question about tags', () => {
     $('.tags-avoid [data-xcopy]').click();
     await flush();
     const finds = copies().pop()!.split(',').map((x) => x.replace(/^#/, ''));
-    for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '183']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
+    const all = $('.tags-avoid .names').textContent!.split(', ').filter((x) => !x.startsWith('any '));
+    expect(all).toEqual(expect.arrayContaining(['shiny', 'traded', 'hisui', 'female', '4*'])); // most of them not in these strings
+    for (const w of [...all, ...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '183']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
   });
   it('is asked again for a word that was not in the strings then, and only for that one', async () => {
     tick($<HTMLInputElement>('[data-guard-on="!traded"]'), true);

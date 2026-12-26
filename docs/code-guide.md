@@ -34,10 +34,10 @@ error, never a guess.
   `!shadow` may leave no Shadow out, even if nothing has the tag. Tags named “special”, “fairy” or “183” break `!@special`,
   `!@3fairy` and `!183` the same way, and “4*” breaks `!4*`, which “3 stars or better” adds. With a tag named “183” the strings
   can select even the Marill you keep for PvP. No string can work around it, so the first time you copy, the page lists the
-  names and asks about your tags (`tagNamesHtml` in
-  `src/app/beforeCopying.ts`). The search it offers, there and later under “Tag names to avoid”, finds Pokémon with
-  such a tag, and with longer names that start the same way, which do no harm. It misses a tag no Pokémon has, so the page says to
-  look for those in the game's list.
+  names in your strings and asks about your tags (`tagNamesHtml` in `src/app/beforeCopying.ts`). “Tag names to avoid”, below the
+  strings, lists every name that could break any string of this site, whatever your settings (`everyTagRisk`). The search beside
+  each list finds Pokémon with such a tag, and with longer names that start the same way, which do no harm. It misses a tag no
+  Pokémon has, so the page says to look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with
