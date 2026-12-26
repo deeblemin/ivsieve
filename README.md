@@ -29,6 +29,8 @@ npm run data       # rebuild src/data/species.json from pvpoke (evolutions and p
 
 `node scripts/build-data.mjs --source=game` builds the stats from the game's own data too, should pvpoke stop. Where that data and the game's text are downloaded from is set in `scripts/game-sources.mjs`. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. It also reviews the data for new forms the search can't tell apart, or forms missing size classes. Anything it finds opens an issue, without holding back the update.
 
+The same daily run compares the search words in the game's text with those the site uses, in every language, and looks for search words new to the game. It opens an issue for what it finds and changes nothing: a word has to be tried in the game first.
+
 After each release, the `live` job in `.github/workflows/ci.yml` waits until [ivsieve.com](https://ivsieve.com/) serves the files built from that commit, then opens it in a browser, builds a string and copies it. If that fails it opens an issue, and closes it once a later check passes. The check never loads the visit counter, so it isn't counted as a visit.
 
 On the 1st of each month, `.github/workflows/plant-mistakes.yml` plants small mistakes, one at a time, in code written or changed since the last run, and opens an issue listing those no test noticed. Code that only moved to another file is not new. To try it on your own changes: `node scripts/plant.mjs --since=main`.
