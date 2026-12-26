@@ -9,7 +9,7 @@ interface Row {
   id: string; dex: number; base: { atk: number; def: number; hp: number }; mega?: string; from?: number;
   sizes?: string[]; costume?: true; types?: string[];
 }
-const read = (file: string) => JSON.parse(readFileSync(new URL(`../../src/data/${file}`, import.meta.url), 'utf8'));
+const read = (file: string) => JSON.parse(readFileSync(`src/data/${file}`, 'utf8'));
 const ROWS: Row[] = read('species.json');
 const WORDS: Record<string, { terms: Record<string, string> }> = read('terms.json').languages;
 const STORED = ROWS.filter((r) => !r.mega);
@@ -119,7 +119,7 @@ function protections(cards: readonly Card[]): Kept {
 // ---------- the search: "&" is and, "," is or (and binds tighter), "!" is not
 interface Seen { dex: number; words: Set<string>; mega: number[] | null; bars: number[]; stars: number; cp: number; hp: number; other: Record<string, number> }
 type Test = (m: Seen) => boolean;
-const escaped = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escaped = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function reader(lang: string): (term: string) => Test {
   const words = WORDS[lang].terms, english = new Map(Object.entries(words).map(([en, w]) => [w.toLowerCase(), en]));
   const one = (...en: string[]) => en.map((w) => escaped(words[w].toLowerCase())).join('|');

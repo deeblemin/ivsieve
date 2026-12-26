@@ -7,6 +7,7 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node';
  */
 const SECONDS: Record<string, number> = {
   'integration/second-opinion': 88,
+  'integration/advice': 80,
   'ui/limits-species': 78,
   'ui/evolve-ask': 69,
   'ui/consistency': 67,

@@ -132,6 +132,9 @@ To test it:
 - `npm test` runs everything in `test/` but the sweep: small parts (`unit`), the page in a simulated browser (`ui`), whole strings, many
   for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
+- [`test/integration/advice.ts`](../test/integration/advice.ts) holds what the page says beside the strings (other evolutions, other setups, what stays)
+  against what the strings do, for random setups. If you reword one of those sentences, it may have to read the new words. A test fails until a new protection
+  has a Pokémon to try it on there.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
 - `npm run looks` takes the same pictures of the page before and after your change, on a phone and a desktop, light and dark, and
   fails if a single pixel differs by more than a rounding. If the difference is meant, say so on a line of its own in a commit message, with the names of the
@@ -139,7 +142,7 @@ To test it:
   for a part of the page that none shows. No pictures are kept in the repository, so there are none to update.
 - `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13
   minutes). Run it after changing how strings are built. The daily data refresh runs it when the data has changed, and holds the new data
-  back if any strings would select a keeper ([`refresh-data.yml`](../.github/workflows/refresh-data.yml)).
+  back if any strings would select a keeper. The sweep also tries what the page says on many more setups; a mistake there only opens an issue ([`refresh-data.yml`](../.github/workflows/refresh-data.yml)).
 
 The first three run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
 ([`ci.yml`](../.github/workflows/ci.yml)).
