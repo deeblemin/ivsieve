@@ -86,11 +86,31 @@ describe('named setups', () => {
     expect(decodeURIComponent(location.hash)).toMatch(/^#s=/);
   });
 
-  it('starts a blank setup', async () => {
+  it('starts a blank setup, ready for its species', async () => {
+    $<HTMLDetailsElement>('#setup-manage').open = true;
     click('#setup-new');
+    expect(document.activeElement).toBe($('[data-k="speciesName"]')); // in the same tap, or an iPhone opens no keyboard
+    expect($<HTMLDetailsElement>('#setup-manage').open).toBe(false); // out of the way of the species
     await settle();
+    expect(document.activeElement).toBe($('[data-k="speciesName"]'));
     expect(saved().setups.map((x) => x.name)).toEqual(['Medicham', 'GL sweep', 'New setup']);
     expect($('.card h3').textContent).toBe('Choose a species');
+  });
+
+  it('never gives the next setup the name still in the name box', async () => {
+    const names = () => saved().setups.map((x) => x.name);
+    const before = names();
+    type($<HTMLSelectElement>('#setup-pick'), saved().setups[1].id);
+    await settle();
+    $('#setup-name').focus(); // and it keeps the focus, as on an iPhone, where tapping a button doesn't take it
+    click('#setup-new');
+    await settle();
+    expect(names()).toEqual([...before, 'New setup (2)']);
+    click('#setup-delete');
+    await settle();
+    expect(names()).toEqual(before);
+    type($<HTMLSelectElement>('#setup-pick'), saved().setups[2].id);
+    await settle();
   });
 
   it('deletes with Undo, which puts it back where it was', async () => {

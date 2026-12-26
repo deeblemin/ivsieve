@@ -125,10 +125,15 @@ export function newSetup(copy: boolean) {
   carryFresh(slot(), id); // said once, about these catches: a copy doesn't make it last longer
   openSetup(id, true);
   const manage = document.getElementById('setup-manage') as HTMLDetailsElement | null;
-  if (manage) manage.open = true;
-  const nameBox = document.getElementById('setup-name') as HTMLInputElement | null;
-  nameBox?.focus(); nameBox?.select();
-  announce(`${copy ? 'Saved as' : 'Started'} a new setup, ${setupById(store, id)?.name ?? name}. Type a name to rename it.`);
+  if (manage) manage.open = copy;
+  const now = setupById(store, id)?.name ?? name;
+  if (copy) { // it has its species: what tells it from the first is its name
+    const nameBox = document.getElementById('setup-name') as HTMLInputElement | null;
+    nameBox?.focus(); nameBox?.select();
+    return announce(`Saved as a new setup, ${now}. Type a name to rename it.`);
+  }
+  document.getElementById('sp-0')?.focus(); // a blank one needs a species, and is named after it
+  announce(`Started a new setup, ${now}. Type the species you're sorting for.`);
 }
 
 export let renameTimer = 0;
