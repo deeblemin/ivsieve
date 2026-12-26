@@ -129,7 +129,7 @@ To test it:
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
 - `npm run looks` takes the same pictures of the page before and after your change, on a phone and a desktop, light and dark, and
-  fails if a single pixel differs. If the difference is meant, say so on a line of its own in a commit message, with the names of the
+  fails if a single pixel differs by more than a rounding. If the difference is meant, say so on a line of its own in a commit message, with the names of the
   pictures: `Looks-different: first-visit, all-open`. The pictures are scenes in [`e2e-looks/looks.spec.ts`](../e2e-looks/looks.spec.ts): add one
   for a part of the page that none shows. No pictures are kept in the repository, so there are none to update.
 - `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13

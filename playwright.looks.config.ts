@@ -19,8 +19,9 @@ export default defineConfig({
   reporter: turn === 'before' ? 'line' : [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/looks' }]],
   updateSnapshots: turn === 'before' ? 'all' : 'none',
   snapshotPathTemplate: `${pictures}/{projectName}/{arg}{ext}`,
-  // Both builds are drawn by the same browser on the same machine, so any difference at all comes from the page.
-  expect: { toHaveScreenshot: { threshold: 0, maxDiffPixels: 0, animations: 'disabled', caret: 'hide' } },
+  // Both builds are drawn by the same browser on the same machine, so a difference comes from the page. The one exception: where the
+  // page shows through the shade behind a panel, Chromium may round a color up or down, by 1 of 255. 0.004 lets that pass, but not 2 of 255.
+  expect: { toHaveScreenshot: { threshold: 0.004, maxDiffPixels: 0, animations: 'disabled', caret: 'hide' } },
   use: { baseURL: url, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC', contextOptions: { reducedMotion: 'reduce' }, trace: 'off', launchOptions: { executablePath } },
   webServer: { command: `npx vite preview --port ${port} --strictPort --bypass-lock --outDir "${built}"`, url, reuseExistingServer: false },
   projects: [
