@@ -41,7 +41,8 @@ describe('beside the strings', () => {
     expect(pieces().every((p) => /!shiny/i.test(p) && p.includes('!traded'))).toBe(true);
     expect(said()).not.toContain('Not protected in this setup');
     expect(said()).not.toContain('Not kept: traded');
-    expect($('#result .keeps').textContent).not.toContain('traded');
+    expect($('#result .keeps').textContent).toMatch(/leave out \(!Shiny and !traded\)/);
+    expect($('#result .keeps').textContent!.split("What isn't protected")[1]).not.toContain('traded');
     type(own, ''); tick($<HTMLInputElement>('[data-guard="!shiny"]'), true); await settle();
   });
   it('only says what is kept, in step with the choices under What to keep, and leads there', async () => {

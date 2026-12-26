@@ -192,7 +192,7 @@ describe('suggestions after following one', () => {
   it('offers the Megas of another branch and of the species itself', async () => {
     type(sp(), 'Gardevoir');
     await settle();
-    expect($('[data-fam="0"]').textContent).toContain("Kirlia can also become Gallade. Its best IVs for that or its Mega aren't protected unless you add them.");
+    expect($('[data-fam="0"]').textContent).toContain("Kirlia can also become Gallade. Its best IVs for Gallade are among those kept here: add it only to keep others too, for its own moves or matchups. Its best IVs for Gallade (Mega) aren't protected unless you add it.");
     expect($('[data-fam="0"]').textContent).toContain("Gardevoir's best IVs as Gardevoir (Mega) aren't protected unless you add it.");
     expect($$('[data-fam="0"] button').map((b) => b.textContent)).toEqual(['Add Kirlia', 'Add Ralts', 'Add all 2', 'Add Gardevoir (Mega)', 'Add Gallade', 'Add Gallade (Mega)', 'Add all 3']);
   });

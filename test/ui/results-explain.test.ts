@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe('above the strings', () => {
   it('names the species and leagues they keep the best for, and what else stays', () => {
     expect($('#result').textContent).toContain('These and their earlier evolutions, except your keepers for each: Salamence (Great; Ultra top 50 by bulk) and Shelgon (Great).');
-    expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 15 more.');
+    expect($('#result').textContent).toContain('Always kept: shiny, shadow, costume, Dynamax and 18 more.');
     expect($('#result .warn')?.textContent ?? '').not.toMatch(/Not protected/);
   });
   it('warns when a default protection is off', async () => {
@@ -51,6 +51,7 @@ describe('good raid Pokémon', () => {
     expect(kept() && pieces().every((p) => p.includes('!hatched'))).toBe(true);
     expect(extra().value).toBe('!hatched');
     expect($('#result').textContent).toContain('Your own search terms (!hatched) are added as you typed them');
+    expect($('#result .keeps').textContent).toMatch(/Everything that stays.*Hundos, functional hundos and nundos.*Anything your own search terms leave out \(!hatched\).*What isn't protected/s);
     tick(listed(), false);
     await settle();
     expect(kept()).toBe(false);
