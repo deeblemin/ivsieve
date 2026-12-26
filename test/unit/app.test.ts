@@ -224,6 +224,16 @@ describe('plan', () => {
       (['atkMin', 'defMin', 'hpMin', 'bulkMin'] as const).forEach((k, i) => expect(ruleKeepers(get(id), { ...r, [k]: tops[i] }).length, `${id} ${k} ${tops[i]}`).toBeGreaterThan(0));
     }
   });
+  it('gives the ranges of each form judged by its own stats, and warns when limits leave one with nothing kept', () => {
+    const zacian = get('zacian_crowned_sword'), limits = (atkMin: string, atkMax = '') => ({ ...rule('master'), mode: 'stats' as const, bestBuddy: false, atkMin, atkMax });
+    expect(rangeHint(zacian, limits(''))).toMatch(/^Zacian \(Crowned Sword\): .*Attack 279\.0 to 291\.6.* Zacian \(Hero\): .*Attack 213\.4 to 226\.0/);
+    const st = { ...example(), targets: [{ species: zacian.id, family: true, rules: [limits('291.6')] }] };
+    expect(plan(st).warnings.join()).toMatch(/^None of Zacian \(Hero\)'s IVs meet your limits for Master League/);
+    st.targets[0].rules.push(limits('226', '226')); // what the warning asks for
+    expect(plan(st).warnings).toEqual([]);
+    expect(plan(st).entries.map((e) => e.keepers.filter((iv) => iv[0] === 15).length)).toEqual([256, 256]);
+    expect(plan({ ...st, targets: [{ species: zacian.id, family: true, rules: [rule('master')] }] }).warnings).toEqual([]);
+  });
   it('ranks a single IV under each rule', () => {
     const s = get('azumarill');
     const [best] = ruleKeepers(s, { ...rule(), topN: '1' });

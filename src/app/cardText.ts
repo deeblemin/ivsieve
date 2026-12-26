@@ -1,5 +1,5 @@
 /* What a species' card says of its species and spreads. Everything here depends only on what it is given, never on the rest of the page. */
-import { SPECIES, coveredLine, displayName, earlierDex, formTerms, lineDex, pickedForms, rowForms, type SpeciesRow } from '../data';
+import { SPECIES, coveredLine, displayName, earlierDex, formTerms, lineDex, pickedForms, rowForms, variantRegion, type SpeciesRow } from '../data';
 import { formPasses } from '../engine/forms';
 import { NO_LIMITS } from './cards';
 import { esc } from './dom';
@@ -13,6 +13,8 @@ export const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).j
 export const orList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0] ?? '');
 /** A species' name in a sentence: "Pikachu" for all its forms the search sorts together, not "Pikachu (all 9 forms)". */
 export const prose = (s: SpeciesRow) => (pickedForms(s).length > 1 ? displayName(s).replace(/ \(.*\)$/, '') : displayName(s));
+/** An earlier evolution by one name for all its forms ("Burmy" for its cloaks), but with its region: Galarian Slowpoke has evolutions of its own. */
+export const stageName = (s: SpeciesRow) => (variantRegion(s) ? prose(s) : prose(s).replace(/ \(.*\)$/, ''));
 /** Names of the earlier evolutions a string covers, one per Pokedex number. */
 export function lineNames(s: SpeciesRow): { earlier: string[] } {
   const terms = formTerms(s, lineDex(s));

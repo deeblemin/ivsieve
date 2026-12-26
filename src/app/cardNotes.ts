@@ -1,9 +1,9 @@
 /* What a card says of the Pokémon's evolutions, with the buttons to add them, and the questions asked before strings are built. */
 import { displayName, genderOf, kindsOf, pickedForms, SPECIES, storageForm, type SpeciesRow } from '../data';
-import { capFacts, levelText, lineNames, listNames, notFrom, orList, prose, spreadsFor, stagesText, topRules, usableAsIs } from './cardText';
+import { capFacts, levelText, lineNames, listNames, notFrom, orList, prose, spreadsFor, stageName, stagesText, topRules, usableAsIs } from './cardText';
 import { onlyThese, underCap } from './device';
 import { asIs, esc } from './dom';
-import { askLeagues, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './evolve';
+import { askLeagues, branchesAt, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './evolve';
 import { n } from './num';
 import { byId, keptAlready } from './plan';
 import { state } from './session';
@@ -105,7 +105,7 @@ function famBody(i: number): string {
   const { earlier } = lineNames(stored); // what it evolves into is said under the species
   const nearest = [...earlier].reverse(); // as the Add buttons: Shelgon, then Bagon
   const pre = SPECIES.find((x) => x.dex === stored.from && laterForms(x).some((y) => y.id === stored.id));
-  const preName = pre ? esc(prose(pre).replace(/ \(.*\)$/, '')) : ''; // "Burmy" for all its cloaks
+  const preName = pre ? esc(stageName(pre)) : ''; // "Burmy" for all its cloaks
   // Only one gender evolves into some (female Snorunt into Froslass). The search can't keep IVs apart by gender
   // within one Pokedex number cheaply, so both are judged alike: safe, a few more to look through.
   const needs = !genderOf(stored) && stored.needs;
@@ -115,7 +115,7 @@ function famBody(i: number): string {
   const others = otherBranches(stored).filter((x) => !onList.has(x.id));
   const otherMegas = withMegas(otherBranches(stored)).filter((x) => x.mega && !listedIds.has(x.id));
   const same = preName ? others.filter((x) => sameBest(t, x)) : [], apartFrom = [...others.filter((x) => !same.includes(x)).map(prose), ...otherMegas.map(displayName)].map(esc);
-  const become = ` ${preName} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}.`;
+  const become = !others.length ? '' : ` ${esc(stageName(branchesAt(stored, others[0]) ?? stored))} can also become ${orList(others.map((x) => `${esc(prose(x))}${eventOnly(x) ? ' (only during some events)' : ''}`))}.`;
   const branch = same.length ? `${become} Its best IVs for ${orList(same.map((x) => esc(prose(x))))} are among those kept here: add ${same.length === 1 ? 'it' : 'them'} only to keep others too, for ${same.length === 1 ? 'its' : 'their'} own moves or matchups.${
     apartFrom.length ? ` Its best IVs for ${orList(apartFrom)} aren't protected unless you add ${apartFrom.length === 1 ? 'it' : 'them'}.` : ''}` : others.length && preName ? `${become} Its best IVs for ${others.length === 1 ? 'that' : 'those'}${otherMegas.length ? ` or ${otherMegas.length === 1 ? 'its Mega' : 'their Megas'}` : ''} aren't protected unless you add ${others.length + otherMegas.length === 1 ? 'it' : 'them'}.` : '';
   // The earlier ones are ranked as this one: their own best (to use them as they are) isn't protected.

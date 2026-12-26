@@ -100,6 +100,9 @@ export const earlierStages = perSpecies((s): SpeciesRow[] => {
     .map(picked).filter((x, k, xs) => xs.indexOf(x) === k);
 });
 
+/** What becomes either this one or x, the nearest first: Applin for Hydrapple and Flapple, as Dipplin never becomes Flapple. */
+export const branchesAt = (s: SpeciesRow, x: SpeciesRow) => { const before = earlierStages(s); return before.find((p) => laterForms(p).some((y) => y.id === x.id)) ?? before[0]; };
+
 /** These species, each followed by its Megas (Charizard: Charizard, Mega X, Mega Y). */
 export function withMegas(xs: readonly SpeciesRow[]): SpeciesRow[] {
   return xs.flatMap((x) => [x, ...MEGAS.filter((m) => m.mega === x.id)]);
