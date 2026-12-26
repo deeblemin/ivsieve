@@ -183,6 +183,6 @@ export function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[],
   extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
   const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under What to keep, then favorite the ones it finds';
   return `<div class="warn" id="two-megas"><p><b>First: have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}?</b> Paste this search, then ${how}, or these strings could transfer ${two.length > 1 ? 'them' : 'it'}. Do it again after each new Mega Evolution.</p>
-      <div class="row"><button type="button" class="ghost small" data-xcopy="2">Copy Mega search</button><details class="why"><summary>Why, and the search</summary><p>${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Once the ones it finds are protected, the strings leave them alone.</p>
+      <div class="beside"><button type="button" class="ghost small" data-xcopy="2">Copy Mega search</button><details class="why"><summary>Why, and the search</summary><p>${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Once the ones it finds are protected, the strings leave them alone.</p>
       <code translate="no" class="mini">${esc(extraCopies[2])}</code></details></div></div>`;
 }

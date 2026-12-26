@@ -23,6 +23,8 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   'first-visit': async (page) => { await page.goto('./'); },
   // Three species with every kind of rule, and everything that folds open, the questions included.
   'all-open': async (page) => { await page.goto(SEVERAL); await settled(page); await openAll(page); },
+  // A species with two Megas, whose note has a search of its own to copy.
+  'two-megas': async (page) => { await page.goto(link({ t: [{ species: 'charizard' }] })); await settled(page); await page.locator('#two-megas summary').click(); },
   'shared-link': async (page) => {
     await page.goto('./');
     await settled(page);
