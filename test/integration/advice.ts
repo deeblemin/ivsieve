@@ -18,7 +18,7 @@ import { show } from '../../src/app/results';
 import { setState, setStore } from '../../src/app/session';
 import { ageTerm, BUILT, clampLen, example, FRESH_LEVELS, GUARD_LABELS, guardsFor, OPTIONAL_GUARDS, ownTerms, rule, setShadows, shadowsOf, TRADED, type League, type Rule, type State, type Target } from '../../src/app/state';
 import { inputKey, newJob, setJobKey, setLastInput } from '../../src/app/strings';
-import { unprotected, wronglySelected, type Card } from './second-opinion';
+import { escaped, unprotected, wronglySelected, type Card } from './second-opinion';
 import { randomTools } from './random';
 
 const ENGLISH = wordsFor('english');
@@ -143,7 +143,7 @@ function follow(here: State, there: State, how: string, warned: SpeciesRow[]): S
   if (/Nundos/.test(keeps)) out.keepNundo = true;
   const shared = /to this setup for (.*?), with/.exec(cards)?.[1];
   for (const s of new Set(warned)) {
-    const name = displayName(s), at = cards.search(new RegExp(`${name.replace(/[()]/g, '\\$&')}(?! \\(Mega)`)); // "Gardevoir", not "Gardevoir (Mega)"
+    const name = displayName(s), at = cards.search(new RegExp(`${escaped(name)}(?! \\(Mega)`)); // "Gardevoir", not "Gardevoir (Mega)"
     if (at < 0 && !cards.includes('those species')) continue;
     const own = at < 0 ? undefined : /^ \(([^()]*)\)/.exec(cards.slice(at + name.length))?.[1], leagues = cards.startsWith('add') && !cards.includes('those species') ? own ?? shared ?? '' : null; // null: all of them
     for (const t of there.targets.filter((x) => x.species === s.id)) {
