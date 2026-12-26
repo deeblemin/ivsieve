@@ -35,7 +35,7 @@ error, never a guess.
   `!@3fairy` and `!183` the same way, and “4*” breaks `!4*`, which “3 stars or better” adds. With a tag named “183” the strings
   can select even the Marill you keep for PvP. No string can work around it, so the first time you copy, the page lists the
   names and asks about your tags (`tagNamesHtml` in
-  `src/app/beforeCopying.ts`). The search it offers, there and later under “What stays, and what was checked”, finds Pokémon with
+  `src/app/beforeCopying.ts`). The search it offers, there and later under “Tag names to avoid”, finds Pokémon with
   such a tag, and with longer names that start the same way, which do no harm. It misses a tag no Pokémon has, so the page says to
   look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
@@ -114,6 +114,7 @@ Each part of the page has one job, so that a new feature has a place without mov
   **About every setup on the device:** This device. Saving, sharing and adding setups: the panel at the top.
 - **Settings that shape the strings come before the strings**, on a phone too.
 - **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
+  What the page can't check and the player has to, such as tag names, has a line of its own below that.
 
 ## Changing something
 

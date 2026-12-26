@@ -153,11 +153,12 @@ export function show(res: JobResult) {
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-      ${risks.length ? `<h3 class="group">Tag names to avoid</h3>
+    </details>
+    ${risks.length ? `<details class="tags-avoid"><summary>Tag names to avoid</summary>
       <p class="meta">The page can't see your tags. In the game, don't give one any of these names: with such a tag, these strings could transfer ${couldLose(risks)}.</p>
       <p class="meta names">${risksHtml(risks)}</p>
       <p class="meta">${capitalsHtml(risks)} To check again after you add a tag: ${TAG_SEARCH_NOTE}</p>
-      ${tagSearchHtml(risks, 4)}` : ''}</details>
+      ${tagSearchHtml(risks, 4)}</details>` : ''}
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

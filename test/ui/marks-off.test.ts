@@ -34,10 +34,11 @@ describe('how to keep a Pokémon by hand', () => {
 });
 
 it('says nothing of tag names when no tag can break these strings', async () => {
-  expect(said('.stays')).toContain('Tag names to avoid');
+  expect(said('.tags-avoid')).toContain('Tag names to avoid');
   for (const [term] of GUARD_LABELS) if ($<HTMLInputElement>(`[data-guard="${term}"]`).checked) tick($<HTMLInputElement>(`[data-guard="${term}"]`), false);
   await settle();
-  expect(said('.stays')).not.toContain('Tag names to avoid');
+  expect(document.querySelector('.tags-avoid')).toBeNull();
+  expect(said('#result')).not.toContain('Tag names to avoid');
   expect(document.querySelector('[data-xcopy="4"]')).toBeNull();
 });
 

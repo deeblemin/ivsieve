@@ -45,7 +45,7 @@ describe('the question about tags', () => {
   const copies = () => vi.mocked(navigator.clipboard.writeText).mock.calls.map(([t]) => t);
   it('takes no room until the first Copy', () => {
     expect(document.querySelector('#tag-names')).toBeNull();
-    expect($('.stays .names').textContent).toContain('galar'); // where the words can be read at any time
+    expect($('.tags-avoid .names').textContent).toContain('galar'); // where the words can be read at any time
   });
   it('comes in place of the button tapped, with nothing copied, and names every such word in the strings', async () => {
     $('[data-copy="0"]').click();
@@ -103,7 +103,7 @@ describe('the question about tags', () => {
   });
   it('can still be checked later: the same search is with the names under the strings', async () => {
     vi.mocked(navigator.clipboard.writeText).mockClear();
-    $('.stays [data-xcopy]').click();
+    $('.tags-avoid [data-xcopy]').click();
     await flush();
     const finds = copies().pop()!.split(',').map((x) => x.replace(/^#/, ''));
     for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '183']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
@@ -126,9 +126,9 @@ describe('a browser that translates the page', () => {
   const translatable = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('[translate="no"]').forEach((x) => x.remove()); return c.textContent!; };
   it('leaves alone every tag name to look for, to avoid or to create, and every search', () => {
     // The question is still open, for "traded". Its words also explain the names, so only the names in quotes and lists count.
-    for (const box of ['#tag-names', '.stays']) expect(translatable($(box))).not.toMatch(/“[^”]+”|\(such as [^)]+\)|#\w/);
+    for (const box of ['#tag-names', '.stays', '.tags-avoid']) expect(translatable($(box))).not.toMatch(/“[^”]+”|\(such as [^)]+\)|#\w/);
     expect(translatable($('#tag-names .names')).trim()).toBe('');
-    expect(translatable($('.stays .names')).replace(/any type|any number|such as|[\s,()]/g, '')).toBe('');
+    expect(translatable($('.tags-avoid .names')).replace(/any type|any number|such as|[\s,()]/g, '')).toBe('');
     expect(translatable($('.review'))).not.toMatch(/sieve/i);
   });
   it('still does once a copy button has its own words back', async () => {
@@ -149,7 +149,7 @@ it('with "3 stars or better", asks about tags named "3*" and "4*", without calli
   await flush();
   expect(listed()).toEqual(['3*', '4*']);
   expect($('#tag-names').textContent).toContain("longer names that aren't listed above");
-  expect($('.stays .names').textContent).toContain('3*, 4*');
+  expect($('.tags-avoid .names').textContent).toContain('3*, 4*');
   vi.mocked(navigator.clipboard.writeText).mockClear();
   $('#tag-names [data-xcopy]').click();
   await flush();
