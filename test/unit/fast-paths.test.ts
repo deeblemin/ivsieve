@@ -1,6 +1,6 @@
 // The faster code paths must give exactly what the straightforward versions they replaced gave.
 import { describe, expect, it } from 'vitest';
-import { ALL_IVS, ALL_LEVELS, CPMS, bestStats, buildTransfer, cellsOfBox, compile, coverCells, cpOf, cpsOf, hpOf, ivIndex, leftoverShare, stage, statTable, topKeepers, type Box, type Cell, type Entry, type Piece } from '../../src/engine';
+import { ALL_IVS, ALL_LEVELS, CPMS, bestStats, buildTransfer, cellsOfBox, compile, coverCells, cpOf, cpmAt, cpsOf, hpOf, ivIndex, leftoverShare, stage, statTable, topKeepers, type Box, type Cell, type Entry, type Piece } from '../../src/engine';
 import { attempt, better, configsFor, optimize, type OptimizeInput, type Outcome } from '../../src/app/optimize';
 import { levelCapFor, plan } from '../../src/app/plan';
 import { n } from '../../src/app/num';
@@ -85,6 +85,16 @@ describe('fast paths match the originals', () => {
       }
     }
   });
+  it('the best level under a cap, and the stats there', () => {
+    const { pick } = prng(29);
+    for (let t = 0; t < 3000; t++) {
+      const b = pick(SPECIES).base, iv = pick(ALL_IVS), cap = pick([500, 1500, 2500, null]), max = pick([1, 1.5, 20, 40, 50, 51]);
+      const L = ALL_LEVELS.filter((x) => x <= max && (cap === null || cpOf(b, iv, x) <= cap)).at(-1);
+      const c = L === undefined ? 0 : cpmAt(L), atk = (b.atk + iv[0]) * c, def = (b.def + iv[1]) * c;
+      const want = L === undefined ? null : { level: L, atk, def, hp: hpOf(b, iv, L), cp: cpOf(b, iv, L), product: atk * def * hpOf(b, iv, L) };
+      expect(bestStats(b, iv, cap, max), `${JSON.stringify(b)} ${iv} ${cap} ${max}`).toEqual(want);
+    }
+  });
   it('top lists (ranked by numbers alone, ties and minimums included)', () => {
     const { rand, pick } = prng(17);
     for (let t = 0; t < 40; t++) {
@@ -95,7 +105,9 @@ describe('fast paths match the originals', () => {
         const scored = ALL_IVS.flatMap((iv) => { const s = bestStats(b, iv, cap, L); return s && Math.round(s.atk * 10) / 10 >= minAtk && s.cp >= minCp ? [{ iv, v: by === 'product' ? s.product : s.def * s.hp }] : []; }).sort((x, y) => y.v - x.v);
         if (count) for (const x of scored) if (x.v >= scored[Math.min(count, scored.length) - 1].v - 1e-9) keep.add(x.iv.join());
       }
-      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(ALL_IVS.filter((iv) => keep.has(iv.join())));
+      const want = ALL_IVS.filter((iv) => keep.has(iv.join()));
+      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want);
+      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want); // remembered answer
     }
   });
   it('the last level a keeper is protected at', () => {

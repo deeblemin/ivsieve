@@ -1,5 +1,5 @@
 // Measures Core Web Vitals in headless Chrome on a phone-sized, CPU-throttled page:
-// LCP and CLS on load (and when the first strings appear, for comparing versions), and interaction latency (the basis of INP) for typical taps and typing.
+// LCP and CLS on load (and when the first strings appear, for comparing versions), the same start with many species, and interaction latency (the basis of INP) for typical taps and typing.
 // Usage: node scripts/vitals.mjs http://localhost:4173/ [cpuSlowdown=4]   (exits 1 when over budget)
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -64,6 +64,13 @@ console.log('events [name, duration, target, inputDelay, processing]:', JSON.str
 const latency = (e) => (e[0].startsWith('key') ? e[3] + e[4] : e[1]);
 const worst = Math.max(0, ...r.events.map(latency));
 console.log('worst interaction', worst, 'ms; long tasks after load', JSON.stringify(r.long));
+// A setup with many species, the most work the page does before it can answer a tap. Only shown, for comparing versions: the time varies with the machine.
+const many = ['azumarill', 'swampert', 'registeel', 'umbreon', 'venusaur', 'cresselia', 'dragonite', 'togekiss', 'machamp', 'gallade', 'trevenant', 'walrein', 'annihilape', 'jellicent', 'talonflame'];
+const link = `#s=5.${Buffer.from(JSON.stringify({ t: many.map((species) => ({ species, r: [{}, { league: 'ultra' }] })) })).toString('base64url')}`;
+await send('Page.navigate', { url: 'about:blank' });
+await send('Page.navigate', { url: url + link });
+await sleep(9000);
+console.log(`${many.length} species:`, JSON.stringify(await ev('({cards: document.querySelectorAll("#targets .card").length, longest: Math.max(0, ...__v.long), cls: +__v.cls.toFixed(4)})')));
 // Google's "good" thresholds: LCP <= 2.5 s, CLS <= 0.1, INP <= 200 ms
 const fails = [];
 if (!(load.lcp > 0 && load.lcp <= 2500)) fails.push(`LCP ${load.lcp} ms`);

@@ -39,8 +39,12 @@ export function nameKey(name: string): string {
     .filter((w, _, all) => !(/^(de|d|di|von)$/.test(w) && all.length > 2)); // "Slowbro de Galar"
   return words.sort().join(' ');
 }
-const byKey = new Map<string, SpeciesRow>();
-for (const [n, s] of [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES]) if (!byKey.has(nameKey(n))) byKey.set(nameKey(n), s);
+/** Every name as searches compare it, worked out the first time one is typed (or read) that isn't written exactly so: a visit starts sooner without. */
+let names: { s: SpeciesRow; n: string; words: string[]; key: string }[] | undefined;
+const searchNames = () => names ??= [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES].map(([name, s]) => { const n = plain(searchName(name)); return { s, n, words: n.split(' '), key: nameKey(name) }; });
+let keys: Map<string, SpeciesRow> | undefined;
+/** The first species with this key. */
+const byKey = (key: string) => (keys ??= new Map(searchNames().map((e) => [e.key, e.s] as const).reverse())).get(key);
 
 /** Search by game-language names, set while that language's names are loaded (see localNames.ts). */
 export interface LocalSearch { find(typed: string): SpeciesRow | undefined; search(typed: string): { s: SpeciesRow; score: number }[] }
@@ -65,14 +69,13 @@ export function findSpecies(typed: string): SpeciesRow | undefined {
   const t = splitShadow(typed).name.trim();
   if (!t) return undefined;
   const both = t.split(' · ');
-  return byName.get(t.normalize('NFKC').toLowerCase()) ?? byKey.get(nameKey(t) || '-') ?? byName.get(NICKNAMES[plain(t)] ?? '') ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
+  return byName.get(t.normalize('NFKC').toLowerCase()) ?? byKey(nameKey(t) || '-') ?? byName.get(NICKNAMES[plain(t)] ?? '') ?? local?.find(t) ?? (both.length === 2 ? findSpecies(both[1]) ?? findSpecies(both[0]) : undefined);
 }
 
 /** Lower-case, accent-free words, for matching what people type against species names. Nothing for text with letters English
  * names never have: what is left of ポリゴンZ without them is "z", which matches Zubat. */
 const plain = (x: string) => (OTHER_LETTERS.test(latin(x)) ? '' : latin(x))
   .replace(/♀/g, ' female ').replace(/♂/g, ' male ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const SEARCH = [...PICKABLE.map((s) => [s.name, s] as const), ...ALIASES].map(([name, s]) => { const n = plain(searchName(name)); return { s, n, words: n.split(' '), key: nameKey(name) }; });
 
 /** Edit distance with swaps counted as one edit, stopping early once it passes max. */
 function typoDistance(a: string, b: string, max: number): number {
@@ -112,7 +115,7 @@ export function searchScored(typed: string, limit = 8): { s: SpeciesRow; score: 
   const qKey = nameKey(typed);
   const dex = /^\d+$/.test(q) ? +q : 0;
   const maxTypos = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
-  for (const e of SEARCH) {
+  for (const e of searchNames()) {
     let score: number;
     if (dex) score = e.s.dex === dex ? 0 : Infinity;
     else if (e.n === q || e.key === qKey) score = 0;

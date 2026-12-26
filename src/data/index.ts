@@ -29,13 +29,14 @@ export const ALL_ROWS: readonly SpeciesRow[] = ROWS;
 /** Forms that exist in storage. Mega and Primal forms are only ever ranking targets. */
 export const SPECIES = ROWS.filter((s) => !s.mega);
 const byDex = new Map<number, SpeciesRow[]>();
+const byRowId = new Map(SPECIES.map((s) => [s.id, s]));
 for (const s of SPECIES) byDex.set(s.dex, [...(byDex.get(s.dex) ?? []), s]);
 /** Mega and Primal forms. */
 export const MEGAS = ROWS.filter((s) => s.mega);
 
 /** The form the game stores this species as: the regular form for a Mega, otherwise itself. */
 export function storageForm(s: SpeciesRow): SpeciesRow {
-  return s.mega ? SPECIES.find((x) => x.id === s.mega) ?? s : s;
+  return s.mega ? byRowId.get(s.mega) ?? s : s;
 }
 
 /** Dex numbers in the same family as this species (all forms collapse to their dex number). */
@@ -118,9 +119,8 @@ export function rowForms(s: SpeciesRow): Form[] {
  * appraisal-only strings (they never look at CP or HP); verification checks every form anyway.
  */
 export function dexInfo(dex: number): DexInfo {
-  const s = SPECIES.find((x) => x.dex === dex);
+  const rows = byDex.get(dex), s = rows?.[0];
   if (!s) throw new Error(`unknown dex ${dex}`);
-  const rows = SPECIES.filter((x) => x.dex === dex);
   const variants = [...new Set(rows.map(variantRegion).filter((r): r is Region => r !== null))];
   const megas = MEGAS.filter((x) => x.dex === dex).map((x) => regionOf(storageForm(x)));
   return { base: s.base, family: familyDex(s), native: nativeRegion(dex), variants, ...(megas.length ? { megas } : {}), forms: rows.flatMap((x) => rowForms(x).map((f) => ({ ...f, base: x.base }))) };
@@ -255,7 +255,7 @@ export const PICKABLE: SpeciesRow[] = ROWS.flatMap((s) => {
 });
 
 /** For a picked entry that stands for several forms, those forms (else just itself). */
-export const pickedForms = (s: SpeciesRow): SpeciesRow[] => (s.mega ? [s] : formGroup(SPECIES.find((x) => x.id === s.id) ?? s));
+export const pickedForms = (s: SpeciesRow): SpeciesRow[] => (s.mega ? [s] : formGroup(byRowId.get(s.id) ?? s));
 
 /** The name for one form and the forms picked with it that share its stats: "Wormadam (Plant & Sandy)". */
 export function sameStatsName(f: SpeciesRow, picked: SpeciesRow): string {

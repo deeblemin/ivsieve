@@ -29,22 +29,35 @@ export type RankBy = 'product' | 'bulk';
  * rounded, is kept if it scores as well, on top of the N: it never takes the place of one that does reach it.
  */
 export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0, minAtk = 0): IV[] {
-  const keep = new Uint8Array(ALL_IVS.length); // by place in ALL_IVS
-  const levels = bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel];
-  for (const L of levels) {
-    const reaches = new Uint8Array(ALL_IVS.length); // the minimum Attack, unrounded
-    const scores = Float64Array.from(ALL_IVS, (iv, i) => {
-      const s = bestStats(base, iv, cap, L);
-      if (!s || asTyped(s.atk, minAtk) < minAtk || s.cp < minCp) return -1;
-      reaches[i] = s.atk >= minAtk ? 1 : 0;
-      return by === 'product' ? s.product : s.def * s.hp;
-    });
-    const ranked = scores.filter((_, i) => reaches[i]).sort(); // numbers alone, lowest first: far quicker than sorting the IVs
-    if (n <= 0) continue;
-    const cut = ranked.length < n ? 0 : ranked[ranked.length - n];
-    scores.forEach((v, i) => { if (v >= 0 && v >= cut - 1e-9) keep[i] = 1; });
+  const lists = (bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel]).map((L) => topAt(base, cap, L, n, by, minCp, minAtk));
+  return ALL_IVS.filter((_, i) => lists.some((keep) => keep[i]));
+}
+
+/** Lists worked out before: the same one is asked for with and without Best Buddy. */
+const known = new Map<string, Uint8Array>();
+/** The IVs topKeepers keeps at one level, by place in ALL_IVS. */
+function topAt(base: BaseStats, cap: number | null, L: number, n: number, by: RankBy, minCp: number, minAtk: number): Uint8Array {
+  const key = [base.atk, base.def, base.hp, cap, L, n, by, minCp, minAtk].join();
+  const had = known.get(key);
+  if (had) return had;
+  // Plain loops here: Float64Array.from and filter take several times as long.
+  const keep = new Uint8Array(ALL_IVS.length), scores = new Float64Array(ALL_IVS.length).fill(-1);
+  const reached = new Float64Array(ALL_IVS.length); // the scores of those that reach the minimum Attack unrounded
+  let count = 0;
+  for (let i = 0; i < ALL_IVS.length; i++) {
+    const s = bestStats(base, ALL_IVS[i], cap, L);
+    if (!s || (minAtk && asTyped(s.atk, minAtk) < minAtk) || s.cp < minCp) continue;
+    scores[i] = by === 'product' ? s.product : s.def * s.hp;
+    if (s.atk >= minAtk) reached[count++] = scores[i];
   }
-  return ALL_IVS.filter((_, i) => keep[i]);
+  if (n > 0) {
+    const ranked = reached.subarray(0, count).sort(); // numbers alone, lowest first: far quicker than sorting the IVs
+    const cut = ranked.length < n ? 0 : ranked[ranked.length - n];
+    for (let i = 0; i < scores.length; i++) if (scores[i] >= 0 && scores[i] >= cut - 1e-9) keep[i] = 1;
+  }
+  if (known.size >= 500) known.clear(); // bounded: 4 KB each
+  known.set(key, keep);
+  return keep;
 }
 
 /** 15/15/x spreads with exactly the same stats as a hundo at this level (HP rounds down to the same value). */

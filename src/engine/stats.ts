@@ -29,20 +29,22 @@ export function bestStats(b: BaseStats, iv: IV, cap: number | null, maxLevel: nu
   // highest level index allowed by maxLevel
   let hi = Math.min(ALL_LEVELS.length - 1, Math.floor((maxLevel - 1) * 2 + 1e-9));
   if (hi < 0) return null;
+  // As rawCp, multiplied in the same order so every digit agrees, with the part that has no level in it once (as in statTable).
+  const stats = (b.atk + iv[0]) * Math.sqrt(b.def + iv[1]) * Math.sqrt(b.hp + iv[2]);
+  const cpAt = (li: number) => shown((stats * CPMS[li] * CPMS[li]) / 10);
   let bestIdx = hi;
-  if (cap !== null && cpOf(b, iv, ALL_LEVELS[hi]) > cap) {
+  if (cap !== null && cpAt(hi) > cap) {
     // CP never falls as level rises, so binary search for the last level within the cap
-    if (cpOf(b, iv, ALL_LEVELS[0]) > cap) return null;
+    if (cpAt(0) > cap) return null;
     let lo = 0; // cp(lo) <= cap < cp(hi)
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cpOf(b, iv, ALL_LEVELS[mid]) <= cap) lo = mid; else hi = mid; }
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cpAt(mid) <= cap) lo = mid; else hi = mid; }
     bestIdx = lo;
   }
-  const best = ALL_LEVELS[bestIdx];
-  const c = cpmAt(best);
+  const c = CPMS[bestIdx];
   const atk = (b.atk + iv[0]) * c;
   const def = (b.def + iv[1]) * c;
-  const hp = hpOf(b, iv, best);
-  return { level: best, atk, def, hp, cp: cpOf(b, iv, best), product: atk * def * hp };
+  const hp = shown((b.hp + iv[2]) * c);
+  return { level: ALL_LEVELS[bestIdx], atk, def, hp, cp: cpAt(bestIdx), product: atk * def * hp };
 }
 
 export const ALL_IVS: readonly IV[] = (() => {
