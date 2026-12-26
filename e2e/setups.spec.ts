@@ -81,6 +81,8 @@ test('new setups start with the player\'s own choices, on this device only', asy
   await page.locator('#setup-manage > summary').click();
   await page.locator('#setup-new').click();
   await expect(page.locator('#setup-pick option')).toHaveCount(2);
+  await expect(page.locator('[data-k="speciesName"]')).toBeFocused();
+  await expect(page.locator('[data-k="speciesName"]')).toBeInViewport();
   await expect(page.locator('[data-guard="!xxs"]')).not.toBeChecked();
   await page.locator('[data-k="speciesName"]').fill('Registeel');
   await page.locator('[data-k="speciesName"]').press('Tab');

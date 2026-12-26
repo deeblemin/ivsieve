@@ -352,6 +352,9 @@ export function keepShared(auto = false): boolean {
 export function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
+  // An iPhone leaves the focus in the name box when a button is tapped. Left now, while its setup is open, or its text would name this one.
+  const box = document.activeElement as HTMLElement | null;
+  if (box?.id === 'setup-name') box.blur();
   page.clearUndo();
   sharedPending = false; keptName = ''; ownLink = ''; linkNote = null; deletedName = ''; brokenLink = false;
   view = {}; drafts = {};
