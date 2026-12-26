@@ -27,11 +27,20 @@ describe('names a tag can break', () => {
   });
 });
 
+describe('capitals', () => {
+  it('are said with a word of the player\'s own, and not in a language without them', async () => {
+    const { capitalsHtml } = await import('../../src/app/beforeCopying');
+    const text = (s: string) => Object.assign(document.createElement('p'), { innerHTML: capitalsHtml(tagRisks([s]).values()) }).textContent;
+    expect(text('!きょだいまっくす&!oscuro')).toBe('With capitals too: “Oscuro” is just as risky as “oscuro”.');
+    expect(text('!きょだいまっくす&!183')).toBe('');
+  });
+});
+
 describe('the question about tags', () => {
   const copies = () => vi.mocked(navigator.clipboard.writeText).mock.calls.map(([t]) => t);
   it('takes no room until the first Copy', () => {
     expect(document.querySelector('#tag-names')).toBeNull();
-    expect($('.stays .checked + .meta').textContent).toContain('galar'); // where the words can be read at any time
+    expect($('.stays .names').textContent).toContain('galar'); // where the words can be read at any time
   });
   it('comes in place of the button tapped, with nothing copied, and names every such word in the strings', async () => {
     $('[data-copy="0"]').click();
@@ -39,7 +48,9 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
-    expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names, in capitals or not\?/);
+    expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names\?/);
+    expect($('#tag-names').textContent).toMatch(/With capitals too: “([A-Z])([a-z]+)” is just as risky as “[a-z]\2”/);
+    expect($('#tag-names').textContent).toContain('even your PvP keepers');
     expect(listed()).toEqual(risks(pieces()));
     for (const w of ['shadow', 'adventureeffect', 'candyxl', 'locationbackground', 'galar', 'alola', 'special', '@type']) expect(listed()).toContain(w);
   });
@@ -83,6 +94,13 @@ describe('the question about tags', () => {
     await flush();
     expect(copies()).toHaveLength(2);
   });
+  it('can still be checked later: the same search is with the names under the strings', async () => {
+    vi.mocked(navigator.clipboard.writeText).mockClear();
+    $('.stays [data-xcopy]').click();
+    await flush();
+    const finds = copies().pop()!.split(',').map((x) => x.replace(/^#/, ''));
+    for (const w of [...risks(pieces()).filter((x) => !x.startsWith('@')), ...TYPES, '183']) expect(finds.some((x) => w.startsWith(x)), w).toBe(true);
+  });
   it('is asked again for a word that was not in the strings then, and only for that one', async () => {
     tick($<HTMLInputElement>('[data-guard-on="!traded"]'), true);
     await settle();
@@ -91,5 +109,27 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(listed()).toEqual(['traded']);
     expect($('#tag-names').textContent).toContain('with this name');
+    expect($('#tag-names').textContent).toContain('“Traded” is just as risky as “traded”');
+    expect($('#tag-names').textContent).not.toContain('PvP keepers'); // only a number, or a word for a form, can cost those
+  });
+});
+
+describe('a browser that translates the page', () => {
+  /** The text a translator may change: all but what is marked translate="no". */
+  const translatable = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('[translate="no"]').forEach((x) => x.remove()); return c.textContent!; };
+  it('leaves alone every tag name to look for, to avoid or to create, and every search', () => {
+    // The question is still open, for "traded". Its words also explain the names, so only the names in quotes and lists count.
+    for (const box of ['#tag-names', '.stays']) expect(translatable($(box))).not.toMatch(/“[^”]+”|\(such as [^)]+\)|#\w/);
+    expect(translatable($('#tag-names .names')).trim()).toBe('');
+    expect(translatable($('.stays .names')).replace(/any type|any number|such as|[\s,()]/g, '')).toBe('');
+    expect(translatable($('.review'))).not.toMatch(/sieve/i);
+  });
+  it('still does once a copy button has its own words back', async () => {
+    const b = $<HTMLButtonElement>('[data-xcopy="1"]');
+    const { tempLabel, restoreLabel } = await import('../../src/app/copyText');
+    tempLabel(b, 'Copied ✓');
+    restoreLabel(b);
+    expect(b.textContent).toBe('Copy #sieve');
+    expect(translatable(b)).toBe('Copy ');
   });
 });

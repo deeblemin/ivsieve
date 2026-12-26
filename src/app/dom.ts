@@ -45,3 +45,6 @@ export function announce(msg: string) {
   line.textContent = msg;
   setTimeout(() => { box.append(line); setTimeout(() => line.remove(), SAID_MS); }, 50); // a box made just now has to be known before it speaks
 }
+
+/** A word to type or find in the game, as it is: a browser that translates the page must leave it alone. */
+export const asIs = (x: string) => `<span translate="no">${esc(x)}</span>`;

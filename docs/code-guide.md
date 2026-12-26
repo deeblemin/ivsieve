@@ -32,10 +32,11 @@ error, never a guess.
   string while that protection is on. Tests cover those terms; the check on the page doesn't.
 - **It can't see your tags.** A tag in the game with the same name as a search word breaks that word: with a tag named “shadow”,
   `!shadow` may leave no Shadow out, even if nothing has the tag. Tags named “special”, “fairy” or “183” break `!@special`,
-  `!@3fairy` and `!183` the same way. No string can work around it, so the first time you copy, the page lists the names and asks
-  about your tags (`tagNamesHtml` in `src/app/beforeCopying.ts`). The search it offers finds Pokémon with such a tag,
-  and with longer names that start the same way, which do no harm. It misses a tag no Pokémon has, so the page says to look for
-  those in the game's list.
+  `!@3fairy` and `!183` the same way, and with a tag named “183” the strings can select even the Marill you keep for PvP. No string
+  can work around it, so the first time you copy, the page lists the names and asks about your tags (`tagNamesHtml` in
+  `src/app/beforeCopying.ts`). The search it offers, there and later under “What stays, and what was checked”, finds Pokémon with
+  such a tag, and with longer names that start the same way, which do no harm. It misses a tag no Pokémon has, so the page says to
+  look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with
@@ -128,7 +129,7 @@ To test it:
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
 - `npm run build`, then `npm run test:e2e`, runs the built site in real browsers.
 - `npm run looks` takes the same pictures of the page before and after your change, on a phone and a desktop, light and dark, and
-  fails if a single pixel differs. If the difference is meant, say so on a line of its own in a commit message, with the names of the
+  fails if a single pixel differs by more than a rounding. If the difference is meant, say so on a line of its own in a commit message, with the names of the
   pictures: `Looks-different: first-visit, all-open`. The pictures are scenes in [`e2e-looks/looks.spec.ts`](../e2e-looks/looks.spec.ts): add one
   for a part of the page that none shows. No pictures are kept in the repository, so there are none to update.
 - `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13

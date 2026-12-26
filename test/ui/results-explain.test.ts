@@ -79,6 +79,7 @@ describe('good raid Pokémon', () => {
 describe('looking before transferring', () => {
   it('shows what will go, before the step that transfers it', () => {
     const steps = [...document.querySelectorAll('.review li')].map((x) => x.textContent!);
+    expect(steps[0]).toMatch(/Rename any other tag that starts with “sieve”/); // "#sieve" finds it too (device test, Dec 2026)
     expect(steps[1]).toMatch(/look at what will go.*favorite it first/s);
     expect(steps[1]).toContain('#sieve');
     expect(steps[2]).toMatch(/then transfer/);

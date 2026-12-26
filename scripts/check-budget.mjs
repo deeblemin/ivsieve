@@ -33,7 +33,8 @@ const budgets = [
   // 66.5 KB since 25 Dec 2026: What to keep in groups before the strings, and what the strings select named in full (0.3 KB).
   // 67 KB since 25 Dec 2026: the Adventure Effect protection (under 0.1 KB), when 43 bytes were left.
   // 67.5 KB since 25 Dec 2026: the tag question covers "@" terms, types and numbers, with a search for them (0.3 KB).
-  ['main script', pick(/^index-.*\.js$/), 67.5 * KB],
+  // 68 KB since 25 Dec 2026: what a risky tag can cost said in full, and its search kept under the strings (0.2 KB).
+  ['main script', pick(/^index-.*\.js$/), 68 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
