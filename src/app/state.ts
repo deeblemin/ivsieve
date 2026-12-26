@@ -30,7 +30,8 @@ export const GUARD_LABELS: [term: string, label: string][] = [
   ['!adventureeffect', 'Has an Adventure Effect (such as Origin Forme Dialga)'], // the game's own word (device test, Dec 2026)
   ['!favorite', 'Favorited'],
   ['!#', 'Tagged (any tag)'], ['!costume', 'Costume'],
-  ['!xxl', 'XXL'], ['!xxs', 'XXS'], // All three words: in English, !background alone misses some special backgrounds (device test, Dec 2026).
+  ['!xxl', 'XXL'], ['!xxs', 'XXS'],
+  // !background leaves out as many as the other two together (device test, Dec 2026). They are a backup: a tag named "background" breaks it.
   ['!background&!specialbackground&!locationbackground', 'Any background (special or location)'],
   ['!dynamax', 'Dynamax'], ['!gigantamax', 'Gigantamax'], ['!hypertraining', 'Being hyper trained (favorite it when it finishes)'],
   ['buddy0', 'Ever your buddy (now or before)'], // buddy0: never been a buddy (Pokémon GO help, Dec 2026)
