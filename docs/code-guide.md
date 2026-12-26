@@ -52,13 +52,14 @@ Azumarill for Great League:
 | Part | Means |
 | --- | --- |
 | `183,184,298` | Only Marill, Azumarill and Azurill. |
-| `!184,0-3attack,0-3defense,0-3hp,0*,1*,2*,3*` | If it's an Azumarill, it isn't 15/15/15. |
+| `!184,2-4attack,0-3defense,0-3hp,0*,1*,3*,4*` | If it's an Azumarill, it doesn't have 0 to 5 attack, 15 defense and 15 HP. |
 | `!shiny` | Not shiny. The protections come last, each with its own terms. |
 
 The middle part repeats, once for each group of keepers. The game's appraisal shows each stat as one of five steps (0, 1-5, 6-10,
 11-14 or 15) and the total as stars, so keepers are gathered into "boxes" of neighboring steps, and each part says "outside this
-box". A Pokémon is selected only if it is outside all of them. Added terms such as `cp63-80` select more: they are values no
-keeper in that box can have.
+box". A Pokémon is selected only if it is outside all of them. The box above is there for the keepers 0/15/15, 1/15/15 and
+2/15/15. Attack 1 to 5 is a single step, so 3/15/15 to 5/15/15 stay too, for you to check by hand. Added terms such as `cp63-80`
+let some boxes select more: they are values no keeper in that box can have.
 
 ## From a tap to a string
 
