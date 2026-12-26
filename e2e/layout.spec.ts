@@ -104,19 +104,22 @@ for (const width of [195, 320, 390, 1280]) test(`the Mega search: what “Why”
     const r = document.querySelector(`#two-megas${s}`)!.getBoundingClientRect();
     return { x: r.x, y: r.y + scrollY, width: r.width, bottom: r.bottom + scrollY };
   }));
+  type Box = Awaited<ReturnType<typeof boxes>>[number];
+  // How far anything moved or grew, in pixels. Firefox gives the same place with tiny differences once the page has scrolled.
+  const moved = (from: Box[], to: Box[]) => Math.max(...from.flatMap((a, i) => (['x', 'y', 'width', 'bottom'] as const).map((k) => Math.abs(a[k] - to[i][k]))));
   await expect(button).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const [, , closed] = await boxes();
   await why.click();
   const open = await boxes(), [note, copy, summary, text, code] = open;
-  expect(summary).toEqual(closed); // still under the finger that opened it
+  expect(moved([closed], [summary])).toBeLessThan(0.1); // still under the finger that opened it
   for (const part of [text, code]) {
     expect(part.width).toBeGreaterThan(note.width - 20); // all but the note's border and padding
-    expect(part.y).toBeGreaterThanOrEqual(copy.bottom);
+    expect(part.y).toBeGreaterThan(copy.bottom - 0.1);
   }
   await button.click();
   await expect(button).toHaveText('Copied ✓');
-  expect(await boxes()).toEqual(open);
+  expect(moved(open, await boxes())).toBeLessThan(0.1);
   await expect(button).toHaveText('Copy Mega search');
-  expect(await boxes()).toEqual(open);
+  expect(moved(open, await boxes())).toBeLessThan(0.1);
 });
