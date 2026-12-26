@@ -107,6 +107,9 @@ export const NOT_USED = [
   'distance', 'evolve_mega', 'evolve_to_new', 'evolve_with_item', 'evolve_with_quest', 'evolvemega', 'fusion', 'gbl', 'gender_none', 'has_duplicate',
   'hatched', 'legendary', 'location_card_old', 'mythical', 'night', 'photobomb', 'raid', 'raid_ex', 'raid_mega', 'raid_primal', 'raid_remote',
   'research', 'rocket', 'ultra_beast', 'ultra_beasts', 'year',
+  // New in November and December 2026, tried in the game on 26 December. The first finds Pokémon whose background can be shown on the player's
+  // profile, and "background" finds those too, so "!background" keeps them. The others found nothing yet.
+  'profile_background', 'event', 'language_tag', 'more_than', 'new_pokedex_entry',
 ].map((k) => `filter_key_${k}`);
 
 /** The game's text file is a flat [key, value, key, value, ...] list. */
