@@ -52,11 +52,12 @@ export function describeStarts(s: Starts, asTyped = (terms: string) => terms): s
 }
 
 /** Tells whether a protection ("!traded") is also among the terms the player typed: in English, in their game's language or
- * with a word they corrected. Compared as the strings write it, so it says yes only for the very term they hold. */
+ * with a word they corrected. Compared as the strings write it, so it says yes only for the very term they hold: of the background
+ * protection's three, the first, which finds every background by itself. */
 export function typedToo(st: State): (term: string) => boolean {
   const words = wordsFor(usableLang(st.lang), st.words), written = (t: string) => translateOwn(t, words).toLowerCase();
   const own = extraTerms(st.extraGuards).map(written);
-  return (term) => own.includes(written(term));
+  return (term) => own.includes(written(term.split('&')[0]));
 }
 
 /** Which of the two marks a player gives by hand, a favorite and a tag, these settings protect: only those can be suggested to keep one. */

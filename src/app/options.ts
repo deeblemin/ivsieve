@@ -78,7 +78,7 @@ export function renderOpts(fresh = false) {
     <div class="grid guards">${GUARD_LABELS.filter(([t]) => MARKED.includes(t)).map(guard).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}</div>
     ${state.guardsOn.includes(BUILT) ? '<p class="hint">Near a CP cap goes by CP alone, so it also keeps ones that just happened to be caught there.</p>' : ''}
     ${!state.guardsOff.includes('mega0') && hasMega(state) ? '<p class="hint">Turn off Mega Evolved only if you mean to sort ones you have already Mega Evolved. The game remembers it for good.</p>' : ''}
-    <label class="apart">Other search terms to exclude, separated by &amp; (for example <span translate="no">!hatched</span>)<input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="apart"><span>Other search terms to exclude, separated by &amp; (for example <span translate="no">!hatched</span>)</span><input id="o-extra" value="${esc(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     ${startsHtml()}
     ${state.targets.length > 1 ? `<div class="grid apart">
       <label>With several species, prefer<select id="o-prefer">${opt('pastes', 'Fewest pastes', state.prefer)}${opt('left', 'Fewest left to check', state.prefer)}</select></label>

@@ -118,13 +118,13 @@ export function changedCopyHtml(): string {
     late.length ? `<b>Protections were added recently</b>, for Pokémon that match: ${label(late)}. ` : ''}If you saved strings for ${state.targets.length > 1 ? 'these species' : 'this species'} in the game, save these instead.</p><div class="row"><button type="button" class="ghost small" id="changes-seen">Got it</button></div></div>`;
 }
 
-/** Another setup here sorts the same Pokémon by other rules: these strings select its keepers. */
+/** Another setup here keeps some of these Pokémon by other rules: these strings select its keepers. */
 export function clashHtml(): string {
   const others = (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
   const hit = clashingSetups(state, others);
   if (!hit.length) return '';
   const names = hit.slice(0, 3).map((x) => `“${esc(x.name)}” (${esc(displayName(x.species))})`);
-  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'sorts' : 'sort'} the same Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
+  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${listNames(hit.length > 3 ? [...names, `${hit.length - 3} more`] : names)} ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon by other rules, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers. To keep both, put all the leagues in one setup.</p>`;
 }
 
 /** What a tag can't be named beside these strings: how the page says it, and what the tag search looks for. */

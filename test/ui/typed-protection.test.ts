@@ -36,3 +36,10 @@ it('does not count a word the player has corrected since', async () => {
   expect(said).toContain('Not protected in this setup: Shiny');
   expect(said).toContain('Shadow Pokémon too');
 }, 60_000);
+
+it('counts "!background" for the background protection, whose other two terms are only a backup', async () => {
+  await reopen(`#s=${encodeState({ ...example(), guardsOff: ['!background&!specialbackground&!locationbackground'], extraGuards: '!background' })}`);
+  await settle();
+  expect(pieces().every((p) => p.split('&').includes('!background'))).toBe(true);
+  expect($('#result').textContent).not.toContain('Not protected in this setup');
+}, 60_000);

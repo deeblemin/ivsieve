@@ -199,8 +199,9 @@ export function settingProblems(state: State): FieldProblem[] {
  * keep only up to a lower level. */
 function takesFrom(mine: Entry[], other: Entry): boolean {
   const all = [...mine, other], upTo = (e: Pick<Entry, 'levelCaps'>, iv: IV) => e.levelCaps?.[String(iv)] ?? Infinity;
+  // also: Pikachu, for a setup with Alolan Raichu, which it becomes during some events. Its own strings leave Pikachu alone, but these may not.
   return judgedBy(all, dexInfo).some(({ by, also }) => {
-    if (by.length < 2 || !by.includes(mine.length)) return false;
+    if (!by.some((i) => i < mine.length) || ![...by, ...also].includes(mine.length)) return false;
     const kept = union([...by, ...also].filter((i) => i < mine.length).map((i) => all[i])), ours = new Set(kept.keepers.map(String));
     return other.keepers.some((iv) => !ours.has(String(iv)) || upTo(kept, iv) < upTo(other, iv));
   });
@@ -217,7 +218,7 @@ export function clashingSetups(state: State, others: { name: string; state: Stat
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
     const hit = st.targets.findIndex((t, i) => {
       const s = byId.get(t.species);
-      return !!s && coveredLine(storageForm(s)).some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e));
+      return !!s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && plan(st, i).entries.some((e) => takesFrom(mine ??= plan(state).entries, e));
     });
     return hit < 0 ? [] : [{ name, species: byId.get(st.targets[hit].species)! }];
   });

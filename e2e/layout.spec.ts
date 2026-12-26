@@ -128,3 +128,15 @@ for (const width of [170, 195, 320, 390, 1280]) test(`the Mega search: what “W
   await expect(button).toHaveText('Copy Mega search');
   expect(moved(open, await boxes())).toBeLessThan(0.1);
 });
+
+test('no sentence falls apart: words marked inside a label or row stay in its line', async ({ page }) => {
+  // In a flex or grid box, every loose run of text beside an element becomes a box, on a line, of its own.
+  await page.goto('/');
+  await expect(page.locator('#result .copy').first()).toBeVisible();
+  const broken = await page.evaluate(() => {
+    for (const d of document.querySelectorAll('details')) d.open = true;
+    return [...document.querySelectorAll('body *')].filter((e) => /flex|grid/.test(getComputedStyle(e).display)
+      && [...e.childNodes].some((x) => x.nodeType === Node.TEXT_NODE && x.textContent!.trim()) && e.querySelector(':scope > :is(span:not(.err), b, i, code, a)')).map((e) => e.textContent);
+  });
+  expect(broken).toEqual([]);
+});
