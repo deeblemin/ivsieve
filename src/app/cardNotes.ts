@@ -2,7 +2,7 @@
 import { displayName, genderOf, kindsOf, pickedForms, SPECIES, storageForm, type SpeciesRow } from '../data';
 import { capFacts, levelText, lineNames, listNames, notFrom, orList, prose, stagesText, topRules, usableAsIs } from './cardText';
 import { onlyThese, underCap } from './device';
-import { esc } from './dom';
+import { asIs, esc } from './dom';
 import { askLeagues, earlierStages, eventOnly, laterForms, otherBranches, shortOfCap, withMegas } from './evolve';
 import { n } from './num';
 import { byId } from './plan';
@@ -142,11 +142,11 @@ export function onlyHtml(asks: string[]): string {
   return asks.map((t) => {
     const out = leftOut(t), meant = turnedAround(t);
     if (meant) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. Without the “!” it already leaves out Pokémon that ${meant === 'buddy0' ? 'have ever been your buddy' : 'have a second charged attack'}. With it, the strings would select <b>only</b> those.${state.guardsOff.includes(meant) ? '' : ' They are also kept under What to keep, so the strings would find nothing.'}</p>
-      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
+      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${asIs(meant)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
     if (starsApart(t)) return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude. The game can't read a range of stars, so the strings could select those Pokémon.</p>
-      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out!)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
+      <div class="row"><button type="button" data-only-out="${esc(t)}">Leave them out (${asIs(out!)})</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
     return `<div class="evo-ask"><p class="warn">You added <code translate="no">${esc(t)}</code> to the terms to exclude${out ? ', without a “!”' : ''}. The strings would then select <b>only</b> the Pokémon it finds, and leave out all others.</p>
-      <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${esc(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
+      <div class="row">${out ? `<button type="button" data-only-out="${esc(t)}">Leave them out (${asIs(out)})</button>` : ''}<button type="button" class="ghost" data-only-ok="${esc(t)}">Sort only those</button></div>${out ? '' : '<p class="hint">The game ignores “!” on this kind of term, so it can\'t be left out.</p>'}</div>`;
   }).join('');
 }
 

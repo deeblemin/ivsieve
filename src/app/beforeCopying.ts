@@ -13,7 +13,7 @@ import type { OptimizeInput } from './optimize';
 import { daysText, STARS_LABEL } from './options';
 import { byId, clashingSetups, hasMega, strongElsewhere } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
-import { offHere, typedToo } from './starts';
+import { marksKept, offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, TRADED, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 import { TYPES } from './translate';
@@ -64,8 +64,9 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
     const out = leftOut(t)!, parts = out.replace(/!/g, '').split('&'), slip = tidied(t);
     return `<div class="evo-ask"><p class="warn">${slip ? `The game may not read “${asIs(t)}” as you mean it, so these strings could still select those Pokémon. Put “&amp;” between terms, and “!” right before each.`
       : `In ${asIs(t)}, the “${/[,;:]/.exec(t)![0]}” means “or”, so these strings can still select Pokémon that match ${parts.length > 2 ? 'only some' : 'just one'} of ${asIs(listNames(parts))}.`}</p>
-      <div class="row"><button type="button" data-only-out="${esc(t)}">${slip ? `Write it as ${esc(out)}` : `Leave out every match (${esc(out)})`}</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
+      <div class="row"><button type="button" data-only-out="${esc(t)}">${slip ? `Write it as ${asIs(out)}` : `Leave out every match (${asIs(out)})`}</button><button type="button" class="ghost" data-only-ok="${esc(t)}">Keep it as typed</button></div></div>`;
   }).join('');
+  const kept = marksKept(state), marks = [...(kept.favorite ? ['favorite'] : []), ...(kept.tag ? ['tag'] : [])];
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
   return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
@@ -78,7 +79,7 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
       ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      <li>Not protected unless you favorite or tag them, or turn it on under What to keep: ${traded ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
+      <li>Not protected unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${traded ? '' : 'traded and '}old Pokémon, and ones you like for other reasons.</li></ul></div>` };
 }
 
 /** What the strings can take that a player may not expect, right where they copy them. What to keep is chosen
@@ -131,8 +132,8 @@ type Risk = { html: string; finds: string[] };
 /**
  * Search words ("!shiny", "galar", "!@special"), as the game shows them. The 18 types, which the strings use after "@3", are one entry,
  * '@type', and so are Pokédex numbers left out ("!6"), '@number': one by one they would bury the rest. Numbers come with the types, needed
- * yet or not, so that a new species doesn't bring the question back. A broken term finds less, so numbers and ranges without "!" can't
- * take more than they should.
+ * yet or not, so that a new species doesn't bring the question back. A broken term finds less, so numbers, stars and ranges without "!" can't
+ * take more than they should; with "!" they can ("!4*").
  */
 export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
@@ -141,7 +142,7 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const risks = new Map<string, Risk>();
   for (const t of terms) {
     const x = name(t);
-    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: asIs(x), finds: [x] });
+    if (!(types.length && slots.includes(t)) && (/^[^\d@#+*-][^\d@#*]*$/.test(x) || (/^![^#]/.test(t) && x && !/^\d+$/.test(x)))) risks.set(x, { html: asIs(x), finds: [x.replace(/^(\d+)\D.*$/, '$1')] }); // "4*" is looked for as "#4": whether "*" works after "#" isn't known
   }
   if (types.length) risks.set('@type', { html: `any type (such as ${asIs(types[types.length - 1])})`, finds: types });
   const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
@@ -162,14 +163,14 @@ export function tagSearchHtml(risks: Iterable<Risk>, at: number): string {
   return `<div class="row"><button type="button" class="ghost small" data-xcopy="${at}">Copy tag search</button></div>`;
 }
 /** What that search finds and misses. */
-export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
+export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names that aren't listed above, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
 
 /** Those among them the player hasn't been asked about. */
 export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183". Ones named
+ * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183", and "4*" broke "!4*". Ones named
  * "special trades", "@special" or "3fairy" did no harm (device tests, Dec 2026). The page can't see the player's tags and no string can work
  * around one, so it asks, once for each name. It asks in place of the Copy button that was tapped: that can't be missed, and takes no
  * room before or after. The tag search is quicker than reading the game's list of tags. It finds every tag that starts with a name
@@ -195,7 +196,7 @@ export function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[],
   if (!two.length) return '';
   const names = listNames(two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)));
   extraCopies[2] = tr(`${two.join(',')}&mega1,mega2,mega3,mega4`);
-  const how = !state.guardsOff.includes('!favorite') ? 'favorite the ones it finds' : !state.guardsOff.includes('!#') ? 'give the ones it finds a tag' : 'turn on Favorited under What to keep, then favorite the ones it finds';
+  const kept = marksKept(state), how = kept.favorite ? 'favorite the ones it finds' : kept.tag ? 'give the ones it finds a tag' : 'turn on Favorited under What to keep, then favorite the ones it finds';
   return `<div class="warn" id="two-megas"><p><b>First: have you Mega Evolved ${two.length > 1 ? 'any of these' : 'one'}?</b> Paste this search, then ${how}, or these strings could transfer ${two.length > 1 ? 'them' : 'it'}. Do it again after each new Mega Evolution.</p>
       <div class="beside"><button type="button" class="ghost small" data-xcopy="2">Copy Mega search</button><details class="why"><summary>Why, and the search</summary><p>${esc(names)} ${two.length > 1 ? 'each have' : 'has'} two Megas, and these strings can still select one that has done only one of them. Once the ones it finds are protected, the strings leave them alone.</p>
       <code translate="no" class="mini">${esc(extraCopies[2])}</code></details></div></div>`;

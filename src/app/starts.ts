@@ -42,13 +42,13 @@ export function writeStarts(own: Starts | null): boolean {
   return unsaved === undefined;
 }
 
-/** How they differ from the site's defaults: "not kept: XXS and nundos; also kept: traded". */
-export function describeStarts(s: Starts): string {
+/** How they differ from the site's defaults: "not kept: XXS and nundos; also kept: traded". asTyped: how the player's own terms are written into it. */
+export function describeStarts(s: Starts, asTyped = (terms: string) => terms): string {
   const short = (l: string) => lowerFirst(l.replace(/ \(.*\)$/, ''));
   const off = [...GUARD_LABELS.filter(([t]) => s.guardsOff.includes(t)).map(([, l]) => short(l)), ...KEEPS.filter(([k]) => !s[k]).map(([, l]) => short(l))];
   const on = [...OPTIONAL_GUARDS.filter(([t]) => s.guardsOn.includes(t)).map(([, l]) => short(l)), ...(keepsStars(s.extraGuards) ? ['3 stars or better'] : [])];
   const typed = extraTerms(typedTerms(s.extraGuards)).join('&');
-  return [...(off.length ? [`not kept: ${list(off)}`] : []), ...(on.length ? [`also kept: ${list(on)}`] : []), ...(typed ? [`with your search terms ${typed.length > 60 ? `${typed.slice(0, 60)}…` : typed}`] : [])].join('; ');
+  return [...(off.length ? [`not kept: ${list(off)}`] : []), ...(on.length ? [`also kept: ${list(on)}`] : []), ...(typed ? [`with your search terms ${asTyped(typed.length > 60 ? `${typed.slice(0, 60)}…` : typed)}`] : [])].join('; ');
 }
 
 /** Tells whether a protection ("!traded") is also among the terms the player typed: in English, in their game's language or
@@ -57,6 +57,12 @@ export function typedToo(st: State): (term: string) => boolean {
   const words = wordsFor(usableLang(st.lang), st.words), written = (t: string) => translateOwn(t, words).toLowerCase();
   const own = extraTerms(st.extraGuards).map(written);
   return (term) => own.includes(written(term));
+}
+
+/** Which of the two marks a player gives by hand, a favorite and a tag, these settings protect: only those can be suggested to keep one. */
+export function marksKept(st: State): { favorite: boolean; tag: boolean } {
+  const typed = typedToo(st), on = (g: string) => !st.guardsOff.includes(g) || typed(g);
+  return { favorite: on('!favorite'), tag: on('!#') };
 }
 
 /** The usual protections that are off here, by label. What the player chose for every new setup is said plainly, so that a warning

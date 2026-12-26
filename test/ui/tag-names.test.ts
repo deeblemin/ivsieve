@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodeState, example, rule } from '../../src/app/state';
 import { TYPES } from '../../src/app/translate';
-import { $, boot, flush, pieces, settle, tick } from './setup';
+import { $, boot, flush, pause, pieces, settle, tick } from './setup';
 
 let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
 const risks = (texts: string[]) => [...tagRisks(texts).keys()];
@@ -17,6 +17,11 @@ describe('names a tag can break', () => {
   it('are words, in any language, and what follows "@", and never a player\'s own tag', () => {
     expect(risks(['52,53,0-3attack,4hp,0*,cp63-80,hp20&!galar&!shiny&!@special&!#&!#sieve&buddy0,mega0', 'age0-2&!Shiny'])).toEqual(['galar', 'shiny', 'special']);
     expect(risks(['!caramelo++&!doce gg&!きょだいまっくす&!@わざ&cp-1449,cp1501-'])).toEqual(['caramelo++', 'doce gg', 'きょだいまっくす', 'わざ']);
+  });
+  it('are stars and other terms with digits, but only with "!": a broken term finds less', () => {
+    const all = tagRisks(['183,3*,4*,cp10-20&!3*&!4*&!year2020&buddy0,mega0']);
+    expect([...all.keys()]).toEqual(['3*', '4*', 'year2020']);
+    expect([...all.values()].flatMap((r) => r.finds)).toEqual(['3', '4', 'year2020']); // "#4" finds a tag named "4*"
   });
   it('are numbers left out, as one entry, and types: one by one, or as one entry when all 18 are there', () => {
     expect(risks(['!@1fire&!ghost&!6&52,!99'])).toEqual(['fire', 'ghost', '@number']);
@@ -48,6 +53,8 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
+    await pause(80);
+    expect($('#announce').textContent).toContain('Not copied yet. Do you have a tag in the game with one of these names?'); // focus alone wasn't read (Orca)
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names\?/);
     expect($('#tag-names').textContent).toMatch(/With capitals too: “([A-Z])([a-z]+)” is just as risky as “[a-z]\2”/);
     expect($('#tag-names').textContent).toContain('even your PvP keepers');
@@ -132,4 +139,19 @@ describe('a browser that translates the page', () => {
     expect(b.textContent).toBe('Copy #sieve');
     expect(translatable(b)).toBe('Copy ');
   });
+});
+
+it('with "3 stars or better", asks about tags named "3*" and "4*", without calling them harmless longer names', async () => {
+  tick($<HTMLInputElement>('[data-guard-on="!traded"]'), false);
+  tick($<HTMLInputElement>('[data-stars]'), true);
+  await settle();
+  document.querySelector<HTMLElement>('[data-copy="0"]')?.click(); // or the question is open already
+  await flush();
+  expect(listed()).toEqual(['3*', '4*']);
+  expect($('#tag-names').textContent).toContain("longer names that aren't listed above");
+  expect($('.stays .names').textContent).toContain('3*, 4*');
+  vi.mocked(navigator.clipboard.writeText).mockClear();
+  $('#tag-names [data-xcopy]').click();
+  await flush();
+  expect(vi.mocked(navigator.clipboard.writeText).mock.calls.map(([t]) => t)).toEqual(['#3,#4']);
 });
