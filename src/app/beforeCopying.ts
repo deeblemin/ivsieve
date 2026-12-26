@@ -132,8 +132,8 @@ type Risk = { html: string; finds: string[] };
 /**
  * Search words ("!shiny", "galar", "!@special"), as the game shows them. The 18 types, which the strings use after "@3", are one entry,
  * '@type', and so are Pokédex numbers left out ("!6"), '@number': one by one they would bury the rest. Numbers come with the types, needed
- * yet or not, so that a new species doesn't bring the question back. A broken term finds less, so numbers and ranges without "!" can't
- * take more than they should.
+ * yet or not, so that a new species doesn't bring the question back. A broken term finds less, so numbers, stars and ranges without "!" can't
+ * take more than they should; with "!" they can ("!4*").
  */
 export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const terms = [...new Set(texts.flatMap((x) => x.split(/[&|,;:]/)).map((x) => x.trim().toLowerCase()))];
@@ -142,7 +142,7 @@ export function tagRisks(texts: readonly string[]): Map<string, Risk> {
   const risks = new Map<string, Risk>();
   for (const t of terms) {
     const x = name(t);
-    if (!(types.length && slots.includes(t)) && /^[^\d@#+*-][^\d@#*]*$/.test(x)) risks.set(x, { html: asIs(x), finds: [x] });
+    if (!(types.length && slots.includes(t)) && (/^[^\d@#+*-][^\d@#*]*$/.test(x) || (/^![^#]/.test(t) && x && !/^\d+$/.test(x)))) risks.set(x, { html: asIs(x), finds: [x.replace(/^(\d+)\D.*$/, '$1')] }); // "4*" is looked for as "#4": whether "*" works after "#" isn't known
   }
   if (types.length) risks.set('@type', { html: `any type (such as ${asIs(types[types.length - 1])})`, finds: types });
   const left = terms.find((t) => /^!\d+$/.test(t)) ?? (types.length ? terms.find((t) => /^\d+$/.test(t)) ?? '25' : null);
@@ -163,14 +163,14 @@ export function tagSearchHtml(risks: Iterable<Risk>, at: number): string {
   return `<div class="row"><button type="button" class="ghost small" data-xcopy="${at}">Copy tag search</button></div>`;
 }
 /** What that search finds and misses. */
-export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
+export const TAG_SEARCH_NOTE = `this search finds Pokémon with such a tag. It also finds longer names that aren't listed above, such as “${asIs('shiny trades')}” or “${asIs('100 IV')}”, which are fine. It misses tags no Pokémon has, which are just as risky, so look for those in your list of tags.`;
 
 /** Those among them the player hasn't been asked about. */
 export const tagsToAsk = (texts: readonly string[]): [string, Risk][] => [...tagRisks(texts)].filter(([w]) => !tagNames.read().has(w));
 
 /**
  * A tag with the name of a search word breaks that word: with an "AdventureEffect" tag, even on no Pokémon, "!adventureeffect"
- * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183". Ones named
+ * left none of them out, and tags named "special", like a type or like a number broke "!@special", "!@3fairy" and "!183", and "4*" broke "!4*". Ones named
  * "special trades", "@special" or "3fairy" did no harm (device tests, Dec 2026). The page can't see the player's tags and no string can work
  * around one, so it asks, once for each name. It asks in place of the Copy button that was tapped: that can't be missed, and takes no
  * room before or after. The tag search is quicker than reading the game's list of tags. It finds every tag that starts with a name
