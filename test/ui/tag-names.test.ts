@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodeState, example, rule } from '../../src/app/state';
 import { TYPES } from '../../src/app/translate';
-import { $, boot, flush, pieces, settle, tick } from './setup';
+import { $, boot, flush, pause, pieces, settle, tick } from './setup';
 
 let tagRisks: typeof import('../../src/app/beforeCopying').tagRisks;
 const risks = (texts: string[]) => [...tagRisks(texts).keys()];
@@ -48,6 +48,8 @@ describe('the question about tags', () => {
     expect(copies()).toEqual([]);
     expect(document.querySelector('[data-copy="0"]')).toBeNull();
     expect(document.activeElement).toBe($('#tag-names'));
+    await pause(80);
+    expect($('#announce').textContent).toContain('Not copied yet. Do you have a tag in the game with one of these names?'); // focus alone wasn't read (Orca)
     expect($('#tag-names').textContent).toMatch(/^Not copied yet\. Do you have a tag in the game with one of these names\?/);
     expect($('#tag-names').textContent).toMatch(/With capitals too: “([A-Z])([a-z]+)” is just as risky as “[a-z]\2”/);
     expect($('#tag-names').textContent).toContain('even your PvP keepers');

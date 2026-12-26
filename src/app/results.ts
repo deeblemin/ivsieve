@@ -19,6 +19,7 @@ import { plan } from './plan';
 import { failureReportUrl } from './reports';
 import { blindText, breakdownHtml, eachHtml, ending, upsellHtml } from './resultText';
 import { askFresh, firstVisit, state } from './session';
+import { marksKept } from './starts';
 import { ANDROID_SAFE, shadowsOf } from './state';
 import {
   askAtCopy, compares, jobId, jobKey, lastInput, refusedFor, setAskAtCopy, setExtraCopies, setLastInput, setModelPieces, setRefusedFor, setShown, setShownEach,
@@ -93,10 +94,11 @@ export function show(res: JobResult) {
     ? `<p class="warn lang-note">Not checked, you own none: ${esc(wordNames(lang, none))}. When you catch one, check its word under This device before transferring, or it could be selected.</p>` : '';
   const langNote = plain ? '' : lang === 'english' ? `<p class="hint lang-note">Written with your word fixes (${esc(wordNames('english', englishFixes()))}), which you checked in your game.</p>` : `<p class="hint lang-note">Written in ${esc(langName(lang))}${lstNow?.unchecked.length ? `, with words checked on a device (${esc(VERIFIED[lang] ?? '')})` : ', with words you checked in your game'}${fixesIn(lang).length ? ` and your ${fixesIn(lang).length === 1 ? 'fix' : 'fixes'} for ${esc(fixesIn(lang).map((w) => `${meaningOf(w)} (“${state.words[w]}”)`).join(', '))}` : ''}.</p>${none.length && VERIFIED[lang]
     ? `<p class="hint lang-note">You own none of these, so couldn't check them: ${esc(wordNames(lang, none))}. They were checked on a device by others (${esc(VERIFIED[lang])}).</p>` : ''}`;
+  const byHand = marksKept(state);
   // A string for one batch must not be used on the next one: said on the string itself, which players also save in the game.
   // With one paste, the box right above it has already said the age and the species.
   const batch = !state.catchDays ? '' : input.keeperLevels
-    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${!state.guardsOff.includes('!favorite') ? ' Favorite it' : !state.guardsOff.includes('!#') ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
+    ? `<p class="warn only-for">Only for Pokémon caught in the last ${daysText()} and <b>never powered up</b>. You can save it in the game to use again, but be careful: once you power one up, this can transfer it, even if it's a keeper.${byHand.favorite ? ' Favorite it' : byHand.tag ? ' Tag it' : ' Turn on Favorited under What to keep, and favorite it'} before you power it up, and it stays.</p>`
     : pieces.length < 2 ? '' : `<p class="meta only-for">Only selects Pokémon caught in the last ${daysText()}.</p>`;
   const cover = coverHtml(), risks = [...tagRisks(texts).values()];
   restoreLabels();
@@ -131,14 +133,14 @@ export function show(res: JobResult) {
         <li>Long-press any result, tap Select All, then transfer.</li>
         <li>Repeat for each paste if there is more than one.</li>
         <li>Legendary or Mythical? The game selects them in bulk only once you allow it in its settings.</li>
-        <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and tag real keepers: later strings skip tagged Pokémon.</li>
+        <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and ${byHand.tag ? 'tag real keepers: later strings skip tagged Pokémon.' : byHand.favorite ? 'favorite real keepers: later strings skip favorites.' : 'mark real keepers. For later strings to skip them, turn on Favorited or Tagged under What to keep.'}</li>
       </ol>
     </details>
     ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
         <li>Paste ${pieces.length > 1 ? 'each string above' : 'the string above'}, tap Select All, and add the tag <b translate="no">${REVIEW_TAG}</b> instead of transferring. (Create the tag the first time, and use it for nothing else. Rename any other tag that starts with “${asIs(REVIEW_TAG)}”, such as “${asIs(`${REVIEW_TAG} keepers`)}”: the search in the next step finds its Pokémon too, so you could transfer them.)</li>
-        <li>Paste this to look at what will go. To keep one, favorite it first, then remove its ${asIs(REVIEW_TAG)} tag: without the favorite, the next round would tag it again.
+        <li>Paste this to look at what will go. To keep one, ${byHand.favorite ? 'favorite it first' : 'turn on Favorited under What to keep and favorite it'}, then remove its ${asIs(REVIEW_TAG)} tag: without the favorite, the next round would tag it again.
           <code translate="no" class="mini">#${REVIEW_TAG}</code>
           <button type="button" class="ghost" data-xcopy="1">Copy ${asIs(`#${REVIEW_TAG}`)}</button></li>
         <li>Happy with what's left? Paste ${asIs(`#${REVIEW_TAG}`)} again, tap Select All, then transfer.</li>
@@ -151,11 +153,11 @@ export function show(res: JobResult) {
       ${cover.full}${eachHtml(o.check.each, left / 100)}${breakdownHtml(total, breakdown)}
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, ${levelsText}, in every form the strings cover.</p>
-      <h3 class="group">Tag names to avoid</h3>
+      ${risks.length ? `<h3 class="group">Tag names to avoid</h3>
       <p class="meta">The page can't see your tags. In the game, don't give one any of these names: with such a tag, these strings could transfer ${couldLose(risks)}.</p>
       <p class="meta names">${risksHtml(risks)}</p>
       <p class="meta">${capitalsHtml(risks)} To check again after you add a tag: ${TAG_SEARCH_NOTE}</p>
-      ${tagSearchHtml(risks, 4)}</details>
+      ${tagSearchHtml(risks, 4)}` : ''}</details>
     <div id="upsell">${lastUpsell = compares.has(res.id) || !input || input.maxLen > ANDROID_SAFE ? upsellHtml(compares.get(res.id) ?? null, left, pieces.length) : lastUpsell}</div>`);
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'} · ${left.toFixed(1)}% left to check`);
   const summary = `Strings updated: ${pieces.length} ${pieces.length === 1 ? 'paste' : 'pastes'}, ${left.toFixed(1)}% left to check.`;

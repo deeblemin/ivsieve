@@ -1,7 +1,7 @@
 /* The options: which catches to sort, what to keep, and this device's own. */
 import { listNames } from './cardText';
 import { SHADOW_CHOICES } from './cardView';
-import { $, check, esc, markField, opt } from './dom';
+import { $, asIs, check, esc, markField, opt } from './dom';
 import { extraProblem } from './fields';
 import { langNow, shownTerm } from './gameLang';
 import { wordsFor } from './i18n';
@@ -127,8 +127,8 @@ function startsHtml(): string {
   if (sharedPending || (!own && same)) return '';
   const button = (id: string, label: string) => `<button type="button" class="link" id="${id}">${label}</button>`;
   // What would be saved is named first: one of these may have been switched off for one batch only.
-  const save = same || sameStarts(here, example()) ? '' : `${button('starts-save', 'Use these choices for new setups')} (${esc(describeStarts(here))})`;
-  const now = own ? `New setups on this device start with ${same ? 'these choices' : `other choices (${esc(describeStarts(own))})`}. ` : '';
+  const save = same || sameStarts(here, example()) ? '' : `${button('starts-save', 'Use these choices for new setups')} (${describeStarts(here, asIs)})`;
+  const now = own ? `New setups on this device start with ${same ? 'these choices' : `other choices (${describeStarts(own, asIs)})`}. ` : '';
   return `<p class="hint" id="starts" tabindex="-1">${now}${save}${own ? `${save ? ' · ' : ''}${button('starts-clear', "Use the site's defaults for new setups")}` : ''}</p>`;
 }
 

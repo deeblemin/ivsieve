@@ -348,7 +348,8 @@ document.addEventListener('click', (e) => {
   if (b.dataset.copy && tagsToAsk(shownPieces).length) {
     setTagAsk(+b.dataset.copy); show(shown!);
     const ask = $('#tag-names');
-    ask.scrollIntoView({ block: 'nearest' }); return focusQuietly(ask);
+    ask.scrollIntoView({ block: 'nearest' }); focusQuietly(ask);
+    return announce($('#tag-names-q').textContent!); // focus alone isn't always read: the button that had it is gone (Orca said nothing)
   }
   if (b.dataset.copy) {
     const i = +b.dataset.copy;
