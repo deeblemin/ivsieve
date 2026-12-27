@@ -267,8 +267,8 @@ describe('looking at a setup before adding it', () => {
     have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } });
     let now = Date.now();
     const slow = vi.spyOn(Date, 'now').mockImplementation(() => (now += 60)); // every look at the clock finds it later, as on a slow phone
-    const said: string[] = [];
-    const watch = new MutationObserver(() => { const el = document.querySelector('#bulk-size'); if (el) said.push(`${el.textContent} ${$$('.bulk-list .warn').length}`); });
+    const said: string[] = [], before = document.querySelector('#bulk-panel'); // the last test's page is still there, and may yet draw
+    const watch = new MutationObserver(() => { const el = document.querySelector('#bulk-size'); if (el && el.closest('#bulk-panel') !== before) said.push(`${el.textContent} ${$$('.bulk-list .warn').length}`); });
     watch.observe(document, { childList: true, subtree: true, characterData: true });
     try {
       await openLink(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name, i) => ({ name, state: { ...of('umbreon'), catchDays: i } })));
@@ -346,6 +346,19 @@ describe('names, before anything is saved', () => {
     await click('#bulk-add');
     expect(names()).toEqual(['Mine', 'GL sweep, from Reddit', 'Registeel']);
     expect(saved().setups.map((x) => !!x.typed)).toEqual([true, true, false]);
+  }, 60_000);
+
+  it('a link to one: never with the warning of a link to several that was opened before it', async () => {
+    have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } });
+    await open(`#s=${encodeState(of('skarmory'))}`);
+    $<HTMLTextAreaElement>('#link-in').value = `https://ivsieve.com/#b=${await packSetups([{ name: '', state: of('umbreon') }, { name: '', state: of('lanturn') }], ENGLISH)}`;
+    $<HTMLButtonElement>('#link-open').click();
+    await until(() => document.querySelector('#bulk-panel')?.textContent?.includes("Doesn't protect some Umbreon"));
+    await click('#bulk-close');
+    await click('#shared-keep');
+    await until(isOpen);
+    expect(rows()).toEqual(['Skarmory']);
+    expect(text()).not.toContain("Doesn't protect");
   }, 60_000);
 
   it('a link to one: seen first, then added in the same panel, and Undo brings the link back', async () => {

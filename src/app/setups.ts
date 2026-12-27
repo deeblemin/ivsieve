@@ -75,7 +75,7 @@ export function parseStore(raw: string | null, legacy: string | null, ver: Versi
   const setups: Setup[] = [];
   for (const s of list ?? []) {
     if (!s || typeof s !== 'object' || setups.length >= MAX_SETUPS) continue;
-    let id = typeof s.id === 'string' && ID.test(s.id) ? s.id : newId();
+    let id = typeof s.id === 'string' && ID.test(s.id) && !(s.id in {}) ? s.id : newId(); // "constructor" would be found in every record kept by id
     if (seen.has(id)) id = newId();
     seen.add(id);
     const name = uniqueName(cleanName(s.name) || `Setup ${setups.length + 1}`, names);

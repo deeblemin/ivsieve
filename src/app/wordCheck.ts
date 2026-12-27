@@ -5,6 +5,7 @@
  * and per word: it holds while the word in use is the one checked. Never part of a shared link. Pure, so it is unit tested.
  */
 import { LANGUAGES, WORD_INFO, WORD_LIST, wordsFor } from './i18n';
+import { hasOwn } from './own';
 import { GUARD_LABELS, isGameWord, ownTerms, type State } from './state';
 import { keywordsOf } from './translate';
 
@@ -99,7 +100,7 @@ export function parseWordStore(raw: string | null): WordStore {
       if (!LANGUAGES[lang] || !ws || typeof ws !== 'object') continue;
       for (const [w, a] of Object.entries(ws as Record<string, unknown>)) {
         const x = a as Partial<WordAnswer>;
-        if (!(w in LANGUAGES[lang].terms) || typeof x?.as !== 'string' || !isGameWord(x.as) || !['ok', 'none', 'wrong'].includes(x.s as string)) continue;
+        if (!hasOwn(LANGUAGES[lang].terms, w) || typeof x?.as !== 'string' || !isGameWord(x.as) || !['ok', 'none', 'wrong'].includes(x.s as string)) continue;
         const bad = Array.isArray(x.bad) ? x.bad.filter((b): b is string => typeof b === 'string' && isGameWord(b)).slice(-8) : [];
         (out[lang] ??= {})[w] = { as: x.as, s: x.s as Answer, ...(x.fix === true ? { fix: true } : {}), ...(bad.length ? { bad } : {}) };
       }

@@ -86,8 +86,15 @@ function seeHtml(st: State): string {
   ];
   return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, [names, earlier]]) => `<li><b>${esc(names.join(', '))}</b>${(earlier.length ? asks + few([...new Set(earlier)]) : asks.replace(/\n[^\n]*$/, '')).split('\n').map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
 }
+/** Kept while the panel is open, as every tick and letter typed draws it again: until the names of species may have changed (follow). */
+let seen = new WeakMap<State, string>();
+function see(st: State): string {
+  const had = seen.get(st) ?? seeHtml(st);
+  seen.set(st, had);
+  return had;
+}
 const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warns: string[] = [], naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${
-  warns.map((x) => (x ? `<p class="warn">${esc(x)}</p>` : '')).join('')}${mode === 'add' ? seeHtml(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
+  warns.map((x) => (x ? `<p class="warn">${esc(x)}</p>` : '')).join('')}${mode === 'add' ? see(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
 const ticks = (all: number, on: number) => (all > 2 ? `<div class="row"><button type="button" class="ghost small" data-bulk-all="1"${on === all ? ' disabled' : ''}>Tick all</button><button type="button" class="ghost small" data-bulk-all=""${on ? '' : ' disabled'}>Untick all</button></div>` : '');
 const page = (title: string, close: string, body: string, foot: string) => `<div class="wp-head"><h2 id="bulk-h">${title}</h2><button type="button" id="bulk-close">${close}</button></div>${body}${foot ? `<div class="bulk-foot">${foot}</div>` : ''}`;
 
@@ -258,6 +265,7 @@ function draw(fresh = false) {
 /** The setups or the game language changed, here or in another tab. */
 export function follow() {
   if (!panel()?.open) return;
+  seen = new WeakMap();
   if (mode === 'copy') pack();
   else if (!reading && !failed && !one()) {
     // Added in another tab meanwhile, from the same link perhaps: once is enough.
@@ -322,7 +330,7 @@ function open(as: typeof mode) {
     });
     document.body.append(dlg);
   }
-  mode = as; typed = new Map(); naming = new Set(); added = false; checking = false; turn++;
+  mode = as; typed = new Map(); naming = new Set(); risks = new Map(); added = false; checking = false; turn++;
   draw(true);
   if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
   document.documentElement.classList.add('panel-open');
@@ -360,7 +368,7 @@ export function openAdd(links: PastedLink[]) {
       ...(b.more ? [`${many(b.more, 'more setup')} didn't fit: a device keeps ${MAX_SETUPS} at most.`] : []),
     ];
     // Ticked: all that are new here, once each, as far as they fit. A single one is what was asked for.
-    keys = sent.map((x) => sentKey(x.state)); risks = new Map();
+    keys = sent.map((x) => sentKey(x.state));
     twins = keys.map(findTwin);
     ticked = new Set([...sent.keys()].filter((i) => one() || !namesHere().has(keys[i]) && twins[i] < 0).slice(0, one() ? 1 : roomFor(p.store())));
     useLang = !p.lang().chosen && !!offered();
