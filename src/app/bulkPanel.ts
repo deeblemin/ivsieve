@@ -21,6 +21,8 @@ export interface BulkPage {
   englishName: (id: string) => string | undefined;
   /** A species' spreads in a few words, as on its closed card. */
   summary: (t: Target) => string;
+  /** The names of a known species and, if its card covers them, of what it evolves from. */
+  family: (t: Target) => string[];
   /** The page's address, without settings. */
   address: () => string;
   copy: (text: string, b: HTMLButtonElement, copied: () => void, failed: () => void) => void;
@@ -55,27 +57,31 @@ const spread = (t: Target, r: Rule) => {
   const line = p.summary({ ...t, family: true, rules: [r] });
   return r.mode === 'stats' ? line.replace('stat limits', said.join(', ') || 'any IVs') : line.replace(/(top [^ ,]+)( by bulk)?/, `$1 by ${r.rankBy === 'bulk' ? 'bulk' : 'stat'} product`);
 };
+/** The first few, then how many more: a list cut short must not read as complete. */
+const few = (xs: string[]) => list(xs.length > 5 ? [...xs.slice(0, 4), `${xs.length - 4} more`] : xs);
 /** What the site protects unless told otherwise, whatever a player chose for their own new setups: the ones players would regret most
  * first, as only a few are named. */
 const DEFAULTS = [...new Set(['Favorited', 'Tagged', 'Shiny', 'Hundos', ...[...GUARD_LABELS, ...KEEPS].map(([, label]) => label.replace(/ \(.*\)$/, ''))])];
 /** What a setup in a link asks for, to look at before adding it: what it keeps, species alike together, and what it sorts.
  * What it leaves unprotected is said beside it, open or not. */
 function seeHtml(st: State): string {
-  const cards = new Map<string, string[]>();
+  const cards = new Map<string, [names: string[], earlier: string[]]>();
   for (const t of st.targets) if (t.species) {
-    const asks = [...t.rules.map((r) => spread(t, r)), ...(t.family ? [] : ['Earlier evolutions not covered'])].map((x) => `<span class="meta">${esc(x)}</span>`).join('');
-    cards.set(asks, [...(cards.get(asks) ?? []), p.speciesName(t.species) ?? 'Unknown species']);
+    const name = p.speciesName(t.species), before = name ? p.family({ ...t, family: true }).slice(1) : [];
+    const asks = [...t.rules.map((r) => spread(t, r)), before.length && !t.family ? 'Earlier evolutions not sorted: ' : 'Earlier evolutions sorted too: '].join('\n');
+    const [names, earlier] = cards.get(asks) ?? cards.set(asks, [[], []]).get(asks)!;
+    names.push(name ?? 'Unknown species'); earlier.push(...before);
   }
   const off = unprotected(st), kept = DEFAULTS.filter((x) => !off.includes(x)).map(lowerFirst), own = typedTerms(st.extraGuards), shadows = shadowsOf(st);
   const more = [...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => lowerFirst(label)), ...(own !== st.extraGuards ? ['3 stars or better'] : [])];
   const also = [
     `Sorts ${shadows === 'only' ? 'only Shadow Pokémon' : 'Pokémon'} caught ${st.catchDays ? `in the last ${st.catchDays === 1 ? '24 hours' : many(st.catchDays, 'day')}` : 'at any time'}${{ none: ', but no Shadow Pokémon', both: ', Shadow Pokémon included', only: '' }[shadows]}.`,
-    ...(kept.length ? [`Protects ${off.length ? 'the rest of ' : ''}the site's defaults: ${list(kept.length > 5 ? [...kept.slice(0, 4), `${kept.length - 4} more`] : kept)}.`] : []),
+    ...(kept.length ? [`Protects ${off.length ? 'the rest of ' : ''}the site's defaults: ${few(kept)}.`] : []),
     ...(more.length ? [`Also protects: ${list(more)}.`] : []),
     ...(own.trim() ? [`Custom exclusions: ${own}`] : []),
     ...(st.prefer === 'left' ? ['Prefers fewest left to check.'] : []),
   ];
-  return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, names]) => `<li><b>${esc(names.join(', '))}</b>${asks}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
+  return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, [names, earlier]]) => `<li><b>${esc(names.join(', '))}</b>${(earlier.length ? asks + few([...new Set(earlier)]) : asks.replace(/\n[^\n]*$/, '')).split('\n').map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
 }
 const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${
   warn ? `<p class="warn">${esc(warn)}</p>` : ''}${mode === 'add' ? seeHtml(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
