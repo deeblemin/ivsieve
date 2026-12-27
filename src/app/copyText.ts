@@ -3,14 +3,17 @@ import { announce } from './dom';
 import { tell } from './undo';
 
 const LABEL_MS = 1600;
-/** said: read out once it is copied; '' if copied() says it.
+/** Call it straight from the tap, before anything on the page changes: on an Android phone, a copy made after the tapped button was
+ * replaced and another one clicked by the page left the clipboard as it was (Dec 2026), with no error in any desktop browser.
+ * What a copy changes on the page goes in copied(), which returns the button to say so on if the tapped one is gone.
+ * said: read out once it is copied; '' if copied() says it.
  * unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand (by the caller, if it says how). */
-export function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen: boolean | (() => void) = false) {
+export function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => HTMLButtonElement | null | void, said = done.replace(' ✓', ''), unseen: boolean | (() => void) = false) {
   const fail = () => {
     if (typeof unseen === 'function') return unseen();
     if (unseen) { tempLabel(b, 'Copy failed', 4000); return tell("Copying didn't work here. Select this and copy it yourself:", text); }
     tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
-  const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); if (said) announce(said); };
+  const ok = () => { const on = copied?.() || b; tempLabel(on, done, LABEL_MS); on.classList.add('done'); if (said) announce(said); };
   // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
   const legacy = () => {
     const ta = document.createElement('textarea');
