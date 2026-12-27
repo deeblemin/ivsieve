@@ -1,4 +1,5 @@
 /* The word check and the panel for several setups: each loaded the first time it opens, and told what it needs to know. */
+import { cardSummary } from './cardText';
 import { copyText } from './copyText';
 import { canTrust, confirmedWords, isTrusted, readDeviceLang, readWords } from './device';
 import { $, announce } from './dom';
@@ -88,7 +89,7 @@ export function withBulk(f: (m: Bulk) => void) {
   if (bulk) return f(bulk);
   import('./bulkPanel').then((m) => {
     m.init({
-      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName,
+      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName, summary: cardSummary,
       address: () => location.href.split(/[?#]/)[0],
       copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
       add: addSent, addShown,

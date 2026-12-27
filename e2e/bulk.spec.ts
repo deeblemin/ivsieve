@@ -31,7 +31,10 @@ test('setups move to another device in one link', async ({ page, browser }) => {
   const device = await browser.newContext(), other = await device.newPage();
   await other.goto(link);
   const panel = other.getByRole('dialog', { name: 'Add setups' });
-  await expect(panel.locator('.bulk-list b')).toHaveText(['Medicham', 'UL team']);
+  await expect(panel.locator('.bulk-list .check b')).toHaveText(['Medicham', 'UL team']);
+  await panel.locator('.bulk-see summary').first().click();
+  await expect(panel.locator('.bulk-see').first()).toContainText('Great: top 100');
+  await expect(panel.locator('[data-bulk]').first()).toBeChecked(); // looking doesn't untick it
   await other.reload(); // a phone may drop the page before the player gets to it
   await panel.getByRole('button', { name: 'Add 2 setups' }).click();
   await expect(panel).toBeHidden();

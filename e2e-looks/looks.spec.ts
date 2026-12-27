@@ -35,10 +35,11 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.goto(SEVERAL);
     await expect(page.locator('.shared-note')).toBeVisible();
   },
-  // Adding setups from a link to several, one being renamed.
+  // Adding setups from a link to several, one being renamed, another opened to read.
   'add-several': async (page) => {
     await page.goto(`./#b=5.${deflateSync(JSON.stringify({ s: [{ n: 'GL sweep', t: [{ species: 'medicham' }] }, { t: [{ species: 'registeel' }] }] })).toString('base64url')}`);
     await page.locator('[data-bulk-rename="0"]').click({ timeout: 15_000 });
+    await page.locator('.bulk-see summary').nth(1).click({ timeout: 15_000 });
   },
   // The one a link put on screen.
   'add-one': async (page) => {

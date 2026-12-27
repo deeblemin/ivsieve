@@ -7,7 +7,7 @@ import { langLine, list, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
 import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Store } from './setups';
-import { SHORT, typedTerms, type PastedLink, type State } from './state';
+import { OPTIONAL_GUARDS, SHORT, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
 
 /** shown: adding the one setup that a link put on screen, whose game language the page has asked about already. */
 type Mode = 'copy' | 'add' | 'shown';
@@ -19,6 +19,8 @@ export interface BulkPage {
   wordsFor: (lang: string) => Record<string, string>;
   speciesName: (id: string) => string | undefined;
   englishName: (id: string) => string | undefined;
+  /** A species' spreads in a few words, as on its closed card. */
+  summary: (t: Target) => string;
   /** The page's address, without settings. */
   address: () => string;
   copy: (text: string, b: HTMLButtonElement, copied: () => void, failed: () => void) => void;
@@ -45,7 +47,26 @@ function about(st: State): string {
   const leagues = [...new Set(st.targets.flatMap((t) => t.rules.map((r) => SHORT[r.league])))];
   return names.length ? `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''} · ${leagues.join(', ')}` : 'No species yet';
 }
-const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b><span class="meta">${esc(about(st))}</span></span></label>`}${naming}${
+const LIMITS: [string, keyof Rule, keyof Rule | null][] = [['Attack', 'atkMin', 'atkMax'], ['Defense', 'defMin', 'defMax'], ['HP', 'hpMin', 'hpMax'], ['stat product', 'productMin', null], ['bulk product', 'bulkMin', null]];
+/** "Ultra limits: Attack at most 126, HP 150 to 160" for each spread by stat limits, whose summary doesn't say them. */
+const limits = (rules: Rule[]) => rules.filter((r) => r.mode === 'stats').map((r) => {
+  const said = LIMITS.flatMap(([what, from, to]) => { const a = String(r[from]).trim(), b = to ? String(r[to]).trim() : ''; return a && b ? [`${what} ${a} to ${b}`] : a ? [`${what} at least ${a}`] : b ? [`${what} at most ${b}`] : []; });
+  return `${SHORT[r.league]} limits: ${said.join(', ') || 'none'}`;
+});
+/** What a setup in a link asks for, to look at before adding it. What it leaves unprotected is said beside it, open or not. */
+function seeHtml(st: State): string {
+  const cards = st.targets.filter((t) => t.species).map((t) => `<li><b>${esc(p.speciesName(t.species) ?? 'Unknown species')}</b>${[...p.summary(t).split('\n'), ...limits(t.rules)].map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('');
+  const also = [
+    st.catchDays ? `Caught in the last ${many(st.catchDays, 'day')}` : 'Caught at any time',
+    { none: 'Shadow Pokémon left out', both: 'Shadow Pokémon included', only: 'Only Shadow Pokémon' }[shadowsOf(st)],
+    ...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => `Also kept: ${label}`),
+    ...(typedTerms(st.extraGuards).trim() ? [`Custom exclusions: ${typedTerms(st.extraGuards)}`] : []),
+    ...(typedTerms(st.extraGuards) !== st.extraGuards ? ['Keeps 3 stars or better'] : []),
+    ...(st.prefer === 'left' ? ['Prefers fewest left to check'] : []),
+  ];
+  return `<details class="bulk-see"><summary>${esc(about(st))}</summary><ul>${cards}</ul>${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</details>`;
+}
+const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${mode === 'add' ? seeHtml(st) : ''}${
   warn ? `<p class="warn">${esc(warn)}</p>` : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
 const ticks = (all: number, on: number) => (all > 2 ? `<div class="row"><button type="button" class="ghost small" data-bulk-all="1"${on === all ? ' disabled' : ''}>Tick all</button><button type="button" class="ghost small" data-bulk-all=""${on ? '' : ' disabled'}>Untick all</button></div>` : '');
 const page = (title: string, close: string, body: string, foot: string) => `<div class="wp-head"><h2 id="bulk-h">${title}</h2><button type="button" id="bulk-close">${close}</button></div>${body}${foot ? `<div class="bulk-foot">${foot}</div>` : ''}`;
@@ -115,7 +136,7 @@ function namingHtml(i: number, name: string, taken: boolean): string {
   const other = taken ? `<p class="hint">Another setup has that name, so this one will be “${esc(name)}”.</p>` : '';
   if (!one() && !naming.has(i)) return `<button type="button" class="ghost small" data-bulk-rename="${i}" aria-label="Rename ${esc(name)}">Rename</button>${other}`;
   return `<label class="bulk-name">Name<input data-bulk-name="${i}"${one() ? '' : ` aria-label="Name of ${esc(sent[i].name || ofSpecies(i))}"`} value="${esc(typed.get(i) ?? (sent[i].name || ofSpecies(i)))}" placeholder="${esc(ofSpecies(i))}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>${other}${
-    one() ? `<p class="hint">Change the name if you like, for example to note where the link came from.</p><p class="meta">${esc(about(sent[i].state))}</p>` : ''}`;
+    one() ? `<p class="hint">Change the name if you like, for example to note where the link came from.</p>${mode === 'shown' ? `<p class="meta">${esc(about(sent[i].state))}</p>` : ''}` : ''}`;
 }
 
 const UNREAD: Record<Unread, string> = {
