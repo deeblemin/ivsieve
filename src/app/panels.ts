@@ -91,7 +91,7 @@ export function withBulk(f: (m: Bulk) => void) {
   if (bulk) return f(bulk);
   import('./bulkPanel').then((m) => {
     m.init({
-      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName, summary: cardSummary, family, clashes: clashingSetups,
+      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName, summary: cardSummary, family, clashes: (st, others) => clashingSetups(st, others, false),
       address: () => location.href.split(/[?#]/)[0],
       copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
       add: addSent, addShown,
