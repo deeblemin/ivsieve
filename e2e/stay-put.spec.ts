@@ -12,7 +12,8 @@ async function open(page: Page, at: string, size: { width: number; height: numbe
   await page.addStyleTag({ content: '*{overflow-anchor:none!important}' });
 }
 /** Watches where these are on the screen in every frame, from before `act` until the new strings are there. Returns what moved or
- * changed size, in pixels (x, y, width, height; `places`: which of these count). */
+ * changed size, in pixels (x, y, width, height; `places`: which of these count).
+ * A pixel is let pass: Safari can only scroll by whole ones, and what is on the page has places in between. */
 async function moved(page: Page, watch: string, act: () => Promise<unknown>, places = [0, 1, 2, 3]): Promise<string[]> {
   await page.evaluate((s) => {
     const w = window as unknown as { on: boolean; far: Map<Element, number[]> };
@@ -33,7 +34,7 @@ async function moved(page: Page, watch: string, act: () => Promise<unknown>, pla
   return page.evaluate((ks) => {
     const w = window as unknown as { on: boolean; far: Map<Element, number[]> };
     w.on = false;
-    return [...w.far].filter(([, far]) => ks.some((k) => far[k] >= 1)).map(([e, far]) => `${e.id || e.textContent!.trim().slice(0, 30) || e.getAttribute('data-k')}: ${far.map(Math.round)}`);
+    return [...w.far].filter(([, far]) => ks.some((k) => far[k] >= 1.5)).map(([e, far]) => `${e.id || e.textContent!.trim().slice(0, 30) || e.getAttribute('data-k')}: ${far.map(Math.round)}`);
   }, places);
 }
 const middle = (page: Page, s: string) => page.locator(s).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));

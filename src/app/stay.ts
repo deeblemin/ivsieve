@@ -23,8 +23,8 @@ export function stayPut(change: () => void) {
   try { change(); } finally { busy = false; }
   const kept = around.find(([el]) => el.isConnected && el.getBoundingClientRect().height > 0);
   if (!kept) return;
-  const moved = kept[0].getBoundingClientRect().top - kept[1];
-  if (Math.abs(moved) < 1) return;
+  const moved = Math.round(kept[0].getBoundingClientRect().top - kept[1]); // Safari scrolls by whole pixels, and cuts off the rest
+  if (!moved) return;
   const column = kept[0].closest('#result'); // on a wide screen the strings scroll in a column of their own
   (column && column !== kept[0] && column.scrollHeight > column.clientHeight + 1 && getComputedStyle(column).overflowY === 'auto' ? column : window).scrollBy(0, moved);
 }
