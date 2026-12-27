@@ -1,0 +1,89 @@
+// Nothing moves or changes size under the finger, or beside it, when something is tapped, chosen or typed.
+import { expect, test, type Page } from '@playwright/test';
+
+const link = (settings: object) => `/#s=5.${Buffer.from(JSON.stringify(settings)).toString('base64url')}`;
+const SWAMPERT = link({ t: [{ species: 'swampert' }] });
+
+async function open(page: Page, at: string, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await page.goto(at);
+  await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
+  // Safari doesn't keep the page in place by itself when something above changes. Without that here too, the page has to.
+  await page.addStyleTag({ content: '*{overflow-anchor:none!important}' });
+}
+/** Watches where these are on the screen in every frame, from before `act` until the new strings are there. Returns what moved or
+ * changed size, in pixels (x, y, width, height; `places`: which of these count). */
+async function moved(page: Page, watch: string, act: () => Promise<unknown>, places = [0, 1, 2, 3]): Promise<string[]> {
+  await page.evaluate((s) => {
+    const w = window as unknown as { on: boolean; far: Map<Element, number[]> };
+    const all = [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().height > 0);
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+    const was = new Map(all.map((e) => [e, box(e)]));
+    w.on = true; w.far = new Map(all.map((e) => [e, [0, 0, 0, 0]]));
+    const look = () => {
+      for (const [e, far] of w.far) if (e.isConnected) box(e).forEach((v, k) => { far[k] = Math.max(far[k], Math.abs(v - was.get(e)![k])); });
+      if (w.on) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, watch);
+  await act();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#result.busy, #result.stale')).toHaveCount(0, { timeout: 45_000 });
+  await page.waitForTimeout(100);
+  return page.evaluate((ks) => {
+    const w = window as unknown as { on: boolean; far: Map<Element, number[]> };
+    w.on = false;
+    return [...w.far].filter(([, far]) => ks.some((k) => far[k] >= 1)).map(([e, far]) => `${e.id || e.textContent!.trim().slice(0, 30) || e.getAttribute('data-k')}: ${far.map(Math.round)}`);
+  }, places);
+}
+const middle = (page: Page, s: string) => page.locator(s).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
+
+for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small phone', { width: 320, height: 640 }], ['a desktop', { width: 1280, height: 800 }]] as const) {
+  test(`${name}: the league buttons, and what is around them, stay put whichever are chosen`, async ({ page }) => {
+    await open(page, '/', size); // Azumarill, which can't reach the Ultra League cap: what is said of that comes in below them
+    await middle(page, '.leagues');
+    for (const league of ['ultra', 'little', 'master', 'great', 'ultra']) {
+      expect(await moved(page, '#sp-0, .leagues, .leagues *, [data-k=family]', () => page.locator(`[data-league=${league}]`).click()), league).toEqual([]);
+    }
+  });
+
+  test(`${name}: what is tapped stays put when something further up comes or goes`, async ({ page }) => {
+    await open(page, SWAMPERT, size);
+    for (const s of ['[data-days]', '#o-shadows', '#setup-manage > summary', '.how-steps > summary']) {
+      await middle(page, s);
+      expect(await moved(page, s, () => (s === '#o-shadows' ? page.locator(s).selectOption('both') : page.locator(s).click())), s).toEqual([]);
+    }
+    // A second card brings a row of buttons in above the first.
+    await middle(page, '[data-evo-add]');
+    expect(await moved(page, '.evo-adds', () => page.locator('[data-evo-add]').first().click(), [1])).toEqual([]);
+  });
+
+  test(`${name}: choosing what to keep doesn't resize the choice`, async ({ page }) => {
+    await open(page, SWAMPERT, size);
+    await middle(page, '[data-k=mode]');
+    expect(await moved(page, '[data-k=mode], .rhead', () => page.locator('[data-k=mode]').selectOption('stats'))).toEqual([]);
+    await middle(page, '#o-len');
+    expect(await moved(page, '#o-len', () => page.locator('#o-len').selectOption('custom'))).toEqual([]);
+  });
+
+  test(`${name}: emptying a field and typing in it again moves nothing`, async ({ page }) => {
+    await open(page, SWAMPERT, size);
+    const many = page.locator('[data-k=topN]');
+    await middle(page, '[data-k=topN]');
+    expect(await moved(page, '.rule *', async () => { await many.fill(''); await page.waitForTimeout(500); await many.fill('50'); })).toEqual([]);
+    // Left empty, it does say what is missing.
+    await many.fill('');
+    await many.press('Tab');
+    await expect(page.locator('.field-err')).toBeVisible();
+    await many.fill('50');
+    const days = page.locator('#o-days');
+    await middle(page, '#o-days');
+    expect(await moved(page, '#o-days, #o-fresh, #o-shadows', () => days.fill('3'))).toEqual([]);
+  });
+
+  test(`${name}: the strings and the bar stay put while new strings are made`, async ({ page }) => {
+    await open(page, SWAMPERT, size);
+    await page.evaluate(() => scrollTo(0, 0));
+    expect(await moved(page, '#bar, .facts, #result .ok', () => page.locator('[data-k=topN]').evaluate((e: HTMLInputElement) => { e.value = '90'; e.dispatchEvent(new Event('input', { bubbles: true })); }))).toEqual([]);
+  });
+}

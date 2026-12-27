@@ -38,7 +38,7 @@ function sortAllButton(i: number, choices: readonly SpeciesRow[], cls: string): 
     : `<button type="button" class="${cls}" disabled>${label}</button> <span>Only room for ${room()} more ${room() === 1 ? 'card' : 'cards'}.</span>`;
 }
 
-/** Under the species: what it evolves into (with a way to switch), or that it can't reach a league's cap. */
+/** Under the species: what it evolves into, with a way to switch. */
 export function evoHtml(i: number): string {
   const t = state.targets[i];
   const s = byId.get(t.species);
@@ -51,14 +51,20 @@ export function evoHtml(i: number): string {
     // With an evolution on the list too, this one was added to be sorted as it is (Kirlia beside Gardevoir).
     if (listed.length) {
       const also = listed.length === later.length ? 'also on your list' : `${esc(listNames(listed.map(prose)))} ${listed.length === 1 ? 'is' : 'are'} on your list`;
-      return `<p>${name} evolves into ${names} (${also}), so the IVs below are for ${name} as it is, with its own stats.</p>${capFacts(s, t.rules)}`;
+      return `<p>${name} evolves into ${names} (${also}), so the IVs below are for ${name} as it is, with its own stats.</p>`;
     }
     const choices = evoChoices(s);
     const many = choices.length > PICK_BUTTONS && choices.filter((x) => !x.mega).length > EVO_BUTTONS;
     const mega = choices.some((x) => x.mega) ? ' or its Mega' : '';
     return `<p>${name} evolves into ${later.length > EVO_BUTTONS ? `${later.length} Pokémon (${names})` : names}. The IVs below use ${name}'s own stats. Sorting for an evolution${mega}?${many ? ' Type it in the box above.' : ''}</p><div class="row">${pickButtons(i, choices, 'Use', 'ghost small')}${sortAllButton(i, choices, 'ghost small')}</div>`;
   }
-  return capFacts(s, t.rules);
+  return '';
+}
+
+/** Under what is ticked for the leagues, as it depends on them: that it can't reach the cap of one. */
+export function capHtml(i: number): string {
+  const t = state.targets[i], s = byId.get(t.species), later = s ? laterForms(s) : [];
+  return s && (!later.length || notListed(later).length < later.length) ? capFacts(s, t.rules) : '';
 }
 
 /** What a player sorting for this species' evolution might mean and hasn't listed yet: each evolution and its Megas.

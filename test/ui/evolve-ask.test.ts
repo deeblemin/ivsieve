@@ -147,7 +147,7 @@ describe("a species that doesn't evolve and can't reach the cap", () => {
   it('gets a note, and its strings show', async () => {
     type(sp(), 'Wobbuffet');
     await settle();
-    expect($('[data-evo="0"]').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under the Great League and Ultra League caps"); // one sentence for both
+    expect($('#cap-0').textContent).toContain("Wobbuffet's best is CP 1,174 (level 51, best buddy), under the Great League and Ultra League caps"); // one sentence for both
     expect(pieces().length).toBeGreaterThan(0);
   });
 });
@@ -160,7 +160,8 @@ describe('suggestions after following one', () => {
     await settle();
     expect($$('.card h3').map((h) => h.textContent)).toEqual(['Gardevoir', 'Kirlia']);
     // What the card says about its own spreads is the same however it was added: here, that it can't reach the caps.
-    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so the IVs below are for Kirlia as it is, with its own stats.Kirlia's best is CP 1,106 (level 51, best buddy), under the Great League and Ultra League caps, so its IVs are ranked at its highest level.");
+    expect($('[data-evo="1"]').textContent).toBe("Kirlia evolves into Gardevoir or Gallade (Gardevoir is on your list), so the IVs below are for Kirlia as it is, with its own stats.");
+    expect($('#cap-1').textContent).toBe("Kirlia's best is CP 1,106 (level 51, best buddy), under the Great League and Ultra League caps, so its IVs are ranked at its highest level.");
     expect($('[data-evo="1"] button')).toBeNull();
     expect($('.evo-ask')).toBeNull();
     expect(pieces().length).toBeGreaterThan(0);

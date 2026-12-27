@@ -100,13 +100,16 @@ Every file in `src/` says near its top what it is for. The ones to know first in
   what “Protect them here too” adds when these strings would take another setup's keepers: only rules, species, and hundos and nundos, never other protections.
 - **Game languages:** `translate.ts` writes the strings, `wordCheck.ts` and `wordPanel.ts` ask the player to check the words.
 
-Two habits explain a lot of the code:
+Three habits explain a lot of the code:
 
 - **Any change redraws everything that shows the settings.** `paint.ts` then changes only what differs, so nothing on screen is left out
   of date and the player keeps their place.
 - **Shared values are replaced through functions.** Any file can read `state` from `session.ts` and change a setting in it, but only
   `session.ts` can put other settings in its place, so others call `setState`.
   Where `session.ts` needs the page to redraw, it calls what `main.ts` gave it in `connect`.
+- **Nothing moves under the player's finger.** What a tap adds goes below what was tapped, a mark such as ✓ has its place before it is there, and
+  what comes and goes has room kept for it. For the rest, `stayPut` in `src/app/stay.ts` scrolls by as much as a redraw moved what was tapped.
+  `e2e/stay-put.spec.ts` measures it.
 
 ## Where something new goes on the page
 

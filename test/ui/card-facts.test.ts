@@ -32,6 +32,6 @@ describe('card facts', () => {
   it('a spread whose cap the species can\'t reach is said on the card, even beside its evolution', async () => {
     $<HTMLButtonElement>('[data-addrule="1"][data-league="ultra"]').click();
     await settle();
-    expect($('[data-evo="1"]').textContent).toContain("Shelgon's best is CP 2,324 (level 51, best buddy), under Ultra League's 2,500 cap");
+    expect($('#cap-1').textContent).toContain("Shelgon's best is CP 2,324 (level 51, best buddy), under Ultra League's 2,500 cap");
   });
 });

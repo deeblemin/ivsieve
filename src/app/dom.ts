@@ -12,9 +12,21 @@ export function selectSoon(el: HTMLInputElement, then?: () => void) {
   setTimeout(() => { if (el.value === v) el.select(); then?.(); });
 }
 
-/** Marks a field as unreadable (with a short note under it, where there's room) or clears it. Returns whether it's marked. */
-export function markField(el: HTMLInputElement, problem: string | null): boolean {
+/** How long a pause in typing is taken for the end of it, where what is typed so far can't be read: "1" on the way to "10000". */
+export const UNFINISHED_MS = 1200;
+/** Drops a note that is waiting to be shown. */
+let dropNote = () => {};
+/** Marks a field as unreadable (with a short note under it, where there's room) or clears it. Returns whether it's marked.
+ * typing: the note, which moves what is below it, waits until the player pauses or leaves the field. */
+export function markField(el: HTMLInputElement, problem: string | null, typing = false): boolean {
+  dropNote();
   el.setAttribute('aria-invalid', problem ? 'true' : 'false');
+  if (typing && problem && el === document.activeElement && !el.closest('label')?.querySelector('.field-err:not([hidden])')) {
+    const say = () => { dropNote(); if (el.isConnected) markField(el, problem); }, timer = setTimeout(say, UNFINISHED_MS);
+    el.addEventListener('blur', say);
+    dropNote = () => { clearTimeout(timer); el.removeEventListener('blur', say); dropNote = () => {}; };
+    return true;
+  }
   const label = el.closest('label');
   let note = label?.querySelector<HTMLElement>('.field-err') ?? null;
   if (problem && label && !note) { note = document.createElement('span'); note.className = 'field-err'; label.append(note); }

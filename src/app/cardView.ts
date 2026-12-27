@@ -1,6 +1,6 @@
 /* The species cards: drawing them, and the note under each species box. */
 import { bothNames, coveredLine, displayName } from '../data';
-import { evoHtml, famText, room } from './cardNotes';
+import { capHtml, evoHtml, famText, room } from './cardNotes';
 import { cardOpen, isOpen, keyOf, moreOpen } from './cardState';
 import { cardSummary, leaguesHtml, moreLabel, prose } from './cardText';
 import { addLeague, dropRules } from './cards';
@@ -28,7 +28,7 @@ export function renderTargets(fresh = false) {
       <div id="card-b-${i}" ${part}>
       <div class="combo">
         <label for="sp-${i}">Species you're sorting for (its evolved form)</label>
-        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i}">
+        <input id="sp-${i}" role="combobox" aria-expanded="false" aria-controls="sl-${i}" aria-autocomplete="list" data-t="${i}" data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="shint-${i} evo-${i} cap-${i}">
         <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul>
       </div>
       <p class="hint" data-key="note" data-shint id="shint-${i}"></p>
@@ -43,6 +43,7 @@ export function renderTargets(fresh = false) {
       </div>
       <div class="hint fam${fam.includes('class="evo-adds"') ? '' : ' bare'}" data-key="fam" data-fam="${i}">${fam}</div>
       <div ${part}>
+      <div class="hint evo" data-key="cap" id="cap-${i}">${capHtml(i)}</div>
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       <details><summary data-ksum="${i}">Keeper IVs</summary><div data-klist="${i}"></div></details>
       <details class="ivcheck"><summary>Check one ${s ? esc(prose(s.mega ? byId.get(s.mega) ?? s : s)) : 'Pokémon'}'s IVs</summary>
@@ -70,7 +71,7 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
     ${b ? `<input inputmode="${mode}" ${k(b)} value="${esc((r as unknown as Record<string, string>)[b])}" aria-label="${label} at most">` : '<span></span>'}`;
   return `<div class="rule" data-key="${keyOf(r)}" role="group" aria-label="${inLeague(name)}">
     <p class="rhead">${inLeague(name)}</p>
-    <div class="grid">
+    <div class="grid fixed">
       <label>Keep<select ${k('mode')}>${opt('top', 'The best IVs', r.mode)}${opt('stats', 'Custom stat limits', r.mode)}</select></label>
       ${r.mode === 'top' ? `
       <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>

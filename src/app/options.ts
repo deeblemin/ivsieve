@@ -31,8 +31,8 @@ export function renderSession(fresh = false) {
   <p class="hint" id="o-days-hint">${daysHint()}</p>
   ${askFresh && state.catchDays ? `<p class="warn" id="ask-fresh">${freshAsk()} If that is true of all the ones you're sorting now, tick it again.</p>` : ''}
   ${check('id="o-fresh"', state.fresh, `None of them have been powered up (${state.catchDays ? 'sharper strings' : 'needs a day count above'})`, state.catchDays ? '' : ' disabled')}
-  ${state.catchDays ? `<p class="hint">Don't tick this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>
-  <details class="why"><summary>Why it helps</summary><p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that.</p></details>` : ''}
+  <p class="hint">Don't tick this if any Pokémon from that period were powered up, by you or by a trade partner before trading.</p>
+  <details class="why"><summary>Why it helps</summary><p class="hint">Catches arrive at whole levels 1 to 35, so if none were powered up, the strings can use CP and HP more aggressively. Mighty Pokémon from GO Wild Area events arrive at up to level 45, and the strings allow for that.</p></details>
   <label class="apart">Shadow Pokémon<select id="o-shadows">${SHADOW_CHOICES.map(([v, l]) => opt(v, l, shadowsOf(state))).join('')}</select></label>`, fresh);
 }
 
@@ -89,7 +89,7 @@ export function renderOpts(fresh = false) {
   <p class="hint">For every setup in this browser.</p>
   ${langHtml()}
   <h3>Paste length</h3>
-  <div class="grid">
+  <div class="grid stack">
     <label>Characters per paste<select id="o-len">
       ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
@@ -140,7 +140,7 @@ export const canaryTerms = (): [cp: string, hp: string] => { const w = wordsFor(
 /** The one way extra search terms change, typed or by a button: what can't be kept is marked in its field, never cut. */
 export function takeExtra(el: HTMLInputElement, stars = keepsStars(state.extraGuards)) {
   const all = stars ? withStars(el.value, true) : el.value;
-  extraBad = markField(el, extraProblem(all));
+  extraBad = markField(el, extraProblem(all), true);
   if (!extraBad) state.extraGuards = all;
 }
 

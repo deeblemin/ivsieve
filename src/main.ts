@@ -15,7 +15,7 @@ import {
   CAP_KEY, CHECK_HERE_KEY, confirmedWords, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, tagNames, underCap, writeDeviceLang,
   writeDeviceLen, writeWords,
 } from './app/device';
-import { $, announce, esc, focusQuietly, markField } from './app/dom';
+import { $, announce, esc, focusQuietly, markField, UNFINISHED_MS } from './app/dom';
 import { askLeagues } from './app/evolve';
 import { boundProblem, BOUNDS, daysProblem, halfWidth } from './app/fields';
 import { badWords, langNow, leavingLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
@@ -49,6 +49,7 @@ import {
 } from './app/state';
 import { canary } from './app/strategy';
 import { extraCopies, inputKey, jobKey, setAskAtCopy, setRefusedFor, setTagAsk, shown, shownNames, shownPieces, upToDate } from './app/strings';
+import { stayPut, stayWith } from './app/stay';
 import { applyTheme, setTheme, THEME, themeNow } from './app/theme';
 import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, tellSaved, undoKey, undoState, undoTimer, withUndo } from './app/undo';
 import { answer, answerOf, changedSince, WORD_INFO, wordProblem, WORDS_KEY, type Answer } from './app/wordCheck';
@@ -120,7 +121,7 @@ function draw() {
   followChoice();
   dropStaleText();
   setRestoringFocus(true);
-  renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh); renderTagNames();
+  stayPut(() => { renderSetupBar(); renderSession(fresh); renderTargets(fresh); renderOpts(fresh); renderTagNames(); });
   setRestoringFocus(false);
 }
 /** After any change to the settings: draws the page (at once if the caller needs the result, otherwise right after the tap or
@@ -143,7 +144,13 @@ function refresh(now = false) {
 /* ---------- events ---------- */
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-const later = () => { markStale(); clearTimeout(timer); timer = setTimeout(() => refresh(), 250); };
+/** After a keystroke. A field just emptied, or not readable yet, is likely about to be typed in again: the page waits longer before it says so. */
+const later = () => {
+  const el = document.activeElement, unfinished = el instanceof HTMLInputElement && (!el.value.trim() || el.getAttribute('aria-invalid') === 'true');
+  markStale(); clearTimeout(timer); timer = setTimeout(typed, unfinished ? UNFINISHED_MS : 250);
+};
+const typed = () => { clearTimeout(timer); timer = undefined; refresh(); };
+document.addEventListener('focusout', () => { if (timer) typed(); });
 
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
@@ -196,7 +203,7 @@ document.addEventListener('input', (e) => {
     if (!lenCustom) { state.maxLen = +el.value; writeDeviceLen(state.maxLen); }
     return refresh(true);
   }
-  if (el.id === 'o-max') { setMaxBad(markField(el, boundProblem(el.value, BOUNDS.maxLen))); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
+  if (el.id === 'o-max') { setMaxBad(markField(el, boundProblem(el.value, BOUNDS.maxLen), true)); if (!maxBad) { state.maxLen = clampLen(+el.value); writeDeviceLen(state.maxLen); } return later(); }
   if (el.id === 'o-lang') { const lang = usableLang(el.value); leavingLang(); setLangNote(''); pickedLang = true; setNamesWait(false); setWords(lang, confirmedWords(lang)); return refresh(true); }
   if (el.dataset.ccount) { panel?.setCount(el.dataset.ccount, el.value); return; }
   if (el.dataset.wans) {
@@ -209,7 +216,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.word) {
     const w = el.dataset.word, v = el.value.trim().toLowerCase();
     const problem = wordProblem(v, w, langNow(), state.words);
-    if (markField(el, problem)) { badWords.set(w, problem!); return later(); }
+    if (markField(el, problem, true)) { badWords.set(w, problem!); return later(); }
     badWords.delete(w);
     takeWord(w, v);
     refreshWords();
@@ -224,11 +231,9 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'o-prefer') { state.prefer = el.value === 'left' ? 'left' : 'pastes'; return refresh(); }
   if (el.id === 'o-days') {
-    setDaysBad(markField(el, daysProblem(el.value)));
+    setDaysBad(markField(el, daysProblem(el.value), true));
     if (daysBad) return later();
-    const had = state.catchDays > 0;
     setDays(clampDays(+el.value));
-    if (had !== state.catchDays > 0) return refresh();
     return later();
   }
   const map: Record<string, keyof State> = { 'o-fresh': 'fresh', 'o-hundo': 'keepHundo', 'o-func': 'keepFunctional', 'o-nundo': 'keepNundo' };
@@ -244,6 +249,7 @@ document.addEventListener('click', (e) => {
     state.targets.forEach((t) => cardOpen.set(t, false)); // the new card is the one to fill in
     const at = b.id === 'add' ? state.targets.length : 0;
     state.targets.splice(at, 0, blankTarget());
+    stayWith(b.id === 'add' ? $('#targets').lastElementChild : null);
     refresh(true);
     return focusQuietly(document.getElementById(`card-h-${at}`));
   }
