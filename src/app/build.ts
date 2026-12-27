@@ -22,6 +22,7 @@ import { builderFailed, drawResult, noStrings, show, watchSlow } from './results
 import { state } from './session';
 import { reloadIfStale } from './stale';
 import { ageTerm, ANDROID_SAFE, clampLen, FRESH_LEVELS, guardsFor, ownTerms } from './state';
+import { stayPut } from './stay';
 import { compares, inputKey, jobId, newJob, setJobKey, setLastInput, setShownKey, shown } from './strings';
 import { gateWords, isFix, langStanding, wordNames } from './wordsNeeded';
 import type { Job } from './worker';
@@ -70,15 +71,17 @@ export function compute() {
   const out = $('#result');
   if (!entries.length) return noStrings('<p class="hint">Choose a species to get started.</p>', '');
   const problems = settingProblems(state);
-  for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
-  for (const p of problems) {
-    const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`);
-    if (!el) continue;
-    markField(el, p.message);
-    if (el.closest('[data-part]')?.hasAttribute('hidden')) showCard(p.ti, true); // never leave a field that needs fixing out of sight
-    const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
-    if (more && !more.open) more.open = true;
-  }
+  stayPut(() => {
+    for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
+    for (const p of problems) {
+      const el = document.querySelector<HTMLInputElement>(`input[data-t="${p.ti}"][data-r="${p.ri}"][data-k="${p.key}"]`);
+      if (!el) continue;
+      markField(el, p.message);
+      if (el.closest('[data-part]')?.hasAttribute('hidden')) showCard(p.ti, true); // never leave a field that needs fixing out of sight
+      const more = el.closest<HTMLDetailsElement>('details.more'); // never leave a field that needs fixing out of sight
+      if (more && !more.open) more.open = true;
+    }
+  });
   const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map(([w, problem]) => `Game language, the word for ${w}: ${lowerFirst(problem)}`)];
   if (where.length) {
     return noStrings(`<p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
@@ -106,7 +109,7 @@ export function compute() {
   setLastInput({ input, ...keeperTotals(targets), warnings });
   out.classList.add('busy');
   const status = $('#status');
-  if (status) status.textContent = 'Finding the best strings…';
+  if (status) status.textContent = 'Finding the best strings…'; // in a line kept free for it
   else { drawResult('<p class="meta" id="status" role="status">Finding the best strings…</p>'); bar('Finding the best strings…'); }
   compares.clear();
   dispatch({ id: newJob(), input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });

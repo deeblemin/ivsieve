@@ -97,5 +97,5 @@ export function leaguesHtml(t: Target, i: number): string {
   const full = t.rules.length >= MAX_RULES, on = new Set(t.rules.map((r) => r.league));
   return `<div class="leagues" role="group" aria-label="Leagues to keep the best for"><p>Keep the best for</p><div class="row">${LEAGUES.map((l) =>
     `<button type="button" class="small" data-addrule="${i}" data-league="${l}" aria-pressed="${on.has(l)}"${on.has(l) ? (on.size < 2 ? ' disabled' : '') : full ? ' disabled' : ''}>${inLeague(SHORT[l])}</button>`).join('')}</div>
-    ${full ? `<p class="hint">${MAX_RULES} league rules is the most one species holds.</p>` : on.size < 2 ? '<p class="hint">Tap every league you play: the best for any other one can be transferred.</p>' : ''}</div>`;
+    ${full ? `<p class="hint">${MAX_RULES} league rules is the most one species holds.</p>` : '<p class="hint">Tap every league you play: the best for any other one can be transferred.</p>'}</div>`;
 }

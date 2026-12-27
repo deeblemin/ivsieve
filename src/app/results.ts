@@ -21,6 +21,7 @@ import { blindText, breakdownHtml, eachHtml, ending, upsellHtml } from './result
 import { askFresh, firstVisit, state } from './session';
 import { marksKept } from './starts';
 import { ANDROID_SAFE, shadowsOf } from './state';
+import { stayPut } from './stay';
 import {
   askAtCopy, compares, jobId, jobKey, lastInput, refusedFor, setAskAtCopy, setExtraCopies, setLastInput, setModelPieces, setRefusedFor, setShown, setShownEach,
   setShownKey, setShownNames, setShownPieces, setShownUserTerms, shown, shownEach, tagAsk,
@@ -124,7 +125,6 @@ export function show(res: JobResult) {
       ${tagAsk === i && tagsToAsk(texts).length ? tagNamesHtml(i) : `<button type="button" class="copy" data-copy="${i}">Copy${pieces.length > 1 ? ` paste ${i + 1}` : ''}</button>`}
       <p class="endcheck">After pasting, the search box must end with <code translate="no">${esc(ending(texts[i]))}</code>. If it doesn't, the paste was cut off: don't transfer.</p>
     </li>`).join('')}</ol>
-    <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     ${langNote}
     <details class="how-steps"${firstVisit ? ' open' : ''}><summary>Step by step in the game</summary>
       <ol class="tight">
@@ -136,6 +136,7 @@ export function show(res: JobResult) {
         <li>What remains could still be a keeper. Find its exact IVs, enter them under “Check one … IVs” on its card, and ${byHand.tag ? 'tag real keepers: later strings skip tagged Pokémon.' : byHand.favorite ? 'favorite real keepers: later strings skip favorites.' : 'mark real keepers. For later strings to skip them, turn on Favorited or Tagged under What to keep.'}</li>
       </ol>
     </details>
+    <p class="steps"><b>In the game:</b> copy, paste into the Pokémon search, check how it ends, tap Select All, transfer.</p>
     ${o.fewest ? `<p class="hint">These take ${pieces.length} pastes. The fewest possible is ${o.fewest.pieces}, with ${(o.fewest.left * 100).toFixed(1)}% left: choose “Fewest pastes” under What to keep. Keeping fewer IVs per league lowers both.</p>` : ''}
     <details class="review"><summary>Want to look before you transfer? Tag, review, then transfer</summary>
       <ol class="tight">
@@ -174,7 +175,7 @@ let lastUpsell = '';
 export function drawResult(html: string) {
   clearTimeout(slowTimer);
   $('#status')?.replaceChildren(); // "Finding the best strings…" was put there over what was drawn, so paint() wouldn't clear it
-  paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`);
+  stayPut(() => paint($('#result'), `<h2 id="result-h">Your search strings</h2>${html}`));
 }
 
 /**
