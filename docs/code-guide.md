@@ -96,7 +96,8 @@ Every file in `src/` says near its top what it is for. The ones to know first in
   `setups.ts` and `setupStore.ts` keep the named setups.
 - **Species cards:** `cardView.ts` draws them, `cardText.ts` and `cardNotes.ts` write what they say, and `speciesBox.ts` is the name search.
 - **Options:** `options.ts` draws Which catches, What to keep and This device. What belongs to the device and not to a setup is in `device.ts`.
-- **Strings:** `build.ts`, `results.ts`, and `beforeCopying.ts` for the notes beside them.
+- **Strings:** `build.ts`, `results.ts`, and `beforeCopying.ts` for the notes beside them. `borrow` in `src/app/plan.ts` works out
+  what “Protect them here too” adds when these strings would take another setup's keepers: only rules, species, and hundos and nundos, never other protections.
 - **Game languages:** `translate.ts` writes the strings, `wordCheck.ts` and `wordPanel.ts` ask the player to check the words.
 
 Two habits explain a lot of the code:
@@ -119,6 +120,8 @@ Each part of the page has one job, so that a new feature has a place without mov
   saves it, and on a device with no setups a link to one is saved as it opens. The note at the top then offers Rename, and
   so does a message at the bottom after an edit (`tellSaved`), when the top may be out of sight.
 - **Settings that shape the strings come before the strings**, on a phone too.
+- **What two setups disagree on is settled in the open one**, by the button beside that warning. It only adds, says all it adds first, and never
+  changes the other setup, which isn't in sight. There is no move or merge.
 - **A note goes above Copy only if the player must act on it.** Anything that explains goes under “What stays, and what was checked”.
   What is the same whatever the settings goes among the questions, in `index.html`.
 - **A list beside the strings never looks complete when it isn't.** It names the first few, the ones players would regret most, then “and 3 more”

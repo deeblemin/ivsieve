@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
+import { borrowedText, borrowNow, fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -27,7 +27,7 @@ import {
   setStars, takeExtra,
 } from './app/options';
 import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWords, returnAfterReload, setWallAsk, wallAsk, withBulk, withPanel } from './app/panels';
-import { byId, findSpecies } from './app/plan';
+import { byId, lend, findSpecies } from './app/plan';
 import { markStale, show } from './app/results';
 import {
   adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
@@ -423,6 +423,12 @@ document.addEventListener('click', (e) => {
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
     return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same leagues. Each also covers ${displayName(s)}.${fits.map((f) => f.off).join('')}`);
+  }
+  if (b.id === 'protect-too') {
+    const add = borrowNow(); // worked out again: another tab may have changed that setup
+    if (!add) return refresh(true);
+    pinCards();
+    return withUndo(() => borrowedText(add.from), () => lend(state, add));
   }
   if (b.dataset.evoAdd) {
     const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];
