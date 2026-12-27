@@ -19,8 +19,8 @@ describe('shared link, then back', () => {
     expect($('.shared-note')).not.toBeNull();
     expect($('#setup-pick')).toBeNull();
   });
-  it('Keep is explicit too', () => {
-    expect($('#shared-keep').textContent).toBe('Keep as a new setup');
+  it('Adding is explicit too', () => {
+    expect($('#shared-keep').textContent).toBe('Add to my setups');
   });
   it('Back returns to the setup that was open, with nothing saved', async () => {
     ($('#shared-back') as HTMLButtonElement).click();

@@ -5,8 +5,8 @@ import { writeDeviceLang, type DeviceLang } from './device';
 import { $, announce } from './dom';
 import { leavingLang, myLang, setWords } from './gameLang';
 import {
-  askFresh, commit, deletedName, deviceLen, freshRunsOut, langKey, noteSaid, openSetup, page, setAskFresh, setDrafts, setLangSeen, setState, sharedPending, state,
-  store, view,
+  askFresh, commit, deletedName, deviceLen, freshRunsOut, langKey, linkShown, noteSaid, openSetup, page, setAskFresh, setDrafts, setLangSeen, setState, sharedPending, state,
+  store, unkeep, view,
 } from './session';
 import { readStore } from './setupStore';
 import { byId as setupById, removeAdded, restoreSetup, type Setup, type Store } from './setups';
@@ -24,7 +24,7 @@ function noteFocus() {
   if (!at?.closest('#toast')) cameFrom = at;
 }
 type Undo = { kind: 'state'; back: () => State; ask: boolean; view: object; open: boolean[] } | { kind: 'delete'; removed: Setup; index: number } | { kind: 'told' }
-  | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null };
+  | { kind: 'added'; setups: Setup[]; before: Store | null; open: string; lang: DeviceLang | null; link?: ReturnType<typeof linkShown> };
 
 /** What Undo puts back: the open setup's settings, or a deleted setup; or only something said there. Cleared by the next change. */
 export let undoState: Undo | null = null;
@@ -71,6 +71,21 @@ export function tell(message: string, text = '') {
   startUndoTimer();
 }
 
+/** An edit saved a link as a setup: said in the same note, as the one at the top may be out of sight, with a way to rename it.
+ * It joins what is there, whose Undo stays. On its own it has none, and more typing doesn't close it. */
+export function tellSaved(name: string) {
+  const span = $('#toast span'), said = `Saved as a new setup, “${name}”.`;
+  span.textContent = undoState ? `${span.textContent} ${said}` : said;
+  if (!undoState) { $('#undo').hidden = true; $('#toast-text').hidden = true; noteFocus(); }
+  $('#undo-rename').hidden = false;
+  $('#toast').hidden = false;
+  // It comes while the player types: the field must not end up under it.
+  const field = document.activeElement?.closest('#app') && document.activeElement!.getBoundingClientRect(), note = $('#toast').getBoundingClientRect();
+  if (field && field.bottom > note.top && field.top < note.bottom) scrollBy(0, field.bottom - note.top + 16);
+  announce(said);
+  startUndoTimer();
+}
+
 /** The settings changed under a text to copy, in another tab for example: it goes. A setup deleted here can still come back. */
 export function dropStaleText() {
   if (!toCopy || undoKey === JSON.stringify(state)) return;
@@ -98,6 +113,7 @@ export function applyUndo() {
   } else if (u.kind === 'added') {
     if (u.lang) { if (u.lang.lang !== state.lang) leavingLang(); writeDeviceLang(u.lang, true); setWords(u.lang.lang, u.lang.words); setLangSeen(langKey(u.lang)); }
     commit((now) => removeAdded(now, u.setups, u.before));
+    if (u.link && !setupById(store!, u.setups[0].id)) unkeep(u.link);
     if (sharedPending || deletedName) { page.renderSetups(); page.refresh(true); } else openSetup(setupById(store!, u.open) ? u.open : store!.current, true);
   } else {
     const back = store && restoreSetup(readStore() ?? store, u.removed, u.index);

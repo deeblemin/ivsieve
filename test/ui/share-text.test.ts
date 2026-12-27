@@ -22,6 +22,6 @@ describe('the share hint', () => {
   it('describes opening a link the way it works: saved at once only on a device with no setups', () => {
     const about = $('.link-about').textContent!;
     expect(about).toMatch(/Someone new gets it as their setup/);
-    expect(about).toMatch(/Anyone else sees it unsaved, in their own language, and it becomes a new setup when they keep or change it/);
+    expect(about).toMatch(/Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose/);
   });
 });

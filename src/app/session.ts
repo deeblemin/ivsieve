@@ -8,7 +8,7 @@ import { phoneLang } from './i18n';
 import { adjustForNewcomer, type Adjusted } from './linkSafety';
 import { byId } from './plan';
 import { addressOf, carryFresh, forgetAddress, freshHolds, isTabAddress, readStore, rememberAddress, setTabSetup, storageWorks, tabSetup, writeStore } from './setupStore';
-import { MAX_SETUPS, addSetup, autoName, byId as setupById, canonical, followName, fresh, isUntouchedExample, matchSetup, renameSetup, updateSetup, type Setup, type Store } from './setups';
+import { MAX_SETUPS, addSetup, addSetups, autoName, byId as setupById, canonical, followName, fresh, isUntouchedExample, matchSetup, renameSetup, updateSetup, type Setup, type Store } from './setups';
 import { readStarts } from './starts';
 import { ANDROID_SAFE, OPTIONAL_GUARDS, clampLen, decodeState, encodeState, example, extraTerms, linksIn, migrate, shadowsOf, type State } from './state';
 import { longLink, shortLink } from './zip';
@@ -21,6 +21,8 @@ interface Page {
   refresh: (now?: boolean) => void;
   later: () => void;
   clearUndo: () => void;
+  /** An edit saved the link on screen as a setup of this name. */
+  tellSaved: (name: string) => void;
 }
 export let page: Page;
 export function connect(p: Page) { page = p; }
@@ -34,9 +36,9 @@ export const returning = !!store && !isUntouchedExample(store);
 if (!returning) newGuards(false); // knows them all from the start
 /** The setup this tab has open. */
 export let openId = '';
-/** A shared link whose settings match none of the saved setups: shown, but saved only once the player keeps or edits it. */
+/** A shared link whose settings match none of the saved setups: shown, but saved only once the player adds or edits it. */
 export let sharedPending = false;
-/** After keeping a shared link: its name, for the note at the top. */
+/** After an edit saved a shared link: its name, for the note at the top. */
 export let keptName = '';
 /** A link that couldn't be read (cut off when copied, for example): said at the top instead of silently ignored. */
 export let brokenLink = false;
@@ -263,7 +265,7 @@ function saveSetup() {
   const key = canonical(state);
   if (key === savedKey) return;
   savedKey = key;
-  if (!(sharedPending ? keepShared(true) : persist())) savedKey = '';
+  if (!(sharedPending ? keepShared() : persist())) savedKey = '';
 }
 /** The part of the address after "#" as this page opened or last wrote it. */
 export let address = location.hash;
@@ -328,24 +330,38 @@ export function save() {
 /** The example as a first visit shows it: not a setup, and not from a link. */
 const isExampleHere = () => !openId && !sharedPending && !linkNote && !deletedName && canonical(state) === canonical(example());
 
-/** Saves the shared settings on screen as a new setup (on Keep, or on the first edit). False if the list is full. */
-export function keepShared(auto = false): boolean {
-  const base = readStore() ?? store, from = slot();
-  if (base && base.setups.length >= MAX_SETUPS) { page.renderSetupBar(); return false; } // stays on screen, unsaved: the note says why
-  const name = autoName(state, speciesName, base?.setups.map((x) => x.name) ?? [], 'Shared: ');
-  store ??= fresh(state, name);
-  if (base) commit((latest) => { const added = addSetup(latest, state, name); openId = added.id; return added.store; });
-  else { openId = store.current; commit((latest) => latest); }
+/** Saves the shared settings on screen as a new setup: under the name the player gave them ('' for their species), or on the
+ * first edit (no name asked yet), which the note at the top then tells. Null if the list is full. */
+export function keepShared(name?: string): Setup | null {
+  const from = slot();
+  let kept: Setup | undefined;
+  commit((latest) => {
+    const r = addSetups(latest, [{ name: name ?? '', state: migrate(state) }], speciesName);
+    kept = r.added[0];
+    return kept ? { ...r.store!, current: kept.id } : latest;
+  });
+  if (!kept) { page.renderSetupBar(); return null; } // stays on screen, unsaved: the note says why
+  openId = kept.id;
   sharedPending = false; ownLink = '';
-  keptName = name;
+  if (name === undefined) keptName = kept.name; else linkNote = null;
   savedKey = canonical(state);
   settle(from);
   setTabSetup(openId);
   seeNew();
-  page.renderSetupBar();
-  page.renderOpts();
-  if (!auto) announce(`Kept as a new setup, ${name}.`);
-  return true;
+  page.renderSetups();
+  if (name === undefined && canStore) page.tellSaved(kept.name);
+  return kept;
+}
+/** What the note about a link on screen says, to put back with unkeep(). */
+export const linkShown = () => ({ note: linkNote, own: ownLink, open: openId });
+/** The setup just saved from a link was taken out again (Undo): its settings are on screen as the link's, as before. */
+export function unkeep(was: ReturnType<typeof linkShown>) {
+  const from = openId;
+  openId = was.open; linkNote = was.note; ownLink = was.own;
+  sharedPending = true;
+  moveCopies(from, slot()); carryFresh(from, slot(), true);
+  setTabSetup(openId);
+  seeNew();
 }
 
 /** Opens another setup. The screen updates right away; the strings follow after a short pause (arrow keys in the list switch on every press). */

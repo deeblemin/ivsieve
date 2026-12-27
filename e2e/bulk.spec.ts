@@ -62,8 +62,10 @@ test('a pasted message adds setups, and Undo takes them out', async ({ page, bro
   await other.locator('.open-link > summary').click();
   await other.locator('#link-in').fill(`Here you go:\n${link}\nhave fun`);
   await other.locator('#link-open').click();
+  await other.getByRole('button', { name: 'Rename UL team' }).click();
+  await other.getByRole('dialog').getByLabel('Name of UL team').fill('UL team, from Kim');
   await other.getByRole('dialog').getByRole('button', { name: 'Add 2 setups' }).click();
-  await expect(other.locator('#setup-pick option')).toHaveText(['Lanturn', 'Medicham', 'UL team']);
+  await expect(other.locator('#setup-pick option')).toHaveText(['Lanturn', 'Medicham', 'UL team, from Kim']);
   await other.getByRole('button', { name: 'Undo' }).click();
   await expect(other.locator('.card h3')).toHaveText('Lanturn');
   await expect(other.locator('#setup-pick')).toHaveCount(0);
