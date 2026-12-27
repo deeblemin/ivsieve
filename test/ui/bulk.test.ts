@@ -263,6 +263,21 @@ describe('looking at a setup before adding it', () => {
     expect($$('.bulk-list > li')[0].textContent).toContain('your setup “Mine” keeps');
   }, 60_000);
 
+  it('says so while it is still comparing them with those here', async () => {
+    have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } });
+    let now = Date.now();
+    const slow = vi.spyOn(Date, 'now').mockImplementation(() => (now += 60)); // every look at the clock finds it later, as on a slow phone
+    const said: string[] = [];
+    const watch = new MutationObserver(() => { const el = document.querySelector('#bulk-size'); if (el) said.push(`${el.textContent} ${$$('.bulk-list .warn').length}`); });
+    watch.observe(document, { childList: true, subtree: true, characterData: true });
+    try {
+      await openLink(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name, i) => ({ name, state: { ...of('umbreon'), catchDays: i } })));
+      await until(() => $$('.bulk-list .warn').length);
+      await settle();
+    } finally { watch.disconnect(); slow.mockRestore(); }
+    expect([...new Set(said)]).toEqual(['Checking against your setups… 0', ' 8']);
+  }, 60_000);
+
   it('says nothing about the example a new visitor starts with, which gives up its place', async () => {
     await openLink([{ name: 'A', state: { ...of('azumarill'), targets: [{ species: 'azumarill', family: true, rules: [rule('ultra')] }] } }, { name: 'B', state: of('lanturn') }]);
     expect($$('.bulk-list .warn')).toHaveLength(0);

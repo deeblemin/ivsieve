@@ -43,6 +43,8 @@ describe('protecting the keepers of another setup', () => {
       const line = pick(lines), here = any(line), there = other(any(line));
       if (!clashingSetups(here, there).length) continue;
       n++;
+      const brief = (x: ReturnType<typeof clashingSetups>) => x.map(({ name, species }) => [name, species.map((s) => s.id)]);
+      expect(brief(clashingSetups(here, there, false))).toEqual(brief(clashingSetups(here, there))); // the same setups and species without the causes
       const b = borrow(here, there);
       expect(b && clashingSetups(apply(here, b), there), JSON.stringify([here, there])).toEqual([]);
     }

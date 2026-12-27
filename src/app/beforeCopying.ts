@@ -164,7 +164,7 @@ function borrowText({ rules, cards, keeps }: Borrowed, whose: string): string {
 }
 /** Said once they are added. The other setups stay as they are, and one can still take what is kept here: its own warning shows only once it is open. */
 export function borrowedText(from: string[]): string {
-  const still = otherSetups().filter((x) => from.includes(x.name) && clashingSetups(x.state, [{ name: '', state }]).length).map((x) => `“${x.name}”`);
+  const still = otherSetups().filter((x) => from.includes(x.name) && clashingSetups(x.state, [{ name: '', state }], false).length).map((x) => `“${x.name}”`);
   return `This setup now protects them too.${still.length ? ` ${few(still, 2)} ${still.length === 1 ? "hasn't changed: its" : "haven't changed: their"} strings can still select keepers from this one.` : ''}`;
 }
 /** Another setup here keeps some of these Pokémon too, for other leagues (Flareon) or for another evolution (Jolteon, which shares

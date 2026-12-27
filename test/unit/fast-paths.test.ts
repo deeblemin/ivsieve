@@ -107,7 +107,10 @@ describe('fast paths match the originals', () => {
       }
       const want = ALL_IVS.filter((iv) => keep.has(iv.join()));
       expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want);
-      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want); // remembered answer
+      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want); // remembered ranking
+      const shorter = topKeepers(b, cap, max, buddy, Math.ceil(count / 2), by, minCp, minAtk); // another length, cut from the same ranking
+      expect(shorter.every((iv) => keep.has(iv.join()))).toBe(true);
+      expect(topKeepers(b, cap, max, buddy, count, by, minCp, minAtk)).toEqual(want);
     }
   });
   it('the last level a keeper is protected at', () => {
