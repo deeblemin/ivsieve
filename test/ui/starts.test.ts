@@ -71,7 +71,7 @@ it('a reset starts with them, and so does starting fresh, without keeping less t
   await start(of('medicham', { guardsOff: ['!shiny'] }), XXS_OFF);
   await click('#start-fresh');
   expect(last().guardsOff).toEqual([]);
-  expect($('#toast span').textContent).toBe('Species cleared, and every usual protection is on.');
+  expect($('#toast span').textContent).toBe('Species cleared, and every default protection is on.');
   await click('#reset');
   expect(last().guardsOff).toEqual(['!xxs']);
   expect($('#toast span').textContent).toContain('This setup was reset, with your own choices for new setups (not kept: XXS).');

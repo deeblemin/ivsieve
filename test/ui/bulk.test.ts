@@ -258,7 +258,7 @@ describe('looking at a setup before adding it', () => {
     expect(a.querySelector('summary')!.textContent).toBe('Settings: Medicham · Great, Ultra');
     const spreads = (el: Element) => [...el.querySelectorAll('li .meta')].map((x) => x.textContent), also = (el: Element) => [...el.querySelectorAll('.hint')].map((x) => x.textContent);
     expect(spreads(a)).toEqual(['Great: top 25 by stat product, min CP 1490', 'Ultra: Attack at most 126, HP 150 to 160', 'Earlier evolutions not covered']);
-    expect(also(a)).toEqual(['Keeps these IVs:', 'Sorts Pokémon caught in the last 3 days, but no Shadow Pokémon.', 'Protects shiny, lucky, hundos and the rest of the usual list.',
+    expect(also(a)).toEqual(['Keeps these IVs:', 'Sorts Pokémon caught in the last 3 days, but no Shadow Pokémon.', "Protects the site's defaults: favorited, tagged, shiny, hundos and 18 more.",
       'Also protects: traded and 3 stars or better.', 'Custom exclusions: !legendary', 'Prefers fewest left to check.']);
     expect([...b.querySelectorAll('.bulk-see li b')].map((x) => x.textContent)).toEqual(['Lanturn, Registeel']); // asked the same: said once
     expect(spreads(b)).toEqual(['Great: top 100 by stat product']);
@@ -271,7 +271,8 @@ describe('looking at a setup before adding it', () => {
     await click('#bulk-close');
     await openLink([{ name: 'A', state: { ...of('medicham'), guardsOff: ['!shiny', '!shadow'], guardsOn: ['shadow'], catchDays: 1 } }, { name: 'B', state: { ...of('medicham'), guardsOff: ['!shadow'], targets: [{ species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats' }, { ...rule('ultra'), rankBy: 'bulk', bestBuddy: false }] }] } }]);
     const [c, d] = $$('.bulk-see');
-    expect(also(c)).toEqual(['Keeps these IVs:', 'Sorts only Shadow Pokémon caught in the last 24 hours.']); // the warning above says the rest
+    expect(also(c)).toEqual(['Keeps these IVs:', 'Sorts only Shadow Pokémon caught in the last 24 hours.',
+      "Protects the rest of the site's defaults: favorited, tagged, hundos, lucky and 16 more."]); // the warning above says which not
     expect(spreads(d)).toEqual(['Great: any IVs', 'Ultra: top 100 by bulk product, up to level 50, no best buddy']);
     expect(also(d)).toContain('Sorts Pokémon caught at any time, Shadow Pokémon included.');
     await click('#bulk-close');

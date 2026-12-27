@@ -3,11 +3,11 @@
    small. The page hands it the setups and does the saving, through init(). */
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
-import { langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
+import { KEEPS, langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
 import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Store } from './setups';
-import { OPTIONAL_GUARDS, SHORT, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
+import { GUARD_LABELS, OPTIONAL_GUARDS, SHORT, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
 
 /** shown: adding the one setup that a link put on screen, whose game language the page has asked about already. */
 type Mode = 'copy' | 'add' | 'shown';
@@ -55,6 +55,9 @@ const spread = (t: Target, r: Rule) => {
   const line = p.summary({ ...t, family: true, rules: [r] });
   return r.mode === 'stats' ? line.replace('stat limits', said.join(', ') || 'any IVs') : line.replace(/(top [^ ,]+)( by bulk)?/, `$1 by ${r.rankBy === 'bulk' ? 'bulk' : 'stat'} product`);
 };
+/** What the site protects unless told otherwise, whatever a player chose for their own new setups: the ones players would regret most
+ * first, as only a few are named. */
+const DEFAULTS = [...new Set(['Favorited', 'Tagged', 'Shiny', 'Hundos', ...[...GUARD_LABELS, ...KEEPS].map(([, label]) => label.replace(/ \(.*\)$/, ''))])];
 /** What a setup in a link asks for, to look at before adding it: what it keeps, species alike together, and what it sorts.
  * What it leaves unprotected is said beside it, open or not. */
 function seeHtml(st: State): string {
@@ -63,11 +66,11 @@ function seeHtml(st: State): string {
     const asks = [...t.rules.map((r) => spread(t, r)), ...(t.family ? [] : ['Earlier evolutions not covered'])].map((x) => `<span class="meta">${esc(x)}</span>`).join('');
     cards.set(asks, [...(cards.get(asks) ?? []), p.speciesName(t.species) ?? 'Unknown species']);
   }
-  const off = unprotected(st).length, own = typedTerms(st.extraGuards), shadows = shadowsOf(st);
+  const off = unprotected(st), kept = DEFAULTS.filter((x) => !off.includes(x)).map(lowerFirst), own = typedTerms(st.extraGuards), shadows = shadowsOf(st);
   const more = [...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => lowerFirst(label)), ...(own !== st.extraGuards ? ['3 stars or better'] : [])];
   const also = [
     `Sorts ${shadows === 'only' ? 'only Shadow Pokémon' : 'Pokémon'} caught ${st.catchDays ? `in the last ${st.catchDays === 1 ? '24 hours' : many(st.catchDays, 'day')}` : 'at any time'}${{ none: ', but no Shadow Pokémon', both: ', Shadow Pokémon included', only: '' }[shadows]}.`,
-    ...(off ? [] : ['Protects shiny, lucky, hundos and the rest of the usual list.']),
+    ...(kept.length ? [`Protects ${off.length ? 'the rest of ' : ''}the site's defaults: ${list(kept.length > 5 ? [...kept.slice(0, 4), `${kept.length - 4} more`] : kept)}.`] : []),
     ...(more.length ? [`Also protects: ${list(more)}.`] : []),
     ...(own.trim() ? [`Custom exclusions: ${own}`] : []),
     ...(st.prefer === 'left' ? ['Prefers fewest left to check.'] : []),
