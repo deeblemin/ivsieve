@@ -114,7 +114,8 @@ Each part of the page has one job, so that a new feature has a place without mov
 - **About one species:** its card. **About every species in the setup:** Which catches (this batch) or What to keep, in one of its groups.
   **About every setup on the device:** This device. Saving, sharing and adding setups: the panel at the top.
 - **A link to one setup shows its strings before anything is saved; a link to several asks which to add.** From there, both save
-  setups through one panel (`src/app/bulkPanel.ts`), where each can be renamed first, and its settings read first. Two cases have no panel: editing what a link shows
+  setups through one panel (`src/app/bulkPanel.ts`), where each can be renamed and its settings read first. For a link to several, it also says whose keepers here each would take
+  (the page says that above Copy too, once a setup is open). Two cases have no panel: editing what a link shows
   saves it, and on a device with no setups a link to one is saved as it opens. The note at the top then offers Rename, and
   so does a message at the bottom after an edit (`tellSaved`), when the top may be out of sight.
 - **Settings that shape the strings come before the strings**, on a phone too.

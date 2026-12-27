@@ -1,12 +1,13 @@
 /* Copying several setups in one link, and adding setups from links, each under a name the player can change first: those of a link
    to several, or the one a link put on screen. Loaded the first time it is needed, so the main script stays
    small. The page hands it the setups and does the saving, through init(). */
+import type { SpeciesRow } from '../data';
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
 import { KEEPS, langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
-import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Store } from './setups';
+import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Setup, type Store } from './setups';
 import { GUARD_LABELS, OPTIONAL_GUARDS, SHORT, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
 
 /** shown: adding the one setup that a link put on screen, whose game language the page has asked about already. */
@@ -23,6 +24,8 @@ export interface BulkPage {
   summary: (t: Target) => string;
   /** The names of a known species and, if its card covers them, of what it evolves from. */
   family: (t: Target) => string[];
+  /** Those of the other setups with keepers that this one's strings can select, and of which species. */
+  clashes: (st: State, others: { name: string; state: State }[]) => { name: string; species: SpeciesRow[] }[];
   /** The page's address, without settings. */
   address: () => string;
   copy: (text: string, b: HTMLButtonElement, copied: () => void, failed: () => void) => void;
@@ -83,8 +86,8 @@ function seeHtml(st: State): string {
   ];
   return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, [names, earlier]]) => `<li><b>${esc(names.join(', '))}</b>${(earlier.length ? asks + few([...new Set(earlier)]) : asks.replace(/\n[^\n]*$/, '')).split('\n').map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
 }
-const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${
-  warn ? `<p class="warn">${esc(warn)}</p>` : ''}${mode === 'add' ? seeHtml(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
+const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warns: string[] = [], naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${
+  warns.map((x) => (x ? `<p class="warn">${esc(x)}</p>` : '')).join('')}${mode === 'add' ? seeHtml(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
 const ticks = (all: number, on: number) => (all > 2 ? `<div class="row"><button type="button" class="ghost small" data-bulk-all="1"${on === all ? ' disabled' : ''}>Tick all</button><button type="button" class="ghost small" data-bulk-all=""${on ? '' : ' disabled'}>Untick all</button></div>` : '');
 const page = (title: string, close: string, body: string, foot: string) => `<div class="wp-head"><h2 id="bulk-h">${title}</h2><button type="button" id="bulk-close">${close}</button></div>${body}${foot ? `<div class="bulk-foot">${foot}</div>` : ''}`;
 
@@ -197,6 +200,28 @@ function namesHere(): Map<string, string> {
   if (!here || here.of !== of) here = { of, names: new Map((placeholder(of) ? [] : of?.setups ?? []).map((x) => [sentKey(x.state), x.name])) };
   return here.names;
 }
+/** Whose keepers here each would take, by place in the link: the page says it above Copy, but only once the setup is open. */
+let risks = new Map<number, string>(), weighing = 0;
+function riskOf(st: State, others: Setup[]): string {
+  const hit = p.clashes(st, others), single = hit.length === 1;
+  const species = [...new Set(hit.flatMap((x) => x.species.map((s) => p.speciesName(s.id)!)))];
+  return hit.length ? `Doesn't protect some ${few(species)} that your ${single ? 'setup' : 'setups'} ${few(hit.map((x) => `“${x.name}”`))} ${single ? 'keeps' : 'keep'}.` : '';
+}
+/** Many setups take seconds to compare on a slow phone: a few at a time, with the panel shown meanwhile if it takes long. */
+async function weigh() {
+  const mine = ++weighing, during = turn, others = placeholder(p.store()) ? [] : setups(), found = new Map<number, string>(), start = Date.now();
+  let rest = start;
+  for (const [i, x] of others.length ? sent.entries() : []) {
+    found.set(i, riskOf(x.state, others));
+    if (Date.now() - rest < 50) continue;
+    if (reading && Date.now() - start > 300) { reading = false; draw(); }
+    await new Promise((r) => setTimeout(r));
+    if (mine !== weighing || during !== turn) return;
+    rest = Date.now();
+  }
+  risks = found; reading = false;
+  draw();
+}
 function addHtml(): string {
   if (reading) return page('Add setups', 'Cancel', '<p class="hint" role="status">Reading the link…</p>', '');
   if (failed) return page('Add setups', 'Close', `<p class="warn" role="alert"><b>This link couldn't be read.</b> ${UNREAD[failed]}</p><p class="hint">Your own setups are unchanged.</p>`, '');
@@ -210,7 +235,7 @@ function addHtml(): string {
       ...(unknown ? [`${unknown === 1 ? 'One species isn\'t' : `${unknown} species aren't`} in our data, so ${unknown === 1 ? 'its card is' : 'their cards are'} blank.`] : []),
       ...(typedTerms(x.state.extraGuards).trim() && sentLang?.lang !== lang ? ['Has custom exclusions that may need translating for your game. Check them under What to keep.'] : []),
       ...x.notes,
-    ], off.length ? `Doesn't protect ${list(off)}.` : '', ticked.has(i) ? namingHtml(i, name, name !== plain) : '');
+    ], [off.length ? `Doesn't protect ${list(off)}.` : '', same ? '' : risks.get(i) ?? ''], ticked.has(i) ? namingHtml(i, name, name !== plain) : '');
   });
   const over = k > space;
   const foot = over ? (space ? `You have room for ${n(space)} more (${MAX_SETUPS} at most). Tick fewer, or delete some of yours first.` : `You have ${MAX_SETUPS} setups, the most this page keeps. Delete some first.`) : k ? '' : 'Tick at least one setup.';
@@ -236,6 +261,7 @@ export function follow() {
     // Added in another tab meanwhile, from the same link perhaps: once is enough.
     const before = here?.names;
     ticked = new Set([...ticked].filter((i) => !namesHere().has(keys[i]) || before?.has(keys[i])));
+    if (here!.names !== before) void weigh();
   }
   draw();
 }
@@ -326,16 +352,16 @@ export function openAdd(links: PastedLink[]) {
   const mine = turn;
   readLinks(links).then((b) => {
     if (mine !== turn) return;
-    reading = false; sent = b.setups; sentLang = b.lang;
+    sent = b.setups; sentLang = b.lang;
     lost = [
       ...(b.unread ? [`${b.unread === 1 ? 'One link' : `${b.unread} links`} couldn't be read, so ${b.unread === 1 ? 'its setups are' : 'their setups are'} missing here.`] : []),
       ...(b.more ? [`${many(b.more, 'more setup')} didn't fit: a device keeps ${MAX_SETUPS} at most.`] : []),
     ];
     // Ticked: all that are new here, once each, as far as they fit. A single one is what was asked for.
-    keys = sent.map((x) => sentKey(x.state));
+    keys = sent.map((x) => sentKey(x.state)); risks = new Map();
     twins = keys.map(findTwin);
     ticked = new Set([...sent.keys()].filter((i) => one() || !namesHere().has(keys[i]) && twins[i] < 0).slice(0, one() ? 1 : roomFor(p.store())));
     useLang = !p.lang().chosen && !!offered();
-    draw();
+    void weigh();
   }, (e) => { if (mine === turn) { reading = false; failed = e instanceof UnreadError ? e.why : 'damaged'; draw(); } });
 }
