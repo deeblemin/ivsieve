@@ -257,7 +257,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'dismiss-example') { setFirstVisit(false); return renderTargets(); }
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share' || b.id === 'share-full') {
-    return copyText(shareLink(), b, 'Link copied', undefined, undefined, true);
+    return copyText(shareLink(), b, 'Link copied', () => tell('Link copied. If you change this setup later, share a new link.', '', true), '', true);
   }
   if (b.id === 'starts-save' || b.id === 'starts-clear') {
     const kept = writeStarts(b.id === 'starts-save' ? startsOf(state) : null), own = readStarts();

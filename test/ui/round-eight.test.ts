@@ -108,6 +108,31 @@ describe('settings that keep everything', () => {
   }, 60_000);
 });
 
+describe('the note after copying a link', () => {
+  const NOTE = 'Link copied. If you change this setup later, share a new link.';
+  it('says the link stays as it is, with nothing to undo or copy, and goes with the next change', async () => {
+    own(one('medicham'));
+    await open();
+    await click('#share');
+    expect([$('#toast').hidden, $('#toast span').textContent, $('#undo').hidden, $('#toast-text').hidden]).toEqual([false, NOTE, true, true]);
+    expect($('#announce').textContent!.split('Link copied').length).toBe(2); // read out once
+    type($<HTMLInputElement>('[data-k="topN"]'), '50');
+    await settle();
+    expect($('#toast').hidden).toBe(true);
+  }, 60_000);
+  it('leaves the Undo of a change just before it', async () => {
+    const st = one('medicham');
+    st.targets.push(one('lanturn').targets[0]);
+    own(st);
+    await open();
+    await click('[data-del="1"]');
+    await click('#share');
+    expect([$('#toast span').textContent, $('#undo').hidden]).toEqual([`${NOTE} Undo still takes back your last change.`, false]);
+    await click('#undo');
+    expect(document.querySelectorAll('#targets .card')).toHaveLength(2);
+  }, 60_000);
+});
+
 describe('a text to copy by hand', () => {
   it('goes when another tab changes the settings it was made from', async () => {
     own(one('medicham'));

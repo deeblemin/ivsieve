@@ -3,13 +3,14 @@ import { announce } from './dom';
 import { tell } from './undo';
 
 const LABEL_MS = 1600;
-/** unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand (by the caller, if it says how). */
+/** said: read out once it is copied; '' if copied() says it.
+ * unseen: the text isn't on the page, so if it can't be copied it is shown, to select by hand (by the caller, if it says how). */
 export function copyText(text: string, b: HTMLButtonElement, done: string, copied?: () => void, said = done.replace(' ✓', ''), unseen: boolean | (() => void) = false) {
   const fail = () => {
     if (typeof unseen === 'function') return unseen();
     if (unseen) { tempLabel(b, 'Copy failed', 4000); return tell("Copying didn't work here. Select this and copy it yourself:", text); }
     tempLabel(b, 'Copy failed: select the text instead', 4000); announce('Copy failed. Select the text instead.'); };
-  const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); announce(said); };
+  const ok = () => { copied?.(); tempLabel(b, done, LABEL_MS); b.classList.add('done'); if (said) announce(said); };
   // Older browsers, and pages inside some frames, have no async clipboard: fall back to a selection copy.
   const legacy = () => {
     const ta = document.createElement('textarea');

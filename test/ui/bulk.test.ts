@@ -35,6 +35,7 @@ describe('copying several setups', () => {
     expect($('#bulk-copy')).toBeNull();
     await click('#setup-save');
     expect($('#bulk-copy').textContent).toBe('Copy link to several');
+    expect($('.link-about .hint').textContent).toMatch(/^A link to one setup or several is a copy of them as they are now\. If you change one later, share a new link\./);
   }, 60_000);
 
   it('puts the ticked ones in one link, or in a message with their names', async () => {
@@ -53,7 +54,7 @@ describe('copying several setups', () => {
     const [link, message] = clips();
     expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#b=5\.[\w-]+$/);
     expect(message.split('\n')).toEqual(['2 IV Sieve setups:', '- GL sweep', '- Lanturn, Registeel', link]);
-    expect($('#bulk-size').textContent).toBe('Copied a link to 2 setups.');
+    expect($('#bulk-size').textContent).toBe('Copied a link to 2 setups. If you change them later, share a new link.');
     const got = await unpackSetups(link.split('#b=')[1]);
     expect(got.setups.map((x) => [x.name, x.state.targets.map((t) => t.species)])).toEqual([['GL sweep', ['medicham']], ['', ['lanturn', 'registeel']]]);
     expect(got.lang).toEqual({ lang: 'spanish', words: { shiny: 'brillante' } });

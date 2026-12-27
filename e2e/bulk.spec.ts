@@ -18,7 +18,7 @@ async function copyAll(page: Page): Promise<string> {
   await page.locator('#bulk-copy').click();
   const panel = page.getByRole('dialog', { name: 'Copy link to several setups' });
   await panel.getByRole('button', { name: 'Copy link' }).click();
-  await expect(panel.locator('#bulk-size')).toHaveText('Copied a link to 2 setups.');
+  await expect(panel.locator('#bulk-size')).toHaveText('Copied a link to 2 setups. If you change them later, share a new link.');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.locator('#bulk-copy')).toBeFocused();

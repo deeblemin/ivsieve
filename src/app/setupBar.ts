@@ -89,6 +89,7 @@ function setupActionsHtml(): string {
     <div><h3 class="group">Share or back up</h3>
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
       <details class="link-about"><summary>What a link holds, and what someone sees</summary>
+        <p class="hint">${several ? 'A link to one setup or several is a copy of them as they are now. If you change one later, share a new link. Nothing anyone does with your link changes your setups.' : 'A link is a copy of your setup as it is now. If you change your setup later, share a new link. Nothing anyone does with your link changes your setup.'}</p>
         <p class="hint">A link holds the species, options and game language, but not your word checks or the paste length. ${several ? 'A link to several has their names too; a link to one leaves its name out.' : "The setup's name stays out of it too."}</p>
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose.${several ? ' With a link to several, they choose which to add, and can rename each.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><h3 class="group">Add a setup</h3>
