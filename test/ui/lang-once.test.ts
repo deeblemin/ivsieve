@@ -42,10 +42,4 @@ describe('a player who confirmed their language once', () => {
     expect(st.setups).toHaveLength(3);
     expect(st.setups.every((x) => x.state.lang === 'spanish' && x.state.words.shiny === 'brillante')).toBe(true);
   });
-  it('keeps the language when a setup is reset', async () => {
-    ($('#reset') as HTMLButtonElement).click();
-    await settle();
-    expect($<HTMLSelectElement>('#o-lang').value).toBe('spanish');
-    expect(ready()).toBe(true);
-  });
 });

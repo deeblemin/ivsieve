@@ -5,7 +5,7 @@ import { relabelName, renameSetup, type Store } from './setups';
 import type { State } from './state';
 
 export const langNow = () => usableLang(state.lang);
-/** The open setup's game language and word fixes, for a new or reset setup. */
+/** The open setup's game language and word fixes, for a new setup. */
 export const myLang = (): Pick<State, 'lang' | 'words'> => ({ lang: state.lang, words: { ...state.words } });
 /** What is wrong with a word typed in the word check, by the word it is for. */
 export const badWords = new Map<string, string>();

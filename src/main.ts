@@ -18,7 +18,7 @@ import {
 import { $, announce, esc, focusQuietly, markField } from './app/dom';
 import { askLeagues } from './app/evolve';
 import { boundProblem, BOUNDS, daysProblem, halfWidth } from './app/fields';
-import { badWords, langNow, leavingLang, myLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
+import { badWords, langNow, leavingLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
 import { langName, usableLang, VERIFIED } from './app/i18n';
 import { ivCheck, ivChecks, keeperTable } from './app/ivCheck';
 import { lowerFirst, unprotected } from './app/linkSafety';
@@ -30,7 +30,7 @@ import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWord
 import { byId, findSpecies } from './app/plan';
 import { markStale, show } from './app/results';
 import {
-  adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
+  adding, address, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
   openSetup, persist, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAskFresh, setBrokenLink, setDeletedName, setDrafts, setFirstVisit, setKeptName,
   setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView, sharedPending, shareLink, slot, speciesName, state, store,
 } from './app/session';
@@ -38,8 +38,8 @@ import {
   deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace, setFixesBefore,
   setRenameTimer,
 } from './app/setupBar';
-import { get as getStored, KEYS, readStore, sayFresh, set as setStored } from './app/setupStore';
-import { autoName, byId as setupById, canonical, followName, MAX_SETUPS, reconcile } from './app/setups';
+import { KEYS, readStore, sayFresh } from './app/setupStore';
+import { byId as setupById, canonical, MAX_SETUPS, reconcile } from './app/setups';
 import { listenToSpeciesBoxes, lookUpTyped, madeTogether, namesMissing, pickSpecies, setRestoringFocus, setTypedFor, showSuggestions, typedFor } from './app/speciesBox';
 import { reloadIfStale } from './app/stale';
 import { describeStarts, readStarts, restart, STARTS_KEY, startsOf, writeStarts } from './app/starts';
@@ -258,20 +258,6 @@ document.addEventListener('click', (e) => {
   if (b.id === 'link-open') return openPastedLink();
   if (b.id === 'share' || b.id === 'share-full') {
     return copyText(shareLink(), b, 'Link copied', undefined, undefined, true);
-  }
-  if (b.id === 'reset') {
-    const tip = (store?.setups.length ?? 0) < 2 && !getStored(KEYS.tip);
-    if (tip) setStored(KEYS.tip, '1');
-    const cur = store && setupById(store, openId);
-    const tipText = tip ? ' Tip: “Duplicate”, under “Save or share this setup” at the top of the page, keeps more than one.' : '';
-    const own = readStarts(), done = own ? `This setup was reset, with your own choices for new setups (${describeStarts(own)}).` : 'This setup was reset to defaults.';
-    withUndo(`${done}${tipText}`, () => { setDrafts({}); setAskFresh(false); setState({ ...anew(), ...myLang(), maxLen: state.maxLen }); });
-    // A name the player typed (or one from before names followed the species) stays: say so, and offer to change it.
-    if (cur && followName(cur, cur.state, state, speciesName, []) === cur.name && cur.name.replace(/^Shared: /, '').replace(/ \(\d+\)$/, '') !== autoName(state, speciesName, [])) {
-      $('#toast span').textContent = `${done} It kept its name, “${cur.name}”.${tipText}`;
-      $('#undo-rename').hidden = false;
-    }
-    return;
   }
   if (b.id === 'starts-save' || b.id === 'starts-clear') {
     const kept = writeStarts(b.id === 'starts-save' ? startsOf(state) : null), own = readStarts();

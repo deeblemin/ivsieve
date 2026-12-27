@@ -49,7 +49,7 @@ describe('the page after a change', () => {
       () => click('[data-delrule="0-0"]'),
       () => click('[data-del="0"]'),
       () => click('#undo'),
-      () => click('#reset'),
+      () => click('#start-fresh'),
     ];
     for (const [i, step] of steps.entries()) {
       await step();

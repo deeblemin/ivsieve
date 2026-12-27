@@ -84,7 +84,7 @@ function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
   const own = readStarts();
   return `<div class="setup-actions">
-    <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button><button type="button" id="reset" class="ghost">Reset to ${own ? 'your own choices' : 'defaults'}</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
+    <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
       <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn\'t list.'}`}</p></div>
     <div><h3 class="group">Share or back up</h3>
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
@@ -93,7 +93,7 @@ function setupActionsHtml(): string {
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose.${several ? ' With a link to several, they choose which to add, and can rename each.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><h3 class="group">Add a setup</h3>
       <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank one</button></div>${own ? `
-      <p class="hint">Blank and reset setups start with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
+      <p class="hint">A blank setup starts with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
   </div>`;
 }
 

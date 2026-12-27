@@ -12,7 +12,7 @@ import { readStore } from './setupStore';
 import { byId as setupById, removeAdded, restoreSetup, type Setup, type Store } from './setups';
 import type { State } from './state';
 
-/** Make a change that's easy to regret (reset, removals), and offer Undo in a small note at the bottom for a few seconds. */
+/** Make a change that's easy to regret ("Start fresh", removals), and offer Undo in a small note at the bottom for a few seconds. */
 const UNDO_MS = 10_000;
 /** Longer for a long message: a screen reader first reads all of it, at about 15 characters a second. */
 const undoMs = (message: string) => Math.max(UNDO_MS, 5000 + Math.ceil(message.length / 15) * 1000);

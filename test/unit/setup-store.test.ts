@@ -36,7 +36,7 @@ describe('the saved list', () => {
     const s = two();
     page.writeStore(s);
     expect(local()).toEqual({ 'ivsieve-setups': serialize(s), ivsieve2: JSON.stringify(s.setups[1].state), 'ivsieve2-written': JSON.stringify(s.setups[1].state) });
-    expect(Object.values(page.KEYS)).toEqual(['ivsieve-setups', 'ivsieve2', 'ivsieve-setups-bad', 'ivsieve-tab-setup', 'ivsieve-tip-setups', 'ivsieve2-written', 'ivsieve-tab-address', 'ivsieve-own-addresses', 'ivsieve-fresh-ok']);
+    expect(Object.values(page.KEYS)).toEqual(['ivsieve-setups', 'ivsieve2', 'ivsieve-setups-bad', 'ivsieve-tab-setup', 'ivsieve2-written', 'ivsieve-tab-address', 'ivsieve-own-addresses', 'ivsieve-fresh-ok']);
   });
   it('takes the single slot only when an older page wrote it since', () => {
     const s = two();

@@ -5,7 +5,7 @@ import { SCHEMA } from './state';
 /** Where the list as saved by settings version n is kept, the first time a different version reads it. */
 export const backupKey = (schema: number) => `ivsieve-setups-v${schema}`;
 
-export const KEYS = { setups: 'ivsieve-setups', legacy: 'ivsieve2', bad: 'ivsieve-setups-bad', tab: 'ivsieve-tab-setup', tip: 'ivsieve-tip-setups', mark: 'ivsieve2-written', address: 'ivsieve-tab-address', own: 'ivsieve-own-addresses', fresh: 'ivsieve-fresh-ok' } as const;
+export const KEYS = { setups: 'ivsieve-setups', legacy: 'ivsieve2', bad: 'ivsieve-setups-bad', tab: 'ivsieve-tab-setup', mark: 'ivsieve2-written', address: 'ivsieve-tab-address', own: 'ivsieve-own-addresses', fresh: 'ivsieve-fresh-ok' } as const;
 
 function area(kind: 'localStorage' | 'sessionStorage'): Storage | null {
   try { return window[kind]; } catch { return null; } // the property itself throws when cookies are blocked
