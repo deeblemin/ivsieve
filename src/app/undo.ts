@@ -57,9 +57,9 @@ export function showUndo(message: string, undo: Undo) {
 }
 
 /** Says something in the same small note, for what has no place of its own on the page. text: something to copy by hand, which
- * stays until it is closed or no longer true. */
-export function tell(message: string, text = '') {
-  const undo = text && undoState && undoState.kind !== 'told' ? undoState : null;
+ * stays until it is closed or no longer true. keep: an Undo offered a moment ago stays beside it. */
+export function tell(message: string, text = '', keep = !!text) {
+  const undo = keep && undoState && undoState.kind !== 'told' ? undoState : null;
   undoState = undo ?? { kind: 'told' }; undoKey = JSON.stringify(state); toCopy = text;
   if (undo) message = `${message.replace(/:$/, '.')} Undo still takes back your last change.`;
   const toast = $('#toast'), box = $<HTMLTextAreaElement>('#toast-text');

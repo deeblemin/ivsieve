@@ -11,6 +11,9 @@ describe('the share hint', () => {
     const hint = $('.link-about').textContent!;
     expect(hint).toMatch(/holds the species, options and game language, but not your word checks or the paste length\. The setup's name stays out of it too/);
   });
+  it('says first that a link is a copy, which later changes leave alone', () => {
+    expect($('.link-about .hint').textContent).toBe('A link is a copy of your setup as it is now. If you change your setup later, share a new link. Nothing anyone does with your link changes your setup.');
+  });
   it('is true: game language and word fixes travel, the paste length does not, and a setup has no name in it', () => {
     const st: State = { ...example(), lang: 'spanish', words: { hp: 'ps' }, maxLen: 1234 };
     const back = decodeState(encodeState(st));
