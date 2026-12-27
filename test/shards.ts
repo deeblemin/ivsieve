@@ -27,7 +27,7 @@ const SECONDS: Record<string, number> = {
   'ui/app-options': 28,
   'ui/app-species': 28,
   'ui/short-link': 26,
-  'ui/app-iv-reset': 23,
+  'ui/app-iv-undo': 23,
   'ui/round-eleven': 22,
   'ui/starts': 22,
   'ui/safe-controls': 20,

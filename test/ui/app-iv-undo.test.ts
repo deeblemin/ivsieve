@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The IV tools, and reset with Undo. (each file starts from a fresh page, so the files can run in parallel). */
+/** The IV tools, and what Undo is offered for. (each file starts from a fresh page, so the files can run in parallel). */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { $, $$, boot, pieces, settle, tick, type, flush, until } from './setup';
 import { verify, compile, ALL_LEVELS } from '../../src/engine';
@@ -87,30 +87,11 @@ describe('IV tools', () => {
   });
 });
 
-describe('reset to defaults', () => {
-  it('resets every setting, offers Undo, and Undo brings them back', async () => {
-    type($('input[data-k="topN"]'), '33');
-    tick($('[data-guard="!shiny"]'), false);
+describe('Undo', () => {
+  it('drops the Undo offer after the next change', async () => {
     $<HTMLButtonElement>('#add').click();
     await settle();
-    const before = location.hash;
-    $<HTMLButtonElement>('#reset').click();
-    await settle();
-    expect($$('.card')).toHaveLength(1);
-    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('100');
-    expect($<HTMLInputElement>('[data-guard="!shiny"]').checked).toBe(true);
-    expect($('#toast').hidden).toBe(false);
-    expect($('#toast').textContent).toMatch(/This setup was reset to defaults/);
-    expect(document.activeElement?.id).toBe('undo');
-    $<HTMLButtonElement>('#undo').click();
-    await settle();
-    expect(location.hash).toBe(before);
-    expect($$('.card')).toHaveLength(2);
-    expect($<HTMLInputElement>('input[data-k="topN"]').value).toBe('33');
-    expect($('#toast').hidden).toBe(true);
-  });
-  it('drops the Undo offer after the next change', async () => {
-    $<HTMLButtonElement>('#reset').click();
+    $<HTMLButtonElement>('[data-del="1"]').click();
     await settle();
     expect($('#toast').hidden).toBe(false);
     tick($('#o-nundo'), false);

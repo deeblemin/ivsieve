@@ -27,7 +27,7 @@ describe('named setups', () => {
     expect($('#setup-bar').textContent).toContain('Duplicate makes a copy and opens it; this one stays as it is.');
     expect($('#setup-save').textContent).toBe('Duplicate');
     expect($('#share').textContent).toBe('Copy link to this setup');
-    expect($('#reset').textContent).toBe('Reset to defaults');
+    expect($('#reset')).toBeNull(); // removed Dec 2026: a blank setup, or Start fresh, does what it was for
   });
 
   it('saves a copy as a new setup named after its species, opens it and offers to rename it', async () => {
@@ -41,7 +41,7 @@ describe('named setups', () => {
     expect($<HTMLDetailsElement>('#setup-manage').open).toBe(true);
     expect(document.activeElement?.id).toBe('setup-name');
     // with several setups, everything about them sits together at the top, once
-    for (const id of ['setup-save', 'setup-new', 'share', 'reset', 'setup-delete']) { expect($$(`#${id}`)).toHaveLength(1); expect($(`#setup-bar #${id}`)).not.toBeNull(); }
+    for (const id of ['setup-save', 'setup-new', 'share', 'setup-delete']) { expect($$(`#${id}`)).toHaveLength(1); expect($(`#setup-bar #${id}`)).not.toBeNull(); }
     expect($('#setup-manage').textContent).toContain('A copy of “Medicham”: change anything here, and that one stays as it was.');
     expect($('#announce').textContent + '').toBeDefined();
   });
@@ -125,14 +125,13 @@ describe('named setups', () => {
     expect($<HTMLSelectElement>('#setup-pick').selectedOptions[0].textContent).toBe('New setup');
   });
 
-  it('Undo after a reset restores only the open setup', async () => {
+  it('Undo after starting fresh restores only the open setup', async () => {
     type($<HTMLSelectElement>('#setup-pick'), saved().setups[1].id);
     await settle();
-    click('#reset');
+    click('#start-fresh');
     await settle();
-    expect($('#toast').textContent).toMatch(/This setup was reset to defaults\./);
-    expect($('#toast').textContent).not.toMatch(/Tip/); // already has several setups
-    expect(saved().setups[1].state.targets[0].species).toBe('azumarill');
+    expect($('#toast').textContent).toMatch(/Species cleared/);
+    expect(saved().setups[1].state.targets[0].species).toBe('');
     click('#undo');
     await settle();
     expect(saved().setups[1].state.targets[0].species).toBe('registeel');

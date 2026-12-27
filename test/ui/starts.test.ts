@@ -54,7 +54,7 @@ it('follows what another tab chose', async () => {
   localStorage.setItem('ivsieve-starts', XXS_OFF);
   window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-starts' }));
   expect($('#starts').textContent).toContain('start with other choices (not kept: XXS)');
-  expect($('#reset').textContent).toBe('Reset to your own choices');
+  expect($('.setup-actions').textContent).toContain('A blank setup starts with your defaults for What to keep (not kept: XXS).');
 }, 60_000);
 
 it('a setup that differs from them can change them or go back to the site\'s, and says which they are', async () => {
@@ -67,18 +67,34 @@ it('a setup that differs from them can change them or go back to the site\'s, an
   expect([last().guardsOff, last().keepNundo]).toEqual([[], false]);
 }, 60_000);
 
-it('a reset starts with them, and so does starting fresh, without keeping less than before', async () => {
+it('starting fresh keeps no less than before, whatever new setups start with', async () => {
   await start(of('medicham', { guardsOff: ['!shiny'] }), XXS_OFF);
   await click('#start-fresh');
   expect(last().guardsOff).toEqual([]);
   expect($('#toast span').textContent).toBe('Species cleared, and every default protection is on.');
-  await click('#reset');
+  await click('#setup-new');
   expect(last().guardsOff).toEqual(['!xxs']);
-  expect($('#toast span').textContent).toContain('This setup was reset, with your own choices for new setups (not kept: XXS).');
   await guard('!shiny', false);
   await click('#start-fresh');
   expect(last().guardsOff).toEqual(['!xxs']);
   expect($('#toast span').textContent).toBe('Species cleared. Still not kept, as you chose for new setups: XXS.');
+}, 60_000);
+
+it('a clean start with one setup or none: a blank one with these choices and no catch age, then the old one deleted', async () => {
+  for (const kept of [of('medicham', { guardsOff: ['!shiny'], catchDays: 5 }), null]) {
+    localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem('ivsieve-starts', XXS_OFF);
+    if (kept) localStorage.setItem('ivsieve-setups', serialize(fresh(kept, 'Mine')));
+    await reopen(); await settle();
+    expect($('#setup-delete')).toBeNull();
+    await click('#setup-new');
+    const [old, blank] = saved().setups;
+    expect([blank.state.targets.map((t) => t.species), blank.state.guardsOff, blank.state.catchDays]).toEqual([[''], ['!xxs'], 0]);
+    type($<HTMLSelectElement>('#setup-pick'), old.id); await settle();
+    await click('#setup-delete');
+    expect(saved().setups.map((x) => x.id)).toEqual([blank.id]);
+    expect($<HTMLInputElement>('[data-k="speciesName"]').value).toBe('');
+  }
 }, 60_000);
 
 it('a link means the same on a device with its own choices, whichever way it goes', async () => {

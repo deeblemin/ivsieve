@@ -33,7 +33,6 @@ describe('Undo after each kind of change', () => {
   const CHANGES: [string, () => void][] = [
     ['removing a spread (the first change: it saves the link as a new setup)', () => click('[data-delrule="0-1"]')],
     ['removing a species', () => click('[data-del="1"]')],
-    ['resetting the setup', () => click('#reset')],
   ];
   it.each(CHANGES)('%s', async (_, change) => {
     await settle();
