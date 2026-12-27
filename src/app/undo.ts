@@ -34,13 +34,14 @@ export let undoKey = '';
 let undoSaid = '';
 /** Shown in the same note, to copy by hand: made from the settings, so it goes when they change. Undo stays beside it. */
 let toCopy = '';
-export function withUndo(message: string, change: () => void) {
+/** message: made after the change, if it tells what came of it. */
+export function withUndo(message: string | (() => string), change: () => void) {
   freshRunsOut(); // a change from a moment ago may have ended it: Undo must not bring it back
   const back = snapshot(state), ask = askFresh;
   const open = state.targets.map(isOpen);
   change();
   page.refresh(true);
-  showUndo(message, { kind: 'state', back, ask, view, open });
+  showUndo(typeof message === 'string' ? message : message(), { kind: 'state', back, ask, view, open });
 }
 
 export function showUndo(message: string, undo: Undo) {

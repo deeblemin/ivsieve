@@ -58,7 +58,7 @@ export function moreLabel(r: Rule): string {
 }
 
 /** A spread in a few words, with every setting that differs from a new spread's: "Ultra: top 50 by bulk, level 40". */
-function spreadSummary(r: Rule): string {
+export function spreadSummary(r: Rule): string {
   const parts = [r.mode === 'top' ? `top ${r.topN.trim() || '?'}${r.rankBy === 'bulk' ? ' by bulk' : ''}` : 'stat limits'];
   if (r.maxLevel !== 50 || !r.bestBuddy) parts.push(levelReach(r));
   return `${SHORT[r.league]}: ${[...parts, ...minimums(r)].join(', ')}`;

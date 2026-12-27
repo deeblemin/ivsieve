@@ -3,7 +3,7 @@
  * was on screen before, or from which tab or link they came through. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { $, $$, openWords, pieces, reopen as open, settle, tick, type, pause } from './setup';
-import { BUILT, TRADED, decodeState, encodeState, example, rule, type State } from '../../src/app/state';
+import { BUILT, MAX_RULES, TRADED, decodeState, encodeState, example, rule, type State } from '../../src/app/state';
 import { MAX_SETUPS, addSetup, fresh, serialize, type Store } from '../../src/app/setups';
 import { wordsToAsk } from '../../src/app/wordCheck';
 import { LANGUAGES, TYPES_AT_ONCE, translate } from '../../src/app/i18n';
@@ -85,24 +85,49 @@ describe('what another tab did', () => {
     expect($('#clash')).toBeNull();
   });
   it.each([
-    ['another evolution of the same Pokémon', 'flareon', card('jolteon'), 'add Jolteon to this setup for Great League, with the settings it has there.'],
-    ['another evolution, for another league', 'flareon', card('jolteon', rule('ultra')), 'add Jolteon to this setup for Ultra League, with the settings it has there.'],
-    ['another league', 'flareon', card('flareon', rule('ultra')), 'put everything you keep for Flareon in one setup.'],
+    ['another evolution of the same Pokémon', 'flareon', card('jolteon'), 'add its rules for Jolteon (Great: top 100). These strings will then also select Jolteon, except those keepers.'],
+    ['another evolution, for another league', 'flareon', card('jolteon', rule('ultra')), 'add its rules for Jolteon (Ultra: top 100). These strings will then also select Jolteon, except those keepers.'],
+    ['another league', 'flareon', card('flareon', rule('ultra')), 'add its rules for Flareon (Ultra: top 100).'],
   ])('shows in a warning that says how to protect both: %s', async (_, here, there, how) => {
     const list = own({ ...example(), targets: [card(here)] }), two = addSetup(list, { ...example(), targets: [there] }, 'Two').store;
     localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
     await open();
-    expect($('#clash').textContent).toMatch(/^Your setup “Two” \((Jolteon|Flareon)\) also keeps some of these Pokémon, and these strings don't protect its keepers\. To protect them too, /);
-    expect($('#clash').textContent!.endsWith(how)).toBe(true);
+    expect($('#clash').textContent).toMatch(/^Your setup “Two” \((Jolteon|Flareon)\) also keeps some of these Pokémon, and these strings don't protect its keepers\.$/);
+    expect($('#clash-fix').textContent).toBe(`To protect them too, ${how}`);
     const other = [...document.querySelectorAll('#result .warn')].find((p) => p.textContent!.startsWith("Eevee's best"))!; // it doesn't name Jolteon a second time
     expect(other.textContent).toContain(there.species === 'jolteon' ? '6 of its other evolutions' : 'its 7 other evolutions');
     expect(other.querySelector('button')!.dataset.evoAdd!.includes('jolteon')).toBe(there.species !== 'jolteon');
   });
-  it('points to What to keep when that is all the setups differ in', async () => {
+  it('turns on what to keep when that is all the setups differ in', async () => {
     const list = own({ ...medicham, keepHundo: false }), two = addSetup(list, medicham, 'Two').store;
     localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
     await open();
-    expect($('#clash').textContent).toMatch(/keepers\. To protect them too, turn on Hundos under What to keep\.$/);
+    expect($('#clash-fix').textContent).toBe('To protect them too, turn on Hundos for every species here.');
+    await click('#protect-too');
+    expect($('#clash')).toBeNull();
+    expect(saved().setups.map((x) => x.state.keepHundo)).toEqual([true, true]);
+  });
+  it('protects both with one tap, says what is still open, and can be undone', async () => {
+    const list = own({ ...example(), targets: [card('poliwrath')] }), two = addSetup(list, { ...example(), targets: [card('politoed'), card('poliwrath', rule('ultra'))] }, 'Two').store;
+    localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
+    await open();
+    const was = pieces();
+    await click('#protect-too');
+    expect($('#clash')).toBeNull();
+    expect(saved().setups[0].state.targets.map((t) => [t.species, t.rules.map((r) => r.league)])).toEqual([['poliwrath', ['great', 'ultra']], ['politoed', ['great']]]);
+    expect(saved().setups[1].state).toEqual(two.setups[1].state);
+    expect($('#toast span').textContent).toBe("This setup now protects them too. “Two” hasn't changed: its strings can still select keepers from this one.");
+    await click('#undo');
+    expect($('#clash')).not.toBeNull();
+    expect(pieces()).toEqual(was);
+  });
+  it('has no button where the rules would not fit', async () => {
+    const full = { ...card('medicham'), rules: Array.from({ length: MAX_RULES }, (_, i) => ({ ...rule('great'), topN: String(i + 1) })) };
+    const list = own({ ...example(), targets: [full] }), two = addSetup(list, { ...example(), targets: [card('medicham', rule('ultra'))] }, 'Two').store;
+    localStorage.setItem('ivsieve-setups', serialize({ ...two, current: list.current }));
+    await open();
+    expect($('#protect-too')).toBeNull();
+    expect($('#clash').textContent).toMatch(/There's no room here for all its rules\. To protect them too, put everything you keep for Medicham in one setup\.$/);
   });
   it('gives the strings here once the words are checked there', async () => {
     own({ ...medicham, lang: 'french' });
