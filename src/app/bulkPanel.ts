@@ -48,10 +48,12 @@ function about(st: State): string {
   return names.length ? `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''} · ${leagues.join(', ')}` : 'No species yet';
 }
 const LIMITS: [string, keyof Rule, keyof Rule | null][] = [['Attack', 'atkMin', 'atkMax'], ['Defense', 'defMin', 'defMax'], ['HP', 'hpMin', 'hpMax'], ['stat product', 'productMin', null], ['bulk product', 'bulkMin', null]];
-/** "Ultra: Attack at most 126, HP 150 to 160": a spread by stat limits, whose summary only says that it has some. */
+/** "Ultra: Attack at most 126, HP 150 to 160": a spread's summary with its stat limits, or what its top list is ranked
+ * by. A card's summary leaves those to its fields, which aren't here to look at. */
 const spread = (t: Target, r: Rule) => {
   const said = LIMITS.flatMap(([what, from, to]) => { const a = String(r[from]).trim(), b = to ? String(r[to]).trim() : ''; return a && b ? [`${what} ${a} to ${b}`] : a ? [`${what} at least ${a}`] : b ? [`${what} at most ${b}`] : []; });
-  return p.summary({ ...t, family: true, rules: [r] }).replace('stat limits', () => (r.mode === 'stats' && said.join(', ')) || 'any IVs');
+  const line = p.summary({ ...t, family: true, rules: [r] });
+  return r.mode === 'stats' ? line.replace('stat limits', said.join(', ') || 'any IVs') : line.replace(/(top [^ ,]+)( by bulk)?/, `$1 by ${r.rankBy === 'bulk' ? 'bulk' : 'stat'} product`);
 };
 /** What a setup in a link asks for, to look at before adding it: what it keeps, species alike together, and what it sorts.
  * What it leaves unprotected is said beside it, open or not. */
