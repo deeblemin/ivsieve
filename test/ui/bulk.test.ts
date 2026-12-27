@@ -54,7 +54,7 @@ describe('copying several setups', () => {
     const [link, message] = clips();
     expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#b=5\.[\w-]+$/);
     expect(message.split('\n')).toEqual(['2 IV Sieve setups:', '- GL sweep', '- Lanturn, Registeel', link]);
-    expect($('#bulk-size').textContent).toBe("Copied a link to 2 setups. It won't update if you change them later.");
+    expect($('#bulk-size').textContent).toBe('Copied a link to 2 setups. If you change them later, share a new link.');
     const got = await unpackSetups(link.split('#b=')[1]);
     expect(got.setups.map((x) => [x.name, x.state.targets.map((t) => t.species)])).toEqual([['GL sweep', ['medicham']], ['', ['lanturn', 'registeel']]]);
     expect(got.lang).toEqual({ lang: 'spanish', words: { shiny: 'brillante' } });

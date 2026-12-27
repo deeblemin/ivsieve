@@ -109,7 +109,7 @@ describe('settings that keep everything', () => {
 });
 
 describe('the note after copying a link', () => {
-  const NOTE = "Link copied. It won't update if you change this setup later.";
+  const NOTE = 'Link copied. If you change this setup later, share a new link.';
   it('says the link stays as it is, with nothing to undo or copy, and goes with the next change', async () => {
     own(one('medicham'));
     await open();

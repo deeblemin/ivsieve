@@ -127,7 +127,7 @@ function pack() {
 function copy(b: HTMLButtonElement) {
   const text = b.id === 'bulk-link' ? link : message(), k = chosen().length, mine = packed;
   if (!link) return;
-  p.copy(text, b, () => { if (mine !== packed) return; said = `Copied a link to ${many(k)}. It won't update if you change ${k === 1 ? 'that setup' : 'them'} later.`; byHand = ''; draw(); }, () => {
+  p.copy(text, b, () => { if (mine !== packed) return; said = `Copied a link to ${many(k)}. If you change ${k === 1 ? 'that setup' : 'them'} later, share a new link.`; byHand = ''; draw(); }, () => {
     if (mine !== packed) return;
     said = "Copying didn't work here. Select this and copy it yourself:"; byHand = text; draw();
     const box = document.getElementById('bulk-text') as HTMLTextAreaElement | null;
