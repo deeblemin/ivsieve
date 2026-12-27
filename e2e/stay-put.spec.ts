@@ -121,3 +121,63 @@ test('boxes above each other line up at both edges, at any width', async ({ page
     expect(await page.locator('#setup-manage').evaluate((e) => e.getBoundingClientRect().left), `${width} px wide`).toBeGreaterThanOrEqual(0);
   }
 });
+
+/** A small phone, with what the browser does by itself about things that move switched off, as in Safari. */
+async function smallPhone(page: Page, settings: object) {
+  await page.setViewportSize({ width: 375, height: 548 });
+  await page.goto(link(settings));
+  await expect(page.locator('#result button').first()).toBeVisible({ timeout: 45_000 });
+  await page.addStyleTag({ content: '*{overflow-anchor:none!important}' });
+}
+for (const [species, answer] of [['kirlia', '[data-evo-ok]'], ['kirlia', '[data-evo-to]'], ['eevee', '[data-evo-all]']]) {
+  test(`answering the question where the strings go shows the strings: ${species}, ${answer}`, async ({ page }) => {
+    await smallPhone(page, { t: [{ species }] });
+    await middle(page, `#result ${answer}`);
+    await page.locator(`#result ${answer}`).first().click();
+    await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(300);
+    // The button is gone by the time the strings are ready. They came in above what was then in the middle of the screen, out of sight.
+    await expect(page.locator('#result .facts')).toBeInViewport();
+  });
+}
+
+test('“Copied ✓” is on the screen after the question about tags, however tall that is', async ({ page }) => {
+  await smallPhone(page, { t: [{ species: 'swampert' }] });
+  await page.locator('[data-copy="0"]').click();
+  await page.locator('[data-tags-ok]').click();
+  await expect(page.locator('[data-copy="0"]')).toBeInViewport({ ratio: 1 });
+});
+
+test('a button pressed right after typing is heard, though leaving the field changes the page', async ({ page }) => {
+  await open(page, SWAMPERT, { width: 1280, height: 800 });
+  await page.locator('.guards-box > summary').click();
+  const language = page.locator('.lang-box > summary');
+  await middle(page, '#o-extra');
+  await page.locator('#o-extra').pressSequentially('!shiny');
+  const at = (await language.boundingBox())!;
+  expect(at.y + at.height).toBeLessThan(800); // both are on the screen, or this shows nothing
+  await page.mouse.move(at.x + 40, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(150); // as long as a press takes: Playwright's own click lets go at once
+  await page.mouse.up();
+  await expect(page.locator('.lang-box')).toHaveAttribute('open', '');
+});
+
+test('the ✓ of a chosen button is clear of its words, at any width', async ({ page }) => {
+  for (const width of [320, 360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/?${width}${link({ t: [{ species: 'swampert', r: [{ league: 'little' }, {}, { league: 'ultra' }, { league: 'master' }] }] }).slice(1)}`); // another address each time, so that it opens anew
+    await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
+    await page.locator('#sp-0').fill('shadow swampert');
+    await page.locator('#sp-0').press('Enter');
+    await expect(page.locator('[data-shadows]').first()).toBeVisible();
+    const touching = await page.evaluate(() => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => {
+      const words = document.createRange();
+      words.selectNodeContents(b);
+      const mark = b.appendChild(Object.assign(document.createElement('span'), { textContent: '✓' })), wide = mark.getBoundingClientRect().width;
+      mark.remove();
+      return words.getBoundingClientRect().left < b.getBoundingClientRect().left + 1 + 8 + wide; // 8: its place in style.css
+    }).map((b) => b.textContent));
+    expect(touching, `${width} px wide`).toEqual([]);
+  }
+});

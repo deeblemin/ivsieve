@@ -2,14 +2,14 @@
 import { readWords } from './device';
 import { esc } from './dom';
 import { LANGUAGES, TERMS_BUILT, wordsFor } from './i18n';
-import { state } from './session';
-import { encodeState } from './state';
+import { shareLink, state } from './session';
 import { answerOf, type Answer } from './wordCheck';
 import { askNow, extraNow } from './wordsNeeded';
 
 const REPO = 'https://github.com/deeblemin/ivsieve';
-/** What it takes to see the same page: the settings, the release and the browser. */
-const here = () => [`Settings: ${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, `Characters per paste: ${state.maxLen}`, `Build: ${new URL(import.meta.url).pathname.split('/').pop()}`, `Browser: ${navigator.userAgent}`];
+/** What it takes to see the same page: the settings (as the link to share, which is short enough for any setup to fit), the release and
+ * the browser. */
+const here = () => [`Settings: ${shareLink()}`, `Characters per paste: ${state.maxLen}`, `Build: ${new URL(import.meta.url).pathname.split('/').pop()}`, `Browser: ${navigator.userAgent}`];
 /** A pre-filled issue for a problem the page caught itself: the settings link and details to reproduce it. */
 export function failureReportUrl(title: string, detail: string[]): string {
   const body = [`What happened: ${title}.`, '', ...here(), '', 'Details:', ...detail.map((d) => `- ${d}`), '', 'Anything else you did just before:'].join('\n');

@@ -345,8 +345,10 @@ document.addEventListener('click', (e) => {
     return announce('Strings are updating. Copy again in a second.');
   }
   if (b.dataset.tagsOk) { // answered, and copied with the same tap
-    tagNames.add([...tagRisks(shownPieces).keys()]); setTagAsk(null); show(shown!);
-    const copy = $<HTMLButtonElement>(`[data-copy="${b.dataset.tagsOk}"]`);
+    tagNames.add([...tagRisks(shownPieces).keys()]); setTagAsk(null);
+    const find = () => $<HTMLButtonElement>(`[data-copy="${b.dataset.tagsOk}"]`);
+    stayPut(() => show(shown!), find); // the question can be taller than the screen: without it, Copied ✓ would be out of sight
+    const copy = find();
     focusQuietly(copy); return copy.click();
   }
   if (b.dataset.copy && tagsToAsk(shownPieces).length) {
@@ -449,7 +451,9 @@ document.addEventListener('click', (e) => {
     if (!s) return;
     underCap.add(askLeagues(s, t.rules).map((l) => `${s.id}|${l}`));
     compute();
-    $('#result').focus(); // the strings come into this section
+    const out = $('#result'); // the strings come into this section
+    focusQuietly(out);
+    if (out.getBoundingClientRect().top < 0) out.scrollIntoView({ block: 'start' });
     return;
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
