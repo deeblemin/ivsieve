@@ -43,6 +43,9 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
   test(`${name}: the league buttons, and what is around them, stay put whichever are chosen`, async ({ page }) => {
     await open(page, '/', size); // Azumarill, which can't reach the Ultra League cap: what is said of that comes in below them
     await middle(page, '.leagues');
+    // The only one on can't go off. The line below says so, in the room it had. (force: Playwright won't click what is marked as disabled, players do.)
+    expect(await moved(page, '#sp-0, .leagues, .leagues *, [data-k=family]', () => page.locator('[data-league=great]').click({ force: true }))).toEqual([]);
+    await expect(page.locator('.leagues .hint')).toHaveText('Great League is the only one on, so it stays on until you tap another.');
     for (const league of ['ultra', 'little', 'master', 'great', 'ultra']) {
       expect(await moved(page, '#sp-0, .leagues, .leagues *, [data-k=family]', () => page.locator(`[data-league=${league}]`).click()), league).toEqual([]);
     }
@@ -89,3 +92,16 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
     expect(await moved(page, '#bar, .facts, #result .ok', () => page.locator('[data-k=topN]').evaluate((e: HTMLInputElement) => { e.value = '90'; e.dispatchEvent(new Event('input', { bubbles: true })); }))).toEqual([]);
   });
 }
+
+test('boxes above each other keep a gap between them, at any width', async ({ page }) => {
+  for (const width of [360, 768, 960, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
+    const tight = await page.evaluate(() => {
+      const all = ['.card', '#add', '#session', '#keep', '#result', '#opts', '#faq'].map((s) => ({ s, r: document.querySelector(s)!.getBoundingClientRect() }));
+      return all.flatMap((a) => all.filter((b) => b !== a && b.r.top >= a.r.bottom - 1 && b.r.top < a.r.bottom + 6 && a.r.left < b.r.right && b.r.left < a.r.right).map((b) => `${a.s} / ${b.s}: ${b.r.top - a.r.bottom}`));
+    });
+    expect(tight, `${width} px wide`).toEqual([]);
+  }
+});

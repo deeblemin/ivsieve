@@ -92,10 +92,16 @@ export function spreadsFor(x: SpeciesRow, rules: Rule[]): { rules: Rule[]; off: 
   return { rules: keep.map((r) => ({ ...r, ...NO_LIMITS })), off: off.length ? ` ${listNames(off)} left off for ${displayName(x)}: it can't reach the cap.` : '' };
 }
 
+/** The card whose only league was tapped: it can't go off, and the line under the leagues says so until another is on. About as long as what
+ * it replaces, so that nothing below moves. */
+let onlyTapped: Target | null = null;
+export function setOnlyTapped(t: Target | null) { onlyTapped = t; }
+export const onlyText = (l: League) => `${inLeague(SHORT[l])} is the only one on, so it stays on until you tap another.`;
+
 /** Which leagues a card keeps the best for: what decides most about what the strings take, so it comes first. */
 export function leaguesHtml(t: Target, i: number): string {
   const full = t.rules.length >= MAX_RULES, on = new Set(t.rules.map((r) => r.league));
   return `<div class="leagues" role="group" aria-label="Leagues to keep the best for"><p>Keep the best for</p><div class="row">${LEAGUES.map((l) =>
-    `<button type="button" class="small" data-addrule="${i}" data-league="${l}" aria-pressed="${on.has(l)}"${on.has(l) ? (on.size < 2 ? ' disabled' : '') : full ? ' disabled' : ''}>${inLeague(SHORT[l])}</button>`).join('')}</div>
-    ${full ? `<p class="hint">${MAX_RULES} league rules is the most one species holds.</p>` : '<p class="hint">Tap every league you play: the best for any other one can be transferred.</p>'}</div>`;
+    `<button type="button" class="small" data-addrule="${i}" data-league="${l}" aria-pressed="${on.has(l)}"${on.has(l) ? (on.size < 2 ? ' aria-disabled="true"' : '') : full ? ' disabled' : ''}>${inLeague(SHORT[l])}</button>`).join('')}</div>
+    ${full ? `<p class="hint">${MAX_RULES} league rules is the most one species holds.</p>` : `<p class="hint">${onlyTapped === t && on.size < 2 ? `<b>${onlyText(t.rules[0].league)}</b>` : 'Tap every league you play: the best for any other one can be transferred.'}</p>`}</div>`;
 }

@@ -2,9 +2,9 @@
 import { bothNames, coveredLine, displayName } from '../data';
 import { capHtml, evoHtml, famText, room } from './cardNotes';
 import { cardOpen, isOpen, keyOf, moreOpen } from './cardState';
-import { cardSummary, leaguesHtml, moreLabel, prose } from './cardText';
+import { cardSummary, leaguesHtml, moreLabel, onlyText, prose, setOnlyTapped } from './cardText';
 import { addLeague, dropRules } from './cards';
-import { $, check, esc, opt } from './dom';
+import { $, announce, check, esc, opt } from './dom';
 import { paint } from './paint';
 import { byId } from './plan';
 import { firstVisit, page, state } from './session';
@@ -108,8 +108,10 @@ export function showCard(i: number, open: boolean) {
 /** The switch for a league on a card. Turning one off lets its keepers go, so that comes with Undo. */
 export function toggleLeague(i: number, l: League) {
   const t = state.targets[i], here = t.rules.filter((r) => r.league === l).length;
+  setOnlyTapped(null);
   if (!here) { if (t.rules.length < MAX_RULES) { addLeague(t, l); page.refresh(true); } return; }
   if (here < t.rules.length) withUndo(`${inLeague(SHORT[l])} is off, so its best are no longer kept.`, () => dropRules(t, (r) => r.league === l));
+  else { setOnlyTapped(t); page.draw(); announce(onlyText(l)); }
 }
 
 export const SHADOW_CHOICES: [Shadows, string][] = [['none', 'Leave out'], ['both', 'Include'], ['only', 'Only these']];

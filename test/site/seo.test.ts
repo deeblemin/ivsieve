@@ -65,6 +65,14 @@ describe('search engine basics', () => {
     expect(sm.querySelector('parsererror')).toBeNull();
     expect([...sm.getElementsByTagName('loc')].map((l) => l.textContent)).toEqual(['https://ivsieve.com/']);
   });
+  it('answers an address that does not exist with a page that leads back', () => {
+    expect(read('wrangler.jsonc')).toContain('"not_found_handling": "404-page"');
+    const page = new DOMParser().parseFromString(read('public/404.html'), 'text/html');
+    expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/']);
+    expect(page.querySelector('meta[name=robots]')!.getAttribute('content')).toBe('noindex');
+    expect(page.querySelectorAll('style,script,[style]')).toHaveLength(0); // the security headers would block them
+    for (const l of page.querySelectorAll('link')) expect(existsSync(new URL(`public${l.getAttribute('href')}`, root)), l.getAttribute('href')!).toBe(true); // from "/", as the address can have folders
+  });
   it('loads no third-party fonts or scripts', () => {
     for (const el of doc.querySelectorAll('link[href],script[src]')) {
       const u = el.getAttribute('href') ?? el.getAttribute('src')!;

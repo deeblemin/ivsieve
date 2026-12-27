@@ -36,7 +36,12 @@ export async function liveProblems(site, dist) {
   const problems = Object.entries(headersForAll(readFileSync(join(dist, '_headers'), 'utf8')))
     .filter(([name, value]) => page.headers.get(name) !== value)
     .map(([name]) => `The page's ${name} header is missing or different.`);
-  await Promise.all(builtFiles(dist).filter((f) => f !== 'index.html').map(async (f) => {
+  // A mistyped address gets 404.html. That file's own address leads elsewhere (Cloudflare drops ".html"), so it is looked for this way.
+  try {
+    const res = await get(new URL('no-such-page', site));
+    if (res.status !== 404 || !Buffer.from(await res.arrayBuffer()).equals(readFileSync(join(dist, '404.html')))) problems.push('An address that doesn\'t exist doesn\'t show 404.html.');
+  } catch (e) { problems.push(`An address that doesn't exist could not be fetched (${why(e)}).`); }
+  await Promise.all(builtFiles(dist).filter((f) => f !== 'index.html' && f !== '404.html').map(async (f) => {
     try {
       const res = await get(new URL(f, site));
       const same = Buffer.from(await res.arrayBuffer()).equals(readFileSync(join(dist, f)));
