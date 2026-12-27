@@ -141,7 +141,7 @@ button[aria-pressed]{position:relative;padding:0 24px}button[aria-pressed=true]{
 .h-small{font-size:18px;margin:0 0 8px}
 .example-note{background:var(--acc);color:#111;border-radius:6px;padding:8px 10px;margin:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}
 .example-note button{border-color:#111;color:#111;min-height:36px}
-button.small{min-height:36px;padding:0 12px;font-size:14px}
+button.small{min-height:36px;padding:0 12px;font-size:14px}button.small[aria-pressed]{padding:0 7px 0 22px}@media (min-width:360px){.leagues button.small[aria-pressed]{padding:0 12px}} /* the leagues have room to spare there, so their names stay in the middle */
 .steps{margin:6px 0 10px;font-size:15px}
 /* The same steps in full, right above, say it all when open. They come first, so opening them leaves their name where it was tapped. */
 .how-steps[open]~.steps{display:none}

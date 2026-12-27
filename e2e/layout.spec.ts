@@ -140,3 +140,22 @@ test('no sentence falls apart: words marked inside a label or row stay in its li
   });
   expect(broken).toEqual([]);
 });
+
+test('a list shows the whole of what is chosen in it, whatever that is', async ({ page }) => {
+  for (const width of [360, 375, 390, 412, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/?${width}#s=5.${Buffer.from(JSON.stringify({ t: [{ species: 'swampert' }] })).toString('base64url')}`);
+    await page.waitForSelector('[data-copy]');
+    await page.evaluate(() => { for (const d of document.querySelectorAll<HTMLDetailsElement>('main details')) d.open = true; });
+    const cut = await page.evaluate(() => [...document.querySelectorAll('select')].filter((s) => s.offsetWidth && s.id !== 'o-lang').flatMap((s) => [...s.options].filter((o) => {
+      const alone = document.createElement('select');
+      alone.style.cssText = 'position:absolute;width:auto';
+      alone.append(new Option(o.text));
+      s.after(alone);
+      const needs = alone.offsetWidth;
+      alone.remove();
+      return needs > s.offsetWidth;
+    }).map((o) => `${o.text}: ${s.offsetWidth} px`)));
+    expect(cut, `${width} px wide`).toEqual([]);
+  }
+});

@@ -109,6 +109,7 @@ Three habits explain a lot of the code:
   Where `session.ts` needs the page to redraw, it calls what `main.ts` gave it in `connect`.
 - **Nothing moves under the player's finger.** What a tap adds goes below what was tapped, a mark such as ✓ has its place before it is there, and
   what comes and goes has room kept for it. For the rest, `stayPut` in `src/app/stay.ts` scrolls by as much as a redraw moved what was tapped.
+  If what was tapped is gone after the redraw, what took its place comes there, or what it was in stays put, so the result of a tap is never off the screen.
   `e2e/stay-put.spec.ts` measures it.
 
 ## Where something new goes on the page

@@ -1,4 +1,5 @@
 /* What every part of the page uses to find, write and mark its elements. Nothing here knows the settings. */
+import { stayPut } from './stay';
 
 export const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -22,7 +23,7 @@ export function markField(el: HTMLInputElement, problem: string | null, typing =
   dropNote();
   el.setAttribute('aria-invalid', problem ? 'true' : 'false');
   if (typing && problem && el === document.activeElement && !el.closest('label')?.querySelector('.field-err:not([hidden])')) {
-    const say = () => { dropNote(); if (el.isConnected) markField(el, problem); }, timer = setTimeout(say, UNFINISHED_MS);
+    const say = () => { dropNote(); if (el.isConnected) stayPut(() => markField(el, problem)); }, timer = setTimeout(say, UNFINISHED_MS);
     el.addEventListener('blur', say);
     dropNote = () => { clearTimeout(timer); el.removeEventListener('blur', say); dropNote = () => {}; };
     return true;
