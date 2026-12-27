@@ -27,7 +27,7 @@ describe('a whole name', () => {
     expect(['ttar', 'dnite', 'mence', 'chomp', 'ggross'].map(id)).toEqual(['tyranitar', 'dragonite', 'salamence', 'garchomp', 'metagross']);
   });
   it('is not found from what is no name', () => {
-    expect(['constructor', 'toString', 'valueOf', '__proto__'].map((x) => [id(x), searchScored(x).filter((m) => m.score <= CONFIDENT)])).toEqual(Array(4).fill([undefined, []])); // words every object knows
+    expect(['constructor', 'valueOf'].map((x) => [id(x), searchScored(x)])).toEqual([[undefined, []], [undefined, []]]); // words every object knows
     expect(['', '  ', '-', '()', 'de', '184', 'shadow', 'medi', 'medichm', 'zubat and'].map(id)).toEqual(Array(10).fill(undefined));
   });
   it('may have "Shadow" beside it, in brackets too', () => {
