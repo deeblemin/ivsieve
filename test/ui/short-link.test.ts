@@ -81,6 +81,6 @@ it('can be pasted, alone or with others, and is refused when cut', async () => {
   expect(location.hash).toBe(`#s=${encodeState(of('registeel'))}`);
   errors.mockRestore();
   paste(`https://ivsieve.com/#z=${z} https://ivsieve.com/#s=${encodeState(of('lanturn'))}`);
-  await until(() => $$('.bulk-list li').length);
+  await until(() => $$('.bulk-list > li').length);
   expect($$('.bulk-list b').map((x) => x.textContent)).toEqual(['Registeel', 'Lanturn']);
 }, 60_000);
