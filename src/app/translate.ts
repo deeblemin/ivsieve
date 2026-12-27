@@ -1,5 +1,6 @@
 /** How IV Sieve's search strings are written for the game, in English and every other language, word by word (no word tables here, so the worker stays small). */
 import { TYPES } from '../engine/forms';
+import { hasOwn } from './own';
 export { TYPES };
 
 const SEP = /([&|,:;])/;
@@ -56,7 +57,7 @@ export const translateWith = (text: string, words: Words): string => eachTerm(te
  * words already in the game's language, stays as typed. */
 export const translateOwn = (text: string, words: Words): string => eachTerm(text, (tok, alone) => {
   const lead = /^\s*/.exec(tok)![0], t = tok.trim(), ws = keywordsOf(t.replace(/^!/, '').toLowerCase());
-  return ws.length && ws.every((w) => Object.prototype.hasOwnProperty.call(words, w)) && !splits(t.toLowerCase(), alone) ? `${lead}${translateTerm(t.toLowerCase(), words)}` : tok;
+  return ws.length && ws.every((w) => hasOwn(words, w)) && !splits(t.toLowerCase(), alone) ? `${lead}${translateTerm(t.toLowerCase(), words)}` : tok;
 });
 
 /** A whole string for the player: the core IV Sieve wrote, then the player's own terms. */

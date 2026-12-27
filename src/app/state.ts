@@ -242,7 +242,7 @@ export function migrate(input: unknown, report: string[] = []): State {
   st.prefer = raw.prefer === 'left' ? 'left' : 'pastes';
   if (typeof raw.lang === 'string' && /^[a-z]{1,30}$/.test(raw.lang)) st.lang = raw.lang;
   if (raw.words && typeof raw.words === 'object' && !Array.isArray(raw.words)) {
-    for (const [k, v] of Object.entries(raw.words).slice(0, 60)) if (/^[a-z]{1,30}$/.test(k) && typeof v === 'string' && isGameWord(v.trim().toLowerCase().slice(0, 60))) st.words[k] = v.trim().toLowerCase().slice(0, 60);
+    for (const [k, v] of Object.entries(raw.words).slice(0, 60)) if (/^[a-z]{1,30}$/.test(k) && !(k in {}) && typeof v === 'string' && isGameWord(v.trim().toLowerCase().slice(0, 60))) st.words[k] = v.trim().toLowerCase().slice(0, 60);
   }
   return st;
 }

@@ -1,5 +1,6 @@
 /* The game's languages: each one's search words, and what the player is told about them. */
 import TERMS from '../data/terms.json';
+import { hasOwn } from './own';
 import { TYPES, translateWith } from './translate';
 export { translateOwn, translatePiece, translateWith } from './translate';
 
@@ -49,7 +50,7 @@ export const WORD_LIST: [word: string, meaning: string][] = [
 /** The words for a language with the player's corrections applied (blank corrections are ignored). */
 export function wordsFor(lang: string, fixes: Record<string, string> = {}): Record<string, string> {
   const base = { ...(LANGUAGES[lang] ?? LANGUAGES.english).terms };
-  for (const [w, v] of Object.entries(fixes)) { const t = String(v).trim().toLowerCase(); if (t && w in base) base[w] = t; }
+  for (const [w, v] of Object.entries(fixes)) { const t = String(v).trim().toLowerCase(); if (t && hasOwn(base, w)) base[w] = t; }
   return base;
 }
 

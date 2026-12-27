@@ -23,6 +23,8 @@ const latin = (x: string) => x.normalize('NFKC').toLowerCase().normalize('NFD').
 const OTHER_LETTERS = /[^\P{L}a-z]/u;
 /** What players call some species, where the letters alone would lead elsewhere. */
 const NICKNAMES = new Map(Object.entries({ ttar: 'tyranitar', dnite: 'dragonite', mence: 'salamence', chomp: 'garchomp', ggross: 'metagross' }));
+/** Other ways to write a word of a name. */
+const SHORTHANDS = new Map(Object.entries({ f: 'female', m: 'male', hembra: 'female', macho: 'male', galar: 'galarian', alola: 'alolan', alolan: 'alolan', hisui: 'hisuian', paldea: 'paldean' }));
 /** A name to search by: "all" in "Rotom (all 6 forms)" is the page's word, not part of a name. */
 const searchName = (name: string) => name.replace(/\ball \d+ forms\b/, '');
 
@@ -35,7 +37,7 @@ export function nameKey(name: string): string {
   const words = latin(name)
     .replace(/♀/g, ' female ').replace(/♂/g, ' male ')
     .replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
-    .map((w) => ({ f: 'female', m: 'male', hembra: 'female', macho: 'male', galar: 'galarian', alola: 'alolan', alolan: 'alolan', hisui: 'hisuian', paldea: 'paldean' } as Record<string, string>)[w] ?? w)
+    .map((w) => SHORTHANDS.get(w) ?? w)
     .filter((w, _, all) => !(/^(de|d|di|von)$/.test(w) && all.length > 2)); // "Slowbro de Galar"
   return words.sort().join(' ');
 }
