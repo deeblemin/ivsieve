@@ -338,18 +338,11 @@ document.addEventListener('click', (e) => {
     return withUndo(`Removed ${inLeague(name)}.`, () => dropRules(state.targets[ti], (_, i) => i === ri));
   }
   // A page left open: "never powered up" may have been said about an earlier batch by now.
-  if (b.dataset.copy && freshRunsOut()) { setAskAtCopy(true); refresh(true); return; }
+  if ((b.dataset.copy || b.dataset.tagsOk) && freshRunsOut()) { setAskAtCopy(true); refresh(true); return; }
   if ((b.dataset.copy || b.dataset.xcopy || b.dataset.tagsOk) && !upToDate()) {
     // Settings changed since these strings were made: copy nothing, and make sure new ones are on their way.
     markStale(); refresh();
     return announce('Strings are updating. Copy again in a second.');
-  }
-  if (b.dataset.tagsOk) { // answered, and copied with the same tap
-    tagNames.add([...tagRisks(shownPieces).keys()]); setTagAsk(null);
-    const find = () => $<HTMLButtonElement>(`[data-copy="${b.dataset.tagsOk}"]`);
-    stayPut(() => show(shown!), find); // the question can be taller than the screen: without it, Copied ✓ would be out of sight
-    const copy = find();
-    focusQuietly(copy); return copy.click();
   }
   if (b.dataset.copy && tagsToAsk(shownPieces).length) {
     setTagAsk(+b.dataset.copy); show(shown!);
@@ -357,10 +350,18 @@ document.addEventListener('click', (e) => {
     ask.scrollIntoView({ block: 'nearest' }); focusQuietly(ask);
     return announce($('#tag-names-q').textContent!); // focus alone isn't always read: the button that had it is gone (Orca said nothing)
   }
-  if (b.dataset.copy) {
-    const i = +b.dataset.copy;
-    const text = shownPieces[i] ?? '', all = shownPieces;
-    return copyText(text, b, shownPieces.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => { setRefusedFor(''); noteCopy(slot(), text, all, keptBy(state)); if (shown) show(shown); }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
+  const paste = b.dataset.copy ?? b.dataset.tagsOk; // or the tag question answered, and copied with the same tap
+  if (paste) {
+    const i = +paste, text = shownPieces[i] ?? '', all = shownPieces, asked = b.dataset.tagsOk ? [...tagRisks(all).keys()] : null;
+    return copyText(text, b, all.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => {
+      if (asked) { tagNames.add(asked); setTagAsk(null); }
+      setRefusedFor(''); noteCopy(slot(), text, all, keptBy(state));
+      if (!asked) { if (shown) show(shown); return; }
+      const find = () => $<HTMLButtonElement>(`[data-copy="${i}"]`);
+      stayPut(() => { if (shown) show(shown); }, find); // the question can be taller than the screen: without it, Copied ✓ would be out of sight
+      focusQuietly(find());
+      return find();
+    }, `Copied paste ${i + 1}, for ${shownNames[i]}`);
   }
   if (b.id === 'copy-every-tag') return copyText(fullTagSearch, b, 'Copied ✓', undefined, undefined, true);
   if (b.dataset.xcopy) return copyText(extraCopies[+b.dataset.xcopy] ?? '', b, 'Copied ✓');
