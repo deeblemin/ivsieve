@@ -45,8 +45,8 @@ export function renderSetupBar() {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>${ownLink ? `<b>This address has earlier settings of your setup “${esc(ownLink)}”.</b> The setup itself is unchanged.` : goneLink ? '<b>This address has the settings of a setup you deleted.</b> Your saved settings are unchanged.' : '<b>You opened settings from a link.</b> Your saved settings are unchanged.'}${full ? noRoom : ' Changing anything saves these as a new setup.'}</p>${about}
       <div class="row">${full ? copyLink : '<button type="button" id="shared-keep" class="ghost">Add to my setups</button>'}<button type="button" id="shared-back" class="ghost">Back to my settings</button></div></div>`;
   } else if (about && !keptName) {
-    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b></p>${about}
-      <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
+    note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p><b>You opened settings from a link.</b> They are saved on this device.</p>${about}
+      <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (linkNote && !keptName && byLink) {
     note = `<div class="shared-note" role="region" aria-label="Settings from a link"><p>Opened from a shared link, and saved on this device.</p>
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
@@ -57,7 +57,7 @@ export function renderSetupBar() {
     note = `<div class="shared-note" role="region" aria-label="Link not read"><p><b>This link couldn't be read.</b> It may have been cut off when it was copied. Showing your own settings instead.</p>
       <div class="row"><button type="button" id="link-close" class="ghost">Close</button></div></div>`;
   } else if (keptName) {
-    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>
+    note = `<div class="shared-note" role="region" aria-label="Shared settings"><p>Saved as a new setup, <b>${esc(keptName)}</b>. Your other setups are unchanged.</p>${about}
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
   }
   const current = store && setupById(store, openId);

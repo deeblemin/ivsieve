@@ -111,9 +111,10 @@ function nameOf(i: number): string {
   return name === ofSpecies(i) ? '' : name;
 }
 const taken = () => [...ticked].sort((a, b) => a - b).map((i) => ({ i, name: nameOf(i), state: sent[i].state }));
-function namingHtml(i: number, name: string): string {
-  if (!one() && !naming.has(i)) return `<button type="button" class="ghost small" data-bulk-rename="${i}" aria-label="Rename ${esc(name)}">Rename</button>`;
-  return `<label class="bulk-name">Name<input data-bulk-name="${i}" value="${esc(typed.get(i) ?? (sent[i].name || ofSpecies(i)))}" placeholder="${esc(ofSpecies(i))}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>${
+function namingHtml(i: number, name: string, taken: boolean): string {
+  const other = taken ? `<p class="hint">Another setup has that name, so this one will be “${esc(name)}”.</p>` : '';
+  if (!one() && !naming.has(i)) return `<button type="button" class="ghost small" data-bulk-rename="${i}" aria-label="Rename ${esc(name)}">Rename</button>${other}`;
+  return `<label class="bulk-name">Name<input data-bulk-name="${i}"${one() ? '' : ` aria-label="Name of ${esc(sent[i].name || ofSpecies(i))}"`} value="${esc(typed.get(i) ?? (sent[i].name || ofSpecies(i)))}" placeholder="${esc(ofSpecies(i))}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>${other}${
     one() ? `<p class="hint">Change the name if you like, for example to note where the link came from.</p><p class="meta">${esc(about(sent[i].state))}</p>` : ''}`;
 }
 
@@ -168,11 +169,10 @@ function addHtml(): string {
     const off = unprotected(x.state), unknown = x.state.targets.filter((t) => t.species && !p.speciesName(t.species)).length;
     return row(String(i), ticked.has(i), name, x.state, [
       ...(same ? [`You already have this one${same === plain ? '' : `, as “${same}”`}.`] : twins[i] >= 0 ? [`Twice in what you opened: the same as “${names.get(twins[i]) ?? (nameOf(twins[i]) || plain)}”.`] : []),
-      ...(name !== plain ? [`Another setup has that name, so this one will be “${name}”.`] : []),
       ...(unknown ? [`${unknown === 1 ? 'One species isn\'t' : `${unknown} species aren't`} in our data, so ${unknown === 1 ? 'its card is' : 'their cards are'} blank.`] : []),
       ...(typedTerms(x.state.extraGuards).trim() && sentLang?.lang !== lang ? ['Has custom exclusions that may need translating for your game. Check them under What to keep.'] : []),
       ...x.notes,
-    ], off.length ? `Doesn't protect ${list(off)}.` : '', ticked.has(i) ? namingHtml(i, name) : '');
+    ], off.length ? `Doesn't protect ${list(off)}.` : '', ticked.has(i) ? namingHtml(i, name, name !== plain) : '');
   });
   const over = k > space;
   const foot = over ? (space ? `You have room for ${n(space)} more (${MAX_SETUPS} at most). Tick fewer, or delete some of yours first.` : `You have ${MAX_SETUPS} setups, the most this page keeps. Delete some first.`) : k ? '' : 'Tick at least one setup.';

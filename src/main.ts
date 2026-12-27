@@ -296,7 +296,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'setup-delete') return deleteOpenSetup();
   if (b.id === 'shared-keep') { saveNow(); return withBulk((m) => { if (sharedPending) m.openShown(state, linkNote?.from.lang ?? state.lang); }); } // an edit from a moment ago has saved them by now
   if (b.id === 'shared-back') { restoreOwnLang(); setSharedPending(false); setView({}); if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
-  if (b.id === 'shared-close') { setKeptName(''); renderSetupBar(); return; }
+  if (b.id === 'shared-close') { setKeptName(''); setLinkNote(null); renderSetupBar(); return; }
   if (b.id === 'link-close') { setLinkNote(null); setBrokenLink(false); renderSetupBar(); return; }
   if (b.id === 'deleted-keep') { const kept = persist(); renderSetups(); return announce(kept ? 'Saved again on this device.' : `Not saved: you have ${MAX_SETUPS} setups. Delete one first.`); }
   if (b.id === 'deleted-open') { if (store) openSetup(store.current); return; }

@@ -118,6 +118,7 @@ export function openPastedLink() {
   if (err) err.hidden = true;
   flushRename();
   if (several) { saveNow(); return withBulk((m) => m.openAdd(links)); }
+  scrollTo(0, 0); // where the note about it is: the browser comes back to where the page was
   // Only the part after "#" changes, which on its own doesn't reload the page: reload it.
   history.replaceState(null, '', `${location.pathname}#s=${value}`);
   location.reload();

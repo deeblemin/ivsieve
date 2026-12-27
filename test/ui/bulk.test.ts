@@ -320,6 +320,26 @@ describe('names, before anything is saved', () => {
     expect($('.shared-note').textContent).toContain('Saved as a new setup, Medicham.');
   }, 60_000);
 
+  it('an edit that saves a link leaves its warnings up, and Close takes the whole note away', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    await open(`#s=${encodeState({ ...of('medicham'), guardsOff: ['!shiny'] })}`);
+    type($<HTMLInputElement>('[data-k="topN"]'), '33');
+    await settle();
+    expect($('.shared-note').textContent).toMatch(/Saved as a new setup, Medicham.*turns off protection for Shiny/s);
+    await click('#shared-close');
+    expect($('.shared-note')).toBeNull();
+  }, 60_000);
+
+  it('on a new device, a link to one can be renamed whether or not it has a warning', async () => {
+    for (const guardsOff of [[], ['!shiny']]) {
+      localStorage.clear(); sessionStorage.clear();
+      await open(`#s=${encodeState({ ...of('medicham'), guardsOff })}`);
+      expect(names()).toEqual(['Medicham']);
+      await click('#shared-rename');
+      expect(document.activeElement?.id).toBe('setup-name');
+    }
+  }, 60_000);
+
   it('says what a link to one leaves unprotected, and that it is here already', async () => {
     have({ name: 'Mine', state: of('swampert') }, { name: 'Old', state: { ...of('medicham'), guardsOff: ['!shiny'] } });
     await openLink([{ name: 'Psychic', state: { ...of('medicham'), guardsOff: ['!shiny'] } }]);
