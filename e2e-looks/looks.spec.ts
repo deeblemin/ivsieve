@@ -54,6 +54,13 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Duplicate' }).click();
     await expect(page.locator('#setup-pick')).toBeVisible();
   },
+  // One that keeps fewer than the other: the warning above Copy, and its button.
+  'other-setup': async (page) => {
+    await SCENES['two-setups'](page);
+    await page.locator('[data-k="topN"]').fill('50');
+    await settled(page);
+    await expect(page.locator('#clash')).toBeVisible();
+  },
   // The first copy, which asks about the player's tags before it copies.
   'first-copy': async (page) => {
     await page.goto('./');

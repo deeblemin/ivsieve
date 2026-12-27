@@ -6,7 +6,7 @@ import { judgedBy, union, usesGender, type Entry } from '../engine/judge';
 import { formPasses, formsOf, type Form } from '../engine/forms';
 import type { IV, KeeperSpec, Bound } from '../engine/types';
 import { PICKABLE, SPECIES, coveredLine, displayName, lineDex, formTerms, kindsOf, megasOf, dexInfo, pickedForms, sameStats, sameStatsName, storageForm, variantRegion, type SpeciesRow } from '../data';
-import { CAPS, GUARD_LABELS, SHORT, inLeague, minCp, rule, shadowsOf, spreadName, type League, type Rule, type State, type Target } from './state';
+import { CAPS, GUARD_LABELS, MAX_RULES, MAX_TARGETS, SHORT, inLeague, minCp, rule, shadowsOf, spreadName, type League, type Rule, type State, type Target } from './state';
 import { eventSources, laterForms, topCp } from './evolve';
 import { KEEPS } from './linkSafety';
 import { n } from './num';
@@ -257,6 +257,55 @@ export function clashingSetups(state: State, others: { name: string; state: Stat
     });
     return hit.length ? [{ name, species: [...new Set(hit.map((x) => x.species))], clashes: hit }] : [];
   });
+}
+
+/* ---------- “Protect them here too”: copying what another setup keeps into this one ---------- */
+/** What to add: rules for cards here (by their place), cards for species that aren't here yet, and choices under What to keep. from: the names of the setups it comes from. */
+export interface Borrowed { rules: { i: number; rule: Rule }[]; cards: Target[]; from: string[]; keeps: (typeof KEEPS)[number][0][] }
+
+const sameRule = (a: Rule, b: Rule) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Adds what the other setup keeps to a copy. It only ever adds, so nothing kept here is let go. A species that is here already
+ * gets the rules on its own card, which goes on covering (or not) its earlier evolutions: a card beside it could sort more than
+ * the player chose, so it gets one only if that isn't enough. False if there is no room.
+ */
+function take(st: State, other: State, clashes: Clash[]): boolean {
+  for (const c of clashes) {
+    for (const [k, label] of KEEPS) if (c.keeps.includes(label)) st[k] = true;
+    for (const t of other.targets.filter((x) => x.species === c.species.id)) {
+      const rules = t.rules.filter((r) => c.leagues.includes(r.league));
+      if (!rules.length) continue;
+      const here = st.targets.find((x) => x.species === t.species), fresh = rules.filter((r) => !here?.rules.some((x) => sameRule(x, r)));
+      // All there already, and still not enough: another card here sorts the Eevee that this species' own card leaves out.
+      if (!here || !fresh.length) { st.targets.push({ ...t, rules: structuredClone(rules) }); continue; }
+      here.rules.push(...structuredClone(fresh));
+      if (here.rules.length > MAX_RULES) return false;
+    }
+  }
+  return true;
+}
+/**
+ * All it takes for these strings to leave the others' keepers alone, or null if that doesn't fit. hits: what clashes now, if known. A species added can share a
+ * Pokémon with one more of theirs (Eevee), so it looks again until nothing is left, which takes a few times at most.
+ */
+export function borrow(state: State, others: { name: string; state: State }[], hits = clashingSetups(state, others)): Borrowed | null {
+  const st = structuredClone(state), from = new Set<string>();
+  for (let round = 0; ; round++) {
+    if (!hits.length) break;
+    if (round > 4 || !hits.every((h) => take(st, others.find((o) => o.name === h.name)!.state, h.clashes))) return null;
+    hits.forEach((h) => from.add(h.name));
+    hits = clashingSetups(st, others);
+  }
+  const cards = st.targets.slice(state.targets.length);
+  if (cards.length && st.targets.length > MAX_TARGETS) return null;
+  return { cards, from: [...from], keeps: KEEPS.map(([k]) => k).filter((k) => st[k] && !state[k]),
+    rules: state.targets.flatMap((t, i) => st.targets[i].rules.slice(t.rules.length).map((rule) => ({ i, rule }))) };
+}
+/** Adds it, to the same cards: they stay as they are on screen, and Undo can put them back. */
+export function lend(st: State, { rules, cards, keeps }: Borrowed) {
+  rules.forEach(({ i, rule }) => st.targets[i].rules.push(rule));
+  st.targets.push(...cards);
+  keeps.forEach((k) => { st[k] = true; });
 }
 
 /** Whether the Mega Evolved protection has anything to say about the species here: it is written only for those with a Mega. */

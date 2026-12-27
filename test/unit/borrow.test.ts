@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { borrow, type Borrowed } from '../../src/app/borrow';
-import { clashingSetups } from '../../src/app/plan';
+import { borrow, clashingSetups, lend, type Borrowed } from '../../src/app/plan';
 import { example, MAX_RULES, rule, type State } from '../../src/app/state';
 import { randomTools } from '../integration/random';
 
@@ -9,9 +8,7 @@ const card = (species: string, ...rules: State['targets'][0]['rules']) => ({ spe
 const other = (state: State) => [{ name: 'There', state }];
 const apply = (st: State, b: Borrowed): State => {
   const out = structuredClone(st);
-  b.rules.forEach(({ i, rule: r }) => out.targets[i].rules.push(r));
-  out.targets.push(...b.cards);
-  b.keeps.forEach((k) => { out[k] = true; });
+  lend(out, b);
   return out;
 };
 
@@ -19,7 +16,7 @@ describe('protecting the keepers of another setup', () => {
   it('adds rules to the card that is here, beside its own', () => {
     const bulk = { ...rule('great'), topN: '300', rankBy: 'bulk' as const };
     const here = setup({ ...card('medicham', rule('great')), family: false }), was = structuredClone(here);
-    expect(borrow(here, other(setup(card('medicham', bulk, rule('great')))))).toEqual({ cards: [], keeps: [], rules: [{ i: 0, rule: bulk }] });
+    expect(borrow(here, other(setup(card('medicham', bulk, rule('great')))))).toEqual({ cards: [], from: ['There'], keeps: [], rules: [{ i: 0, rule: bulk }] });
     expect(here).toEqual(was);
   });
   it('adds a card for another evolution, with only the leagues that need it', () => {
@@ -28,7 +25,7 @@ describe('protecting the keepers of another setup', () => {
   });
   it('turns on only the choices that are in question, and no protection', () => {
     const there = setup(card('medicham', rule('great')));
-    expect(borrow({ ...there, keepHundo: false, guardsOff: ['!shiny'] }, other(there))).toEqual({ cards: [], rules: [], keeps: ['keepHundo'] });
+    expect(borrow({ ...there, keepHundo: false, guardsOff: ['!shiny'] }, other(there))).toEqual({ cards: [], from: ['There'], rules: [], keeps: ['keepHundo'] });
   });
   it('offers nothing that would not fit', () => {
     const many = Array.from({ length: MAX_RULES }, (_, i) => ({ ...rule('great'), topN: String(i + 1) }));

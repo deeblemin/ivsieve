@@ -7,13 +7,14 @@
  */
 import { dexInfo, displayName, familyDex, PICKABLE, storageForm, type SpeciesRow } from '../../src/data';
 import { keeperCheck } from '../../src/engine/verify';
+import { borrowNow } from '../../src/app/beforeCopying';
 import { famText } from '../../src/app/cardNotes';
 import { prose, spreadsFor } from '../../src/app/cardText';
 import { eventOnly, otherBranches } from '../../src/app/evolve';
 import { translatePiece, wordsFor } from '../../src/app/i18n';
-import { lowerFirst } from '../../src/app/linkSafety';
+import { KEEPS, lowerFirst } from '../../src/app/linkSafety';
 import { optimize } from '../../src/app/optimize';
-import { byId, clashingSetups, hasMega, plan } from '../../src/app/plan';
+import { byId, clashingSetups, hasMega, lend, plan } from '../../src/app/plan';
 import { show } from '../../src/app/results';
 import { setState, setStore } from '../../src/app/session';
 import { ageTerm, BUILT, clampLen, example, FRESH_LEVELS, GUARD_LABELS, guardsFor, OPTIONAL_GUARDS, ownTerms, rule, setShadows, shadowsOf, TRADED, type League, type Rule, type State, type Target } from '../../src/app/state';
@@ -98,7 +99,7 @@ export function aboutEvolutions(seed: number, count: number): string[] {
   return wrong;
 }
 
-/** The warning about another setup: there whenever the strings select one of its keepers, and gone once its advice is followed to the letter. */
+/** The warning about another setup: there whenever the strings select one of its keepers, and gone once its button is tapped, which says all it adds. */
 export function aboutOtherSetups(seed: number, count: number): string[] {
   const { rand, pick, family } = randomSetups(seed), wrong: string[] = [];
   const setup = (a: SpeciesRow) => { const st = family(a); if (rand() < 0.15) setShadows(st, pick(['both', 'only'] as const)); return st; };
@@ -124,36 +125,19 @@ export function aboutOtherSetups(seed: number, count: number): string[] {
     if (said === undefined) continue;
     n++;
     if (!said) continue;
-    const how = clean(said).split('To protect them too, ')[1], before = clashingSetups(here, [{ name: 'There', state: there }])[0].clashes;
-    if (!how) { wrong.push(`a warning that doesn't say what to do: ${terse(here)} beside ${terse(there)}`); continue; }
-    const after = follow(here, there, how, before.map((c) => c.species));
-    const left = clashingSetups(after, [{ name: 'There', state: there }]).flatMap((x) => x.clashes);
-    // Adding a species can bring in others, with a warning of their own. What was warned about must be settled.
-    const same = left.filter((c) => before.some((b) => b.species === c.species && (b.leagues.some((l) => c.leagues.includes(l)) || b.keeps.some((k) => c.keeps.includes(k)))));
-    if (same.length) wrong.push(`“${how}” is not enough for ${same[0].species.id}: ${terse(here)} beside ${terse(there)}`);
-    look(after, there, ' once the advice was followed');
+    const how = clean(document.querySelector('#clash-fix')?.textContent ?? ''), add = borrowNow();
+    if (!how || !add || !document.querySelector('#protect-too')) { wrong.push(`a warning without a way to protect them: ${terse(here)} beside ${terse(there)}`); continue; }
+    // What the button adds is said before it is tapped, and is enough.
+    const after = structuredClone(here), named = [...add.rules.map((r) => here.targets[r.i].species), ...add.cards.map((t) => t.species)], kinds = new Set(named).size;
+    lend(after, add);
+    const unsaid = [...new Set(named)].filter((id) => !how.includes(displayName(byId.get(id)!)));
+    if (unsaid.length && !(kinds > 4 && / more\b/.test(how))) wrong.push(`“${how}” doesn't name ${unsaid[0]}: ${terse(here)} beside ${terse(there)}`);
+    if (add.keeps.some((k) => !how.includes(KEEPS.find(([x]) => x === k)![1]))) wrong.push(`“${how}” leaves out what it turns on: ${terse(here)} beside ${terse(there)}`);
+    if (clashingSetups(after, [{ name: 'There', state: there }]).length) wrong.push(`“${how}” is not enough: ${terse(here)} beside ${terse(there)}`);
+    look(after, there, ' once its button was tapped');
   }
   return wrong;
 }
-/** Does what the warning says, going by its words alone: which species, for which leagues, and what to turn on. */
-function follow(here: State, there: State, how: string, warned: SpeciesRow[]): State {
-  const out = structuredClone(here), [cards, keeps = ''] = how.split(/(?:^|, and )turn on /);
-  if (/\bHundos/.test(keeps)) out.keepHundo = true;
-  if (/unctional hundos/.test(keeps)) out.keepFunctional = true;
-  if (/Nundos/.test(keeps)) out.keepNundo = true;
-  const shared = /to this setup for (.*?), with/.exec(cards)?.[1];
-  for (const s of new Set(warned)) {
-    const name = displayName(s), at = cards.search(new RegExp(`${escaped(name)}(?! \\(Mega)`)); // "Gardevoir", not "Gardevoir (Mega)"
-    if (at < 0 && !cards.includes('those species')) continue;
-    const own = at < 0 ? undefined : /^ \(([^()]*)\)/.exec(cards.slice(at + name.length))?.[1], leagues = cards.startsWith('add') && !cards.includes('those species') ? own ?? shared ?? '' : null; // null: all of them
-    for (const t of there.targets.filter((x) => x.species === s.id)) {
-      const rules = t.rules.filter((r) => leagues === null || NAMED.some(([l, id]) => id === r.league && leagues.includes(l)));
-      if (rules.length) out.targets.push({ ...t, rules: structuredClone(rules) });
-    }
-  }
-  return out;
-}
-
 type Seen = Parameters<Parameters<typeof unprotected>[2][string]>[0];
 const word = (w: string) => (m: Seen) => ({ words: new Set([...m.words, w]) });
 /** A Pokémon that each protection is for, by the term that switches it. */

@@ -1,8 +1,7 @@
 /* What the strings can take and what stays, said beside them before they are copied. */
 import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../data';
-import { borrow, type Borrowed } from './borrow';
 import { ownLimits, room, sameBest } from './cardNotes';
-import { lineNames, listNames, orList, prose, stageName } from './cardText';
+import { lineNames, listNames, orList, prose, spreadSummary, stageName } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
 import { $, asIs, esc } from './dom';
@@ -14,7 +13,7 @@ import { n } from './num';
 import type { OptimizeInput } from './optimize';
 import { paint } from './paint';
 import { daysText, STARS_LABEL } from './options';
-import { byId, clashingSetups, hasMega, strongElsewhere, type Clash } from './plan';
+import { borrow, byId, clashingSetups, hasMega, strongElsewhere, type Borrowed } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
 import { BUILT, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
@@ -153,24 +152,20 @@ type Clashing = ReturnType<typeof clashingSetups>;
 const otherSetups = () => (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
 /** The other setups here whose keepers these strings can select. */
 export const clashesNow = (): Clashing => clashingSetups(state, otherSetups());
-/** What “Protect them here too” would add, if it fits. */
-export const borrowNow = () => borrow(state, otherSetups());
-/** What that button does, said beside it. New species are named apart: the strings then select some of them too. */
+/** What “Protect them here too” adds, if it fits. */
+export const borrowNow = (hits?: Clashing) => borrow(state, otherSetups(), hits);
+/** What that button adds, said before it is tapped: each rule as its card will show it, as two for one league can differ in any setting. */
 function borrowText({ rules, cards, keeps }: Borrowed, whose: string): string {
-  const by = new Map<string, Set<string>>();
+  const by = new Map<string, string[]>();
   for (const [id, r] of [...rules.map(({ i, rule }) => [state.targets[i].species, rule] as const), ...cards.flatMap((t) => t.rules.map((r) => [t.species, r] as const))])
-    by.set(id, new Set([...(by.get(id) ?? []), inLeague(SHORT[r.league])]));
-  const each = [...by].map(([id, ls]) => `${displayName(byId.get(id)!)} (${listNames([...ls])})`), on = keeps.map((k) => KEEPS.find(([x]) => x === k)![1]);
-  const does = [...(each.length ? [`copies ${whose} rules for ${few(each, 3)} to this setup`] : []), ...(on.length ? [`turns on ${listNames(on)} for every species here`] : [])].join(', and ');
-  return `The button ${does}.${cards.length ? ` These strings will then also sort ${few(cards.map((t) => displayName(byId.get(t.species)!)), 3)}.` : ''}`;
+    by.set(id, [...(by.get(id) ?? []), spreadSummary(r)]);
+  const each = [...by].map(([id, rs]) => `${displayName(byId.get(id)!)} (${rs.join('; ')})`), on = KEEPS.filter(([k]) => keeps.includes(k)).map(([, l]) => l);
+  return `To protect them too, ${[...(each.length ? [`add ${whose} rules for ${few(each, 3)}`] : []), ...(on.length ? [`turn on ${listNames(on)} for every species here`] : [])].join(', and ')}.`;
 }
-/** What to add for them, with the leagues they are kept for there: "Jolteon to this setup for Great League, with the settings it has there". */
-function toAdd(clashes: Clash[]): string {
-  const by = new Map<SpeciesRow, Set<string>>();
-  for (const c of clashes) by.set(c.species, new Set([...(by.get(c.species) ?? []), ...c.leagues.map((l) => inLeague(SHORT[l]))]));
-  if (by.size > 3) return 'those species to this setup, for the leagues and with the settings they have there';
-  const each = [...by].map(([s, ls]) => ({ name: displayName(s), ls: listNames([...ls]) })), alike = each.every((x) => x.ls === each[0].ls);
-  return `${esc(listNames(each.map((x) => (alike ? x.name : `${x.name} (${x.ls})`))))} to this setup${alike ? ` for ${each[0].ls}` : ''}, with the settings ${by.size === 1 ? 'it has' : 'they have'} there`;
+/** Said once they are added. The other setups stay as they are, and one can still take what is kept here: its own warning shows only once it is open. */
+export function borrowedText(from: string[]): string {
+  const still = otherSetups().filter((x) => from.includes(x.name) && clashingSetups(x.state, [{ name: '', state }]).length).map((x) => `“${x.name}”`);
+  return `This setup now protects them too.${still.length ? ` ${few(still, 2)} ${still.length === 1 ? "hasn't changed: its" : "haven't changed: their"} strings can still select keepers from this one.` : ''}`;
 }
 /** Another setup here keeps some of these Pokémon too, for other leagues (Flareon) or for another evolution (Jolteon, which shares
  * Eevee): these strings select its keepers. */
@@ -178,15 +173,13 @@ export function clashHtml(hit: Clashing): string {
   if (!hit.length) return '';
   const first = (xs: string[]) => listNames(xs.length > 3 ? [...xs.slice(0, 3), `${xs.length - 3} more`] : xs);
   const names = hit.map((x) => `“${esc(x.name)}” (${esc(first(x.species.map(displayName)))})`);
-  const clashes = hit.flatMap((x) => x.clashes), byLeague = clashes.filter((c) => c.leagues.length), keeps = KEEPS.map(([, l]) => l).filter((l) => clashes.some((c) => c.keeps.includes(l)));
-  const all = [...new Set(byLeague.map((x) => x.species))], what = all.length > 3 ? 'those species' : esc(listNames(all.map(displayName)));
-  const listed = all.some((s) => state.targets.some((t) => t.species === s.id)); // then adding it isn't the way: its card needs the rest
-  const why = `Your ${hit.length === 1 ? 'setup' : 'setups'} ${first(names)} also ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers.`;
-  const add = borrowNow();
-  if (add) return `<div class="note-ask"><p class="warn" id="clash">${why}</p><p class="hint">${esc(borrowText(add, hit.length === 1 ? 'its' : 'their'))}</p>
-    <div class="row"><button type="button" id="protect-too">Protect them here too</button></div></div>`;
-  const how = [...(all.length ? [listed ? `put everything you keep for ${what} in one setup` : `add ${toAdd(byLeague)}`] : []), ...(keeps.length ? [`turn on ${listNames(keeps)} under What to keep`] : [])];
-  return `<p class="warn" id="clash">${why}${how.length ? ` To protect them too, ${how.join(', and ')}.` : ''}</p>`;
+  const single = hit.length === 1, whose = single ? 'its' : 'their', add = borrowNow(hit);
+  const why = `Your ${single ? 'setup' : 'setups'} ${first(names)} also ${single ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${whose} keepers.`;
+  if (!add) return `<p class="warn" id="clash">${why} There's no room here for all ${whose} rules. To protect them too, put everything you keep for ${esc(few([...new Set(hit.flatMap((x) => x.species))].map(displayName), 3))} in one setup.</p>`;
+  // A species that is new here is sorted from then on, not only protected: that is said at full size.
+  return `<div class="note-ask"><p class="warn" id="clash">${why}</p><p id="clash-fix">${esc(borrowText(add, whose))}${
+    add.cards.length ? ` These strings will then also select ${esc(few([...new Set(add.cards.map((t) => displayName(byId.get(t.species)!)))], 3))}, except those keepers.` : ''}</p>
+    <div class="row"><button type="button" id="protect-too" aria-describedby="clash-fix">Protect them here too</button></div></div>`;
 }
 
 /** What a tag can't be named beside these strings: how the page says it, and what the tag search looks for. */
