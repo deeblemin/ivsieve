@@ -333,6 +333,19 @@ describe('names, before anything is saved', () => {
     expect(saved().setups.map((x) => !!x.typed)).toEqual([true, true, false]);
   }, 60_000);
 
+  it('a link to one: never with the warning of a link to several that was opened before it', async () => {
+    have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } });
+    await open(`#s=${encodeState(of('skarmory'))}`);
+    $<HTMLTextAreaElement>('#link-in').value = `https://ivsieve.com/#b=${await packSetups([{ name: '', state: of('umbreon') }, { name: '', state: of('lanturn') }], ENGLISH)}`;
+    $<HTMLButtonElement>('#link-open').click();
+    await until(() => document.querySelector('#bulk-panel')?.textContent?.includes("Doesn't protect some Umbreon"));
+    await click('#bulk-close');
+    await click('#shared-keep');
+    await until(isOpen);
+    expect(rows()).toEqual(['Skarmory']);
+    expect(text()).not.toContain("Doesn't protect");
+  }, 60_000);
+
   it('a link to one: seen first, then added in the same panel, and Undo brings the link back', async () => {
     have({ name: 'Mine', state: of('swampert') });
     const link = encodeState(of('medicham'));
