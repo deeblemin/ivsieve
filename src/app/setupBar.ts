@@ -93,7 +93,7 @@ function setupActionsHtml(): string {
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose.${several ? ' With a link to several, they choose which to add, and can rename each.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><h3 class="group">Add a setup</h3>
       <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank one</button></div>${own ? `
-      <p class="hint">A blank setup starts with your own choices (${esc(describeStarts(own))}).</p>` : ''}</div>
+      <p class="hint">A blank setup starts with your defaults for What to keep (${esc(describeStarts(own))}).</p>` : ''}</div>
   </div>`;
 }
 

@@ -54,7 +54,7 @@ it('follows what another tab chose', async () => {
   localStorage.setItem('ivsieve-starts', XXS_OFF);
   window.dispatchEvent(new StorageEvent('storage', { key: 'ivsieve-starts' }));
   expect($('#starts').textContent).toContain('start with other choices (not kept: XXS)');
-  expect($('.setup-actions').textContent).toContain('A blank setup starts with your own choices (not kept: XXS).');
+  expect($('.setup-actions').textContent).toContain('A blank setup starts with your defaults for What to keep (not kept: XXS).');
 }, 60_000);
 
 it('a setup that differs from them can change them or go back to the site\'s, and says which they are', async () => {
