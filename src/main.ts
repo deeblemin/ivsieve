@@ -28,6 +28,7 @@ import {
 } from './app/options';
 import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWords, returnAfterReload, setWallAsk, wallAsk, withBulk, withPanel } from './app/panels';
 import { byId, lend, findSpecies } from './app/plan';
+import { feedbackUrl } from './app/reports';
 import { markStale, show } from './app/results';
 import {
   adding, address, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
@@ -146,7 +147,7 @@ function refresh(now = false) {
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** After a keystroke. A field just emptied, or not readable yet, is likely about to be typed in again: the page waits longer before it says so. */
 const later = () => {
-  const el = document.activeElement, unfinished = el instanceof HTMLInputElement && (!el.value.trim() || el.getAttribute('aria-invalid') === 'true');
+  const el = document.activeElement, unfinished = el instanceof HTMLInputElement && el.dataset.k !== 'speciesName' && (!el.value.trim() || el.getAttribute('aria-invalid') === 'true');
   markStale(); clearTimeout(timer); timer = setTimeout(typed, unfinished ? UNFINISHED_MS : 250);
 };
 const typed = () => { clearTimeout(timer); timer = undefined; refresh(); };
@@ -241,6 +242,9 @@ document.addEventListener('input', (e) => {
   if (map[el.id]) { (state as unknown as Record<string, unknown>)[map[el.id]] = el.checked; refresh(); }
 });
 
+// A report from the footer starts with what it takes to see the same page: the settings as they are when it is tapped.
+document.getElementById('report')?.addEventListener('click', (e) => { (e.currentTarget as HTMLAnchorElement).href = feedbackUrl(); });
+
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b) return;
@@ -251,7 +255,7 @@ document.addEventListener('click', (e) => {
     state.targets.splice(at, 0, blankTarget());
     stayWith(b.id === 'add' ? $('#targets').lastElementChild : null);
     refresh(true);
-    return focusQuietly(document.getElementById(`card-h-${at}`));
+    return document.getElementById(`sp-${at}`)?.focus(); // its species is what comes next, as in a blank setup
   }
   if (b.id === 'start-fresh') {
     // Only ever protects as much or more than before: a protection turned off for the last batch doesn't carry over unseen.

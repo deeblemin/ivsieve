@@ -26,6 +26,7 @@ describe('species and rules', () => {
     $<HTMLButtonElement>('#add').click();
     await settle();
     expect($$('.card')).toHaveLength(2);
+    expect(document.activeElement).toBe($$('[data-k="speciesName"]')[1]); // typing goes straight into it, as in a blank setup
     type($$<HTMLInputElement>('[data-k="speciesName"]')[1], 'Medicham');
     await settle();
     expect($$('.card h3')[1].textContent).toBe('Medicham');

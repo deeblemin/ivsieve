@@ -27,13 +27,16 @@ describe('the league switches', () => {
   it('the last one on stays on, and one turned on again has its own numbers', async () => {
     league('ultra').click();
     await settle();
-    expect(league('great').disabled).toBe(true);
+    expect(league('great').getAttribute('aria-disabled')).toBe('true');
     league('great').click();
     await settle();
     expect(leagues()).toEqual(['great 100']);
+    const said = () => $('.leagues .hint').textContent;
+    expect(said()).toBe('Great League is the only one on, so it stays on until you tap another.'); // a tap that did nothing, and said nothing, looks broken
     league('ultra').click();
     await settle();
     expect(leagues()).toEqual(['great 100', 'ultra 37']);
+    expect(said()).toMatch(/^Tap every league you play/);
   });
 });
 

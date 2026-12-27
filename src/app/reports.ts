@@ -8,11 +8,18 @@ import { answerOf, type Answer } from './wordCheck';
 import { askNow, extraNow } from './wordsNeeded';
 
 const REPO = 'https://github.com/deeblemin/ivsieve';
+/** What it takes to see the same page: the settings, the release and the browser. */
+const here = () => [`Settings: ${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, `Characters per paste: ${state.maxLen}`, `Build: ${new URL(import.meta.url).pathname.split('/').pop()}`, `Browser: ${navigator.userAgent}`];
 /** A pre-filled issue for a problem the page caught itself: the settings link and details to reproduce it. */
 export function failureReportUrl(title: string, detail: string[]): string {
-  const build = new URL(import.meta.url).pathname.split('/').pop();
-  const body = [`What happened: ${title}.`, '', `Settings: ${location.href.split(/[?#]/)[0]}#s=${encodeState(state)}`, `Build: ${build}`, `Browser: ${navigator.userAgent}`, '', 'Details:', ...detail.map((d) => `- ${d}`), '', 'Anything else you did just before:'].join('\n');
+  const body = [`What happened: ${title}.`, '', ...here(), '', 'Details:', ...detail.map((d) => `- ${d}`), '', 'Anything else you did just before:'].join('\n');
   return `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body.slice(0, 6000))}`;
+}
+
+/** An issue for what the page can't notice by itself: something a player found wrong, or an idea. */
+export function feedbackUrl(): string {
+  const body = ['What happened, or what would you like to see?', '', '', 'If a string selected a Pokémon it should have left alone: its species, CP, HP and IVs, and the names of your tags.', '', '', 'Filled in by the page, so the problem can be reproduced (this report is public):', ...here()].join('\n');
+  return `${REPO}/issues/new?body=${encodeURIComponent(body.slice(0, 6000))}`;
 }
 
 export function reportUrl(lang: string): string {

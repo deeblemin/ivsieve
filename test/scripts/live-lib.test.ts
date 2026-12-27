@@ -14,9 +14,9 @@ const HEADERS = '/assets/*\n  Cache-Control: public\n/*\n  X-Content-Type-Option
 beforeEach(async () => {
   dist = mkdtempSync(join(tmpdir(), 'ivsieve-live-'));
   mkdirSync(join(dist, 'assets'));
-  for (const [f, text] of Object.entries({ 'index.html': '<p>new</p>', 'sw.js': 'sw', 'assets/a.js': 'a', _headers: HEADERS })) writeFileSync(join(dist, f), text);
+  for (const [f, text] of Object.entries({ 'index.html': '<p>new</p>', '404.html': '<p>nothing here</p>', 'sw.js': 'sw', 'assets/a.js': 'a', _headers: HEADERS })) writeFileSync(join(dist, f), text);
   const all = { 'x-content-type-options': 'nosniff' };
-  replies = { '/': { body: '<p>new</p>', headers: all }, '/sw.js': { body: 'sw' }, '/assets/a.js': { body: 'a' } };
+  replies = { '/': { body: '<p>new</p>', headers: all }, '/sw.js': { body: 'sw' }, '/assets/a.js': { body: 'a' }, '/404.html': { status: 307 }, '/no-such-page': { status: 404, body: '<p>nothing here</p>' } };
   server = createServer((req, res) => { const r = replies[req.url!] ?? { status: 404 }; res.writeHead(r.status ?? 200, r.headers).end(r.body); });
   await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
   site = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -25,7 +25,7 @@ afterEach(() => { server.closeAllConnections(); server.close(); });
 
 describe('comparing the published site with the build', () => {
   it('finds nothing wrong when every file is served', async () => {
-    expect(builtFiles(dist)).toEqual(['assets/a.js', 'index.html', 'sw.js']);
+    expect(builtFiles(dist)).toEqual(['404.html', 'assets/a.js', 'index.html', 'sw.js']);
     expect(await liveProblems(site, dist)).toEqual([]);
   });
   it('says when the site still serves another version', async () => {
@@ -37,6 +37,13 @@ describe('comparing the published site with the build', () => {
     delete replies['/assets/a.js'];
     replies['/sw.js'].body = 'old';
     expect(await liveProblems(site, dist)).toEqual(["The page's x-content-type-options header is missing or different.", 'assets/a.js answered with status 404.', 'sw.js is not the file built from this release.']);
+  });
+  it('says when an address that does not exist shows nothing, or the main page', async () => {
+    const said = ["An address that doesn't exist doesn't show 404.html."];
+    replies['/no-such-page'] = { status: 404 };
+    expect(await liveProblems(site, dist)).toEqual(said);
+    replies['/no-such-page'] = { body: '<p>new</p>' };
+    expect(await liveProblems(site, dist)).toEqual(said);
   });
   it('says when the site answers with an error or not at all', async () => {
     replies['/'].status = 503;
