@@ -3,7 +3,7 @@
    small. The page hands it the setups and does the saving, through init(). */
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
-import { langLine, list, unprotected, wordDiff } from './linkSafety';
+import { langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
 import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Store } from './setups';
@@ -48,26 +48,32 @@ function about(st: State): string {
   return names.length ? `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''} · ${leagues.join(', ')}` : 'No species yet';
 }
 const LIMITS: [string, keyof Rule, keyof Rule | null][] = [['Attack', 'atkMin', 'atkMax'], ['Defense', 'defMin', 'defMax'], ['HP', 'hpMin', 'hpMax'], ['stat product', 'productMin', null], ['bulk product', 'bulkMin', null]];
-/** "Ultra limits: Attack at most 126, HP 150 to 160" for each spread by stat limits, whose summary doesn't say them. */
-const limits = (rules: Rule[]) => rules.filter((r) => r.mode === 'stats').map((r) => {
+/** "Ultra: Attack at most 126, HP 150 to 160": a spread by stat limits, whose summary only says that it has some. */
+const spread = (t: Target, r: Rule) => {
   const said = LIMITS.flatMap(([what, from, to]) => { const a = String(r[from]).trim(), b = to ? String(r[to]).trim() : ''; return a && b ? [`${what} ${a} to ${b}`] : a ? [`${what} at least ${a}`] : b ? [`${what} at most ${b}`] : []; });
-  return `${SHORT[r.league]} limits: ${said.join(', ') || 'none'}`;
-});
-/** What a setup in a link asks for, to look at before adding it. What it leaves unprotected is said beside it, open or not. */
+  return p.summary({ ...t, family: true, rules: [r] }).replace('stat limits', () => (r.mode === 'stats' && said.join(', ')) || 'any IVs');
+};
+/** What a setup in a link asks for, to look at before adding it: what it keeps, species alike together, and what it sorts.
+ * What it leaves unprotected is said beside it, open or not. */
 function seeHtml(st: State): string {
-  const cards = st.targets.filter((t) => t.species).map((t) => `<li><b>${esc(p.speciesName(t.species) ?? 'Unknown species')}</b>${[...p.summary(t).split('\n'), ...limits(t.rules)].map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('');
+  const cards = new Map<string, string[]>();
+  for (const t of st.targets) if (t.species) {
+    const asks = [...t.rules.map((r) => spread(t, r)), ...(t.family ? [] : ['Earlier evolutions not covered'])].map((x) => `<span class="meta">${esc(x)}</span>`).join('');
+    cards.set(asks, [...(cards.get(asks) ?? []), p.speciesName(t.species) ?? 'Unknown species']);
+  }
+  const off = unprotected(st).length, own = typedTerms(st.extraGuards), shadows = shadowsOf(st);
+  const more = [...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => lowerFirst(label)), ...(own !== st.extraGuards ? ['3 stars or better'] : [])];
   const also = [
-    st.catchDays ? `Caught in the last ${many(st.catchDays, 'day')}` : 'Caught at any time',
-    { none: 'Shadow Pokémon left out', both: 'Shadow Pokémon included', only: 'Only Shadow Pokémon' }[shadowsOf(st)],
-    ...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => `Also kept: ${label}`),
-    ...(typedTerms(st.extraGuards).trim() ? [`Custom exclusions: ${typedTerms(st.extraGuards)}`] : []),
-    ...(typedTerms(st.extraGuards) !== st.extraGuards ? ['Keeps 3 stars or better'] : []),
-    ...(st.prefer === 'left' ? ['Prefers fewest left to check'] : []),
+    `Sorts ${shadows === 'only' ? 'only Shadow Pokémon' : 'Pokémon'} caught ${st.catchDays ? `in the last ${st.catchDays === 1 ? '24 hours' : many(st.catchDays, 'day')}` : 'at any time'}${{ none: ', but no Shadow Pokémon', both: ', Shadow Pokémon included', only: '' }[shadows]}.`,
+    ...(off ? [] : ['Protects shiny, lucky, hundos and the rest of the usual list.']),
+    ...(more.length ? [`Also protects: ${list(more)}.`] : []),
+    ...(own.trim() ? [`Custom exclusions: ${own}`] : []),
+    ...(st.prefer === 'left' ? ['Prefers fewest left to check.'] : []),
   ];
-  return `<details class="bulk-see"><summary>${esc(about(st))}</summary><ul>${cards}</ul>${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</details>`;
+  return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, names]) => `<li><b>${esc(names.join(', '))}</b>${asks}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
 }
-const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${mode === 'add' ? seeHtml(st) : ''}${
-  warn ? `<p class="warn">${esc(warn)}</p>` : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
+const row = (key: string, on: boolean, name: string, st: State, notes: string[] = [], warn = '', naming = '') => `<li data-key="${esc(key)}"${naming ? ' class="named"' : ''}>${one() ? '' : `<label class="check"><input type="checkbox" data-bulk="${esc(key)}"${on ? ' checked' : ''}> <span><b>${esc(name)}</b>${mode === 'copy' ? `<span class="meta">${esc(about(st))}</span>` : ''}</span></label>`}${naming}${
+  warn ? `<p class="warn">${esc(warn)}</p>` : ''}${mode === 'add' ? seeHtml(st) : ''}${notes.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</li>`;
 const ticks = (all: number, on: number) => (all > 2 ? `<div class="row"><button type="button" class="ghost small" data-bulk-all="1"${on === all ? ' disabled' : ''}>Tick all</button><button type="button" class="ghost small" data-bulk-all=""${on ? '' : ' disabled'}>Untick all</button></div>` : '');
 const page = (title: string, close: string, body: string, foot: string) => `<div class="wp-head"><h2 id="bulk-h">${title}</h2><button type="button" id="bulk-close">${close}</button></div>${body}${foot ? `<div class="bulk-foot">${foot}</div>` : ''}`;
 

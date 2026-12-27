@@ -255,15 +255,25 @@ describe('looking at a setup before adding it', () => {
     ]);
     const [a, b] = $$<HTMLDetailsElement>('.bulk-see');
     expect(a.open).toBe(false);
-    expect(a.querySelector('summary')!.textContent).toBe('Medicham · Great, Ultra');
-    for (const said of ['Great: top 25, min CP 1490', 'Ultra limits: Attack at most 126, HP 150 to 160', 'earlier evolutions not covered', 'Caught in the last 3 days', 'Shadow Pokémon left out', 'Also kept: Traded', 'Custom exclusions: !legendary', 'Keeps 3 stars or better', 'Prefers fewest left to check']) expect(a.textContent).toContain(said);
-    expect([...b.querySelectorAll('b')].map((x) => x.textContent)).toEqual(['Lanturn', 'Registeel']);
+    expect(a.querySelector('summary')!.textContent).toBe('Settings: Medicham · Great, Ultra');
+    const spreads = (el: Element) => [...el.querySelectorAll('li .meta')].map((x) => x.textContent), also = (el: Element) => [...el.querySelectorAll('.hint')].map((x) => x.textContent);
+    expect(spreads(a)).toEqual(['Great: top 25, min CP 1490', 'Ultra: Attack at most 126, HP 150 to 160', 'Earlier evolutions not covered']);
+    expect(also(a)).toEqual(['Keeps these IVs:', 'Sorts Pokémon caught in the last 3 days, but no Shadow Pokémon.', 'Protects shiny, lucky, hundos and the rest of the usual list.',
+      'Also protects: traded and 3 stars or better.', 'Custom exclusions: !legendary', 'Prefers fewest left to check.']);
+    expect([...b.querySelectorAll('.bulk-see li b')].map((x) => x.textContent)).toEqual(['Lanturn, Registeel']); // asked the same: said once
+    expect(spreads(b)).toEqual(['Great: top 100']);
     a.open = true;
     tickBox(box(0), false); // drawn again: still open, and only the tick changed
     expect($$<HTMLDetailsElement>('.bulk-see')[0].open).toBe(true);
     expect(names()).toEqual(['Mine']);
     await openLink([{ name: 'A', state: of('medicham') }]); // one in a link to several: nothing on the page shows it
-    expect($$('.bulk-see')).toHaveLength(1);
+    expect($$<HTMLDetailsElement>('.bulk-see').map((x) => x.open)).toEqual([true]); // there is only one to look at
+    await click('#bulk-close');
+    await openLink([{ name: 'A', state: { ...of('medicham'), guardsOff: ['!shiny', '!shadow'], guardsOn: ['shadow'], catchDays: 1 } }, { name: 'B', state: { ...of('medicham'), guardsOff: ['!shadow'], targets: [{ species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats' }] }] } }]);
+    const [c, d] = $$('.bulk-see');
+    expect(also(c)).toEqual(['Keeps these IVs:', 'Sorts only Shadow Pokémon caught in the last 24 hours.']); // the warning above says the rest
+    expect(spreads(d)).toEqual(['Great: any IVs']);
+    expect(also(d)).toContain('Sorts Pokémon caught at any time, Shadow Pokémon included.');
     await click('#bulk-close');
     expect(names()).toEqual(['Mine']);
   }, 60_000);
