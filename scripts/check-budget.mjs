@@ -45,7 +45,8 @@ const budgets = [
   // 5 KB since 23 Dec 2026: the attack types, checked with one search.
   ['word check', pick(/^wordPanel-.*\.js$/), 5 * KB],
   // Copying and adding several setups, loaded the first time it is needed.
-  ['several setups', pick(/^bulkPanel-.*\.js$/), 5.5 * KB],
+  // 6.5 KB since 27 Dec 2026: naming each before it is added, and its settings to look at first.
+  ['several setups', pick(/^bulkPanel-.*\.js$/), 6.5 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.

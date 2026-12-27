@@ -22,7 +22,7 @@ import { TYPES } from './translate';
 
 const least = (label: string, v: number) => (v ? `, ${label} ${n(v)}+` : '');
 /** Every Pokémon a card's strings select: its own, then what it evolves from ("Azumarill, Marill and Azurill"). */
-function family(t: Target): string[] {
+export function family(t: Target): string[] {
   const s = storageForm(byId.get(t.species)!);
   return [prose(s), ...(t.family ? lineNames(s).earlier.reverse() : [])];
 }

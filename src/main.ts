@@ -250,7 +250,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'start-fresh') {
     // Only ever protects as much or more than before: a protection turned off for the last batch doesn't carry over unseen.
     const next = { ...restart(state), targets: [blankTarget()], fresh: false }, off = unprotected(next).map(lowerFirst);
-    withUndo(off.length ? `Species cleared. Still not kept, as you chose for new setups: ${listNames(off)}.` : 'Species cleared, and every usual protection is on.', () => { setState(next); setAskFresh(false); });
+    withUndo(off.length ? `Species cleared. Still not kept, as you chose for new setups: ${listNames(off)}.` : 'Species cleared, and every default protection is on.', () => { setState(next); setAskFresh(false); });
     return;
   }
   if (b.id === 'try-again') { flushRename(); return location.reload(); }

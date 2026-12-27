@@ -10,7 +10,7 @@ import { addSetups, cleanName, fresh, reconcile, removeAdded, renameSetup, seria
 const of = (...ids: string[]): State => ({ ...example(), targets: ids.map((species) => ({ species, family: true, rules: [rule('great')] })) });
 const saved = (): Store => JSON.parse(localStorage.getItem('ivsieve-setups')!);
 const names = () => saved().setups.map((x) => x.name);
-const rows = () => $$('.bulk-list li').map((li) => `${li.querySelector('input')!.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}`);
+const rows = () => $$('.bulk-list > li').map((li) => `${li.querySelector('input')!.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}`);
 const bundle = (list: Incoming[]) => packSetups(list, { lang: 'english', words: {} });
 const name = (id: string) => id[0].toUpperCase() + id.slice(1);
 
@@ -35,7 +35,7 @@ it('ticks a setup that a message holds twice once, the one with a name', async (
   $<HTMLButtonElement>('#link-open').click();
   await until(() => rows().length);
   expect(rows()).toEqual(['[ ] Medicham', '[x] Med', '[x] Med for the cup', '[x] Lanturn']);
-  expect($$('.bulk-list li')[0].textContent).toContain('the same as “Med”');
+  expect($$('.bulk-list > li')[0].textContent).toContain('the same as “Med”');
 }, 60_000);
 
 it('Undo puts the example back as the newest version, so another tab follows it', () => {

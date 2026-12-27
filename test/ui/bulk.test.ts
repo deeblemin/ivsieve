@@ -18,11 +18,11 @@ const click = async (s: string) => { $<HTMLButtonElement>(s).click(); await sett
 const text = () => $('#bulk-panel').textContent!;
 const isOpen = () => !!document.querySelector('#bulk-panel[open]');
 /** Each setup in the panel. One on its own has nothing to tick, only its name. */
-const rows = () => $$('.bulk-list li').map((li) => { const tick = li.querySelector<HTMLInputElement>('[data-bulk]'); return tick ? `${tick.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}` : nameBox().value; });
+const rows = () => $$('.bulk-list > li').map((li) => { const tick = li.querySelector<HTMLInputElement>('[data-bulk]'); return tick ? `${tick.checked ? '[x]' : '[ ]'} ${li.querySelector('b')!.textContent}` : nameBox().value; });
 const nameBox = (i = 0) => $<HTMLInputElement>(`[data-bulk-name="${i}"]`);
 const box = (i: number) => $$<HTMLInputElement>('[data-bulk]')[i];
 const tickBox = (el: HTMLInputElement, on: boolean) => { el.checked = on; el.dispatchEvent(new Event('change', { bubbles: true })); };
-const openLink = async (list: Incoming[], lang = ENGLISH) => { await open(`#b=${await packSetups(list, lang)}`); await until(() => $$('.bulk-list li').length); };
+const openLink = async (list: Incoming[], lang = ENGLISH) => { await open(`#b=${await packSetups(list, lang)}`); await until(() => $$('.bulk-list > li').length); };
 const openCopy = async () => { $<HTMLButtonElement>('#bulk-copy').click(); await until(() => document.querySelector('#bulk-link:not([disabled])')); };
 const clips = () => vi.mocked(navigator.clipboard.writeText).mock.calls.map(([t]) => t);
 
@@ -232,7 +232,7 @@ describe('opening a link to several setups', () => {
     expect($('.shared-note')).not.toBeNull();
     $<HTMLTextAreaElement>('#link-in').value = `Two: https://ivsieve.com/#s=${encodeState(of('medicham'))}\nhttps://ivsieve.com/#b=${await packSetups([sent[2]], ENGLISH)}`;
     $<HTMLButtonElement>('#link-open').click();
-    await until(() => $$('.bulk-list li').length);
+    await until(() => $$('.bulk-list > li').length);
     expect(rows()).toEqual(['[x] Medicham', '[x] UL']);
     await click('#bulk-add');
     expect(names()).toEqual(['Mine', 'Medicham', 'UL']);
@@ -242,6 +242,46 @@ describe('opening a link to several setups', () => {
     await click('#undo');
     expect(names()).toEqual(['Mine']);
     expect($('.card h3').textContent).toBe('Umbreon');
+  }, 60_000);
+});
+
+describe('looking at a setup before adding it', () => {
+  it('its line opens to all it asks for, and nothing is saved', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    const limited = { ...rule('ultra'), mode: 'stats' as const, atkMax: '126', hpMin: '150', hpMax: '160' };
+    await openLink([
+      { name: 'A', state: { ...of('medicham'), targets: [{ species: 'medicham', family: false, rules: [{ ...rule('great'), topN: '25', cpMin: '1490' }, limited] }], catchDays: 3, extraGuards: '!4*&!3*&!legendary', prefer: 'left', guardsOn: ['!traded'] } },
+      { name: 'B', state: of('lanturn', 'registeel') },
+    ]);
+    const [a, b] = $$<HTMLDetailsElement>('.bulk-see');
+    expect(a.open).toBe(false);
+    expect(a.querySelector('summary')!.textContent).toBe('Settings: Medicham · Great, Ultra');
+    const spreads = (el: Element) => [...el.querySelectorAll('li .meta')].map((x) => x.textContent), also = (el: Element) => [...el.querySelectorAll('.hint')].map((x) => x.textContent);
+    expect(spreads(a)).toEqual(['Great: top 25 by stat product, min CP 1490', 'Ultra: Attack at most 126, HP 150 to 160', 'Earlier evolutions not sorted: Meditite']);
+    expect(also(a)).toEqual(['Keeps these IVs:', 'Sorts Pokémon caught in the last 3 days, but no Shadow Pokémon.', "Protects the site's defaults: favorited, tagged, shiny, hundos and 18 more.",
+      'Also protects: traded and 3 stars or better.', 'Custom exclusions: !legendary', 'Prefers fewest left to check.']);
+    expect([...b.querySelectorAll('.bulk-see li b')].map((x) => x.textContent)).toEqual(['Lanturn, Registeel']); // asked the same: said once
+    expect(spreads(b)).toEqual(['Great: top 100 by stat product', 'Earlier evolutions sorted too: Chinchou']);
+    a.open = true;
+    tickBox(box(0), false); // drawn again: still open, and only the tick changed
+    expect($$<HTMLDetailsElement>('.bulk-see')[0].open).toBe(true);
+    expect(names()).toEqual(['Mine']);
+    await openLink([{ name: 'A', state: of('medicham') }]); // one in a link to several: nothing on the page shows it
+    expect($$<HTMLDetailsElement>('.bulk-see').map((x) => x.open)).toEqual([true]); // there is only one to look at
+    await click('#bulk-close');
+    await openLink([{ name: 'A', state: { ...of('medicham'), guardsOff: ['!shiny', '!shadow'], guardsOn: ['shadow'], catchDays: 1 } }, { name: 'B', state: { ...of('medicham'), guardsOff: ['!shadow'], targets: [{ species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats' }, { ...rule('ultra'), rankBy: 'bulk', bestBuddy: false }] }] } }]);
+    const [c, d] = $$('.bulk-see');
+    expect(also(c)).toEqual(['Keeps these IVs:', 'Sorts only Shadow Pokémon caught in the last 24 hours.',
+      "Protects the rest of the site's defaults: favorited, tagged, hundos, lucky and 16 more."]); // the warning above says which not
+    expect(spreads(d)).toEqual(['Great: any IVs', 'Ultra: top 100 by bulk product, up to level 50, no best buddy', 'Earlier evolutions sorted too: Meditite']);
+    expect(also(d)).toContain('Sorts Pokémon caught at any time, Shadow Pokémon included.');
+    await click('#bulk-close');
+    expect(names()).toEqual(['Mine']);
+  }, 60_000);
+
+  it('shows text from the link as text', async () => {
+    await openLink([{ name: 'A', state: { ...of('medicham'), targets: [{ species: 'medicham', family: true, rules: [{ ...rule('great'), mode: 'stats', atkMin: '<img src=x>' }] }], extraGuards: '!<img>' } }, { name: 'B', state: of('lanturn') }]);
+    expect($('#bulk-panel img')).toBeNull();
   }, 60_000);
 });
 
