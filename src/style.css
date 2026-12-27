@@ -124,7 +124,7 @@ footer{background:var(--plane);padding:18px 0 calc(18px + env(safe-area-inset-bo
   .stats{grid-template-columns:5.5em repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-.tight{margin:6px 0;padding-left:20px}.tight li{margin-bottom:4px}.canary code{font:13px ui-monospace,Menlo,Consolas,monospace}.before{margin:6px 0 12px}.age{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.age p{margin:0;flex:1 1 9em}.age{min-height:3.1em}.age button{min-width:11.5em}
+.tight{margin:6px 0;padding-left:20px}.tight li{margin-bottom:4px}.canary code{font:13px ui-monospace,Menlo,Consolas,monospace}.before{margin:6px 0 12px}.age{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.age p{margin:0;flex:1 1 9em}.age{min-height:3.1em}.age button::after{content:attr(data-wide);display:block;height:0;visibility:hidden} /* as wide as the longer of its two labels, in any font */
 /* Nothing moves when something is chosen: the ✓ has its place beside the words before it is there. */
 button[aria-pressed]{position:relative;padding:0 24px}button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}button[aria-pressed=true]::before{content:"✓";position:absolute;left:8px;top:50%;transform:translateY(-50%)}
 .apart{margin-top:14px}#o-days-hint{min-height:3.2em}#o-days-hint code{line-height:1}@media (max-width:359px){#o-days-hint{min-height:4.8em}#session label.check{min-height:60px}}

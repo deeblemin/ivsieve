@@ -76,6 +76,7 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
     await many.press('Tab');
     await expect(page.locator('.field-err')).toBeVisible();
     await many.fill('50');
+    await expect(page.locator('.field-err')).toBeHidden(); // gone before anything is measured again
     const days = page.locator('#o-days');
     await middle(page, '#o-days');
     expect(await moved(page, '#o-days, #o-fresh, #o-shadows', () => days.fill('3'))).toEqual([]);

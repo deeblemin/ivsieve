@@ -101,7 +101,7 @@ export function beforeHtml(cover: ReturnType<typeof coverHtml>): string {
   return `<div class="before" id="before" role="group" aria-labelledby="before-h"><h3 id="before-h">What these can transfer</h3>
     ${cover.sum}
     <div class="age"><p>${state.catchDays ? `Only Pokémon caught in the last ${daysText()}.` : 'Pokémon of any age.'}</p>
-    <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : 3}">${state.catchDays ? 'Any age' : 'Only the last 3 days'}</button></div>
+    <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : 3}" data-wide="Only the last 3 days">${state.catchDays ? 'Any age' : 'Only the last 3 days'}</button></div>
     ${cover.stays}</div>`;
 }
 
