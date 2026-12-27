@@ -246,6 +246,27 @@ describe('opening a link to several setups', () => {
 });
 
 describe('looking at a setup before adding it', () => {
+  it('says whose keepers here it would take, and only then', async () => {
+    have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } }, { name: 'Other', state: of('swampert') });
+    await openLink([
+      { name: 'GL only', state: of('umbreon') }, // the same species, but not its Ultra League keepers
+      { name: 'Both', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('great'), rule('ultra')] }] } },
+      { name: 'Apart', state: of('registeel') },
+      { name: 'Here', state: of('swampert') },
+      { name: 'Two', state: { ...of('umbreon', 'swampert'), targets: ['umbreon', 'swampert'].map((species) => ({ species, family: true, rules: [{ ...rule('great'), topN: '5' }] })), guardsOff: ['!shiny'] } },
+    ]);
+    const warns = $$('.bulk-list > li').map((li) => [...li.querySelectorAll('.warn')].map((x) => x.textContent));
+    expect(warns).toEqual([["Doesn't protect some Umbreon that your setup “Mine” keeps."], [], [], [],
+      ["Doesn't protect Shiny.", "Doesn't protect some Umbreon and Swampert that your setups “Mine” and “Other” keep."]]);
+    tickBox(box(0), false); // still said: it is why
+    expect($$('.bulk-list > li')[0].textContent).toContain('your setup “Mine” keeps');
+  }, 60_000);
+
+  it('says nothing about the example a new visitor starts with, which gives up its place', async () => {
+    await openLink([{ name: 'A', state: { ...of('azumarill'), targets: [{ species: 'azumarill', family: true, rules: [rule('ultra')] }] } }, { name: 'B', state: of('lanturn') }]);
+    expect($$('.bulk-list .warn')).toHaveLength(0);
+  }, 60_000);
+
   it('its line opens to all it asks for, and nothing is saved', async () => {
     have({ name: 'Mine', state: of('swampert') });
     const limited = { ...rule('ultra'), mode: 'stats' as const, atkMax: '126', hpMin: '150', hpMax: '160' };

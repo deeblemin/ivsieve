@@ -6,6 +6,7 @@ import { canTrust, confirmedWords, isTrusted, readDeviceLang, readWords } from '
 import { $, announce } from './dom';
 import { badWords, langNow, meaningOf, setLangNote } from './gameLang';
 import { renderOpts } from './options';
+import { clashingSetups } from './plan';
 import { reportUrl, reportWorksHtml } from './reports';
 import { adding, englishName, page, save, saveNow, setAdding, speciesName, state, store } from './session';
 import { addSent, addShown, flushRename } from './setupBar';
@@ -90,7 +91,7 @@ export function withBulk(f: (m: Bulk) => void) {
   if (bulk) return f(bulk);
   import('./bulkPanel').then((m) => {
     m.init({
-      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName, summary: cardSummary, family,
+      store: () => store, lang: () => ({ chosen: !newHere() && !!readDeviceLang()?.chosen, lang: state.lang, words: state.words }), wordsFor: confirmedWords, speciesName, englishName, summary: cardSummary, family, clashes: clashingSetups,
       address: () => location.href.split(/[?#]/)[0],
       copy: (text, b, copied, failed) => copyText(text, b, 'Copied ✓', copied, undefined, failed),
       add: addSent, addShown,
