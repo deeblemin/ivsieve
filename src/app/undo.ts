@@ -71,6 +71,21 @@ export function tell(message: string, text = '') {
   startUndoTimer();
 }
 
+/** An edit saved a link as a setup: said in the same note, as the one at the top may be out of sight, with a way to rename it.
+ * It joins what is there, whose Undo stays. On its own it has none, and more typing doesn't close it. */
+export function tellSaved(name: string) {
+  const span = $('#toast span'), said = `Saved as a new setup, “${name}”.`;
+  span.textContent = undoState ? `${span.textContent} ${said}` : said;
+  if (!undoState) { $('#undo').hidden = true; $('#toast-text').hidden = true; noteFocus(); }
+  $('#undo-rename').hidden = false;
+  $('#toast').hidden = false;
+  // It comes while the player types: the field must not end up under it.
+  const field = document.activeElement?.closest('#app') && document.activeElement!.getBoundingClientRect(), note = $('#toast').getBoundingClientRect();
+  if (field && field.bottom > note.top && field.top < note.bottom) scrollBy(0, field.bottom - note.top + 16);
+  announce(said);
+  startUndoTimer();
+}
+
 /** The settings changed under a text to copy, in another tab for example: it goes. A setup deleted here can still come back. */
 export function dropStaleText() {
   if (!toCopy || undoKey === JSON.stringify(state)) return;

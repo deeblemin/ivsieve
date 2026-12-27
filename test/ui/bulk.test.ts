@@ -320,6 +320,37 @@ describe('names, before anything is saved', () => {
     expect($('.shared-note').textContent).toContain('Saved as a new setup, Medicham.');
   }, 60_000);
 
+  it('an edit that saves a link says so at the bottom, with a way to rename it, through more typing', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    await open(`#s=${encodeState(of('medicham'))}`);
+    const box = $<HTMLInputElement>('[data-k="topN"]');
+    box.focus();
+    type(box, '3');
+    await settle();
+    type(box, '33');
+    await settle();
+    expect($('#toast').hidden).toBe(false);
+    expect($('#toast span').textContent).toBe('Saved as a new setup, “Medicham”.');
+    expect($('#undo').hidden).toBe(true);
+    expect(document.activeElement).toBe(box); // typing goes on
+    await click('#undo-rename');
+    expect($('#toast').hidden).toBe(true);
+    expect(document.activeElement?.id).toBe('setup-name');
+    type($<HTMLInputElement>('#setup-name'), 'From Kim');
+    await until(() => names()[1] === 'From Kim'); // saved a moment after the typing
+    expect(document.body.textContent).not.toContain('Saved as a new setup, Medicham');
+  }, 60_000);
+
+  it('a change that can be undone keeps its Undo when it saves the link', async () => {
+    have({ name: 'Mine', state: of('swampert') });
+    await open(`#s=${encodeState(of('medicham', 'registeel'))}`);
+    await click('[data-del="1"]');
+    expect($('#toast span').textContent).toBe('Removed Registeel. Saved as a new setup, “Medicham”.');
+    expect($('#undo').hidden).toBe(false);
+    await click('#undo');
+    expect(saved().setups[1].state.targets.map((t) => t.species)).toEqual(['medicham', 'registeel']);
+  }, 60_000);
+
   it('an edit that saves a link leaves its warnings up, and Close takes the whole note away', async () => {
     have({ name: 'Mine', state: of('swampert') });
     await open(`#s=${encodeState({ ...of('medicham'), guardsOff: ['!shiny'] })}`);

@@ -102,3 +102,24 @@ test('new setups start with the player\'s own choices, on this device only', asy
   await expect(other.locator('[data-guard="!xxs"]')).toBeChecked();
   await other.close();
 });
+
+test('an edit that saves a link says so, clear of the field being typed in', async ({ page }) => {
+  await page.goto('./');
+  await strings(page);
+  const link = page.url();
+  await page.locator('[data-k="speciesName"]').fill('Medicham');
+  await page.locator('[data-k="speciesName"]').press('Tab');
+  await expect.poll(() => page.url()).not.toBe(link);
+  await open(page, link);
+  await strings(page);
+  const field = page.locator('[data-k="topN"]');
+  await field.evaluate((e) => e.scrollIntoView({ block: 'end' })); // as low as it can be
+  await field.fill('30');
+  const note = page.locator('#toast');
+  await expect(note).toContainText('Saved as a new setup, “Azumarill”.');
+  await expect(field).toBeFocused();
+  await expect.poll(async () => { const f = (await field.boundingBox())!, n = (await note.boundingBox())!; return f.y + f.height <= n.y || f.x >= n.x + n.width || f.x + f.width <= n.x; }).toBe(true);
+  await note.getByRole('button', { name: 'Rename it' }).click();
+  await page.locator('#setup-name').fill('From Kim');
+  await expect(page.locator('#setup-pick option')).toHaveText(['Medicham', 'From Kim']);
+});

@@ -21,6 +21,8 @@ interface Page {
   refresh: (now?: boolean) => void;
   later: () => void;
   clearUndo: () => void;
+  /** An edit saved the link on screen as a setup of this name. */
+  tellSaved: (name: string) => void;
 }
 export let page: Page;
 export function connect(p: Page) { page = p; }
@@ -347,6 +349,7 @@ export function keepShared(name?: string): Setup | null {
   setTabSetup(openId);
   seeNew();
   page.renderSetups();
+  if (name === undefined && canStore) page.tellSaved(kept.name);
   return kept;
 }
 /** What the note about a link on screen says, to put back with unkeep(). */

@@ -30,7 +30,7 @@ import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWord
 import { byId, findSpecies } from './app/plan';
 import { markStale, show } from './app/results';
 import {
-  adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
+  adding, address, anew, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
   openSetup, persist, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAskFresh, setBrokenLink, setDeletedName, setDrafts, setFirstVisit, setKeptName,
   setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView, sharedPending, shareLink, slot, speciesName, state, store,
 } from './app/session';
@@ -50,14 +50,14 @@ import {
 import { canary } from './app/strategy';
 import { extraCopies, inputKey, jobKey, setAskAtCopy, setRefusedFor, setTagAsk, shown, shownNames, shownPieces, upToDate } from './app/strings';
 import { applyTheme, setTheme, THEME, themeNow } from './app/theme';
-import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, undoKey, undoState, undoTimer, withUndo } from './app/undo';
+import { applyUndo, clearUndo, dropStaleText, startUndoTimer, tell, tellSaved, undoKey, undoState, undoTimer, withUndo } from './app/undo';
 import { answer, answerOf, changedSince, WORD_INFO, wordProblem, WORDS_KEY, type Answer } from './app/wordCheck';
 import { askNow, forgetTyped, isFix, langStanding, leftText, takeWord, wordIn } from './app/wordsNeeded';
 import { displayName, type SpeciesRow } from './data';
 
 /* ---------- drawing the page ---------- */
 
-connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => later(), clearUndo });
+connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => later(), clearUndo, tellSaved });
 /** What the fields on screen were drawn for (see drafts). */
 let drawnDrafts = drafts;
 
@@ -283,6 +283,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'undo-rename') {
     clearUndo();
+    if (keptName) { setKeptName(''); renderSetupBar(); } // the note at the top would go on giving the old name
     const m = document.getElementById('setup-manage') as HTMLDetailsElement | null;
     if (m) m.open = true;
     const box = document.getElementById('setup-name') as HTMLInputElement | null;
