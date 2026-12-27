@@ -267,8 +267,8 @@ describe('looking at a setup before adding it', () => {
     have({ name: 'Mine', state: { ...of('umbreon'), targets: [{ species: 'umbreon', family: true, rules: [rule('ultra')] }] } });
     let now = Date.now();
     const slow = vi.spyOn(Date, 'now').mockImplementation(() => (now += 60)); // every look at the clock finds it later, as on a slow phone
-    const said: string[] = [];
-    const watch = new MutationObserver(() => { const el = document.querySelector('#bulk-size'); if (el) said.push(`${el.textContent} ${$$('.bulk-list .warn').length}`); });
+    const said: string[] = [], before = document.querySelector('#bulk-panel'); // the last test's page is still there, and may yet draw
+    const watch = new MutationObserver(() => { const el = document.querySelector('#bulk-size'); if (el && el.closest('#bulk-panel') !== before) said.push(`${el.textContent} ${$$('.bulk-list .warn').length}`); });
     watch.observe(document, { childList: true, subtree: true, characterData: true });
     try {
       await openLink(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name, i) => ({ name, state: { ...of('umbreon'), catchDays: i } })));
