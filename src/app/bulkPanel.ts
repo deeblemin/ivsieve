@@ -209,6 +209,8 @@ function namesHere(): Map<string, string> {
 }
 /** Whose keepers here each would take, by place in the link: the page says it above Copy, but only once the setup is open. */
 let risks = new Map<number, string>(), weighing = 0;
+/** The list is on screen while that is still being worked out: said there, or no warning yet would read as nothing to warn about. */
+let checking = false;
 function riskOf(st: State, others: Setup[]): string {
   const hit = p.clashes(st, others), single = hit.length === 1;
   const species = [...new Set(hit.flatMap((x) => x.species.map((s) => p.speciesName(s.id)!)))];
@@ -221,12 +223,12 @@ async function weigh() {
   for (const [i, x] of others.length ? sent.entries() : []) {
     found.set(i, riskOf(x.state, others));
     if (Date.now() - rest < 50) continue;
-    if (reading && Date.now() - start > 300) { reading = false; draw(); }
+    if (!checking && Date.now() - start > 300) { reading = false; checking = true; draw(); }
     await new Promise((r) => setTimeout(r));
     if (mine !== weighing || during !== turn) return;
     rest = Date.now();
   }
-  risks = found; reading = false;
+  risks = found; reading = false; checking = false;
   draw();
 }
 function addHtml(): string {
@@ -245,7 +247,7 @@ function addHtml(): string {
     ], [off.length ? `Doesn't protect ${list(off)}.` : '', same ? '' : risks.get(i) ?? ''], ticked.has(i) ? namingHtml(i, name, name !== plain) : '');
   });
   const over = k > space;
-  const foot = over ? (space ? `You have room for ${n(space)} more (${MAX_SETUPS} at most). Tick fewer, or delete some of yours first.` : `You have ${MAX_SETUPS} setups, the most this page keeps. Delete some first.`) : k ? '' : 'Tick at least one setup.';
+  const foot = over ? (space ? `You have room for ${n(space)} more (${MAX_SETUPS} at most). Tick fewer, or delete some of yours first.` : `You have ${MAX_SETUPS} setups, the most this page keeps. Delete some first.`) : !k ? 'Tick at least one setup.' : checking ? 'Checking against your setups…' : '';
   return page(one() ? 'Add setup' : 'Add setups', 'Cancel', `
     <p>${one() ? '' : `This link holds ${many(sent.length)}. `}Nothing is saved until you add ${one() ? 'it' : 'them'}, and your own setups stay as they are.</p>
     ${lost.map((x) => `<p class="warn">${esc(x)}</p>`).join('')}
@@ -328,7 +330,7 @@ function open(as: typeof mode) {
     });
     document.body.append(dlg);
   }
-  mode = as; typed = new Map(); naming = new Set(); risks = new Map(); added = false; turn++;
+  mode = as; typed = new Map(); naming = new Set(); risks = new Map(); added = false; checking = false; turn++;
   draw(true);
   if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); }
   document.documentElement.classList.add('panel-open');

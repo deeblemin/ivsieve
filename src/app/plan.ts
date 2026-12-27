@@ -237,8 +237,9 @@ export interface Clash { species: SpeciesRow; leagues: League[]; keeps: string[]
 /**
  * Setups with keepers these strings can select (Umbreon for Ultra League there, only for Great League here). For each, its name
  * and each such species. Judged by what each keeps, never by how its settings are written: other numbers can keep the same, or less.
+ * why: also what causes it (clashes), which takes several times as long.
  */
-export function clashingSetups(state: State, others: { name: string; state: State }[]): { name: string; species: SpeciesRow[]; clashes: Clash[] }[] {
+export function clashingSetups(state: State, others: { name: string; state: State }[], why = true): { name: string; species: SpeciesRow[]; clashes: Clash[] }[] {
   let mine: Entry[] | undefined; // worked out only if there is something to compare
   const takes = (st: State, i: number) => plan(st, i).entries.some((e) => takesFrom(mine ??= entriesOf(state), e));
   /** Which of its leagues, and which of the choices for every species, hold keepers these strings can select: each tried alone. */
@@ -255,7 +256,7 @@ export function clashingSetups(state: State, others: { name: string; state: Stat
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
     const hit = st.targets.flatMap((t, i) => {
       const s = byId.get(t.species);
-      return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && takes(st, i) ? [{ species: s, ...causes(st, t) }] : [];
+      return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && takes(st, i) ? [{ species: s, ...(why ? causes(st, t) : { leagues: [], keeps: [] }) }] : [];
     });
     return hit.length ? [{ name, species: [...new Set(hit.map((x) => x.species))], clashes: hit }] : [];
   });

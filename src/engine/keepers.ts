@@ -33,16 +33,18 @@ export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number
   return ALL_IVS.filter((_, i) => lists.some((keep) => keep[i]));
 }
 
-/** Lists worked out before: the same one is asked for with and without Best Buddy. */
-const known = new Map<string, Uint8Array>();
-/** The IVs topKeepers keeps at one level, by place in ALL_IVS. */
-function topAt(base: BaseStats, cap: number | null, L: number, n: number, by: RankBy, minCp: number, minAtk: number): Uint8Array {
-  const key = [base.atk, base.def, base.hp, cap, L, n, by, minCp, minAtk].join();
-  const had = known.get(key);
+interface Ranking { scores: Float64Array; ranked: Float64Array }
+const rankings = new Map<string, Ranking>();
+/**
+ * Every IV's score at one level, by place in ALL_IVS (-1: not ranked), and the scores of those that reach the minimum Attack
+ * unrounded, lowest first. Remembered, since a top 50 and a top 100 are cut from the same one.
+ */
+function ranking(base: BaseStats, cap: number | null, L: number, by: RankBy, minCp: number, minAtk: number): Ranking {
+  const key = [base.atk, base.def, base.hp, cap, L, by, minCp, minAtk].join();
+  const had = rankings.get(key);
   if (had) return had;
   // Plain loops here: Float64Array.from and filter take several times as long.
-  const keep = new Uint8Array(ALL_IVS.length), scores = new Float64Array(ALL_IVS.length).fill(-1);
-  const reached = new Float64Array(ALL_IVS.length); // the scores of those that reach the minimum Attack unrounded
+  const scores = new Float64Array(ALL_IVS.length).fill(-1), reached = new Float64Array(ALL_IVS.length);
   let count = 0;
   for (let i = 0; i < ALL_IVS.length; i++) {
     const s = bestStats(base, ALL_IVS[i], cap, L);
@@ -50,13 +52,18 @@ function topAt(base: BaseStats, cap: number | null, L: number, n: number, by: Ra
     scores[i] = by === 'product' ? s.product : s.def * s.hp;
     if (s.atk >= minAtk) reached[count++] = scores[i];
   }
-  if (n > 0) {
-    const ranked = reached.subarray(0, count).sort(); // numbers alone, lowest first: far quicker than sorting the IVs
-    const cut = ranked.length < n ? 0 : ranked[ranked.length - n];
-    for (let i = 0; i < scores.length; i++) if (scores[i] >= 0 && scores[i] >= cut - 1e-9) keep[i] = 1;
-  }
-  if (known.size >= 500) known.clear(); // bounded: 4 KB each
-  known.set(key, keep);
+  const made = { scores, ranked: reached.subarray(0, count).sort() }; // numbers alone: far quicker than sorting the IVs
+  if (rankings.size >= 250) rankings.clear(); // bounded: 64 KB each
+  rankings.set(key, made);
+  return made;
+}
+/** The IVs topKeepers keeps at one level, by place in ALL_IVS. */
+function topAt(base: BaseStats, cap: number | null, L: number, n: number, by: RankBy, minCp: number, minAtk: number): Uint8Array {
+  const keep = new Uint8Array(ALL_IVS.length);
+  if (n <= 0) return keep;
+  const { scores, ranked } = ranking(base, cap, L, by, minCp, minAtk);
+  const cut = ranked.length < n ? 0 : ranked[ranked.length - n];
+  for (let i = 0; i < scores.length; i++) if (scores[i] >= 0 && scores[i] >= cut - 1e-9) keep[i] = 1;
   return keep;
 }
 
