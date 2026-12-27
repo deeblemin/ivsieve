@@ -105,3 +105,19 @@ test('boxes above each other keep a gap between them, at any width', async ({ pa
     expect(tight, `${width} px wide`).toEqual([]);
   }
 });
+
+test('boxes above each other line up at both edges, at any width', async ({ page }) => {
+  for (const width of [320, 411, 480, 481, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
+    const edges = await page.evaluate(() => ['.card', '#add', '#session', '#keep', '.piece', '#opts'].map((s) => {
+      const r = document.querySelector(s)!.getBoundingClientRect();
+      return `${Math.round(r.left)} to ${Math.round(r.right)}`;
+    }));
+    expect([...new Set(edges)], `${width} px wide`).toHaveLength(1);
+    // The frame around the open list of setups is wider than what is in it, but stays on the screen.
+    await page.locator('#setup-manage > summary').click();
+    expect(await page.locator('#setup-manage').evaluate((e) => e.getBoundingClientRect().left), `${width} px wide`).toBeGreaterThanOrEqual(0);
+  }
+});

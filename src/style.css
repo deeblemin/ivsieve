@@ -91,6 +91,7 @@ h3.group{font-size:15px;margin:14px 0 4px}
 .warn{color:var(--bad)}
 .facts{display:flex;flex-wrap:wrap;gap:0 16px;margin:0 0 4px}
 .facts b{font-size:18px}.facts .meta{margin-left:4px}
+@media (max-width:359px){.facts{gap:0 8px}.facts b{font-size:16px}} /* on one line, with digits to spare: at the edge, one digit more would move the strings */
 details{margin-top:10px}
 summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;list-style-position:inside}
 summary::-webkit-details-marker{display:none}
@@ -102,7 +103,7 @@ th:first-child,td:first-child{text-align:left}
 td:nth-child(2),th:nth-child(2){text-align:left}
 .scroll{overflow-x:auto;max-height:340px;overflow-y:auto}
 .ivrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:340px}
-.rule{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.rule,.rule+details{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.rule+details{padding-top:4px} /* what follows the last league is about all of them */
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .content{padding-bottom:32px}
 .faq{border-top:1px solid var(--line);padding-top:20px;margin-top:8px;max-width:75ch}
@@ -120,7 +121,7 @@ html{scroll-padding-bottom:88px}@media (max-width:359px){html{scroll-padding-bot
 .bar.away{display:none}
 footer{background:var(--plane);padding:18px 0 calc(18px + env(safe-area-inset-bottom));font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:480px){
-  .card,.opts{padding:12px;margin-left:-4px;margin-right:-4px}
+  .wrap{padding:0 max(12px,env(safe-area-inset-left))}.card,.opts{padding:12px}
   .stats{grid-template-columns:5.5em repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -203,6 +204,7 @@ main:focus{outline:none}
 .setup-pick{display:flex;align-items:center;gap:8px}.setup-pick label{font-weight:500}.setup-pick select{flex:1;min-width:0}
 #setup-manage summary{font-weight:500;min-height:44px;display:flex;align-items:center;cursor:pointer}
 #setup-manage[open]{border:1px solid var(--line);border-radius:8px;padding:0 12px 10px;margin:9px -13px 0} /* the frame goes around what was there, which stays in its place */
+@media (max-width:480px){#setup-manage[open]{padding:0 8px 10px;margin:9px -9px 0}}
 #setup-manage .row{margin-top:8px}
 .shared-note{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--plane)}.shared-note p{margin:0 0 8px}
 .open-link{margin-top:12px}.open-link .row textarea{flex:1 1 200px;min-width:0}
