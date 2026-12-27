@@ -38,7 +38,8 @@ const budgets = [
   // 69.5 KB since 26 Dec 2026: evolutions whose best IVs are kept already told apart, and what to add for another setup's keepers (0.9 KB).
   // 70 KB since 26 Dec 2026: top lists remembered, and names prepared only when searched (0.1 KB, for a third less start-up work on a slow phone).
   // 71.5 KB since 27 Dec 2026: “Protect them here too”, which adds what another setup keeps to this one (1 KB).
-  ['main script', pick(/^index-.*\.js$/), 71.5 * KB],
+  // 72 KB since 27 Dec 2026: the strings and “Copied ✓” on the screen after a tap whose button goes away (0.2 KB), when 59 bytes were left.
+  ['main script', pick(/^index-.*\.js$/), 72 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
