@@ -74,7 +74,7 @@ function ruleHtml(rules: Rule[], ti: number, ri: number): string {
     <div class="grid fixed">
       <label>Keep<select ${k('mode')}>${opt('top', 'The best IVs', r.mode)}${opt('stats', 'Custom limits', r.mode)}</select></label>
       ${r.mode === 'top' ? `
-      <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def × HP)', r.rankBy)}</select></label>
+      <label>Ranked by<select ${k('rankBy')}>${opt('product', 'Stat product', r.rankBy)}${opt('bulk', 'Bulk (Def×HP)', r.rankBy)}</select></label>
       <label>How many<input inputmode="numeric" ${k('topN')} value="${esc(r.topN)}"></label>` : ''}
     </div>
     <details class="more" data-more="${ti}-${ri}"${moreOpen.has(r) ? ' open' : ''}><summary>${esc(moreLabel(r))}</summary>
