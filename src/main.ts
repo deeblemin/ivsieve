@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
+import { borrowNow, fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -423,6 +423,17 @@ document.addEventListener('click', (e) => {
     refresh(true);
     focusQuietly(document.getElementById(`card-h-${i}`));
     return announce(`Now sorting for ${listNames(add.map(displayName))}, each with the same leagues. Each also covers ${displayName(s)}.${fits.map((f) => f.off).join('')}`);
+  }
+  if (b.id === 'protect-too') {
+    const add = borrowNow(); // worked out again: another tab may have changed that setup
+    if (!add) return refresh(true);
+    pinCards();
+    add.cards.forEach((t) => cardOpen.set(t, false));
+    return withUndo('This setup now protects those keepers too. The other setup is unchanged.', () => {
+      add.rules.forEach(({ i, rule }) => state.targets[i].rules.push(rule));
+      state.targets.push(...add.cards);
+      add.keeps.forEach((k) => { state[k] = true; });
+    });
   }
   if (b.dataset.evoAdd) {
     const [i, ids] = b.dataset.evoAdd.split('|'), t = state.targets[+i];

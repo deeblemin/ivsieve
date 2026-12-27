@@ -1,5 +1,6 @@
 /* What the strings can take and what stays, said beside them before they are copied. */
 import { displayName, megasOf, SPECIES, storageForm, type SpeciesRow } from '../data';
+import { borrow, type Borrowed } from './borrow';
 import { ownLimits, room, sameBest } from './cardNotes';
 import { lineNames, listNames, orList, prose, stageName } from './cardText';
 import { changedSinceCopy, keptBy, newGuards } from './copies';
@@ -149,8 +150,20 @@ export function changedCopyHtml(): string {
 }
 
 type Clashing = ReturnType<typeof clashingSetups>;
+const otherSetups = () => (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
 /** The other setups here whose keepers these strings can select. */
-export const clashesNow = (): Clashing => clashingSetups(state, (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId));
+export const clashesNow = (): Clashing => clashingSetups(state, otherSetups());
+/** What “Protect them here too” would add, if it fits. */
+export const borrowNow = () => borrow(state, otherSetups());
+/** What that button does, said beside it. New species are named apart: the strings then select some of them too. */
+function borrowText({ rules, cards, keeps }: Borrowed, whose: string): string {
+  const by = new Map<string, Set<string>>();
+  for (const [id, r] of [...rules.map(({ i, rule }) => [state.targets[i].species, rule] as const), ...cards.flatMap((t) => t.rules.map((r) => [t.species, r] as const))])
+    by.set(id, new Set([...(by.get(id) ?? []), inLeague(SHORT[r.league])]));
+  const each = [...by].map(([id, ls]) => `${displayName(byId.get(id)!)} (${listNames([...ls])})`), on = keeps.map((k) => KEEPS.find(([x]) => x === k)![1]);
+  const does = [...(each.length ? [`copies ${whose} rules for ${few(each, 3)} to this setup`] : []), ...(on.length ? [`turns on ${listNames(on)} for every species here`] : [])].join(', and ');
+  return `The button ${does}.${cards.length ? ` These strings will then also sort ${few(cards.map((t) => displayName(byId.get(t.species)!)), 3)}.` : ''}`;
+}
 /** What to add for them, with the leagues they are kept for there: "Jolteon to this setup for Great League, with the settings it has there". */
 function toAdd(clashes: Clash[]): string {
   const by = new Map<SpeciesRow, Set<string>>();
@@ -168,8 +181,12 @@ export function clashHtml(hit: Clashing): string {
   const clashes = hit.flatMap((x) => x.clashes), byLeague = clashes.filter((c) => c.leagues.length), keeps = KEEPS.map(([, l]) => l).filter((l) => clashes.some((c) => c.keeps.includes(l)));
   const all = [...new Set(byLeague.map((x) => x.species))], what = all.length > 3 ? 'those species' : esc(listNames(all.map(displayName)));
   const listed = all.some((s) => state.targets.some((t) => t.species === s.id)); // then adding it isn't the way: its card needs the rest
+  const why = `Your ${hit.length === 1 ? 'setup' : 'setups'} ${first(names)} also ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers.`;
+  const add = borrowNow();
+  if (add) return `<div class="note-ask"><p class="warn" id="clash">${why}</p><p class="hint">${esc(borrowText(add, hit.length === 1 ? 'its' : 'their'))}</p>
+    <div class="row"><button type="button" id="protect-too">Protect them here too</button></div></div>`;
   const how = [...(all.length ? [listed ? `put everything you keep for ${what} in one setup` : `add ${toAdd(byLeague)}`] : []), ...(keeps.length ? [`turn on ${listNames(keeps)} under What to keep`] : [])];
-  return `<p class="warn" id="clash">Your ${hit.length === 1 ? 'setup' : 'setups'} ${first(names)} also ${hit.length === 1 ? 'keeps' : 'keep'} some of these Pokémon, and these strings don't protect ${hit.length === 1 ? 'its' : 'their'} keepers.${how.length ? ` To protect them too, ${how.join(', and ')}.` : ''}</p>`;
+  return `<p class="warn" id="clash">${why}${how.length ? ` To protect them too, ${how.join(', and ')}.` : ''}</p>`;
 }
 
 /** What a tag can't be named beside these strings: how the page says it, and what the tag search looks for. */
