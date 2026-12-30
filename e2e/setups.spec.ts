@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { openPicked } from './open';
 
 // These addresses differ only after "#", where a plain goto doesn't load the page afresh: start from a blank page.
 const open = async (page: import('@playwright/test').Page, url: string) => { await page.goto('about:blank'); await page.goto(url); };
 const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
 
 test('a shared link never overwrites saved settings, and setups survive a reload', async ({ page, context }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.locator('[data-k="speciesName"]').fill('Medicham');
   await page.locator('[data-k="speciesName"]').press('Tab');
@@ -15,7 +16,7 @@ test('a shared link never overwrites saved settings, and setups survive a reload
 
   // a friend's link, in another tab
   const friend = await context.newPage();
-  await friend.goto('./');
+  await openPicked(friend);
   await strings(friend);
   const before = friend.url();
   await friend.locator('[data-k="speciesName"]').fill('Registeel');
@@ -55,13 +56,13 @@ test('a shared link never overwrites saved settings, and setups survive a reload
 });
 
 test('two tabs on different setups keep their own', async ({ page, context }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.locator('#setup-manage > summary').click();
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await expect(page.locator('#setup-pick')).toBeVisible();
   const other = await context.newPage();
-  await other.goto('./');
+  await openPicked(other);
   await strings(other);
   await other.locator('#setup-pick').selectOption({ index: 0 });
   await other.locator('[data-k="topN"]').fill('25');
@@ -75,7 +76,7 @@ test('two tabs on different setups keep their own', async ({ page, context }) =>
 });
 
 test('new setups start with the player\'s own choices, on this device only', async ({ page, browser }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.locator('.guards-box > summary').click();
   await page.locator('[data-guard="!xxs"]').uncheck();
@@ -104,7 +105,7 @@ test('new setups start with the player\'s own choices, on this device only', asy
 });
 
 test('an edit that saves a link says so, clear of the field being typed in', async ({ page }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   const link = page.url();
   await page.locator('[data-k="speciesName"]').fill('Medicham');

@@ -52,8 +52,6 @@ export function megaForms(dex: number): string[][] {
   return v;
 }
 const megas = new Map<number, string[][]>();
-/** Whether one of its forms is XXL by definition (Super Size Pumpkaboo), so that leaving out XXL ones would hide them all. */
-export const alwaysXxl = (dex: number): boolean => dexInfo(dex).forms.some((f) => f.size === 'xxl');
 /** Found as it is in the wild, more or less: it evolves from nothing. */
 export const isFirst = (dex: number) => !evolved.has(dex);
 const evolved = new Set(SPECIES.filter((s) => s.from).map((s) => s.dex));

@@ -88,14 +88,14 @@ them, and what the page runs if the browser can't use background workers.
 
 ## All species at once
 
-A setup of this kind has `state.all` (the rules), and its cards are exceptions to them. [`src/main.ts`](../src/main.ts) and the rest of the page reach what is
+A setup of this kind has `state.all` (the rules), and its cards are exceptions to them. A first visit starts with one (`firstForAll` in `src/app/state.ts`); the example of picked species is one tap away, and neither is saved until it is changed. [`src/main.ts`](../src/main.ts) and the rest of the page reach what is
 special about it through `forAll` in `src/app/kind.ts`: all of it is in `src/app/all/`, and loads the first time such a setup opens.
 
 1. `asksOf` in [`src/app/all/wants.ts`](../src/app/all/wants.ts) turns the rules, exceptions and rankings into what each species keeps. An exception takes the place of the rule for its
    league. A species that no ranking has counts as a top one in each league where it has the CP. A number that is newer than the rankings, or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether.
 2. `solveAll` in [`src/app/all/solve.ts`](../src/app/all/solve.ts) has the workers find those IVs, build the strings and check them.
 3. [`src/engine/many.ts`](../src/engine/many.ts) builds them. Species that keep much the same IVs share a paste: it leaves out the boxes any of them needs, then a few boxes for one
-   number alone (`!183,…`). Forms that a protection would hide altogether are let through (`!26,alola,mega0`, `!xxl,710`).
+   number alone (`!183,…`). Forms without a Mega are let past the term for Mega Evolved ones (`!26,alola,mega0`). Unlike in a setup for picked species, `!xxl` keeps Super Size Pumpkaboo.
 
 [`src/app/all/view.ts`](../src/app/all/view.ts) draws it. The rankings and raid attackers are in `src/data/rankings.json`, built by `scripts/build-rankings.mjs`.
 

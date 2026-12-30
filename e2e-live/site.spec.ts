@@ -13,6 +13,8 @@ test('the published site opens, builds a checked string and copies it', async ({
   await expect(page.locator('#result .ok')).toContainText('Checked: no keeper under its CP cap is selected.');
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
 
+  await page.locator('input[name=kind][value=picked]').check();
+  await expect(page.locator('.piece > code').first()).toContainText('183,184', { timeout: 45_000 });
   // A species of our own choosing, so the string is one the page had to build.
   await page.locator('#add').click();
   await page.locator('[data-k="speciesName"]').nth(1).fill('Medicham');

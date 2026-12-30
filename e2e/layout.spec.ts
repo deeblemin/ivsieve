@@ -1,7 +1,8 @@
 // The page holds still while it loads, and nothing the player tabs to hides behind the bottom bar, at any zoom.
 import { expect, test } from '@playwright/test';
+import { openPicked } from './open';
 
-for (const late of [false, true]) test(`the first load barely moves anything${late ? ', nor do fonts that arrive late' : ''}`, async ({ page }) => {
+for (const kind of ['all', 'picked']) for (const late of [false, true]) test(`the first load barely moves anything${late ? ', nor do fonts that arrive late' : ''}: ${kind}`, async ({ page }) => {
   if (late) {
     await page.route('**/*.woff2', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
     // A device whose own font is much wider than the page's: swapping them would move everything.
@@ -10,23 +11,25 @@ for (const late of [false, true]) test(`the first load barely moves anything${la
       await route.fulfill({ response: res, body: `${(await res.text()).replaceAll('system-ui', 'wide-one')}@font-face{font-family:wide-one;src:local("DejaVu Sans"),local("Verdana"),local("Liberation Sans")}` });
     });
   }
+  if (kind === 'picked') { await openPicked(page); await page.waitForSelector('[data-copy]'); } // reloaded below, it opens there
   await page.addInitScript(() => {
     const w = window as unknown as { shift: number };
     w.shift = 0;
     new PerformanceObserver((l) => { for (const e of l.getEntries()) w.shift += (e as unknown as { value: number }).value; }).observe({ type: 'layout-shift', buffered: true });
   });
-  await page.goto('/');
+  if (kind === 'picked') await page.reload(); else await page.goto('/');
   await page.waitForSelector('[data-copy]');
+  await expect(page.locator(`input[name=kind][value=${kind}]`)).toBeChecked();
   await page.waitForTimeout(late ? 2000 : 300);
   expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1); // it was 0.54
-  await expect(page.locator('#add')).toBeEnabled();
+  if (kind === 'picked') await expect(page.locator('#add')).toBeEnabled();
   await expect(page.locator('#theme')).toBeEnabled();
 });
 
 for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%', 853, 480], ['a phone at 200%', 195, 390]] as const) {
   test(`the bar leaves room for its text and for the keyboard's place: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/');
+    await openPicked(page);
     await page.waitForSelector('[data-copy]');
     const bar = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -59,7 +62,7 @@ for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%',
 
 for (const lang of ['german', 'thai', 'hindi']) for (const width of [195, 300, 320, 359, 390]) test(`what the keyboard reaches stops above the bar, however tall its text makes it: ${width} px wide, ${lang}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 640 });
-  await page.goto('/');
+  await openPicked(page);
   await page.waitForSelector('[data-copy]');
   await page.locator('#o-lang').evaluate((e: HTMLSelectElement, l) => { e.value = l; e.dispatchEvent(new Event('input', { bubbles: true })); }, lang); // the longest text it has: words to check first
   await expect(page.locator('#bar-text')).toContainText(/words/i);
@@ -73,7 +76,7 @@ for (const lang of ['german', 'thai', 'hindi']) for (const width of [195, 300, 3
 
 for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '150%']]) test(`boxes beside each other line up, however their labels wrap: ${size}`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto('./');
+  await openPicked(page);
   await expect(page.locator('.piece').first()).toBeVisible();
   await page.addStyleTag({ content: `label{font-size:calc(14px * ${parseInt(text) / 100})!important}` });
   const off = await page.evaluate(() => [...document.querySelectorAll('.grid')].flatMap((g) => {
@@ -85,7 +88,7 @@ for (const [size, text] of [['a phone', '100%'], ['a phone with large text', '15
 
 test('a button in the note under the species box works by touch or mouse, though pressing it leaves the box', async ({ browser }) => {
   const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
-  await page.goto('./');
+  await openPicked(page);
   await expect(page.locator('.piece').first()).toBeVisible();
   await page.locator('#sp-0').fill('Impergator');
   await page.locator('[data-use-lang]').click();
@@ -131,7 +134,7 @@ for (const width of [170, 195, 320, 390, 1280]) test(`the Mega search: what “W
 
 test('no sentence falls apart: words marked inside a label or row stay in its line', async ({ page }) => {
   // In a flex or grid box, every loose run of text beside an element becomes a box, on a line, of its own.
-  await page.goto('/');
+  await openPicked(page);
   await expect(page.locator('#result .copy').first()).toBeVisible();
   const broken = await page.evaluate(() => {
     for (const d of document.querySelectorAll('details')) d.open = true;

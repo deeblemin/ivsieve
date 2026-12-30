@@ -40,6 +40,7 @@ await ev('__v.long = []; 1');
 const center = async (sel) => { const at = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'center'}); const r = el.getBoundingClientRect(); if (!r.width) throw new Error('not visible: ' + ${JSON.stringify(sel)}); return [r.x + r.width/2, r.y + r.height/2]; })()`); if (!at) throw new Error(`can't tap ${sel}: not on screen`); return at; };
 const tap = async (sel) => { const [x, y] = await center(sel); await sleep(300); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(1500); };
 const typeKeys = async (text) => { for (const ch of text) { await send('Input.dispatchKeyEvent', { type: 'keyDown', text: ch, key: ch }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch }); await sleep(120); } await sleep(1500); };
+await tap('input[name=kind][value=picked]'); await sleep(2000); // the example of picked species
 // 1) type into N
 await tap('input[data-k="topN"]'); await ev('document.querySelector(\'input[data-k="topN"]\').select(); 1'); await typeKeys('50');
 // 2) tick best buddy

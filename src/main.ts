@@ -550,7 +550,11 @@ document.addEventListener('toggle', (e) => {
 }, true);
 
 applyTheme(themeNow());
-if (state.all) loadAll().then(() => refresh(true), () => { renderSetupBar(); noPart(); }); else refresh(true);
+if (state.all) {
+  renderSetupBar(); // the switch works meanwhile
+  $('#kind-hint').textContent = 'Loading…';
+  loadAll().then(() => refresh(true), () => { renderSetupBar(); noPart(); });
+} else refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
 let reopen = false;
 try { reopen = sessionStorage.getItem('ivsieve-wordcheck-open') === langNow(); } catch { /* ignore */ }

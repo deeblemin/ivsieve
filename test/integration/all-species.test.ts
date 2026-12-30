@@ -16,8 +16,8 @@ import { dexInfo } from '../../src/data';
 import type { Card, Spread } from './second-opinion';
 
 describe('strings for all species', () => {
-  it('let through the forms a protection would hide altogether, and nothing else it protects', async () => {
-    const o = await build(allState()), tests = o.pieces.map((p) => compile(p.core ?? p.text));
+  it('let through the forms with no Mega of a number that has one, and Super Size Pumpkaboo only where XXL ones are sorted', async () => {
+    let tests = (await build(allState())).pieces.map((p) => compile(p.core ?? p.text));
     const taken = (dex: number, region: string, more: object = {}) => ALL_IVS.filter((iv) => { const mon = { ...plain(dex, dexInfo(dex), iv, 20, { region }), ...more }; return tests.some((t) => t(mon)); }).length;
     const xxl = { flags: new Set(['xxl']) };
     for (const [dex, home, region] of [[26, 'kanto', 'alola'], [80, 'kanto', 'galar']] as const) {
@@ -26,6 +26,8 @@ describe('strings for all species', () => {
       expect(taken(dex, home, { mega: [1, 1] })).toBe(0); // it has Mega Evolved
       expect(taken(dex, region, xxl)).toBe(0);
     }
+    for (const dex of [710, 711]) expect(taken(dex, 'kalos', xxl)).toBe(0);
+    tests = (await build(allState({}, { guardsOff: ['!xxl'] }))).pieces.map((p) => compile(p.core ?? p.text));
     for (const dex of [710, 711]) expect(taken(dex, 'kalos', xxl)).toBeGreaterThan(1000);
   }, 240_000);
 
@@ -37,10 +39,10 @@ describe('strings for all species', () => {
     for (const t of o.texts) expect(t.length).toBeLessThanOrEqual(5000);
     const seen = wrongly(o.texts, generalCards(numbers), raidNumbers(), o.pieces.flatMap((p) => p.dexes));
     expect(seen.wrong).toEqual([]);
-    // Nothing is missed for no reason: only Legendary, Mythical and Ultra Beast ones. Not Alolan Raichu, whose number has a Mega though it has none, nor the size of Pumpkaboo that is always XXL.
+    // Nothing is missed for no reason: only Legendary, Mythical and Ultra Beast ones. And the size of Pumpkaboo that is always XXL, as XXL ones stay. Not Alolan Raichu, whose number has a Mega though it has none.
     const special = new Set(Object.values(rankings.special).flat());
-    expect(seen.missed.filter((id) => !special.has(numberOf(id)))).toEqual([]);
-    expect(seen.found).toEqual(expect.arrayContaining(['raichu_alolan', 'slowbro_galarian', 'pumpkaboo_super', 'gourgeist_super']));
+    expect(seen.missed.filter((id) => !special.has(numberOf(id)))).toEqual(['pumpkaboo_super', 'gourgeist_super']);
+    expect(seen.found).toEqual(expect.arrayContaining(['raichu_alolan', 'slowbro_galarian']));
     expect(seen.found.length).toBeGreaterThan(600);
   }, 240_000);
 

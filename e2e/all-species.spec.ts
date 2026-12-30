@@ -1,6 +1,7 @@
 // Setups for all species in real browsers, with the real rankings and strings: they are built and checked, can be copied, and nothing
 // moves under the finger. What each choice means is tested in test/unit/all-wants.test.ts and test/ui/all-species.test.ts.
 import { expect, test, type Page } from '@playwright/test';
+import { openPicked, toPicked } from './open';
 
 const SLOW = { timeout: 60_000 };
 const ready = async (page: Page) => { await page.waitForTimeout(400); await expect(page.locator('#result.busy, #result.stale')).toHaveCount(0, SLOW); };
@@ -15,8 +16,9 @@ function watchErrors(page: Page) {
 test('switching to all species gives strings for hundreds of them, checked, and going back gives the setup from before', async ({ page, context, browserName }) => {
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors = watchErrors(page);
-  await page.goto('/');
+  await openPicked(page);
   await expect(page.locator('.piece code').first()).toBeVisible(SLOW);
+  await ready(page);
   const before = await page.locator('.piece code').first().textContent();
   await page.locator('input[name=kind][value=all]').check();
   await expect(page.locator('.piece')).toHaveCount(6, SLOW);
@@ -37,12 +39,14 @@ test('switching to all species gives strings for hundreds of them, checked, and 
 
 test.describe('on a slow connection', () => {
   test.use({ serviceWorkers: 'block' }); // or it answers from its cache
-  test('tapping back while the part for all species still loads stays with the picked species', async ({ page, browserName }) => {
+  test('going to picked species while the part for all species still loads, on a first visit or after a tap, stays there', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
     let go = () => {};
     const held = new Promise<void>((r) => { go = r; });
     await page.route(/\/assets\/(view|rankings)-/, async (route) => { await held; await route.continue(); });
     await page.goto('/');
+    await expect(page.locator('#kind-hint')).toHaveText('Loading…');
+    await toPicked(page);
     await expect(page.locator('.piece code').first()).toBeVisible(SLOW);
     await page.locator('input[name=kind][value=all]').check();
     await expect(page.locator('#kind-hint')).toHaveText('Loading…');

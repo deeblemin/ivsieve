@@ -1,17 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
+import { KEYS } from '../../src/app/setupStore';
+import { encodeState, example } from '../../src/app/state';
 import TERMS from '../../src/data/terms.json';
 
 const TAG_WORDS = [...new Set(Object.values(TERMS.languages).flatMap((l) => Object.values(l.terms))), '@type', '@number'];
 
-/** Load the real page markup into jsdom, stub browser APIs jsdom lacks, then start the app. */
-export async function boot(search = '', tagsAnswered = true) {
+/** With nothing saved, a new visitor who tapped "Species I pick" and changed nothing yet: the example is on screen, in this tab's own address. */
+function onPicked(): string {
+  try {
+    if (localStorage.getItem(KEYS.setups) || localStorage.getItem(KEYS.legacy)) return '';
+    const link = encodeState(example());
+    sessionStorage.setItem(KEYS.address, link);
+    return `#s=${link}`;
+  } catch { return ''; }
+}
+/**
+ * Load the real page markup into jsdom, stub browser APIs jsdom lacks, then start the app. Without a link or anything saved, it opens on
+ * the example of picked species, which most tests are about. anew: as a new visitor finds it, on all species.
+ */
+export async function boot(search = '', tagsAnswered = true, anew = false) {
   const html = readFileSync(process.cwd() + '/index.html', 'utf8');
   const body = /<body>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[^>]*src=[^>]*><\/script>/, '');
   document.body.innerHTML = body;
   document.documentElement.lang = /<html lang="([^"]+)"/.exec(html)![1];
   document.title = /<title>([^<]+)<\/title>/.exec(html)![1];
-  history.replaceState(null, '', '/' + search);
+  history.replaceState(null, '', '/' + (search || (anew ? '' : onPicked())));
   const clip: string[] = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(async (t: string) => { clip.push(t); }) } });
   Element.prototype.scrollIntoView = vi.fn();
@@ -27,7 +41,7 @@ export async function boot(search = '', tagsAnswered = true) {
 /** What the page listens to on the document and window, so that opening it again leaves no trace of the last time. */
 let listening: (() => void)[] = [];
 /** Opens the page anew, as a reload or another visit does: what the device keeps stays, everything else starts over. */
-export async function reopen(search = '') {
+export async function reopen(search = '', anew = false) {
   document.querySelector<HTMLElement>('#undo-close')?.click(); // the last page's Undo timer would close this one's note
   listening.forEach((stop) => stop());
   listening = [];
@@ -43,7 +57,7 @@ export async function reopen(search = '') {
     onWindow.apply(win, args);
     listening.push(() => win.removeEventListener(args[0], args[1], args[2]));
   };
-  try { await boot(search); } finally { EventTarget.prototype.addEventListener = add; win.addEventListener = onWindow; }
+  try { await boot(search, true, anew); } finally { EventTarget.prototype.addEventListener = add; win.addEventListener = onWindow; }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

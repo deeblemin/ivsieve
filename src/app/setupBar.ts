@@ -9,7 +9,7 @@ import { keepingFocus, paint } from './paint';
 import { byId } from './plan';
 import {
   anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, keepShared, linkShown, onScreen, openId, openSetup,
-  ownLink, page, persist, saveLang, saveNow, see, setLangSeen, setPendingCopy, setStore, setupNames, sharedPending, slot, speciesName, state, store,
+  otherStart, ownLink, page, persist, saveLang, saveNow, see, setLangSeen, setPendingCopy, setStore, setupNames, sharedPending, slot, speciesName, state, store,
 } from './session';
 import { carryFresh, readStore } from './setupStore';
 import {
@@ -163,7 +163,7 @@ export function switchKind(all: boolean) {
     return void loadAll().then(() => { if (wanted === all) switchKind(all); }, () => { back(); page.noPart(); });
   }
   flushRename(); saveNow();
-  if (!store) persist(); // the example, or the settings so far, stay as they are
+  if (!store && !sharedPending) { otherStart(all); return announce(all ? 'All species.' : 'Species you pick, with an example to start from.'); }
   if (!store) return back();
   if (!sharedPending && !deletedName) noteKind(!!state.all, openId);
   const list = ofKind(store.setups, all), was = lastOfKind()[all ? 'all' : 'picked'], to = list.find((x) => x.id === was) ?? list[list.length - 1];

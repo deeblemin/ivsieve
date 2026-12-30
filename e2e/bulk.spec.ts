@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPicked } from './open';
 
 /** Two setups of its own: Medicham (named after it) and "UL team" with Registeel. */
 async function twoSetups(page: Page) {
-  await page.goto('./');
+  await openPicked(page);
   const pick = async (name: string) => { const box = page.locator('[data-k="speciesName"]'); await box.fill(name); await box.press('Tab'); await expect(page.locator('.card h3')).toHaveText(name); };
   await pick('Medicham');
   await page.locator('#setup-manage > summary').click();
@@ -57,7 +58,7 @@ test('a pasted message adds setups, and Undo takes them out', async ({ page, bro
   await twoSetups(page);
   const link = await copyAll(page);
   const device = await browser.newContext(), other = await device.newPage();
-  await other.goto('./');
+  await openPicked(other);
   await other.locator('[data-k="speciesName"]').fill('Lanturn');
   await other.locator('[data-k="speciesName"]').press('Tab');
   await expect(other.locator('.card h3')).toHaveText('Lanturn');
@@ -76,7 +77,7 @@ test('a pasted message adds setups, and Undo takes them out', async ({ page, bro
 });
 
 test('every setup in a long list can be reached by keyboard, clear of the head and foot', async ({ page }) => {
-  await page.goto('./');
+  await openPicked(page);
   await page.evaluate(() => {
     const setups = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, name: `Setup ${i}`, typed: true, rev: 1, state: { targets: [{ species: 'medicham', family: true, rules: [{ league: 'great' }] }], catchDays: i } }));
     localStorage.setItem('ivsieve-setups', JSON.stringify({ v: 1, schema: 5, current: 's0', setups }));

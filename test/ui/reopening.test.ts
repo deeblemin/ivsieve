@@ -88,6 +88,8 @@ describe('"never powered up"', () => {
     const put = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
     try {
       await open();
+      tick($<HTMLInputElement>('input[name=kind][value=picked]'), true); // nothing can be kept, so it starts as for anyone new
+      await settle();
       type($<HTMLInputElement>('#o-days'), '2');
       await settle();
       tick($('#o-fresh'), true);

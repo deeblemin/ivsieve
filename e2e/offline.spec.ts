@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPicked } from './open';
 
 // Service workers are tested in Chromium (Android and desktop Chrome); other engines' test builds vary in support.
 test.skip(({ browserName }) => browserName !== 'chromium', 'service worker test runs in Chromium');
@@ -6,7 +7,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'service worker test 
 const strings = (page: import('@playwright/test').Page) => expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
 
 test('works offline after the first visit', async ({ page, context }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // now controlled by the service worker, which saves what the page loads
@@ -22,7 +23,7 @@ test('works offline after the first visit', async ({ page, context }) => {
 });
 
 test('shows a new release on the next visit (pages come from the network first)', async ({ page, context }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -37,7 +38,7 @@ test('shows a new release on the next visit (pages come from the network first)'
 });
 
 test('a new release whose script gets lost on the way shows the saved page, not a blank one', async ({ page, context }) => {
-  await page.goto('./');
+  await openPicked(page);
   await strings(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

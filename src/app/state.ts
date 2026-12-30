@@ -129,6 +129,8 @@ export const EXAMPLE: State = {
   keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], guardsOn: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {},
 };
 export const example = (): State => JSON.parse(JSON.stringify(EXAMPLE));
+/** What a first visit shows: all species, by the usual rules. The example is what it shows once the player goes to species they pick. */
+export const firstForAll = (): State => migrate({ ...example(), targets: [], catchDays: ALL_DAYS, all: allPart() });
 
 /**
  * A word the game could use in a search: letters, accents and marks, spaces, hyphens, and the private-use glyphs

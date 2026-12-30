@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IV Sieve: Pokémon GO PvP IV Search String Generator</title>
-<meta name="description" content="Free Pokémon GO search string generator for PvP IVs. Pick a species, or sort them all at once, and bulk transfer only Pokémon that aren't keepers.">
-<meta name="claude:search" content="A web tool that builds Pokémon GO search strings for sorting PvP IVs. Pick a species, league and stat rules, or sort all species at once by PvP rankings, and copy strings that select only Pokémon that cannot be keepers, for safe bulk transfers. Black and white layout with a yellow accent, copy buttons and a paste test.">
+<meta name="description" content="Free Pokémon GO search string generator for PvP IVs. Sort all species at once, or pick a few, and bulk transfer only Pokémon that aren't keepers.">
+<meta name="claude:search" content="A web tool that builds Pokémon GO search strings for sorting PvP IVs. Sort all species at once by PvP rankings, or pick species, leagues and stat rules, and copy strings that select only Pokémon that cannot be keepers, for safe bulk transfers. Black and white layout with a yellow accent, copy buttons and a paste test.">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2">
 <link rel="canonical" href="https://ivsieve.com/">
@@ -23,7 +23,7 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
 <meta property="og:site_name" content="IV Sieve">
 <meta property="og:url" content="https://ivsieve.com/">
 <meta property="og:title" content="IV Sieve: PvP IV search strings that never transfer a keeper">
-<meta property="og:description" content="Pick a species and league, copy the search string, and bulk transfer only Pokémon whose IVs can never be keepers. Every string is checked against all 4,096 IV combinations.">
+<meta property="og:description" content="Sort all species at once, or pick a few, copy the search strings, and bulk transfer only Pokémon whose IVs can never be keepers. Every string is checked against all 4,096 IV combinations.">
 <meta property="og:image" content="https://ivsieve.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -81,16 +81,16 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
 <header class="top"><div class="wrap">
   <a class="brand" href="./" aria-label="IV Sieve home">IV Sieve</a>
   <h1>PvP IV search strings for Pokémon GO</h1>
-  <p class="lede"><strong>Transfer the trash, never the keepers.</strong> Pick a species, or sort them all at once, then decide what counts as a keeper: top-ranked IVs for the leagues you play, or your own stat limits. You get search strings that select only the rest, to transfer in seconds.</p>
+  <p class="lede"><strong>Transfer the trash, never the keepers.</strong> Sort all species at once, or only those you pick, and decide what counts as a keeper: top-ranked IVs for the leagues you play, or your own stat limits. You get search strings that select only the rest, to transfer in seconds.</p>
 </div></header>
 <main id="app" tabindex="-1">
 <div class="wrap layout">
   <div class="settings">
     <h2 class="sr">Your species and rules</h2>
     <fieldset class="kind" id="kind" aria-describedby="kind-hint"><legend>Sort</legend>
-      <label><input type="radio" name="kind" value="picked" checked><span>Species I pick</span></label><label><input type="radio" name="kind" value="all"><span>All species</span></label>
+      <label><input type="radio" name="kind" value="all"><span>All species</span></label><label><input type="radio" name="kind" value="picked"><span>Species I pick</span></label>
     </fieldset>
-    <p class="hint" id="kind-hint">For a few species, each with its own rules.</p>
+    <p class="hint" id="kind-hint">&nbsp;</p>
     <div id="setup-bar" class="setup-bar" hidden></div>
     <div class="row list-top" id="list-top" hidden><button type="button" id="add-top" class="ghost">+ Add species</button><button type="button" id="start-fresh" class="ghost">Start fresh</button></div>
     <section id="targets" aria-label="Species and league rules"></section>

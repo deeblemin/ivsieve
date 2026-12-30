@@ -1,12 +1,13 @@
 // Nothing moves or changes size under the finger, or beside it, when something is tapped, chosen or typed.
 import { expect, test, type Page } from '@playwright/test';
+import { openPicked } from './open';
 
 const link = (settings: object) => `/#s=5.${Buffer.from(JSON.stringify(settings)).toString('base64url')}`;
 const SWAMPERT = link({ t: [{ species: 'swampert' }] });
 
 async function open(page: Page, at: string, size: { width: number; height: number }) {
   await page.setViewportSize(size);
-  await page.goto(at);
+  if (at === '/') await openPicked(page); else await page.goto(at);
   await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
   // Safari doesn't keep the page in place by itself when something above changes. Without that here too, the page has to.
   await page.addStyleTag({ content: '*{overflow-anchor:none!important}' });
@@ -108,7 +109,7 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
 test('boxes above each other keep a gap between them, at any width', async ({ page }) => {
   for (const width of [360, 768, 960, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await openPicked(page);
     await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
     const tight = await page.evaluate(() => {
       const all = ['.card', '#add', '#session', '#keep', '#result', '#opts', '#faq'].map((s) => ({ s, r: document.querySelector(s)!.getBoundingClientRect() }));
@@ -121,7 +122,7 @@ test('boxes above each other keep a gap between them, at any width', async ({ pa
 test('boxes above each other line up at both edges, at any width', async ({ page }) => {
   for (const width of [320, 411, 480, 481, 768]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await openPicked(page);
     await expect(page.locator('#result .copy').first()).toBeVisible({ timeout: 45_000 });
     const edges = await page.evaluate(() => ['.card', '#add', '#session', '#keep', '.piece', '#opts'].map((s) => {
       const r = document.querySelector(s)!.getBoundingClientRect();

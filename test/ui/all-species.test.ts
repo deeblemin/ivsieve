@@ -26,6 +26,8 @@ beforeEach(async () => { localStorage.clear(); sessionStorage.clear(); await reo
 
 describe('the switch', () => {
   it('opens a setup of its own for all species, and goes back to the one before as it was', async () => {
+    type($<HTMLInputElement>('#sp-0'), 'Medicham'); // saved from then on
+    await settle();
     const was = $<HTMLInputElement>('#sp-0').value;
     await kind('all');
     expect(text('.facts')).toMatch(/2pastes.*species covered 0exceptions/);
@@ -323,9 +325,9 @@ describe('what is asked first', () => {
   });
 });
 
-it('says that XXL does not protect what is always XXL', async () => {
+it('says that XXL covers what is always XXL', async () => {
   await kind('all');
-  expect(text('#keep')).toContain("XXL doesn't protect Super Size Pumpkaboo and Gourgeist: all of them are XXL.");
+  expect(text('#keep')).toContain('XXL also keeps every Super Size Pumpkaboo and Gourgeist, as they are always XXL. Turn it off to sort them.');
 });
 
 describe('looking a species up', () => {
