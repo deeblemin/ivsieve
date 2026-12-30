@@ -16,6 +16,11 @@ const SEVERAL = link({
   ],
   guardsOn: ['!traded'],
 });
+// The kind of link came with version 6.
+const ALL = `./#s=6.${Buffer.from(JSON.stringify({
+  all: { leagues: ['great', 'little'] }, catchDays: 30,
+  x: [[['swampert'], { r: [{ rankBy: 'bulk', topN: '40' }] }], [['dratini'], { how: 'none' }], [['larvitar'], { how: 'leave' }]],
+})).toString('base64url')}`;
 
 const openAll = (page: Page) => page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
 const openSetups = (page: Page) => page.locator('#setup-manage > summary').click();
@@ -80,6 +85,13 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.locator('#bar-text')).toContainText(/words/i);
     await page.locator('#words-open').evaluate((e: HTMLElement) => e.click());
     await expect(page.getByRole('dialog')).toBeVisible();
+  },
+  // Setups for all species: as they start, and with every part of one open: limited cups, exceptions of each sort, the look-up.
+  'all-species': async (page) => { await page.goto('./'); await settled(page); await page.locator('input[name=kind][value=all]').check(); await settled(page); },
+  'all-species-open': async (page) => {
+    await page.goto(ALL);
+    await settled(page);
+    await openAll(page);
   },
   'needs-fixing': async (page) => {
     await page.goto('./');
