@@ -11,7 +11,7 @@ vi.mock('../../src/app/all/solve', async (real) => {
   return { ...it, solveAll: vi.fn(async (st, data, t) => {
     const { dexes, stars } = asksOf(st, data), half = Math.ceil(dexes.length / 2);
     const piece = (d: number[]) => { const core = [d.join(), '0*', ...t.extraTerms, ...t.guards].join('&'); return { dexes: d, core, text: [core, ...t.own].join('&'), note: '' }; };
-    return { pieces: [piece(dexes.slice(0, half)), piece(dexes.slice(half))], out: [], wrong: [], needs: dexes.map((dex) => ({ dex, keep: new Uint8Array(4096), stars: stars.has(dex), weight: 1 })) };
+    return { pieces: [piece(dexes.slice(0, half)), piece(dexes.slice(half))], out: [], wrong: [], needs: dexes.map((dex) => ({ dex, keep: new Uint8Array(4096), stars: stars.get(dex), weight: 1 })) };
   }) };
 });
 
@@ -160,8 +160,16 @@ describe('the numbers', () => {
     expect(now().all!.sort).toEqual(['legendary']);
     expect(text()).toContain('Not protected in this setup: Legendary.');
     expect(text('#before')).toMatch(/Always kept: 3-star raid attackers, Mythical/);
+    tick($<HTMLInputElement>('#all-raid-attack'), true);
+    await settle();
+    expect(now().all!.raidAttack).toBe(true);
+    expect(text('#before')).toMatch(/Always kept: 3-star raid attackers with 15 Attack, Mythical/);
+    type($<HTMLSelectElement>('#all-raid'), 'all');
+    await settle();
+    expect(text('#before')).toMatch(/Always kept: 3 stars with 15 Attack, Mythical/);
     type($<HTMLSelectElement>('#all-raid'), 'none');
     await settle();
+    expect(document.querySelector('#all-raid-attack')).toBeNull();
     expect(now().all!.raid).toBe('none');
     expect(text('#before')).not.toContain('3-star raid attackers');
   });
@@ -211,6 +219,10 @@ describe('exceptions', () => {
     type($<HTMLSelectElement>('[data-ex-stars]'), 'false');
     await settle();
     expect(now().targets[0].stars).toBe(false);
+    type($<HTMLSelectElement>('[data-ex-stars]'), 'attack');
+    await settle();
+    expect(now().targets[0].stars).toBe('attack');
+    expect($<HTMLSelectElement>('[data-ex-stars]').value).toBe('attack');
     await click('.exc [data-del]');
     expect(now().targets).toEqual([]);
     await click('#undo');

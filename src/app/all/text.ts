@@ -1,6 +1,7 @@
 /* How a setup for all species is put into words: what the general rules keep, and what an exception asks for. Depends only on what it
    is given. */
 import { displayName, storageForm, type SpeciesRow } from '../../data';
+import type { KeepStars } from '../../engine/appraisal';
 import { cardSummary, lineNames, listNames, prose } from '../cardText';
 import { n } from '../num';
 import { byId } from '../plan';
@@ -31,12 +32,14 @@ const WHY = { top: (g: General) => (g.place ? `, ranked ${n(g.place)}` : ''), sc
 export const generalText = (g: General) => `${leagueName(g.league)}: best ${n(g.n)}${WHY[g.why](g)}`;
 export const byLeague = (gs: readonly General[]) => [...gs].sort((a, b) => LEAGUES.indexOf(a.league) - LEAGUES.indexOf(b.league));
 
+/** "kept", "kept with 15 Attack" */
+export const starsText = (keep: KeepStars | undefined) => (keep === 'attack' ? 'kept with 15 Attack' : keep ? 'kept' : 'not kept');
 /** What an exception asks for, on its closed card. */
 export function exceptionText(t: Target): string {
   const s = byId.get(t.species);
   const what = t.how === 'leave' ? 'Left alone: never selected' : t.how === 'none' ? 'Keeps none for PvP' : cardSummary(t).split('\n')[0];
   const before = s ? lineNames(storageForm(s)).earlier : [];
-  return [what, ...(before.length && !t.family ? ['only this evolution'] : []), ...(t.stars === undefined || t.how === 'leave' ? [] : [t.stars ? '3-star ones kept' : '3-star ones not kept'])].join(' · ');
+  return [what, ...(before.length && !t.family ? ['only this evolution'] : []), ...(t.stars === undefined || t.how === 'leave' ? [] : [`3-star ones ${starsText(t.stars)}`])].join(' · ');
 }
 /** "Same for its earlier evolutions, Marill and Azurill" */
 export function earlierText(s: SpeciesRow): string {

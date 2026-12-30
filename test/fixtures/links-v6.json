@@ -445,6 +445,7 @@
           "near": "90"
         },
         "raid": "10",
+        "raidAttack": false,
         "sort": [],
         "pastes": "usual"
       }
@@ -452,7 +453,7 @@
   },
   {
     "name": "all species, every choice changed, with exceptions of each kind",
-    "link": "6.eyJ4IjpbW1sibWVkaWNoYW0iXSx7ImZhbWlseSI6ZmFsc2UsInIiOlt7InJhbmtCeSI6ImJ1bGsiLCJ0b3BOIjoiNDAifSx7Im1vZGUiOiJzdGF0cyIsImF0a01pbiI6IjEwNC4yIn1dfV0sW1sicGx1c2xlIiwibWludW4iXSx7ImhvdyI6Im5vbmUifV0sW1sic3Bpcml0b21iIl0seyJob3ciOiJsZWF2ZSJ9XSxbWyJtYWNoYW1wIl0seyJzdGFycyI6ZmFsc2UsInIiOlt7ImxlYWd1ZSI6InVsdHJhIn1dfV0sW1siZ2FyY2hvbXAiXSx7InN0YXJzIjp0cnVlLCJyIjpbeyJsZWFndWUiOiJtYXN0ZXIiLCJ0b3BOIjoiNSJ9XX1dXSwiYWxsIjp7ImxlYWd1ZXMiOlsibGl0dGxlIiwiZ3JlYXQiXSwiY3VwcyI6WyJzcHJpbmctMTUwMCJdLCJtZWdhcyI6ZmFsc2UsImFtb3VudCI6Im93biIsIm93biI6eyJzcGVjaWVzIjoiNjAiLCJ0b3AiOiI4MCIsIm1hc3RlciI6IjciLCJyZXN0IjoiMTIiLCJzY29yZSI6IjcwLjUiLCJuZWFyIjoiMCJ9LCJyYWlkIjoiNSIsInNvcnQiOlsibXl0aGljYWwiLCJ1bHRyYWJlYXN0Il0sInBhc3RlcyI6ImZld2VyIn0sImNhdGNoRGF5cyI6MTJ9",
+    "link": "6.eyJ4IjpbW1sibWVkaWNoYW0iXSx7ImZhbWlseSI6ZmFsc2UsInIiOlt7InJhbmtCeSI6ImJ1bGsiLCJ0b3BOIjoiNDAifSx7Im1vZGUiOiJzdGF0cyIsImF0a01pbiI6IjEwNC4yIn1dfV0sW1sicGx1c2xlIiwibWludW4iXSx7ImhvdyI6Im5vbmUifV0sW1sic3Bpcml0b21iIl0seyJob3ciOiJsZWF2ZSJ9XSxbWyJtYWNoYW1wIl0seyJzdGFycyI6ZmFsc2UsInIiOlt7ImxlYWd1ZSI6InVsdHJhIn1dfV0sW1siZ2FyY2hvbXAiXSx7InN0YXJzIjp0cnVlLCJyIjpbeyJsZWFndWUiOiJtYXN0ZXIiLCJ0b3BOIjoiNSJ9XX1dLFtbImdlbmdhciJdLHsic3RhcnMiOiJhdHRhY2siLCJyIjpbeyJsZWFndWUiOiJtYXN0ZXIiLCJ0b3BOIjoiNSJ9XX1dXSwiYWxsIjp7ImxlYWd1ZXMiOlsibGl0dGxlIiwiZ3JlYXQiXSwiY3VwcyI6WyJzcHJpbmctMTUwMCJdLCJtZWdhcyI6ZmFsc2UsImFtb3VudCI6Im93biIsIm93biI6eyJzcGVjaWVzIjoiNjAiLCJ0b3AiOiI4MCIsIm1hc3RlciI6IjciLCJyZXN0IjoiMTIiLCJzY29yZSI6IjcwLjUiLCJuZWFyIjoiMCJ9LCJyYWlkIjoiNSIsInJhaWRBdHRhY2siOnRydWUsInNvcnQiOlsibXl0aGljYWwiLCJ1bHRyYWJlYXN0Il0sInBhc3RlcyI6ImZld2VyIn0sImNhdGNoRGF5cyI6MTJ9",
     "settings": {
       "targets": [
         {
@@ -621,6 +622,31 @@
               "topAtkMin": ""
             }
           ]
+        },
+        {
+          "species": "gengar",
+          "family": true,
+          "stars": "attack",
+          "rules": [
+            {
+              "league": "master",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "5",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
         }
       ],
       "catchDays": 12,
@@ -654,6 +680,7 @@
           "near": "0"
         },
         "raid": "5",
+        "raidAttack": true,
         "sort": [
           "mythical",
           "ultrabeast"
@@ -693,6 +720,7 @@
           "near": "90"
         },
         "raid": "all",
+        "raidAttack": false,
         "sort": [],
         "pastes": "usual"
       }

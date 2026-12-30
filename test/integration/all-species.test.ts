@@ -8,7 +8,7 @@ import { byId } from '../../src/app/plan';
 import { rule, type Target } from '../../src/app/state';
 import { prng } from '../helpers';
 import rankings from '../../src/data/rankings.json';
-import { allState, build, generalCards, raidNumbers, wrongly } from './all-species';
+import { allState, build, freed, generalCards, raidNumbers, wrongly } from './all-species';
 import type { Card, Spread } from './second-opinion';
 
 /** Such as Alolan Raichu: the number has a Mega, so its strings ask for "never Mega Evolved", which the game finds none of among forms that can't. */
@@ -50,6 +50,18 @@ describe('strings for all species', () => {
     const check = kept.filter((c) => !lines.some((id) => earlier(id).includes(c.species)));
     expect(wrongly(o.texts, check, raidNumbers(), sorted).wrong).toEqual([]);
     for (const t of targets.filter((x) => x.how === 'leave')) expect(sorted, t.species).not.toContain(numberOf(t.species));
+  }, 120_000);
+
+  it('keep only the 3-star raid attackers with 15 Attack where asked, and find the others', async () => {
+    const usual = await build(allState()), o = await build(allState({ raidAttack: true }, { targets: [{ species: 'garchomp', family: true, how: 'none', stars: true, rules: [rule('great')] }] }));
+    expect(o.wrong).toEqual([]);
+    for (const t of o.texts) expect(t.length).toBeLessThanOrEqual(5000);
+    const garchomp = [443, 444, 445], sorted = o.pieces.flatMap((p) => p.dexes), cards = generalCards([100, 20, 20]).filter((c) => !garchomp.includes(numberOf(c.species)));
+    expect(wrongly(o.texts, cards, raidNumbers(), sorted, 'english', 15).wrong).toEqual([]);
+    expect(wrongly(o.texts, cards, garchomp, sorted).wrong).toEqual([]); // its exception keeps them all
+    expect(freed(usual.texts, raidNumbers())).toBe(0);
+    expect(freed(o.texts, garchomp)).toBe(0);
+    expect(freed(o.texts, raidNumbers())).toBeGreaterThan(5000);
   }, 120_000);
 
   it('hold in another language, at another length, with Shadow Pokémon sorted', async () => {

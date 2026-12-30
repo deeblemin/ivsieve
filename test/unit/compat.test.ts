@@ -62,7 +62,7 @@ const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[]
     state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'guardsOn', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
     target: ['family', 'rules', 'species'],
     rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
-    all: ['amount', 'cups', 'leagues', 'megas', 'own', 'pastes', 'raid', 'sort'],
+    all: ['amount', 'cups', 'leagues', 'megas', 'own', 'pastes', 'raid', 'raidAttack', 'sort'],
     own: ['master', 'near', 'rest', 'score', 'species', 'top'],
   },
 };

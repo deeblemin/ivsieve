@@ -5,15 +5,15 @@
  * number is in one paste, and no term reads CP or HP, so a string is as safe at any level. What is built here is checked by
  * verify.ts, which reads the finished text.
  */
-import { cellKey, cellOf } from './appraisal';
+import { cellKey, cellOf, starKept, type KeepStars } from './appraisal';
 import { dexTerms } from './forms';
 import { ALL_IVS } from './stats';
 
 /** One Pokédex number to sort. keep: 1 at each IV (by ivIndex) to leave alone. */
 export interface Need {
   dex: number; keep: Uint8Array;
-  /** Leaves its 3-star ones alone too. */
-  stars?: boolean;
+  /** Leaves its 3-star ones alone too, or those of them with 15 Attack. */
+  stars?: KeepStars;
   /** Has a Mega, so it needs a term for ones that have Mega Evolved. */
   mega?: boolean;
   /** How often players catch one, beside the others: 1 for what is found in the wild, less for evolutions. */
@@ -144,7 +144,9 @@ export class ManyBuilder {
     }
     const mega = this.o.megaTerm, megaLength = this.o.words?.mega ?? mega.length;
     if (mega) for (const s of species) if (s.need.mega) parts.push({ text: `!${s.need.dex},${mega}`, length: megaLength + String(s.need.dex).length + 2 });
-    if (species.some((s) => s.need.stars)) parts.push(this.sized([...dexTerms(species.filter((s) => !s.need.stars).map((s) => s.need.dex)), '0*', '1*', '2*'].join(',')));
+    for (const [which, others] of [[true, ['0*', '1*', '2*']], ['attack', ['0*', '1*', '2*', '0-3attack']]] as const) {
+      if (species.some((s) => s.need.stars === which)) parts.push(this.sized([...dexTerms(species.filter((s) => s.need.stars !== which).map((s) => s.need.dex)), ...others].join(',')));
+    }
     return { dexes, text: parts.map((x) => x.text).join('&'), length: parts.reduce((n, x) => n + x.length + 1, -1) };
   }
 
@@ -195,7 +197,7 @@ export function sorted(need: Need): Sorted {
   for (let i = 0; i < CELL_OF.length; i++) if (need.keep[i]) holds[CELL_OF[i]] = 1; else loses[CELL_OF[i]] += LIKELY[i] * need.weight;
   const kept: number[] = [], may: number[] = [];
   for (let c = 0; c < NC; c++) {
-    if (need.stars && CELLS[c][3] === 3) { loses[c] = 0; may.push(c); } // the paste's last clause leaves its 3-star ones alone
+    if (starKept(need.stars, CELLS[c][0], CELLS[c][3])) { loses[c] = 0; may.push(c); } // the paste's last clauses leave these alone
     else if (holds[c]) { kept.push(c); may.push(c); }
   }
   return { need, kept, may, loses };
@@ -220,7 +222,7 @@ export function leftIn(species: readonly Sorted[], shared: Uint8Array): number {
   for (const s of species) {
     const own = new Set(s.kept);
     for (let c = 0; c < NC; c++) if (shared[c] || own.has(c)) left += s.loses[c];
-    for (let i = 0; i < CELL_OF.length; i++) if (s.need.keep[i] || (s.need.stars && CELLS[CELL_OF[i]][3] === 3)) left += LIKELY[i] * s.need.weight;
+    for (let i = 0; i < CELL_OF.length; i++) if (s.need.keep[i] || starKept(s.need.stars, CELLS[CELL_OF[i]][0], CELLS[CELL_OF[i]][3])) left += LIKELY[i] * s.need.weight;
   }
   return left;
 }

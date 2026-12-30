@@ -11,6 +11,11 @@ export function stars(iv: IV): number {
   return s === 45 ? 4 : s >= 37 ? 3 : s >= 30 ? 2 : s >= 23 ? 1 : 0;
 }
 
+/** Which 3-star ones of a species stay, whatever their IVs are ranked: none, all, or those with 15 Attack, the most there is. */
+export type KeepStars = boolean | 'attack';
+/** Whether one with this Attack bar and these stars stays by that. */
+export const starKept = (keep: KeepStars | undefined, attackBar: number, stars: number) => !!keep && stars === 3 && (keep !== 'attack' || attackBar === 4);
+
 export type Cell = readonly number[]; // [atkDigit, defDigit, hpDigit] or with stars appended
 
 export function cellOf(iv: IV, useStars: boolean): Cell {

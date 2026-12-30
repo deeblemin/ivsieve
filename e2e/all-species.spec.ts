@@ -94,6 +94,7 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
       ['.exc [data-toggle]', '.exc [data-toggle="0"]'],
       ['#keep summary', '#keep summary'],
       ['#all-raid', '#all-raid', () => page.locator('#all-raid').selectOption('15')],
+      ['#all-raid-attack', '#all-raid, #all-raid-attack'],
       ['[data-all-special=legendary]', '[data-all-special]'],
       ['#look > summary', '#look > summary'],
       ['#look-sp', '#look-sp', () => page.locator('#look-sp').fill('Marill')],

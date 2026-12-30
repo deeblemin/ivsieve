@@ -2,7 +2,7 @@
    `forAll` (kind.ts), once it is loaded. */
 import { dexInfo, displayName, SPECIES, storageForm, type SpeciesRow } from '../../data';
 import { RANKINGS } from '../../data/rankings';
-import { stars as starsOf } from '../../engine/appraisal';
+import { digit, starKept, stars as starsOf, type KeepStars } from '../../engine/appraisal';
 import { plain } from '../../engine/levels';
 import { byStatsAlone, compile } from '../../engine/simulate';
 import { ivIndex } from '../../engine/stats';
@@ -34,7 +34,7 @@ import { translateWith } from '../translate';
 import { withUndo } from '../undo';
 import type { AllResult, AllTask } from './job';
 import { keptFor, pasteCount, solveAll, type AllOutcome, type Run } from './solve';
-import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName } from './text';
+import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
 import { asksOf, CUP_TOP, generalRules, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
 
 /** The day the rankings are from. */
@@ -107,7 +107,7 @@ function exceptionCard(t: Target, i: number, general: Map<string, General[]>, fi
       ${others.length ? `<p class="hint">By the rules above: ${esc(others.map(generalText).join('; '))}.</p>` : ''}
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       ${twice ? '<p class="hint">A Pokémon that meets either rule for a league stays.</p>' : ''}` : ''}
-    ${how === 'leave' ? '' : `<label class="apart">3-star ones, for raids<select data-ex-stars="${i}">${opt('', `As under What to keep${s ? ` (${raidDexes({ ...st(), targets: [] }, RANKINGS).has(storageForm(s).dex) || all().raid === 'all' ? 'kept' : 'not kept'})` : ''}`, t.stars === undefined ? '' : String(t.stars))}${opt('true', 'Keep', String(t.stars))}${opt('false', "Don't keep", String(t.stars))}</select></label>`}
+    ${how === 'leave' ? '' : `<label class="apart">3-star ones, for raids<select data-ex-stars="${i}">${opt('', `As under What to keep${s ? ` (${starsText(asksOf({ ...st(), targets: [] }, RANKINGS).stars.get(storageForm(s).dex))})` : ''}`, t.stars === undefined ? '' : String(t.stars))}${opt('true', 'Keep', String(t.stars))}${opt('attack', 'Keep those with 15 Attack', String(t.stars))}${opt('false', "Don't keep", String(t.stars))}</select></label>`}
     <div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove this exception${s ? `: ${esc(name)}` : ''}">Remove this exception</button></div></div>
   </div>`;
 }
@@ -156,9 +156,10 @@ export function daysHtml(): string {
 /** What What to keep has more of here: raids, Legendary ones and the like, and how many pastes. */
 export function keepHtml(): string {
   const a = all(), most = Math.max(...Object.values(RANKINGS.raid.types).map((x) => x.length)), len = state.maxLen;
-  const names = a.raid === 'none' || a.raid === 'all' ? [] : [...raidDexes(st(), RANKINGS)].map(dexName).sort((x, y) => x.localeCompare(y));
+  const names = a.raid === 'none' || a.raid === 'all' ? [] : [...raidDexes(st(), RANKINGS).keys()].map(dexName).sort((x, y) => x.localeCompare(y));
   const usual = pasteCount({ all: { ...a, pastes: 'usual' }, targets: state.targets }, len), fewer = pasteCount({ all: { ...a, pastes: 'fewer' }, targets: state.targets }, len);
   return `<label>For raids, keep 3-star ones of<select id="all-raid">${RAID_LABELS.filter(([v]) => v === 'none' || v === 'all' || Number(v) <= most).map(([v, l]) => opt(v, l, a.raid)).join('')}</select></label>
+    ${a.raid === 'none' ? '' : check('id="all-raid-attack"', a.raidAttack, 'Only those with 15 Attack')}
     ${names.length ? `<details class="why" id="raid-list"><summary>Which ${names.length} species</summary><p class="hint">${esc(listNames(names))}, and their earlier evolutions. Strongest by Attack and moves, worked out by IV Sieve from the game's data. To add or drop one, make an exception for it.</p></details>` : ''}
     <h3 class="group">Never sorted</h3>
     <div class="grid guards">${SPECIAL_LABELS.map(([k, l]) => check(`data-all-special="${k}"`, !a.sort.includes(k), l)).join('')}</div>
@@ -168,7 +169,7 @@ const dexName = (dex: number) => prose(SPECIES.find((s) => s.dex === dex)!).repl
 /** Said first among what always stays. */
 export const alwaysKept = (): string[] => {
   const a = all(), special = SPECIAL_LABELS.filter(([k]) => !a.sort.includes(k)).map(([, l]) => l);
-  return [...(a.raid === 'none' ? [] : [a.raid === 'all' ? '3 stars' : '3-star raid attackers']), ...special];
+  return [...(a.raid === 'none' ? [] : [`${a.raid === 'all' ? '3 stars' : '3-star raid attackers'}${a.raidAttack ? ' with 15 Attack' : ''}`]), ...special];
 };
 
 /* ---------- questions first ---------- */
@@ -313,17 +314,17 @@ function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   });
   const at = o.pieces.findIndex((p) => p.dexes.includes(dex)), iv = looked!.iv;
   return `${lines.length ? `<p>Kept for PvP:</p><ul class="tight">${lines.join('')}</ul>` : `<p>No ${esc(name)} is kept for PvP${noPvp(all()) ? '' : ': neither it nor anything it evolves into does well enough in the leagues you play'}.</p>`}
-    <p class="hint">${asks.stars.has(dex) ? '3-star ones are kept for raids. ' : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
+    <p class="hint">${asks.stars.has(dex) ? `3-star ones${asks.stars.get(dex) === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
     <p id="look-iv">Check one ${esc(name)}'s IVs:</p>
     <div class="ivrow" role="group" aria-labelledby="look-iv">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-look-iv="${j}" value="${esc(iv[j])}" placeholder="0-15" autocomplete="off"></label>`).join('')}</div>
-    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.has(dex)))}</p>${add}`;
+    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p>${add}`;
 }
-function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wants'], raids: boolean): string {
+function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wants'], raids: KeepStars | undefined): string {
   const typed = looked!.iv.map((x) => x.trim());
   if (typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15)) return 'Enter three IVs from 0 to 15.';
-  const iv = typed.map(Number) as unknown as IV, i = ivIndex(iv), three = raids && starsOf(iv) === 3;
+  const iv = typed.map(Number) as unknown as IV, i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
   const why = wants.filter((w) => keptFor(w)?.[i]).map((w) => nameOf(w.id)), need = o.needs.find((x) => x.dex === dex);
-  if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ' for raids: it has 3 stars' : ', by what you chose under What to keep'}.`;
+  if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ` for raids: it has 3 stars${raids === 'attack' ? ' and 15 Attack' : ''}` : ', by what you chose under What to keep'}.`;
   return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so it is left to check.`;
 }
 
@@ -339,7 +340,7 @@ export function clashes(): Clashing {
   const sorts = shadowsOf(state), others = otherSetups().filter((x) => !x.state.all), key = JSON.stringify([jobKey, others]);
   if (clashMemo?.key === key) return clashMemo.hits;
   const needs = new Map(made.needs.map((x) => [x.dex, x])), none = { keepHundo: false, keepFunctional: false, keepNundo: false };
-  const takes = (other: State) => plan(other).entries.some((e) => e.scope.some((d) => { const need = needs.get(d); return need && e.keepers.some((iv) => !need.keep[ivIndex(iv)] && !(need.stars && starsOf(iv) === 3)); }));
+  const takes = (other: State) => plan(other).entries.some((e) => e.scope.some((d) => { const need = needs.get(d); return need && e.keepers.some((iv) => !need.keep[ivIndex(iv)] && !starKept(need.stars, digit(iv[0]), starsOf(iv))); }));
   const hits = others.flatMap(({ name, state: other }) => {
     const theirs = shadowsOf(other);
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return [];
@@ -387,10 +388,11 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
   if (el.id === 'all-megas') { a.megas = el.checked; page.refresh(); return true; }
   if (d.allCup) { a.cups = el.checked ? [...a.cups, d.allCup].sort() : a.cups.filter((c) => c !== d.allCup); page.refresh(); return true; }
   if (el.id === 'all-raid') { a.raid = el.value as RaidList; page.refresh(true); return true; }
+  if (el.id === 'all-raid-attack') { a.raidAttack = el.checked; page.refresh(); return true; }
   if (d.allSpecial) { const k = d.allSpecial as Special; a.sort = SPECIAL_LABELS.map(([x]) => x).filter((x) => (x === k ? !el.checked : a.sort.includes(x))); page.refresh(); return true; }
   if (el.id === 'all-pastes') { a.pastes = el.value === 'fewer' ? 'fewer' : 'usual'; page.refresh(true); return true; }
   if (el.id === 'ex-find') { finding = el.value; renderAll(); return true; }
-  if (d.exStars) { const t = state.targets[+d.exStars]; if (el.value) t.stars = el.value === 'true'; else delete t.stars; page.refresh(true); return true; }
+  if (d.exStars) { const t = state.targets[+d.exStars]; if (el.value) t.stars = el.value === 'attack' ? 'attack' : el.value === 'true'; else delete t.stars; page.refresh(true); return true; }
   if (d.look !== undefined) {
     if (composing) return true;
     showSuggestions(el);

@@ -50,7 +50,7 @@ describe('the general rules', () => {
     const none = st({ leagues: [] }, [ex('medicham')]), asks = asksOf(none, DATA);
     expect(generalRules(none.all, DATA).size).toBe(0);
     expect(asks.wants.map((w) => w.id)).toEqual(['medicham']);
-    expect([...asks.stars].sort((a, b) => a - b)).toEqual(expect.arrayContaining([4, 5, 6, 147, 148, 149, 443, 444, 445]));
+    expect([...asks.stars.keys()].sort((a, b) => a - b)).toEqual(expect.arrayContaining([4, 5, 6, 147, 148, 149, 443, 444, 445]));
     expect(asks.dexes).toEqual(asksOf(st(), DATA).dexes);
     expect(rulesText(none.all)).toMatch(/^Nothing is kept for PvP/);
   });
@@ -78,7 +78,7 @@ describe('what the strings sort', () => {
     expect(asksOf(st({}, [ex('mewtwo')]), data).dexes).toContain(150); // an exception asks for it
   });
   it('keeps 3-star ones of the raid list and their earlier evolutions, with the player\'s changes', () => {
-    expect([...raidDexes(st(), DATA)].sort((a, b) => a - b)).toEqual([6, 149, 260, 445]);
+    expect([...raidDexes(st(), DATA).keys()].sort((a, b) => a - b)).toEqual([6, 149, 260, 445]);
     expect(raidDexes(st({ raid: 'none' }), DATA).size).toBe(0);
     const s = st({}, [ex('garchomp', { stars: false }), ex('medicham', { stars: true })]), { stars } = asksOf(s, DATA);
     expect(stars.has(445)).toBe(false);
@@ -86,6 +86,19 @@ describe('what the strings sort', () => {
     expect(asksOf(st({ raid: 'all' }), DATA).stars.size).toBe(asksOf(st(), DATA).dexes.length);
     const but = asksOf(st({ raid: 'all' }, [ex('medicham', { stars: false }), ex('garchomp', { stars: true })]), DATA).stars;
     expect([but.has(308), but.has(445), but.has(184)]).toEqual([false, true, true]);
+  });
+  it('keeps only those with 15 Attack where asked, unless an exception says more', () => {
+    const list = asksOf(st({ raidAttack: true }, [ex('garchomp', { stars: true }), ex('medicham', { stars: 'attack' }), ex('dragonite', { stars: false })]), DATA).stars;
+    expect([260, 258, 445, 443, 308, 307, 149].map((d) => list.get(d))).toEqual(['attack', 'attack', true, true, 'attack', 'attack', undefined]);
+    // The other way round: an exception that keeps fewer than the rest.
+    expect(asksOf(st({}, [ex('garchomp', { stars: 'attack' })]), DATA).stars.get(445)).toBe('attack');
+    const every = asksOf(st({ raid: 'all', raidAttack: true }, [ex('garchomp', { stars: true }), ex('medicham', { stars: false })]), DATA).stars;
+    expect([184, 445, 443, 308].map((d) => every.get(d))).toEqual(['attack', true, true, undefined]);
+    expect(asksOf(st({ raid: 'all' }, [ex('garchomp', { stars: 'attack' })]), DATA).stars.get(445)).toBe('attack');
+    // Wurmple's two lines: what either asks for stays.
+    expect(asksOf(st({ raid: 'none' }, [ex('beautifly', { stars: true }), ex('dustox', { stars: 'attack' })]), DATA).stars.get(265)).toBe(true);
+    expect(asksOf(st({ raid: 'none' }, [ex('dustox', { stars: 'attack' }), ex('beautifly', { stars: true })]), DATA).stars.get(265)).toBe(true);
+    expect(asksOf(st({ raid: 'none', raidAttack: true }), DATA).stars.size).toBe(0);
   });
 });
 
@@ -108,6 +121,8 @@ describe('exceptions', () => {
     expect(exceptionText(ex('azumarill'))).toMatch(/Great.*7/);
     expect(exceptionText(ex('azumarill', { how: 'leave' }))).toBe('Left alone: never selected');
     expect(exceptionText(ex('azumarill', { how: 'none', family: false, stars: true }))).toBe('Keeps none for PvP · only this evolution · 3-star ones kept');
+    expect(exceptionText(ex('azumarill', { how: 'none', stars: 'attack' }))).toBe('Keeps none for PvP · 3-star ones kept with 15 Attack');
+    expect(exceptionText(ex('azumarill', { how: 'none', stars: false }))).toBe('Keeps none for PvP · 3-star ones not kept');
   });
 });
 

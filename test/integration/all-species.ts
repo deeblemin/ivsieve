@@ -46,8 +46,14 @@ export function raidNumbers(most = 10): number[] {
 const bare = (text: string) => text.split('&').filter((t) => !/^!?@3?/.test(t)).join('&');
 const BAR = (v: number) => (v === 15 ? 4 : v > 10 ? 3 : v > 5 ? 2 : v > 0 ? 1 : 0);
 
-/** What these strings select that they must not, by the second opinion: PvP keepers, numbers no card sorts, and 3-star raid attackers. */
-export function wrongly(texts: readonly string[], cards: readonly Card[], raid: readonly number[], numbers: readonly number[], lang = 'english') {
+/** How many of these numbers' 3-star IVs with less than 15 Attack a string selects. */
+export const freed = (texts: readonly string[], raid: readonly number[]) => {
+  const tests = texts.map(bare).map((t) => search(t, 'english'));
+  return raid.reduce((n, dex) => { for (let k = 0; k < 15 * 256; k++) { const iv = [k >> 8, (k >> 4) & 15, k & 15]; if (iv[0] + iv[1] + iv[2] >= 37 && tests.some((t) => t({ dex, words: new Set(), mega: [0], bars: iv.map(BAR), stars: 3, cp: 500, hp: 100, other: {} }))) n++; } return n; }, 0);
+};
+
+/** What these strings select that they must not, by the second opinion: PvP keepers, numbers no card sorts, and 3-star raid attackers (or those with 15 Attack). */
+export function wrongly(texts: readonly string[], cards: readonly Card[], raid: readonly number[], numbers: readonly number[], lang = 'english', attack = 0) {
   const asked = texts.map(bare), sorted = new Set(numbers);
   const { wrong, sorted: found, missed } = wronglySelected(asked, cards, lang);
   // A number the strings sort although no ranking keeps any of it (too weak everywhere) is fine; one they don't say they sort is not.
@@ -55,7 +61,7 @@ export function wrongly(texts: readonly string[], cards: readonly Card[], raid: 
   const tests = asked.map((t) => search(t, lang));
   for (const dex of raid) for (let k = 0; k < 4096; k++) {
     const iv = [k >> 8, (k >> 4) & 15, k & 15], sum = iv[0] + iv[1] + iv[2];
-    if (sum < 37 || sum === 45) continue;
+    if (sum < 37 || sum === 45 || iv[0] < attack) continue;
     if (tests.some((t) => t({ dex, words: new Set(), mega: [0], bars: iv.map(BAR), stars: 3, cp: 500, hp: 100, other: {} }))) { bad.push(`#${dex} ${iv.join('/')}, a 3-star raid attacker`); break; }
   }
   return { wrong: bad, found, missed };

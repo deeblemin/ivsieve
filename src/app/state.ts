@@ -1,5 +1,5 @@
 /* The settings: what they are, their defaults and limits, and how links hold them (see docs/compatibility.md). */
-import type { RankBy } from '../engine';
+import type { KeepStars, RankBy } from '../engine';
 import { n } from './num';
 
 export type League = 'little' | 'great' | 'ultra' | 'master';
@@ -12,8 +12,9 @@ export interface Rule {
 export interface Target {
   species: string; family: boolean; rules: Rule[];
   /** Only in a setup for all species, where a card is an exception. how: no rules of its own but "keep none for PvP", or "leave it out
-   * of the strings"; its rules then wait, unused. stars: keep its 3-star ones for raids, or not, whatever the raid list says. */
-  how?: 'none' | 'leave'; stars?: boolean;
+   * of the strings"; its rules then wait, unused. stars: keep its 3-star ones for raids, only those with
+   * 15 Attack ('attack'), or none, whatever the raid list says. */
+  how?: 'none' | 'leave'; stars?: KeepStars;
 }
 /** What a setup for all species goes by, beside its exceptions (settings version 6). */
 export interface AllPart {
@@ -23,6 +24,7 @@ export interface AllPart {
   amount: Amount;         // how much to keep; 'own': the numbers below
   own: OwnNumbers;
   raid: RaidList;         // whose 3-star ones are kept: the best attackers of each type, none, or every species
+  raidAttack: boolean;    // of those, only the ones with 15 Attack
   sort: Special[];        // Legendary, Mythical and Ultra Beast ones, sorted like the rest
   pastes: 'usual' | 'fewer';
 }
@@ -38,7 +40,7 @@ export const AMOUNTS: Record<Exclude<Amount, 'own'>, OwnNumbers> = {
   fewest: { species: '100', top: '20', master: '5', rest: '5', score: '75', near: '90' },
 };
 export const SPECIAL_LABELS: [Special, string][] = [['legendary', 'Legendary'], ['mythical', 'Mythical'], ['ultrabeast', 'Ultra Beasts']];
-export const allPart = (): AllPart => ({ leagues: ['great', 'ultra', 'master'], cups: [], megas: true, amount: 'most', own: { ...AMOUNTS.most }, raid: '10', sort: [], pastes: 'usual' });
+export const allPart = (): AllPart => ({ leagues: ['great', 'ultra', 'master'], cups: [], megas: true, amount: 'most', own: { ...AMOUNTS.most }, raid: '10', raidAttack: false, sort: [], pastes: 'usual' });
 /** Days a new setup for all species goes back: recent catches only, as it sorts nearly everything. */
 export const ALL_DAYS = 30;
 export interface State {
@@ -169,6 +171,7 @@ function cleanAll(input: unknown): AllPart {
   const own = (a.own && typeof a.own === 'object' ? a.own : {}) as Record<string, unknown>;
   for (const k of Object.keys(out.own) as (keyof OwnNumbers)[]) if (typeof own[k] === 'string' || typeof own[k] === 'number') out.own[k] = String(own[k]).slice(0, 12);
   out.raid = oneOf(['none', '5', '10', '15', 'all'], a.raid, out.raid);
+  if (typeof a.raidAttack === 'boolean') out.raidAttack = a.raidAttack;
   out.sort = someOf(SPECIAL_LABELS.map(([k]) => k), a.sort);
   out.pastes = oneOf(['usual', 'fewer'], a.pastes, out.pastes);
   return out;
@@ -265,7 +268,7 @@ export function migrate(input: unknown, report: string[] = []): State {
       const old = t as Record<string, unknown>;
       const base: Omit<Target, 'rules'> = { species: String(old.species ?? '').slice(0, 60), family: old.family !== false };
       if (st.all && (old.how === 'none' || old.how === 'leave')) base.how = old.how;
-      if (st.all && typeof old.stars === 'boolean') base.stars = old.stars;
+      if (st.all && (typeof old.stars === 'boolean' || old.stars === 'attack')) base.stars = old.stars;
       if (Array.isArray(old.rules)) {
         extraRules += Math.max(0, old.rules.length - MAX_RULES);
         const rules = old.rules.slice(0, MAX_RULES).map((r) => cleanRule(r, undefined, () => { cut = true; }));
@@ -333,7 +336,7 @@ export { FROZEN_V4 };
 const TOP_V5: Readonly<Omit<State, 'targets'>> = Object.freeze({ catchDays: 0, fresh: false, maxLen: 5000, keepHundo: true, keepFunctional: true, keepNundo: true, guardsOff: [], guardsOn: [], extraGuards: '', prefer: 'pastes', lang: 'english', words: {} });
 export const FROZEN_V5 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V5 };
 /** Version 6 (Dec 2026): setups for all species (`all`), and exceptions there (`how` and `stars` on a card). Other setups are as before. */
-const ALL_V6: Readonly<AllPart> = Object.freeze({ leagues: ['great', 'ultra', 'master'], cups: [], megas: true, amount: 'most', own: { species: '100', top: '100', master: '20', rest: '20', score: '75', near: '90' }, raid: '10', sort: [], pastes: 'usual' }) as Readonly<AllPart>;
+const ALL_V6: Readonly<AllPart> = Object.freeze({ leagues: ['great', 'ultra', 'master'], cups: [], megas: true, amount: 'most', own: { species: '100', top: '100', master: '20', rest: '20', score: '75', near: '90' }, raid: '10', raidAttack: false, sort: [], pastes: 'usual' }) as Readonly<AllPart>;
 export const FROZEN_V6 = { rule: RULE_V3, target: TARGET_V3, top: TOP_V5, all: ALL_V6 };
 /** The defaults links of the current version leave out. */
 const CUR = FROZEN_V6;

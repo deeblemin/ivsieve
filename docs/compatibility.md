@@ -68,7 +68,7 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   Nothing changes in meaning: the upgrade step does nothing, and a version 3 link's length is ignored as before.
 - **5** (Dec 2026): `guardsOn`, the optional protections switched on (traded; near a league's CP cap) and `shadow`, which
   sorts only Shadow Pokémon. The upgrade step sets it empty, as before there were any.
-- **6** (Dec 2026): `all`, for a setup for all species, and `how` and `stars` on its exceptions. Without `all` a setup means what it did, so the upgrade step
+- **6** (Dec 2026): `all`, for a setup for all species, and `how` and `stars` on its exceptions (`stars` is true, false or `'attack'`). Without `all` a setup means what it did, so the upgrade step
   does nothing.
 
 ## Changes that need no new version

@@ -2,7 +2,7 @@
    check. The page shares the first and the last among its workers (see solve.ts). Knows nothing of settings or rankings. */
 import { dexInfo } from '../../data';
 import { ALL_IVS, ivSet } from '../../engine/stats';
-import { stars as starsOf } from '../../engine/appraisal';
+import { digit, starKept, stars as starsOf } from '../../engine/appraisal';
 import { keepers, topKeeperSet, type RankBy } from '../../engine/keepers';
 import { ManyBuilder, group, leftIn, regroup, sorted, type ManyOptions, type Need, type Paste, type Sorted } from '../../engine/many';
 import { keeperCheck, type DexInfo } from '../../engine/verify';
@@ -92,7 +92,6 @@ export function build({ needs, count, options, from }: Build): Built {
 }
 /** A paste that has no room for what it had already: it takes nothing more. */
 const FULL = { shared: new Uint8Array(4096).fill(1), price: 0 };
-const THREE = ALL_IVS.map((iv) => starsOf(iv) === 3);
 const infos = new Map<number, DexInfo>();
 const infoOf = (dex: number) => { let v = infos.get(dex); if (!v) infos.set(dex, v = dexInfo(dex)); return v; };
 /**
@@ -101,7 +100,7 @@ const infoOf = (dex: number) => { let v = infos.get(dex); if (!v) infos.set(dex,
  */
 export function selectsKept({ texts, needs, never }: Check): string[] {
   const entries = [
-    ...needs.map((x) => ({ label: `#${x.dex}`, scope: [x.dex], keepers: ALL_IVS.filter((_, i) => x.keep[i] || (x.stars && THREE[i])) })),
+    ...needs.map((x) => ({ label: `#${x.dex}`, scope: [x.dex], keepers: ALL_IVS.filter((iv, i) => x.keep[i] || starKept(x.stars, digit(iv[0]), starsOf(iv))) })),
     ...never.map((d) => ({ label: `#${d}, which no string is for`, scope: [d], keepers: [...ALL_IVS] })),
   ];
   return keeperCheck(entries, texts.map((text) => ({ text, note: '' })), infoOf).failures;

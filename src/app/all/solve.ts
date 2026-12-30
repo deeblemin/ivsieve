@@ -46,7 +46,7 @@ export async function needsOf(st: AllState, data: Rankings, run: Run): Promise<N
   const needs = new Map(dexes.map((dex): [number, Need] => {
     const keep = new Uint8Array(4096);
     for (const i of collected(dex, st)) keep[i] = 1;
-    return [dex, { dex, keep, stars: stars.has(dex), mega: hasAMega(dex), weight: isFirst(dex) ? 1 : EVOLVED }];
+    return [dex, { dex, keep, stars: stars.get(dex), mega: hasAMega(dex), weight: isFirst(dex) ? 1 : EVOLVED }];
   }));
   wants.forEach((w, i) => {
     const one = kept.get(jobs[i].key)!;

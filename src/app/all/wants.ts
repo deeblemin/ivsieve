@@ -2,6 +2,7 @@
    always win. Pure: it depends only on the settings and the rankings it is given. */
 import { SPECIES, coveredLine, earlierDex, storageForm, type SpeciesRow } from '../../data';
 import type { Ranked, Rankings } from '../../data/rankings';
+import type { KeepStars } from '../../engine/appraisal';
 import { cpOf } from '../../engine/stats';
 import { eventSources } from '../evolve';
 import { byId } from '../plan';
@@ -61,8 +62,8 @@ export interface Asks {
   wants: Want[];
   /** The numbers the strings sort. Any other is never named in one, so never selected. */
   dexes: number[];
-  /** Those whose 3-star ones are kept. */
-  stars: Set<number>;
+  /** Those whose 3-star ones are kept: all of them, or only with 15 Attack. */
+  stars: Map<number, KeepStars>;
 }
 
 /** The answer for a species, worked out once: a setup asks about each of them, at every change. */
@@ -88,18 +89,19 @@ export function rankedDexes(data: Rankings): Set<number> {
 }
 
 /** The species whose 3-star ones stay for raids, by number, before what they evolve from: the list chosen, and the player's changes to it. */
-export function raidDexes(st: AllState, data: Rankings): Set<number> {
-  const { raid } = st.all, out = new Set<number>();
+export function raidDexes(st: AllState, data: Rankings): Map<number, KeepStars> {
+  const { raid } = st.all, usual = usualStars(st.all), out = new Map<number, KeepStars>();
   if (raid !== 'none' && raid !== 'all') {
-    for (const list of Object.values(data.raid.types)) list.slice(0, Number(raid)).forEach((d) => out.add(d));
-    for (const list of Object.values(data.raid.megas)) list.forEach((d) => out.add(d));
+    for (const list of Object.values(data.raid.types)) list.slice(0, Number(raid)).forEach((d) => out.set(d, usual));
+    for (const list of Object.values(data.raid.megas)) list.forEach((d) => out.set(d, usual));
   }
-  for (const t of st.targets) {
-    const s = byId.get(t.species);
-    if (s && t.stars !== undefined) { const { dex } = storageForm(s); if (t.stars) out.add(dex); else out.delete(dex); }
-  }
+  for (const [dex, keep] of ownStars(st)) if (keep) out.set(dex, keep); else out.delete(dex);
   return out;
 }
+/** Which 3-star ones the general rule keeps, of the species it is for. */
+const usualStars = (a: AllPart): KeepStars => (a.raidAttack ? 'attack' : true);
+/** What the exceptions say about 3-star ones, by number. */
+const ownStars = (st: AllState) => new Map(st.targets.flatMap((t): [number, KeepStars][] => { const s = byId.get(t.species); return s && t.stars !== undefined ? [[storageForm(s).dex, t.stars]] : []; }));
 
 export function asksOf(st: AllState, data: Rankings): Asks {
   const { all } = st, general = generalRules(all, data);
@@ -137,8 +139,10 @@ export function asksOf(st: AllState, data: Rankings): Asks {
   for (const { t, scope } of exceptions) if (t.how !== 'leave') scope.forEach((d) => dexes.add(d));
   for (const { t, scope } of exceptions) if (t.how === 'leave') scope.forEach((d) => dexes.delete(d));
   for (const s of SPECIES) if (s.stays) dexes.delete(s.dex); // the game never transfers it
-  const stars = new Set<number>();
-  if (all.raid === 'all') { const off = new Set(st.targets.filter((t) => t.stars === false).map((t) => { const s = byId.get(t.species); return s ? storageForm(s).dex : 0; })); for (const d of dexes) if (!off.has(d)) stars.add(d); }
-  for (const d of raidDexes(st, data)) { stars.add(d); for (const s of SPECIES) if (s.dex === d) earlierDex(s).forEach((x) => stars.add(x)); }
+  const stars = new Map<number, KeepStars>();
+  /** One that can become two species keeps what either asks for. */
+  const add = (d: number, keep: KeepStars) => { if (keep && stars.get(d) !== true) stars.set(d, keep); };
+  if (all.raid === 'all') { const own = ownStars(st); for (const d of dexes) add(d, own.get(d) ?? usualStars(all)); }
+  for (const [d, keep] of raidDexes(st, data)) { add(d, keep); for (const s of SPECIES) if (s.dex === d) earlierDex(s).forEach((x) => add(x, keep)); }
   return { wants, dexes: [...dexes].sort((a, b) => a - b), stars };
 }
