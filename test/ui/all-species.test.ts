@@ -76,8 +76,18 @@ describe('one long paste', () => {
     await as(ua, touch);
     expect(!!document.querySelector('#one-paste')).toBe(offered);
   });
+  it('asks for more where many exceptions need it, and for nothing where no choice is long enough', async () => {
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+    await open(allSetup({ targets: Array.from({ length: 120 }, () => ({ species: 'azumarill', family: true, rules: [rule('great')] })) }));
+    expect(text('#one-paste')).toContain('Choose 50,000 characters or more');
+    type($<HTMLSelectElement>('#o-len'), '100000');
+    await settle();
+    expect(document.querySelector('#one-paste')).toBeNull();
+  });
   it('is one tap away, and no longer offered once chosen', async () => {
     await as('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5);
+    expect(text('#one-paste')).toContain('Choose 30,000 characters or more');
     await click('#go-len');
     expect(document.activeElement).toBe($('#o-len'));
     type($<HTMLSelectElement>('#o-len'), '100000');

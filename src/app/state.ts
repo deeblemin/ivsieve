@@ -100,7 +100,7 @@ export const SHORT: Record<League, string> = { little: 'Little', great: 'Great',
 
 /** Pokémon GO's search box on Android silently drops everything after 5,000 characters; stay one under. */
 export const ANDROID_SAFE = 5000; // the Android app keeps exactly 5,000 characters (checked with Latin, Cyrillic and Japanese text)
-export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000, 100000] as const; // an iPad took 100,000 (checked Dec 2026)
+export const LEN_PRESETS = [ANDROID_SAFE, 10000, 20000, 30000, 50000, 100000] as const; // an iPad took 100,000: about 3 seconds to paste, 2 to search (checked Dec 2026)
 export const MIN_LEN = 1000; // below about 500 nothing useful fits: the protections alone take about 200 characters
 export const MAX_LEN = 100000;
 export const MAX_DAYS = 3650;

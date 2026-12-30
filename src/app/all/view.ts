@@ -27,7 +27,7 @@ import { drawResult, langNotes, noStrings, piecesHtml, reviewHtml, REVIEW_TAG, s
 import { page, slot, state } from '../session';
 import { onLookUp, showSuggestions } from '../speciesBox';
 import { marksKept } from '../starts';
-import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, MAX_LEN, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
+import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, LEN_PRESETS, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
 import { stayPut } from '../stay';
 import { jobId, jobKey, lastInput, newJob, setExtraCopies, setModelPieces, setShownEach, setShownKey, setShownNames, setShownPieces, setShownUserTerms } from '../strings';
 import { translateWith } from '../translate';
@@ -235,6 +235,7 @@ export function showAll(o: AllOutcome) {
   const leftText = [tr([...input.extraTerms, ...guards].join('&')), ...(input.own ?? [])].filter(Boolean).join('&'), reviewText = tr([...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
   setExtraCopies([reviewText, `#${REVIEW_TAG}`, '', '', leftText]); // 2 and 3 are set while the notes below are drawn
   const dexes = o.pieces.flatMap((p) => p.dexes).sort((a, b) => a - b), count = o.pieces.length, k = state.targets.filter((t) => t.species).length;
+  const longer = count > 1 && LEN_PRESETS.find((l) => l > input.maxLen && pasteCount(st(), l) === 1);
   const byHand = marksKept(state), cover = coverHtml(), { warn, note } = langNotes(), old = (Date.now() - Date.parse(RANKINGS.date)) / DAY;
   const caught = state.catchDays ? `caught in the last ${days(state.catchDays)}` : 'you have, of any age';
   drawResult(`
@@ -258,7 +259,7 @@ export function showAll(o: AllOutcome) {
       <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : ALL_DAYS}" data-wide="Only the last ${ALL_DAYS} days">${state.catchDays ? 'Any age' : `Only the last ${ALL_DAYS} days`}</button></div>
       ${cover.stays}</div>
     ${lookHtml(o)}
-    ${count > 1 && input.maxLen < MAX_LEN && onApple() ? `<p class="hint" id="one-paste">On an iPhone or iPad, one paste may do all of this, and leave fewer to check. <button type="button" class="link" id="go-len">Choose 100,000 characters</button> under This device, then run the paste test there.</p>` : ''}
+    ${longer && onApple() ? `<p class="hint" id="one-paste">On an iPhone or iPad, one paste may do all of this. <button type="button" class="link" id="go-len">Choose ${n(longer)} characters or more</button> under This device, then run the paste test there.</p>` : ''}
     ${piecesHtml(texts, o.pieces.map((p) => `${n(p.dexes.length)} species`), copiedLately(texts), input.maxLen, '')}
     <div class="before" id="rest"><h3>Then check what's left</h3>
       <p>This search shows what stayed from the same catches: your keepers, and others that look like one to a search. Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
