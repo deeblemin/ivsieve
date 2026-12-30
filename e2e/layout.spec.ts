@@ -141,11 +141,12 @@ test('no sentence falls apart: words marked inside a label or row stay in its li
   expect(broken).toEqual([]);
 });
 
-test('a list shows the whole of what is chosen in it, whatever that is', async ({ page }) => {
+for (const [kind, link] of [['picked species', { t: [{ species: 'swampert' }] }], ['all species', { all: { raidAttack: true }, catchDays: 30, x: [[['machamp'], {}]] }]] as const) test(`a list shows the whole of what is chosen in it, whatever that is: ${kind}`, async ({ page }) => {
   for (const width of [360, 375, 390, 412, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`/?${width}#s=5.${Buffer.from(JSON.stringify({ t: [{ species: 'swampert' }] })).toString('base64url')}`);
+    await page.goto(`/?${width}#s=6.${Buffer.from(JSON.stringify(link)).toString('base64url')}`);
     await page.waitForSelector('[data-copy]');
+    for (const b of await page.locator('.exc [data-toggle]').all()) await b.click();
     await page.evaluate(() => { for (const d of document.querySelectorAll<HTMLDetailsElement>('main details')) d.open = true; });
     const cut = await page.evaluate(() => [...document.querySelectorAll('select')].filter((s) => s.offsetWidth && s.id !== 'o-lang').flatMap((s) => [...s.options].filter((o) => {
       const alone = document.createElement('select');

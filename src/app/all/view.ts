@@ -107,10 +107,12 @@ function exceptionCard(t: Target, i: number, general: Map<string, General[]>, fi
       ${others.length ? `<p class="hint">By the rules above: ${esc(others.map(generalText).join('; '))}.</p>` : ''}
       ${t.rules.map((_, ri) => ruleHtml(t.rules, i, ri)).join('')}
       ${twice ? '<p class="hint">A Pokémon that meets either rule for a league stays.</p>' : ''}` : ''}
-    ${how === 'leave' ? '' : `<label class="apart">3-star ones, for raids<select data-ex-stars="${i}">${opt('', `As under What to keep${s ? ` (${starsText(asksOf({ ...st(), targets: [] }, RANKINGS).stars.get(storageForm(s).dex))})` : ''}`, t.stars === undefined ? '' : String(t.stars))}${opt('true', 'Keep', String(t.stars))}${opt('attack', 'Keep those with 15 Attack', String(t.stars))}${opt('false', "Don't keep", String(t.stars))}</select></label>`}
+    ${how === 'leave' ? '' : `<label class="apart">3-star ones, for raids<select data-ex-stars="${i}">${opt('', `As under What to keep${s ? ` (${listStars(asksOf({ ...st(), targets: [] }, RANKINGS).stars.get(storageForm(s).dex))})` : ''}`, t.stars === undefined ? '' : String(t.stars))}${opt('true', 'Keep', String(t.stars))}${opt('attack', 'Keep those with 15 Attack', String(t.stars))}${opt('false', "Don't keep", String(t.stars))}</select></label>`}
     <div class="row end"><button type="button" class="ghost" data-del="${i}" aria-label="Remove this exception${s ? `: ${esc(name)}` : ''}">Remove this exception</button></div></div>
   </div>`;
 }
+/** Short, to fit in a list on a small phone. */
+const listStars = (keep: KeepStars | undefined) => (keep === 'attack' ? '15 Attack' : starsText(keep));
 /** Who else some of these numbers are kept for: "Keep none" of Vaporeon leaves the best Eevee for Umbreon. */
 function stillKept(t: Target, s: SpeciesRow | undefined): string {
   if (!s) return '';
@@ -163,7 +165,7 @@ export function keepHtml(): string {
     ${names.length ? `<details class="why" id="raid-list"><summary>Which ${names.length} species</summary><p class="hint">${esc(listNames(names))}, and their earlier evolutions. Strongest by Attack and moves, worked out by IV Sieve from the game's data. To add or drop one, make an exception for it.</p></details>` : ''}
     <h3 class="group">Never sorted</h3>
     <div class="grid guards">${SPECIAL_LABELS.map(([k, l]) => check(`data-all-special="${k}"`, !a.sort.includes(k), l)).join('')}</div>
-    ${usual > fewer ? `<label class="apart">Number of pastes<select id="all-pastes">${opt('usual', `${usual}: fewest left to check`, a.pastes)}${opt('fewer', `${fewer}: quicker to paste, more left to check`, a.pastes)}</select></label>` : ''}`;
+    ${usual > fewer ? `<label class="apart">Number of pastes<select id="all-pastes">${opt('usual', `${usual}: fewest left to check`, a.pastes)}${opt('fewer', `${fewer}: quicker, more left to check`, a.pastes)}</select></label>` : ''}`;
 }
 const dexName = (dex: number) => prose(SPECIES.find((s) => s.dex === dex)!).replace(/ \(.*\)$/, '');
 /** Said first among what always stays. */

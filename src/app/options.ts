@@ -93,7 +93,7 @@ export function renderOpts(fresh = false) {
   <h3>Paste length</h3>
   <div class="grid stack">
     <label>Characters per paste<select id="o-len">
-      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('30000', '30,000 (all species in one paste)', choice)}${opt('50000', '50,000 (fewer left to check)', choice)}${opt('100000', '100,000 (fewest left, slowest to paste)', choice)}${opt('custom', 'Custom…', choice)}
+      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('30000', '30,000 (all species in one paste)', choice)}${opt('50000', '50,000 (fewer left to check)', choice)}${opt('100000', '100,000 (fewest left, but slowest)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
