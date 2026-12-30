@@ -354,6 +354,8 @@ export function clashes(): Clashing {
   clashMemo = { key, hits };
   return hits;
 }
+/** Whether a rule keeps all that a top-ranked one does: the same, with as many or more. */
+const within = (u: Rule, r: Rule) => Number(r.topN) >= Number(u.topN) && JSON.stringify({ ...r, topN: '' }) === JSON.stringify({ ...u, topN: '' });
 /** Exceptions that keep what those do. The general rule for the same league goes on the exception too, as an exception takes its place. */
 export function borrowAll(): Borrowed | null {
   const hits = clashes(), general = generalRules(all(), RANKINGS), out: Borrowed = { rules: [], cards: [], from: hits.map((h) => h.name), keeps: [] };
@@ -368,7 +370,7 @@ export function borrowAll(): Borrowed | null {
         const i = state.targets.findIndex((x) => x.species === t.species);
         if (i >= 0 && state.targets[i].how) return null; // the player said not to keep it here
         const card = i < 0 ? out.cards.find((x) => x.species === t.species) : undefined, had = i >= 0 ? [...state.targets[i].rules, ...out.rules.filter((x) => x.i === i).map((x) => x.rule)] : card?.rules ?? [];
-        const more = [...[...new Set(rules.map((r) => r.league))].filter((l) => !had.some((r) => r.league === l)).flatMap((l) => usual(t.species, l)), ...rules];
+        const more = [...[...new Set(rules.map((r) => r.league))].filter((l) => !had.some((r) => r.league === l)).flatMap((l) => usual(t.species, l).filter((u) => !rules.some((r) => within(u, r)))), ...rules];
         if (i >= 0) more.forEach((r) => out.rules.push({ i, rule: r })); else if (card) card.rules.push(...more); else out.cards.push({ species: t.species, family: t.family, rules: more });
       }
     }

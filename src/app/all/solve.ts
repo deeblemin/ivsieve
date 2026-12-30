@@ -55,7 +55,11 @@ export async function needsOf(st: AllState, data: Rankings, run: Run): Promise<N
   return [...needs.values()];
 }
 
-const alike = (a: Need, b: Need) => a.stars === b.stars && a.keep.every((v, i) => v === b.keep[i]);
+function alike(a: Need, b: Need): boolean {
+  if (a.stars !== b.stars) return false;
+  for (let i = 0; i < 4096; i++) if (a.keep[i] !== b.keep[i]) return false;
+  return true;
+}
 /** How the numbers are dealt out without the exceptions, so that one changes only the paste its species is in. */
 let grouping: { key: string; groups: Built['groups'] } | null = null;
 

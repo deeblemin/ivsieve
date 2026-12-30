@@ -25,15 +25,26 @@ export function collected(dex: number, c: Collect): number[] {
   const out: number[] = [];
   if (c.keepHundo) out.push(ivIndex(HUNDO));
   if (c.keepNundo) out.push(ivIndex(NUNDO));
-  if (c.keepFunctional) for (const s of becomes(dex)) for (const L of [50, 51]) for (const iv of functionalHundos(s.base, L)) if (iv[2] !== 15) out.push(ivIndex(iv));
+  if (c.keepFunctional) {
+    let v = functional.get(dex);
+    if (!v) functional.set(dex, v = becomes(dex).flatMap((s) => [50, 51].flatMap((L) => functionalHundos(s.base, L).filter((iv) => iv[2] !== 15).map(ivIndex))));
+    out.push(...v);
+  }
   return out;
 }
+const functional = new Map<number, number[]>(); // the same at every change, for hundreds of numbers
 let later: Map<number, SpeciesRow[]> | undefined;
 /** Every stored form that this number is, or can evolve into. */
 export function becomes(dex: number): SpeciesRow[] {
   if (!later) { later = new Map(); for (const s of SPECIES) for (const d of lineDex(s)) later.set(d, [...(later.get(d) ?? []), s]); }
   return later.get(dex) ?? [];
 }
-export const hasAMega = (dex: number) => !!dexInfo(dex).megas;
+export function hasAMega(dex: number): boolean {
+  let v = megas.get(dex);
+  if (v === undefined) megas.set(dex, v = !!dexInfo(dex).megas);
+  return v;
+}
+const megas = new Map<number, boolean>();
 /** Found as it is in the wild, more or less: it evolves from nothing. */
-export const isFirst = (dex: number) => !SPECIES.some((s) => s.dex === dex && s.from);
+export const isFirst = (dex: number) => !evolved.has(dex);
+const evolved = new Set(SPECIES.filter((s) => s.from).map((s) => s.dex));

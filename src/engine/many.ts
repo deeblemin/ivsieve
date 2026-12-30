@@ -86,21 +86,24 @@ export class ManyBuilder {
   private cover(need: number[], may: Uint8Array): { text: string; length: number }[] {
     const key = `${need.join()}|${String.fromCharCode(...may)}`, had = this.covers.get(key);
     if (had) return had;
-    const free = (at: number) => CELL_AT[at] < 0 || may[CELL_AT[at]] === 1;
-    const boxes = new Map<string, { clause: { text: string; length: number }; has: number[] }>();
+    const free = new Uint8Array(625);
+    for (let at = 0; at < 625; at++) free[at] = CELL_AT[at] < 0 || may[CELL_AT[at]] ? 1 : 0;
+    const boxes = new Map<number, { clause: { text: string; length: number }; has: number[] }>();
+    const lo = [0, 0, 0, 0], hi = [0, 0, 0, 0];
     for (const n of need) for (const order of GROW) {
-      const b = CELLS[n].map((v): [number, number] => [v, v]);
+      for (let i = 0; i < 4; i++) lo[i] = hi[i] = CELLS[n][i];
       for (const d of order) for (const up of [0, 1]) for (;;) {
-        const edge = up ? b[d][1] + 1 : b[d][0] - 1;
+        const edge = up ? hi[d] + 1 : lo[d] - 1;
         if (edge < 0 || edge > 4) break;
-        const r = b.map((x, i): readonly [number, number] => (i === d ? [edge, edge] : x));
+        const l = lo[d], h = hi[d];
+        lo[d] = hi[d] = edge; // the slice the box would gain
         let ok = true;
-        for (let x = r[0][0]; ok && x <= r[0][1]; x++) for (let y = r[1][0]; ok && y <= r[1][1]; y++) for (let z = r[2][0]; ok && z <= r[2][1]; z++) for (let s = r[3][0]; ok && s <= r[3][1]; s++) ok = free(place(x, y, z, s));
+        for (let s = lo[3]; ok && s <= hi[3]; s++) for (let z = lo[2]; ok && z <= hi[2]; z++) for (let y = lo[1]; ok && y <= hi[1]; y++) for (let x = lo[0]; ok && x <= hi[0]; x++) ok = free[place(x, y, z, s)] === 1;
+        lo[d] = ok && !up ? edge : l; hi[d] = ok && up ? edge : h;
         if (!ok) break;
-        b[d][up] = edge;
       }
-      const k = b.join(';');
-      if (!boxes.has(k)) boxes.set(k, { clause: this.sized(outside(b)), has: need.filter((c) => CELLS[c].every((v, i) => v >= b[i][0] && v <= b[i][1])) });
+      const k = place(lo[0], lo[1], lo[2], lo[3]) * 625 + place(hi[0], hi[1], hi[2], hi[3]);
+      if (!boxes.has(k)) boxes.set(k, { clause: this.sized(outside(lo.map((v, i) => [v, hi[i]] as const))), has: need.filter((c) => CELLS[c].every((v, i) => v >= lo[i] && v <= hi[i])) });
     }
     // The box that leaves out most for its length, until all are out.
     const all = [...boxes.values()], left = new Set(need), out: { text: string; length: number }[] = [];

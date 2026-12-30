@@ -47,6 +47,8 @@ function numRange(spec: string): [number, number] {
  */
 type Kind = 'fixed' | 'iv' | 'stat';
 const kinds = new WeakMap<Pred, Kind>();
+/** The terms that read nothing but the Pokédex number. */
+const ofNumber = new WeakSet<Pred>();
 const kind = (p: Pred, k: Kind) => (kinds.set(p, k), p);
 
 function term(t: string): Pred {
@@ -55,7 +57,9 @@ function term(t: string): Pred {
     if (/^!\d(-\d)?(attack|defense|hp)$/.test(t)) throw new Error(`unsupported in game: ${t}`);
     // Device test (Dec 2026): "!" is ignored on Mega Levels ("!mega1" finds the same as "mega1"), so never write it.
     if (/^!mega/.test(t)) throw new Error(`unsupported in game: ${t}`);
-    const p = term(t.slice(1)); return kind((m) => !p(m), kinds.get(p)!);
+    const p = term(t.slice(1)), not = kind((m) => !p(m), kinds.get(p)!);
+    if (ofNumber.has(p)) ofNumber.add(not);
+    return not;
   }
   let x: RegExpExecArray | null;
   if ((x = /^(\d)(?:-(\d))?(attack|defense|hp)$/.exec(t))) {
@@ -81,7 +85,7 @@ function term(t: string): Pred {
   // a Mewtwo that has done only one of its two Megas (device tests, Dec 2026).
   if ((x = /^mega([\d-]+)$/.exec(t))) { const [lo, hi] = numRange(x[1]); return kind((m) => m.mega !== undefined && !m.flags.has('shadow') && m.mega.some((l) => l >= lo && l <= hi), 'fixed'); }
   if ((x = /^\+(\d+)$/.exec(t))) { const d = +x[1]; return kind((m) => m.family.includes(d), 'fixed'); }
-  if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t); return kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); }
+  if (/^[\d-]+$/.test(t)) { const [lo, hi] = numRange(t), p = kind((m) => m.dex >= lo && m.dex <= hi, 'fixed'); ofNumber.add(p); return p; }
   if (t === '#') return kind((m) => m.tags.size > 0, 'fixed');
   if (t.startsWith('#')) { const tag = t.slice(1); return kind((m) => m.tags.has(tag), 'fixed'); }
   // @3move: has no second charged attack; with "!", has one (device test, Dec 2026). Strings are built with it, and written
@@ -99,8 +103,13 @@ function term(t: string): Pred {
 
 /** Compile a search string into a predicate. Throws on a term the model doesn't know. */
 export function compile(query: string): Pred {
-  const groups = parse(query);
-  return (m) => groups.every((g) => g.some((p) => p(m)));
+  const groups = parse(query), open = new Map<number, Pred[][]>();
+  return (m) => {
+    // What the numbers in it say is the same for every Pokemon of a number, so it is asked once for each: a paste can name hundreds.
+    let left = open.get(m.dex);
+    if (!left) open.set(m.dex, left = groups.filter((g) => !g.some((p) => ofNumber.has(p) && p(m))).map((g) => g.filter((p) => !ofNumber.has(p))));
+    return left.every((g) => g.some((p) => p(m)));
+  };
 }
 
 function parse(query: string): Pred[][] {

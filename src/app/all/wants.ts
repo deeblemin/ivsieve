@@ -65,10 +65,15 @@ export interface Asks {
   stars: Set<number>;
 }
 
+/** The answer for a species, worked out once: a setup asks about each of them, at every change. */
+function once<T>(f: (s: SpeciesRow) => T): (s: SpeciesRow) => T {
+  const known = new Map<SpeciesRow, T>();
+  return (s) => { let v = known.get(s); if (v === undefined) known.set(s, v = f(s)); return v; };
+}
 /** A species and what it evolves from, as far as those can become it. */
-export const lineOf = (s: SpeciesRow): number[] => coveredLine(storageForm(s));
+export const lineOf = once((s: SpeciesRow): number[] => coveredLine(storageForm(s)));
 /** The numbers that can become it, also during some events. */
-const comesFrom = (s: SpeciesRow): number[] => [...new Set([...lineOf(s), ...(eventSources(storageForm(s))?.scope ?? [])])];
+const comesFrom = once((s: SpeciesRow): number[] => [...new Set([...lineOf(s), ...(eventSources(storageForm(s))?.scope ?? [])])]);
 /** What an exception is about: its species, and unless it is for that one alone, what evolves into it. */
 export const scopeOf = (t: Target, s: SpeciesRow): number[] => (t.family ? lineOf(s) : [storageForm(s).dex]);
 

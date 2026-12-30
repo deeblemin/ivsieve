@@ -47,6 +47,22 @@ describe('the switch', () => {
   });
 });
 
+describe('other setups', () => {
+  /** A setup for picked species, then one for all species beside it. */
+  const beside = async (rules: object[]) => { await reopen(`#s=${encodeState(migrate({ ...example(), targets: [{ species: 'azumarill', family: true, rules: rules as never }] }))}`); await settle(); await kind('all'); };
+  it('are protected too with one tap: their rules become an exception, beside the general one they would replace', async () => {
+    await beside([{ ...rule('great'), rankBy: 'bulk', topN: '30' }]);
+    expect(text('.note-ask')).toContain("also keeps some of these Pokémon, and these strings don't protect its keepers.");
+    await click('#protect-too');
+    expect(now().targets).toMatchObject([{ species: 'azumarill', rules: [{ league: 'great', rankBy: 'product', topN: '100' }, { league: 'great', rankBy: 'bulk', topN: '30' }] }]);
+  });
+  it("don't bring the general rule along when theirs keeps all of that", async () => {
+    await beside([{ ...rule('great'), topN: '900' }]);
+    await click('#protect-too');
+    expect(now().targets[0].rules.map((r) => r.topN)).toEqual(['900']);
+  });
+});
+
 describe('the leagues', () => {
   beforeEach(() => kind('all'));
   it('can be any one alone', async () => {

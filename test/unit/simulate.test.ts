@@ -42,6 +42,12 @@ describe('search bar model', () => {
     expect(compile('+183')(mon([0, 0, 0]))).toBe(true);
     expect(compile('!+183')(mon([0, 0, 0]))).toBe(false);
   });
+  it('gives a Pokémon the answer for its own number, whichever was asked about first', () => {
+    const p = compile('25,133-135&!133,0attack&!134,!135'), at = (dex: number, iv: [number, number, number]) => p(mon(iv, { dex }));
+    for (let round = 0; round < 2; round++) {
+      expect([at(133, [0, 9, 9]), at(133, [9, 9, 9]), at(25, [9, 9, 9]), at(134, [9, 9, 9]), at(135, [9, 9, 9]), at(26, [0, 0, 0])]).toEqual([true, false, true, true, true, false]);
+    }
+  });
   it('handles tags, flags and regions, case-insensitively', () => {
     expect(compile('184&!#&!shiny')(mon([0, 0, 0], { tags: new Set(['keep']) }))).toBe(false);
     expect(compile('#keep')(mon([0, 0, 0], { tags: new Set(['keep']) }))).toBe(true);
