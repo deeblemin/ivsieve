@@ -27,7 +27,7 @@ import { drawResult, langNotes, noStrings, piecesHtml, reviewHtml, REVIEW_TAG, s
 import { page, slot, state } from '../session';
 import { onLookUp, showSuggestions } from '../speciesBox';
 import { marksKept } from '../starts';
-import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
+import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, MAX_LEN, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
 import { stayPut } from '../stay';
 import { jobId, jobKey, lastInput, newJob, setExtraCopies, setModelPieces, setShownEach, setShownKey, setShownNames, setShownPieces, setShownUserTerms } from '../strings';
 import { translateWith } from '../translate';
@@ -258,6 +258,7 @@ export function showAll(o: AllOutcome) {
       <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : ALL_DAYS}" data-wide="Only the last ${ALL_DAYS} days">${state.catchDays ? 'Any age' : `Only the last ${ALL_DAYS} days`}</button></div>
       ${cover.stays}</div>
     ${lookHtml(o)}
+    ${count > 1 && input.maxLen < MAX_LEN && onApple() ? `<p class="hint" id="one-paste">On an iPhone or iPad, one paste may do all of this, and leave fewer to check. <button type="button" class="link" id="go-len">Choose 100,000 characters</button> under This device, then run the paste test there.</p>` : ''}
     ${piecesHtml(texts, o.pieces.map((p) => `${n(p.dexes.length)} species`), copiedLately(texts), input.maxLen, '')}
     <div class="before" id="rest"><h3>Then check what's left</h3>
       <p>This search shows what stayed from the same catches: your keepers, and others that look like one to a search. Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
@@ -274,6 +275,8 @@ export function showAll(o: AllOutcome) {
   bar(`${shadowsOf(state) === 'only' ? 'Shadow only · ' : ''}${count} ${count === 1 ? 'paste' : 'pastes'} · ${n(dexes.length)} species`);
   said(`Strings updated: ${count} ${count === 1 ? 'paste' : 'pastes'} for ${n(dexes.length)} species.`);
 }
+/** iPhones and iPads take much longer pastes than Android. An iPad says it is a Mac, but no Mac has a touch screen. */
+const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /** Where the search for what's left is among the texts a button copies (0 to 3 are taken). */
 const LEFT = 4;
 
@@ -423,6 +426,7 @@ export function onClick(b: HTMLButtonElement): boolean {
     page.refresh(true);
     return true;
   }
+  if (b.id === 'go-len') { const el = $('#o-len'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); return true; }
   if (b.id === 'any-age-ok') { anyAge.add([slot()]); page.refresh(true); $('#result').focus({ preventScroll: true }); return true; }
   if (d.lookAdd) {
     let i = state.targets.findIndex((t) => t.species === d.lookAdd);

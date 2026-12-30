@@ -93,11 +93,11 @@ export function renderOpts(fresh = false) {
   <h3>Paste length</h3>
   <div class="grid stack">
     <label>Characters per paste<select id="o-len">
-      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('custom', 'Custom…', choice)}
+      ${opt(String(ANDROID_SAFE), '5,000 (works in the Android app)', choice)}${opt('10000', '10,000 (test your device first)', choice)}${opt('20000', '20,000 (test your device first)', choice)}${opt('100000', '100,000 (worked on an iPad: test first)', choice)}${opt('custom', 'Custom…', choice)}
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
-  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones may take more: run the paste test before relying on it.</p>
+  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones and iPads may take far more, enough for all species in one paste: run the paste test before relying on it.</p>
     <details class="canary"><summary>Paste test: does your device take ${len} characters?</summary>
       <p>The test finds nothing except by its very last term, <code translate="no">${esc(canaryNow[1])}1-</code>, which finds everything.</p>
       <ul class="tight">

@@ -55,6 +55,23 @@ test.describe('on a slow connection', () => {
   });
 });
 
+test('100,000 characters take one paste, which is copied whole', async ({ page, context, browserName }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(link({}));
+  await expect(page.locator('.piece')).toHaveCount(6, SLOW);
+  await page.locator('#o-len').selectOption('100000');
+  await expect(page.locator('.piece')).toHaveCount(1, SLOW);
+  await ready(page);
+  await expect(page.locator('#result .ok')).toBeVisible();
+  const text = (await page.locator('.piece > code').textContent())!;
+  expect(text.length).toBeGreaterThan(90_000);
+  expect(text.length).toBeLessThanOrEqual(100_000);
+  await page.locator('[data-copy="0"]').click();
+  await page.getByRole('button', { name: 'No such tag: copy' }).click();
+  await expect(page.locator('[data-copy="0"]')).toContainText('Copied');
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+});
+
 test('a player with no PvP gets strings that keep nothing for it, and one league alone works', async ({ page }) => {
   await page.goto(link({}));
   await expect(page.locator('.piece')).toHaveCount(6, SLOW);

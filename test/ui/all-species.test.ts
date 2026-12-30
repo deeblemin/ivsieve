@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Setups for all species, on the page: the switch, the choices, exceptions, the questions first, and what is said beside the strings.
  * The strings themselves are made up here, so each step is quick: test/integration/all-species.test.ts checks real ones. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeState, encodeState, example, migrate, allPart, rule, type State } from '../../src/app/state';
 import { RANKINGS } from '../../src/data/rankings';
 import { $, $$, flush, pieces, reopen, settle, tick, type } from './setup';
@@ -61,6 +61,32 @@ describe('other setups', () => {
     await beside([{ ...rule('great'), topN: '900' }]);
     await click('#protect-too');
     expect(now().targets[0].rules.map((r) => r.topN)).toEqual(['900']);
+  });
+});
+
+describe('one long paste', () => {
+  const as = async (ua: string, touch: number) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: touch, configurable: true });
+    await open(allSetup());
+  };
+  afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'maxTouchPoints'); });
+  it.each([['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5, true], ['an iPad, which says it is a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5, true],
+    ['a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0, false], ['Android', 'Mozilla/5.0 (Linux; Android 16; Pixel 9)', 5, false]])('is offered only where it can work: %s', async (_, ua, touch, offered) => {
+    await as(ua, touch);
+    expect(!!document.querySelector('#one-paste')).toBe(offered);
+  });
+  it('is one tap away, and no longer offered once chosen', async () => {
+    await as('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5);
+    await click('#go-len');
+    expect(document.activeElement).toBe($('#o-len'));
+    type($<HTMLSelectElement>('#o-len'), '100000');
+    await settle();
+    expect(localStorage.getItem('ivsieve-max-len')).toBe('100000');
+    expect($<HTMLSelectElement>('#o-len').value).toBe('100000');
+    expect(text('.canary')).toContain('Copy 100,000-character test');
+    expect(document.querySelector('#one-paste')).toBeNull();
+    expect(document.querySelector('#all-pastes')).toBeNull(); // nothing to choose between
   });
 });
 
