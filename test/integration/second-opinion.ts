@@ -177,6 +177,8 @@ export function wronglySelected(texts: readonly string[], cards: readonly Card[]
   const selects = (m: Seen) => tests.some((t) => t(m));
   const at = (l: ReturnType<typeof looks>[number], b: Base, k: number, i: number): Seen => ({ ...l, bars: IVS[k].map(bar), stars: starsOf(IVS[k][0] + IVS[k][1] + IVS[k][2]), cp: cpAt(b, IVS[k], i), hp: hpAt(b, IVS[k], i) });
   const terms = texts.flatMap((t) => parse(t, lang).flat());
+  // Strings that say nothing of CP or HP select a Pokemon at every level or at none.
+  const byLevel = texts.some((t) => new RegExp(`(^|[&,!])(${[WORDS[lang].terms.cp, WORDS[lang].terms.hp].map(escaped).join('|')})\\d`, 'i').test(t));
   for (const r of STORED) {
     let any = false;
     const tried = new Map<string, Int16Array>();
@@ -191,7 +193,7 @@ export function wronglySelected(texts: readonly string[], cards: readonly Card[]
       const one = at(l, r.base, 0, 0), answers = terms.map((t) => +t(one)).join('');
       if (tried.get(answers) === keep) continue;
       tried.set(answers, keep);
-      for (let k = 0; k < 4096; k++) for (let i = 0; i <= keep[k]; i++) if ((!unpowered || UNPOWERED[i]) && selects(at(l, r.base, k, i))) { wrong.push(NAME(r, k, i)); break; }
+      for (let k = 0; k < 4096; k++) for (let i = 0; i <= (byLevel ? keep[k] : Math.min(0, keep[k])); i++) if ((!unpowered || UNPOWERED[i]) && selects(at(l, r.base, k, i))) { wrong.push(NAME(r, k, i)); break; }
       for (let k = 1; !any && k < 4095; k += 7) any = keep[k] < 0 && selects(at(l, r.base, k, 28));
     }
     if (any) sorted.push(r.id); else if (kept.has(r)) missed.push(r.id);

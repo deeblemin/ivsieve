@@ -1,0 +1,130 @@
+/* What a setup for all species keeps, species by species: the general rules, read off the rankings, and the player's exceptions, which
+   always win. Pure: it depends only on the settings and the rankings it is given. */
+import { SPECIES, coveredLine, earlierDex, storageForm, type SpeciesRow } from '../../data';
+import type { Ranked, Rankings } from '../../data/rankings';
+import { eventSources } from '../evolve';
+import { byId } from '../plan';
+import { AMOUNTS, LEAGUES, rule, type AllPart, type League, type OwnNumbers, type Rule, type State, type Target } from '../state';
+
+export type AllState = State & { all: AllPart };
+/** Species limited cups count as their top: the rest of a cup's ranking isn't in the data. */
+export const CUP_TOP = 50;
+
+/** The numbers in use, from the level chosen or the player's own. */
+export const numbersOf = (a: AllPart): OwnNumbers => (a.amount === 'own' ? a.own : AMOUNTS[a.amount]);
+
+/** Why the general rules keep the best `n` of a species for a league: its place or score there, or a cup it does well in. */
+export interface General { league: League; n: number; why: 'top' | 'score' | 'cup'; place: number; score: number; cup?: string }
+
+/** A species as everything here names it: forms that are picked together are one. */
+const same = (id: string) => byId.get(id)?.id ?? id;
+
+/** What the general rules keep, by species. */
+export function generalRules(a: AllPart, data: Rankings): Map<string, General[]> {
+  const v = numbersOf(a), num = (s: string) => Math.floor(Number(s)) || 0;
+  const species = num(v.species), top = num(v.top), master = num(v.master), rest = num(v.rest), score = Number(v.score) || 0;
+  const out = new Map<string, General[]>();
+  const keep = (id: string, g: General) => {
+    if (g.n < 1) return;
+    const key = same(id), had = out.get(key) ?? [], was = had.find((x) => x.league === g.league);
+    if (!was) out.set(key, [...had, g]);
+    else if (g.n > was.n) Object.assign(was, g);
+  };
+  const each = (league: League, list: readonly Ranked[] = []) => list.forEach(([id, s, at], i) => {
+    const place = at ?? i + 1, best = league === 'master' ? master : top;
+    if (place <= species) keep(id, { league, n: best, why: 'top', place, score: s });
+    // Past its best, Master League is no place for a species whose stats are too low, however good its IVs.
+    else if (league !== 'master' && s >= score) keep(id, { league, n: rest, why: 'score', place, score: s });
+  });
+  for (const league of LEAGUES) {
+    if (!a.leagues.includes(league)) continue;
+    each(league, data.open[league]);
+    if (a.megas) each(league, data.mega[league]);
+  }
+  for (const c of data.cups) if (a.cups.includes(c.id)) c.species.slice(0, CUP_TOP).forEach((id, i) => keep(id, { league: c.league, n: c.league === 'master' ? master : top, why: 'cup', place: i + 1, score: 0, cup: c.name }));
+  return out;
+}
+
+/** Keepers to work out: the best of a species by some rules, for the Pokédex numbers that are or can become it. */
+export interface Want { id: string; dexes: number[]; rules: Rule[] }
+/** Everything the strings are built from. */
+export interface Asks {
+  wants: Want[];
+  /** The numbers the strings sort. Any other is never named in one, so never selected. */
+  dexes: number[];
+  /** Those whose 3-star ones are kept. */
+  stars: Set<number>;
+}
+
+/** A species and what it evolves from, as far as those can become it. */
+export const lineOf = (s: SpeciesRow): number[] => coveredLine(storageForm(s));
+/** The numbers that can become it, also during some events. */
+const comesFrom = (s: SpeciesRow): number[] => [...new Set([...lineOf(s), ...(eventSources(storageForm(s))?.scope ?? [])])];
+/** What an exception is about: its species, and unless it is for that one alone, what evolves into it. */
+export const scopeOf = (t: Target, s: SpeciesRow): number[] => (t.family ? lineOf(s) : [storageForm(s).dex]);
+
+/** Every number some ranking has, or that evolves into one. The others, such as Ditto, are left alone: nobody can say which are good. */
+let known: { of: Rankings; dexes: Set<number> } | undefined;
+export function rankedDexes(data: Rankings): Set<number> {
+  if (known?.of !== data) {
+    const ids = [...Object.values(data.open), ...Object.values(data.mega)].flatMap((l) => l.map((r) => r[0]));
+    known = { of: data, dexes: new Set(ids.flatMap((id) => { const s = byId.get(id); return s ? comesFrom(s) : []; })) };
+  }
+  return known.dexes;
+}
+
+/** The species whose 3-star ones stay for raids, by number, before what they evolve from: the list chosen, and the player's changes to it. */
+export function raidDexes(st: AllState, data: Rankings): Set<number> {
+  const { raid } = st.all, out = new Set<number>();
+  if (raid !== 'none' && raid !== 'all') {
+    for (const list of Object.values(data.raid.types)) list.slice(0, Number(raid)).forEach((d) => out.add(d));
+    for (const list of Object.values(data.raid.megas)) list.forEach((d) => out.add(d));
+  }
+  for (const t of st.targets) {
+    const s = byId.get(t.species);
+    if (s && t.stars !== undefined) { const { dex } = storageForm(s); if (t.stars) out.add(dex); else out.delete(dex); }
+  }
+  return out;
+}
+
+export function asksOf(st: AllState, data: Rankings): Asks {
+  const { all } = st, general = generalRules(all, data);
+  const exceptions = st.targets.flatMap((t) => { const s = byId.get(t.species); return s ? [{ t, s, scope: scopeOf(t, s) }] : []; });
+  /** For these numbers, a species' general rules in these leagues no longer count: the exception says what does. */
+  const dropped = new Map<string, { league: League | null; dexes: number[] }[]>();
+  const drop = (id: string, league: League | null, dexes: number[]) => dropped.set(id, [...(dropped.get(id) ?? []), { league, dexes }]);
+  const wants: Want[] = [];
+  for (const { t, s, scope } of exceptions) {
+    if (t.how === 'none') {
+      drop(s.id, null, scope);
+      if (t.family) for (const id of general.keys()) { const x = byId.get(id)!; if (x.id !== s.id && !x.mega && scope.includes(x.dex) && x.dex !== storageForm(s).dex) drop(id, null, scope); }
+    } else if (!t.how) {
+      for (const league of new Set(t.rules.map((r) => r.league))) drop(s.id, league, scope);
+      wants.push({ id: s.id, dexes: scope, rules: t.rules });
+    }
+  }
+  for (const [id, rules] of general) {
+    const s = byId.get(id);
+    if (!s) continue;
+    const all = comesFrom(s), off = dropped.get(id) ?? [];
+    // One want for each set of numbers: an exception for Azumarill alone leaves Marill under the general rules.
+    const by = new Map<string, Want>();
+    for (const g of rules) {
+      const dexes = all.filter((d) => !off.some((x) => (x.league === null || x.league === g.league) && x.dexes.includes(d)));
+      if (!dexes.length) continue;
+      const key = dexes.join(), w = by.get(key) ?? { id, dexes, rules: [] };
+      w.rules.push({ ...rule(g.league), topN: String(g.n) });
+      by.set(key, w);
+    }
+    wants.push(...by.values());
+  }
+  const special = new Set((['legendary', 'mythical', 'ultrabeast'] as const).filter((k) => !all.sort.includes(k)).flatMap((k) => data.special[k]));
+  const dexes = new Set([...rankedDexes(data)].filter((d) => !special.has(d)));
+  for (const { t, scope } of exceptions) if (t.how !== 'leave') scope.forEach((d) => dexes.add(d));
+  for (const { t, scope } of exceptions) if (t.how === 'leave') scope.forEach((d) => dexes.delete(d));
+  for (const s of SPECIES) if (s.stays) dexes.delete(s.dex); // the game never transfers it
+  const stars = new Set<number>();
+  if (all.raid === 'all') { const off = new Set(st.targets.filter((t) => t.stars === false).map((t) => { const s = byId.get(t.species); return s ? storageForm(s).dex : 0; })); for (const d of dexes) if (!off.has(d)) stars.add(d); }
+  for (const d of raidDexes(st, data)) { stars.add(d); for (const s of SPECIES) if (s.dex === d) earlierDex(s).forEach((x) => stars.add(x)); }
+  return { wants, dexes: [...dexes].sort((a, b) => a - b), stars };
+}
