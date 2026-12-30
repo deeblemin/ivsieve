@@ -9,9 +9,9 @@ const SLOW_MS = 3000;
 // first loaded) and the older font format (every supported browser uses woff2).
 const LATER = /\/names-[^/]*\.js$|\.woff$/;
 
-// Parts the page works without until they are opened (the IV tables, the word check, copying and adding several setups): fetched with the rest, but one that
+// Parts the page works without until they are opened (the IV tables, the word check, copying and adding several setups, setups for all species): fetched with the rest, but one that
 // doesn't arrive never holds a new release back.
-const EXTRA = /\/(?:ivTables|wordPanel|bulkPanel)-[^/]*\.js$/;
+const EXTRA = /\/(?:ivTables|wordPanel|bulkPanel|view|text|job|rankings)-[^/]*\.js$/;
 
 const scope = () => new URL('./', self.registration.scope).href;
 const listOf = (html) => {
@@ -20,7 +20,8 @@ const listOf = (html) => {
 };
 
 /** Every read and write here can fail (storage full, blocked or cleared): a visit must then work as if nothing were saved. */
-const look = async (key) => { try { return await (await caches.open(CACHE)).match(key); } catch { return undefined; } };
+// A host that answers with "Vary: Origin" sends every page the same file: what was fetched here must be found when a page asks.
+const look = async (key) => { try { return await (await caches.open(CACHE)).match(key, { ignoreVary: true }); } catch { return undefined; } };
 const keep = async (key, res) => { try { await (await caches.open(CACHE)).put(key, res); return true; } catch { return false; } };
 const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');
 /** A built file, not a sign-in or error page a network sent in its place. */

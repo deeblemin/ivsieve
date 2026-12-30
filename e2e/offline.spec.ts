@@ -16,6 +16,8 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.reload();
   await strings(page);
   await expect(page.locator('html')).toHaveAttribute('data-engine', 'worker');
+  await page.locator('input[name=kind][value=all]').check(); // opened for the first time, and in the workers too
+  await expect(page.locator('.piece')).toHaveCount(6, { timeout: 45_000 });
   await context.setOffline(false);
 });
 

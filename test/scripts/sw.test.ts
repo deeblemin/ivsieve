@@ -64,7 +64,7 @@ function boot(site: Map<string, string | Response>, delay = 0, full = false) {
 }
 
 const v1 = ['assets/index-A.js', 'assets/index-A.css', 'assets/font-A.woff2', 'assets/font-A.woff', 'assets/names-french-A.js', 'assets/wordPanel-A.js'];
-const v2 = ['assets/index-B.js', 'assets/index-B.css', 'assets/font-A.woff2', 'assets/font-A.woff', 'assets/names-french-A.js', 'assets/wordPanel-B.js'];
+const v2 = ['assets/index-B.js', 'assets/index-B.css', 'assets/font-A.woff2', 'assets/font-A.woff', 'assets/names-french-A.js', 'assets/wordPanel-B.js', 'assets/view-B.js', 'assets/rankings-B.js'];
 const siteOf = (files: string[]) => new Map<string, string | Response>([[ORIGIN, page(files)], ...files.map((f) => [ORIGIN + f, `/* ${f} */`] as [string, string])]);
 
 describe('saving a page for offline use', () => {
@@ -136,10 +136,10 @@ describe('a visit always shows a page that works', () => {
     }
   });
   it('never holds a release back for a part that is only loaded when opened', async () => {
-    for (const v of [LOST, undefined, cut()]) {
-      const sw = await returning(without('assets/wordPanel-B.js', v));
+    for (const f of ['assets/wordPanel-B.js', 'assets/view-B.js', 'assets/rankings-B.js']) for (const v of [LOST, undefined, cut()]) {
+      const sw = await returning(without(f, v));
       expect(await sw.visit()).toContain('index-B.js');
-      expect(sw.store.has(ORIGIN + 'assets/wordPanel-B.js')).toBe(false); // never half of it
+      expect(sw.store.has(ORIGIN + f)).toBe(false); // never half of it
       expect(sw.store.has(ORIGIN + 'assets/index-B.js')).toBe(true);
     }
   });
