@@ -1,7 +1,7 @@
 /** What "All species" goes by: how pvpoke's rankings are read, when they are taken again, and what is refused. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn } from '../../scripts/rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, SPECIAL, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn } from '../../scripts/rankings-lib.mjs';
 import now from '../../src/data/rankings.json';
 import species from '../../src/data/species.json';
 import { unpackRankings } from '../../src/data/rankings-pack';
@@ -25,8 +25,15 @@ describe('reading a ranking', () => {
     const was = [{ id: 'spring-1500', date: '2026-01-10' }, { id: 'love-1500', date: '2026-02-10' }];
     expect(mergeCups([{ id: 'spring-1500', date: '2026-03-10' }], was)).toEqual([{ id: 'spring-1500', date: '2026-03-10' }, { id: 'love-1500', date: '2026-02-10', ended: true }]);
   });
+  it("reads pvpoke's files for the four leagues, and leaves out what is no cup", () => {
+    expect(OPEN).toEqual([['great', 'all', 1500], ['ultra', 'all', 2500], ['master', 'all', 10000], ['little', 'little', 500]]);
+    const cup = (name: string, cp: number, more = {}) => ({ cup: name, cp, title: 'T'.repeat(70), showFormat: true, ...more });
+    expect(cupsIn([cup('all', 1500), cup('mega', 1500), cup('little', 500), cup('custom', 1500), cup('championshipseries', 1500), cup('hidden', 1500, { showFormat: false })])).toEqual([]);
+    expect(cupsIn([cup('a', 500), cup('b', 2500), cup('c', 10000)]).map((c: any) => [c.league, c.name.length])).toEqual([['little', 60], ['ultra', 60], ['master', 60]]);
+    expect([CUP_SPECIES, SPECIAL]).toEqual([50, ['legendary', 'mythical', 'ultrabeast']]);
+  });
   it('knows Legendary, Mythical and Ultra Beast numbers by their tags', () => {
-    expect(specialIn([{ dex: 150, tags: ['legendary'] }, { dex: 150, tags: ['legendary', 'shadow'] }, { dex: 151, tags: ['mythical'] }, { dex: 25 }])).toEqual({ legendary: [150], mythical: [151], ultrabeast: [] });
+    expect(specialIn([{ dex: 382, tags: ['legendary'] }, { dex: 150, tags: ['legendary'] }, { dex: 150, tags: ['legendary', 'shadow'] }, { dex: 151, tags: ['mythical'] }, { dex: 25 }])).toEqual({ legendary: [150, 382], mythical: [151], ultrabeast: [] });
   });
 });
 
@@ -47,11 +54,24 @@ describe('what is refused', () => {
     ['no Megas', (d) => { d.mega.great = []; }, /Mega great/],
     ['no Legendary ones', (d) => { d.special.legendary = []; }, /legendary: only 0/],
     ['a raid type missing', (d) => { delete d.raid.types.fire; }, /16 types/],
+    ['a league missing', (d) => { d.open.little = undefined; }, /little: only 0 species, fewer than 80/],
+    ['a best score that is too high', (d) => { d.open.great[0][1] = 101; }, /great: the best scores 101/],
+    ['one that is too low', (d) => { d.open.great = d.open.great.map(([id, s]: [string, number]) => [id, Math.min(s, 84)]); }, /great: the best scores 84/],
+    ['many species gone', (d) => { d.open.great = d.open.great.filter((_: unknown, i: number) => i % 10 !== 9); }, /great: \d\d+ species from last time are missing/],
+    ['a Mega league missing', (d) => { d.mega.ultra = undefined; }, /Mega ultra: only 0 species/],
+    ['few attackers of a type', (d) => { d.raid.types.fire.length = 2; }, /raid attackers: only 2 for fire/],
     ['other raid attackers', (d) => { for (const t in d.raid.types) d.raid.types[t] = [1, 2, 3]; }, /raid attackers: only/],
   ])('%s', (_, spoil, said) => {
     const d = copy();
     spoil(d);
     expect(rankingProblems(d, now).join('\n')).toMatch(said);
+  });
+  it('but not the usual changes of a season', () => {
+    const d = copy();
+    d.open.great = d.open.great.filter((_: unknown, i: number) => i % 25 !== 24); // 4 in 100 gone
+    const ids = d.open.great.map((r: [string, number]) => r[0]);
+    for (let i = 0; i < 30; i++) { d.open.great[i][0] = ids[100 + i]; d.open.great[100 + i][0] = ids[i]; } // about 30 of the top 100 are new
+    expect(rankingProblems(d, now)).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adjustForNewcomer, langLine, list, noteLines, offNote } from '../../src/app/linkSafety';
-import { ANDROID_SAFE, example, type State } from '../../src/app/state';
+import { allPart, ANDROID_SAFE, example, type State } from '../../src/app/state';
 
 describe('settings from someone else\'s link', () => {
   it('leaves default settings alone and says nothing', () => {
@@ -42,6 +42,11 @@ describe('settings from someone else\'s link', () => {
     expect(r.state.keepHundo).toBe(true);
     expect(r.state.extraGuards).toBe('!traded'); // extra exclusions only protect more
     expect(r.changed[0]).toContain('Shiny, Knows a special move and Hundos');
+  });
+  it('can keep Legendary ones and the like again too, in a link for all species', () => {
+    const r = adjustForNewcomer({ ...example(), targets: [], all: { ...allPart(), sort: ['legendary', 'ultrabeast'] } }, undefined, true);
+    expect(r.state.all!.sort).toEqual([]);
+    expect(r.changed[0]).toContain('Protection is back on for Legendary and Ultra Beasts');
   });
   it('lists a single switched-off protection', () => {
     const r = adjustForNewcomer({ ...example(), guardsOff: ['!lucky'] }, undefined, false);

@@ -3,6 +3,7 @@
  * The strings themselves are made up here, so each step is quick: test/integration/all-species.test.ts checks real ones. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeState, encodeState, example, migrate, allPart, rule, type State } from '../../src/app/state';
+import { RANKINGS } from '../../src/data/rankings';
 import { $, $$, flush, pieces, reopen, settle, tick, type } from './setup';
 
 vi.mock('../../src/app/all/solve', async (real) => {
@@ -94,8 +95,40 @@ describe('the leagues', () => {
   });
 });
 
+describe('limited cups and Megas', () => {
+  it('are ticked under the leagues, with how many are on', async () => {
+    await kind('all');
+    expect(text('#all-cups summary')).toBe('Limited cups');
+    const cup = RANKINGS.cups[0];
+    tick($<HTMLInputElement>(`[data-all-cup="${cup.id}"]`), true);
+    tick($<HTMLInputElement>('#all-megas'), false);
+    await settle();
+    expect(now().all).toMatchObject({ cups: [cup.id], megas: false });
+    expect(text('#all-cups summary')).toBe('Limited cups (1 on)');
+    expect($$('[data-all-cup]')).toHaveLength(RANKINGS.cups.length);
+  });
+  it('say so of a cup that is gone, which can still be turned off', async () => {
+    await open(allSetup({ all: { ...allPart(), cups: ['gone-1500'] } }));
+    expect(text('#all-cups')).toContain('gone no longer ranked, so nothing is kept for it');
+    tick($<HTMLInputElement>('[data-all-cup=gone-1500]'), false);
+    await settle();
+    expect(now().all!.cups).toEqual([]);
+    expect($$('[data-all-cup]')).toHaveLength(RANKINGS.cups.length);
+  });
+});
+
 describe('the numbers', () => {
   beforeEach(() => kind('all'));
+  it('must be in range', async () => {
+    for (const [k, bad, good] of [['species', '1001', '1000'], ['top', '0', '4096'], ['rest', '4097', '0'], ['score', '101', '100'], ['near', '101', '100']]) {
+      const box = `[data-all-own=${k}]`, wrong = () => $(box).getAttribute('aria-invalid') === 'true', was = $<HTMLInputElement>(box).value;
+      for (const [v, is] of [[bad, true], [good, false], [was, false]] as const) {
+        type($<HTMLInputElement>(box), v);
+        await settle();
+        expect(wrong(), `${k} ${v}`).toBe(is);
+      }
+    }
+  });
   it('start from the level chosen once one is typed, and must be numbers', async () => {
     type($<HTMLSelectElement>('#all-amount'), 'fewer');
     await settle();
@@ -147,10 +180,30 @@ describe('exceptions', () => {
     await click('[data-ex-how="0|leave"]');
     expect(now().targets[0].how).toBe('leave');
     expect(document.querySelector('[data-ex-stars]')).toBeNull();
+    expect(text('.exc [data-toggle]')).toBe('Done');
+    expect($('.exc [data-toggle]').getAttribute('aria-label')).toBe('Done with Azumarill');
     await click('.exc [data-toggle]');
     expect(text('.exc')).toContain('Left alone: never selected');
     expect($('.exc [data-toggle]').getAttribute('aria-label')).toBe('Edit Azumarill');
     expect(text('.facts')).toContain('1exception');
+  });
+  it('say what they are, whether empty, unknown or like another, and what the rules above still do', async () => {
+    expect(text('.all-h')).toMatch(/^Your exceptions A species you want to treat differently/);
+    $('#add').click();
+    await flush();
+    expect(text('.exc b')).toBe('New exception');
+    expect(document.querySelector('.exc [data-toggle]')).toBeNull(); // nothing to fold away yet
+    type($<HTMLInputElement>('#sp-0'), 'Swampert');
+    await settle();
+    expect(text('.all-h')).toMatch(/^Your exceptions \(1\) These rules win over the ones above, league by league\./);
+    expect(text('.exc')).toMatch(/By the rules above: Ultra League: best \d+/);
+    expect(text('.exc')).not.toMatch(/By the rules above: Great/);
+    await add('Swampert');
+    expect(text('.twin')).toContain('Swampert has another exception: both count.');
+    await open(allSetup({ targets: [{ species: 'nobody', family: true, rules: [rule('great')] }] }));
+    expect(text('.exc b')).toBe('Unknown species');
+    await click('.exc [data-toggle]');
+    expect(text('.exc')).toContain("This species isn't in our data, so this exception does nothing.");
   });
   it('say what they do for 3-star ones, and can be removed with Undo', async () => {
     await add('Machamp');
@@ -162,6 +215,20 @@ describe('exceptions', () => {
     expect(now().targets).toEqual([]);
     await click('#undo');
     expect(now().targets).toHaveLength(1);
+  });
+  it('can be searched from 8 on, and an open one stays in sight', async () => {
+    const targets = ['azumarill', 'medicham', 'swampert', 'lanturn', 'skarmory', 'umbreon', 'registeel', 'altaria'].map((species) => ({ species, family: true, rules: [rule('great')] }));
+    await open(allSetup({ targets: targets.slice(1) }));
+    expect(document.querySelector('#ex-find')).toBeNull();
+    await open(allSetup({ targets }));
+    const shown = () => $$('.exc').filter((x) => !x.hidden).map((x) => x.querySelector('b')!.textContent);
+    type($<HTMLInputElement>('#ex-find'), '  ');
+    await flush();
+    expect(shown()).toHaveLength(8);
+    await click('.exc [data-toggle]');
+    type($<HTMLInputElement>('#ex-find'), ' skar ');
+    await flush();
+    expect(shown()).toEqual(['Azumarill', 'Skarmory']);
   });
   it('can be searched once there are many', async () => {
     const names = ['azumarill', 'medicham', 'swampert', 'lanturn', 'skarmory', 'umbreon', 'registeel', 'altaria', 'whiscash'];

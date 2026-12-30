@@ -54,6 +54,14 @@ describe('the general rules', () => {
     expect(asks.dexes).toEqual(asksOf(st(), DATA).dexes);
     expect(rulesText(none.all)).toMatch(/^Nothing is kept for PvP/);
   });
+  it('keep as few for a Master League cup as for Master League, and name the place in the cup', () => {
+    const cup = { ...DATA.cups[0], id: 'zap-10000', league: 'master' as const, species: ['grumpig', 'sunkern'] };
+    const got = generalRules(st({ leagues: [], cups: ['zap-10000'] }).all, { ...DATA, cups: [cup] });
+    expect(got.get('sunkern')).toMatchObject([{ league: 'master', n: 20, why: 'cup', place: 2 }]);
+  });
+  it('leave out a cup id that is none, as a link can hold anything', () => {
+    expect(st({ cups: ['spring-1500', 'Not A Cup', '<b>', 'x'.repeat(61), 5 as never, 'spring-1500'] }).all.cups).toEqual(['spring-1500']);
+  });
   it('count a ticked cup, and only then, and leave Megas out where the player says so', () => {
     expect(brief(generalRules(st({ cups: ['spring-1500'] }).all, DATA).get('sunkern'))).toEqual(['great 100 cup']);
     expect(brief(generalRules(st({ leagues: [], cups: ['spring-1500'] }).all, DATA).get('sunkern'))).toEqual(['great 100 cup']);
@@ -76,6 +84,8 @@ describe('what the strings sort', () => {
     expect(stars.has(445)).toBe(false);
     expect(stars.has(308) && stars.has(307)).toBe(true);
     expect(asksOf(st({ raid: 'all' }), DATA).stars.size).toBe(asksOf(st(), DATA).dexes.length);
+    const but = asksOf(st({ raid: 'all' }, [ex('medicham', { stars: false }), ex('garchomp', { stars: true })]), DATA).stars;
+    expect([but.has(308), but.has(445), but.has(184)]).toEqual([false, true, true]);
   });
 });
 
