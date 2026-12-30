@@ -104,6 +104,7 @@ function exceptionCard(t: Target, i: number, general: Map<string, General[]>, fi
       <ul class="suggest" id="sl-${i}" role="listbox" aria-label="Matching species" hidden></ul></div>
     ${twin !== i ? `<p class="hint twin">${esc(name)} has another exception: both count. <button type="button" class="ghost small" data-goto="${twin}">Go to it</button></p>` : ''}
     <div class="leagues hows" role="group" aria-label="What to do with it"><div class="row">${HOWS.map(([h, l]) => `<button type="button" class="small" data-ex-how="${i}|${h}" aria-pressed="${h === how}">${l}</button>`).join('')}</div></div>
+    ${specialWarning(t, s)}
     <p class="hint" data-key="note" data-shint id="shint-${i}"></p>
     ${how === 'leave' ? '<p class="hint">It is never selected, whatever its IVs.</p>' : how === 'none' ? `<p class="hint">None is kept for this species in any league.${esc(stillKept(t, s))} Hundos and the others under What to keep still stay.</p>` : ''}
     ${s && earlier ? check(`data-t="${i}" data-k="family"`, t.family, esc(earlier)) : ''}
@@ -159,9 +160,24 @@ export function daysHtml(): string {
   const since = `You last copied these strings ${Math.floor(ago) === 1 ? 'a day' : `${n(Math.floor(ago))} days`} ago.`;
   return `<p class="hint since">${since} ${state.catchDays === need && !daysBad ? `${n(need)} days covers everything since.` : `<button type="button" class="link" data-days="${need}">Use ${n(need)} days</button> to cover everything since.`}</p>`;
 }
+/** Of the kinds that are never sorted, the species an exception sorts all the same. */
+function sortedAnyway(kind?: Special): number[] {
+  const kinds = SPECIAL_LABELS.filter(([k]) => !all().sort.includes(k) && (!kind || k === kind)).flatMap(([k]) => RANKINGS.special[k]);
+  if (!state.targets.some((t) => t.how !== 'leave' && t.species)) return [];
+  const now = new Set(asksOf(st(), RANKINGS).dexes);
+  return kinds.filter((d) => now.has(d));
+}
+const fewNames = (dexes: number[]) => { const names = dexes.map(dexName); return listNames(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names); };
+/** An exception for a Legendary species has the strings select it, which its box under What to keep says they never do. */
+function specialWarning(t: Target, s: SpeciesRow | undefined): string {
+  if (!s || t.how === 'leave') return '';
+  const dexes = scopeOf(t, s), kind = SPECIAL_LABELS.find(([k]) => sortedAnyway(k).some((d) => dexes.includes(d)));
+  if (!kind) return '';
+  return `<p class="warn" data-key="special">${kind[1] === 'Ultra Beasts' ? kind[1] : `${kind[1]} Pokémon`} are left alone, but not with an exception like this: strings then select every ${esc(prose(storageForm(s)))} that nothing here keeps. To never select one, choose Leave alone.</p>`;
+}
 /** What What to keep has more of here: raids, Legendary ones and the like, and how many pastes. */
 export function keepHtml(): string {
-  const a = all(), most = Math.max(...Object.values(RANKINGS.raid.types).map((x) => x.length)), len = state.maxLen;
+  const a = all(), anyway = sortedAnyway(), most = Math.max(...Object.values(RANKINGS.raid.types).map((x) => x.length)), len = state.maxLen;
   const names = a.raid === 'none' || a.raid === 'all' ? [] : [...raidDexes(st(), RANKINGS).keys()].map(dexName).sort((x, y) => x.localeCompare(y));
   const usual = pasteCount({ all: { ...a, pastes: 'usual' }, targets: state.targets }, len), fewer = pasteCount({ all: { ...a, pastes: 'fewer' }, targets: state.targets }, len);
   return `<label>For raids, keep 3-star ones of<select id="all-raid">${RAID_LABELS.filter(([v]) => v === 'none' || v === 'all' || Number(v) <= most).map(([v, l]) => opt(v, l, a.raid)).join('')}</select></label>
@@ -169,12 +185,13 @@ export function keepHtml(): string {
     ${names.length ? `<details class="why" id="raid-list"><summary>Which ${names.length} species</summary><p class="hint">${esc(listNames(names))}, and their earlier evolutions. Strongest by Attack and moves, worked out by IV Sieve from the game's data. To add or drop one, make an exception for it.</p></details>` : ''}
     <h3 class="group">Never sorted</h3>
     <div class="grid guards">${SPECIAL_LABELS.map(([k, l]) => check(`data-all-special="${k}"`, !a.sort.includes(k), l)).join('')}</div>
+    ${anyway.length ? `<p class="warn" id="sorted-anyway">Sorted all the same, by your exceptions: ${esc(fewNames(anyway))}.</p>` : ''}
     ${usual > fewer ? `<label class="apart">Number of pastes<select id="all-pastes">${opt('usual', `${usual}: fewest left to check`, a.pastes)}${opt('fewer', `${fewer}: quicker, more left to check`, a.pastes)}</select></label>` : ''}`;
 }
 const dexName = (dex: number) => prose(SPECIES.find((s) => s.dex === dex)!).replace(/ \(.*\)$/, '');
 /** Said first among what always stays. */
 export const alwaysKept = (): string[] => {
-  const a = all(), special = SPECIAL_LABELS.filter(([k]) => !a.sort.includes(k)).map(([, l]) => l);
+  const a = all(), special = SPECIAL_LABELS.filter(([k]) => !a.sort.includes(k)).map(([k, l]) => { const but = sortedAnyway(k); return but.length ? `${l} (not ${fewNames(but)})` : l; });
   return [...(a.raid === 'none' ? [] : [`${a.raid === 'all' ? '3 stars' : '3-star raid attackers'}${a.raidAttack ? ' with 15 Attack' : ''}`]), ...special];
 };
 

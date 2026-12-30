@@ -245,6 +245,24 @@ describe('exceptions', () => {
     expect($('.exc [data-toggle]').getAttribute('aria-label')).toBe('Edit Azumarill');
     expect(text('.facts')).toContain('1exception');
   });
+  it('warn that one for a Legendary species has it sorted, wherever the page says those are not', async () => {
+    await add('Azumarill');
+    expect(document.querySelector('.exc .warn, #sorted-anyway')).toBeNull();
+    await add('Mewtwo');
+    const warning = 'Legendary Pokémon are left alone, but not with an exception like this: strings then select every Mewtwo that nothing here keeps. To never select one, choose Leave alone.';
+    expect(text('.exc .warn')).toBe(warning);
+    expect(text('#sorted-anyway')).toBe('Sorted all the same, by your exceptions: Mewtwo.');
+    expect(text('#result')).toContain('Legendary (not Mewtwo)');
+    await click('[data-ex-how$="|none"]');
+    expect(text('.exc .warn')).toBe(warning);
+    await click('[data-ex-how$="|leave"]');
+    expect(document.querySelector('.exc .warn, #sorted-anyway')).toBeNull();
+    // Where the player has them sorted anyway, there is nothing to warn of.
+    await click('[data-ex-how$="|none"]');
+    tick($<HTMLInputElement>('[data-all-special=legendary]'), false);
+    await settle();
+    expect(document.querySelector('.exc .warn, #sorted-anyway')).toBeNull();
+  });
   it('say what they are, whether empty, unknown or like another, and what the rules above still do', async () => {
     expect(text('.all-h')).toMatch(/^Your exceptions A species you want to treat differently/);
     $('#add').click();
