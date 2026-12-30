@@ -323,6 +323,11 @@ describe('what is asked first', () => {
   });
 });
 
+it('says that XXL does not protect what is always XXL', async () => {
+  await kind('all');
+  expect(text('#keep')).toContain("XXL doesn't protect Super Size Pumpkaboo and Gourgeist: all of them are XXL.");
+});
+
 describe('looking a species up', () => {
   beforeEach(() => kind('all'));
   it('says which rules keep it, and offers an exception', async () => {

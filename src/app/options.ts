@@ -74,7 +74,7 @@ export function renderOpts(fresh = false) {
     <p class="hint">A functional hundo is 15/15/14 (or lower HP) with exactly the same stats as a hundo at level 50 or 51, because HP rounds down.</p>
     <h3 class="group">Rare or special</h3>
     <div class="grid guards">${GUARD_LABELS.filter(([t]) => !MARKED.includes(t)).map(guard).join('')}</div>
-    ${!state.guardsOff.includes('!xxl') && state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl')) ? '<p class="hint">XXL doesn\'t protect the Super Size ones you picked: all of them are XXL.</p>' : ''}
+    ${!state.guardsOff.includes('!xxl') && (state.all || state.targets.some((t) => byId.get(t.species)?.sizes?.includes('xxl'))) ? `<p class="hint">XXL doesn't protect ${state.all ? 'Super Size Pumpkaboo and Gourgeist' : 'the Super Size ones you picked'}: all of them are XXL.</p>` : ''}
     <p class="hint" id="shadow-hint"${state.guardsOff.includes('!shadow') ? '' : ' hidden'}>With Shadow off, Shadow Pokémon are judged by the IVs they have now, not the +2 to each they would get from purifying.</p>
     <h3 class="group">Ones you marked or put work into</h3>
     <div class="grid guards">${GUARD_LABELS.filter(([t]) => MARKED.includes(t)).map(guard).join('')}${OPTIONAL_GUARDS.map(([term, label]) => check(`data-guard-on="${esc(term)}"`, state.guardsOn.includes(term), esc(label))).join('')}</div>

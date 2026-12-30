@@ -1,6 +1,8 @@
 /* What a setup for all species keeps, put the way the background workers take it: stats and numbers only, so that they need neither
    the rankings nor the page's code. */
 import { SPECIES, dexInfo, lineDex, pickedForms, sameStats, storageForm, type SpeciesRow } from '../../data';
+import { formsOf, tellApart } from '../../engine/forms';
+import { megaCount } from '../../engine/levels';
 import { ivIndex } from '../../engine/stats';
 import { HUNDO, NUNDO, functionalHundos } from '../../engine/keepers';
 import { byId, specOf } from '../plan';
@@ -39,12 +41,19 @@ export function becomes(dex: number): SpeciesRow[] {
   if (!later) { later = new Map(); for (const s of SPECIES) for (const d of lineDex(s)) later.set(d, [...(later.get(d) ?? []), s]); }
   return later.get(dex) ?? [];
 }
-export function hasAMega(dex: number): boolean {
+/** For each term a number needs against Mega Evolved ones, the words that let its forms without a Mega through: "mega0" (never Mega Evolved)
+ * finds only what can Mega Evolve, so it would hide every Alolan Raichu. None for a number without a Mega. */
+export function megaForms(dex: number): string[][] {
   let v = megas.get(dex);
-  if (v === undefined) megas.set(dex, v = !!dexInfo(dex).megas);
+  if (!v) {
+    const info = dexInfo(dex), forms = info.megas ? formsOf(info, false).map((form) => ({ dex, form })) : [];
+    megas.set(dex, v = tellApart(forms.filter((c) => megaCount(info, c.form)), forms).map((x) => x.words));
+  }
   return v;
 }
-const megas = new Map<number, boolean>();
+const megas = new Map<number, string[][]>();
+/** Whether one of its forms is XXL by definition (Super Size Pumpkaboo), so that leaving out XXL ones would hide them all. */
+export const alwaysXxl = (dex: number): boolean => dexInfo(dex).forms.some((f) => f.size === 'xxl');
 /** Found as it is in the wild, more or less: it evolves from nothing. */
 export const isFirst = (dex: number) => !evolved.has(dex);
 const evolved = new Set(SPECIES.filter((s) => s.from).map((s) => s.dex));

@@ -14,17 +14,17 @@ export interface Need {
   dex: number; keep: Uint8Array;
   /** Leaves its 3-star ones alone too, or those of them with 15 Attack. */
   stars?: KeepStars;
-  /** Has a Mega, so it needs a term for ones that have Mega Evolved. */
-  mega?: boolean;
+  /** Has a Mega, so it needs a term for ones that have Mega Evolved. Each is a list of words that let its forms without one through, such as "alola" for Raichu: often none. */
+  mega?: readonly string[][];
   /** How often players catch one, beside the others: 1 for what is found in the wild, less for evolutions. */
   weight: number;
 }
 export interface ManyOptions {
   /** Characters a paste holds, without what every paste ends with (protections, days). */
   room: number;
-  /** The lengths of "attack", "defense" and "hp" in the game's language, and of "mega0" (with what follows it). */
-  words?: { attack: number; defense: number; hp: number; mega: number };
-  /** The term for a number with a Mega, after "!N,": "mega0", or "mega0,shadow" where Shadow ones are sorted. '' for none. */
+  /** The lengths of "attack", "defense" and "hp" in the game's language, of "mega0" (with what follows it), and of the words for forms. */
+  words?: { attack: number; defense: number; hp: number; mega: number; forms: Readonly<Record<string, number>> };
+  /** The term for a number with a Mega, after "!N," and the words for its forms without one: "mega0", or "mega0,shadow" where Shadow ones are sorted. '' for none. */
   megaTerm: string;
 }
 export interface Paste { dexes: number[]; text: string; length: number }
@@ -143,7 +143,9 @@ export class ManyBuilder {
       for (const x of this.cover(own, may)) parts.push({ text: `!${s.need.dex},${x.text}`, length: x.length + String(s.need.dex).length + 2 });
     }
     const mega = this.o.megaTerm, megaLength = this.o.words?.mega ?? mega.length;
-    if (mega) for (const s of species) if (s.need.mega) parts.push({ text: `!${s.need.dex},${mega}`, length: megaLength + String(s.need.dex).length + 2 });
+    if (mega) for (const s of species) for (const forms of s.need.mega ?? []) {
+      parts.push({ text: [`!${s.need.dex}`, ...forms, mega].join(','), length: megaLength + String(s.need.dex).length + 2 + forms.reduce((v, w) => v + (this.o.words?.forms[w] ?? w.length) + 1, 0) });
+    }
     for (const [which, others] of [[true, ['0*', '1*', '2*']], ['attack', ['0*', '1*', '2*', '0-3attack']]] as const) {
       if (species.some((s) => s.need.stars === which)) parts.push(this.sized([...dexTerms(species.filter((s) => s.need.stars !== which).map((s) => s.need.dex)), ...others].join(',')));
     }

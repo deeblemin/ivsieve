@@ -3,10 +3,11 @@
 import { SPECIES } from '../../data';
 import type { Rankings } from '../../data/rankings';
 import type { ManyOptions, Need } from '../../engine/many';
+import { dexTerms } from '../../engine/forms';
 import type { Piece } from '../../engine/piece';
 import { translateOwn, translateWith } from '../translate';
 import type { AllResult, AllTask, Built } from './job';
-import { asked, collected, hasAMega, isFirst } from './keep';
+import { alwaysXxl, asked, collected, isFirst, megaForms } from './keep';
 import { asksOf, type AllState, type Want } from './wants';
 
 /** Does these steps and gives their results in the same order: side by side where there are workers. */
@@ -46,7 +47,7 @@ export async function needsOf(st: AllState, data: Rankings, run: Run): Promise<N
   const needs = new Map(dexes.map((dex): [number, Need] => {
     const keep = new Uint8Array(4096);
     for (const i of collected(dex, st)) keep[i] = 1;
-    return [dex, { dex, keep, stars: stars.get(dex), mega: hasAMega(dex), weight: isFirst(dex) ? 1 : EVOLVED }];
+    return [dex, { dex, keep, stars: stars.get(dex), mega: megaForms(dex), weight: isFirst(dex) ? 1 : EVOLVED }];
   }));
   wants.forEach((w, i) => {
     const one = kept.get(jobs[i].key)!;
@@ -66,11 +67,15 @@ let grouping: { key: string; groups: Built['groups'] } | null = null;
 export async function solveAll(st: AllState, data: Rankings, t: Terms, run: Run): Promise<AllOutcome> {
   const needs = await needsOf(st, data, run);
   const size = (text: string) => translateWith(text, t.words).length;
-  const protect = t.guards.filter((g) => g !== 'mega0'), tail = [...t.extraTerms, ...protect].join('&');
+  const protect = t.guards.filter((g) => g !== 'mega0'), xxl = needs.map((x) => x.dex).filter(alwaysXxl);
+  /** What a paste with these numbers ends with. "!xxl" lets through what is always that size: the other sizes of its number never are. */
+  const ending = (dexes: readonly number[]) => [...t.extraTerms, ...protect.map((g) => (g === '!xxl' ? [g, ...dexTerms(xxl.filter((d) => dexes.includes(d)))].join() : g))].join('&');
+  const tail = ending(xxl);
   const megaTerm = !t.guards.includes('mega0') ? '' : protect.includes('!shadow') ? 'mega0' : 'mega0,shadow';
   const options: ManyOptions = {
     room: t.maxLen - (tail ? size(tail) + 1 : 0) - (t.own.length ? translateOwn(t.own.join('&'), t.words).length + 1 : 0), megaTerm,
-    words: { attack: t.words.attack.length, defense: t.words.defense.length, hp: t.words.hp.length, mega: megaTerm ? size(megaTerm) : 0 },
+    words: { attack: t.words.attack.length, defense: t.words.defense.length, hp: t.words.hp.length, mega: megaTerm ? size(megaTerm) : 0,
+      forms: Object.fromEntries([...new Set(needs.flatMap((x) => (x.mega ?? []).flat()))].map((w) => [w, size(w)])) },
   };
   const count = pasteCount(st, t.maxLen);
   let from: Built['groups'] | undefined;
@@ -82,7 +87,7 @@ export async function solveAll(st: AllState, data: Rankings, t: Terms, run: Run)
   }
   const { pastes, out } = (await run([{ kind: 'many', needs, count, options, from }]))[0].built!;
   const pieces = pastes.map(({ dexes, text }) => {
-    const core = tail ? `${text}&${tail}` : text;
+    const end = ending(dexes), core = end ? `${text}&${end}` : text;
     return { dexes, core, text: [core, ...t.own].join('&'), note: '' };
   });
   // Every string against every number: those it must take nothing of at all are the ones no paste is for.
