@@ -17,7 +17,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 it('copies the settings on screen, and leaves the address as it was', async () => {
   await open(`#s=${encodeState(of('medicham', 'registeel'))}`);
   const link = await copied();
-  expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#z=5\.[\w-]+$/);
+  expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#z=6\.[\w-]+$/);
   expect(longLink(link.split('#z=')[1])).toBe(location.hash.slice(3));
   type($<HTMLInputElement>('[data-k="topN"]'), '37');
   await settle();

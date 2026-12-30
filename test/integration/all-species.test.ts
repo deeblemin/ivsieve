@@ -10,6 +10,9 @@ import rankings from '../../src/data/rankings.json';
 import { allState, build, generalCards, raidNumbers, wrongly } from './all-species';
 import type { Card, Spread } from './second-opinion';
 
+/** Such as Alolan Raichu: the number has a Mega, so its strings ask for "never Mega Evolved", which the game finds none of among forms that can't. */
+const withoutItsMega = (id: string) => /_(alolan|galarian|hisuian|paldean)$/.test(id) && species.some((s) => s.mega && s.dex === numberOf(id));
+
 describe('strings for all species', () => {
   it.each([['most', [100, 20, 20]], ['fewer', [50, 10, 10]], ['fewest', [20, 5, 5]]] as const)('%s: neither check finds a keeper in them', async (amount, numbers) => {
     const o = await build(allState({ amount }));
@@ -21,7 +24,7 @@ describe('strings for all species', () => {
     expect(seen.wrong).toEqual([]);
     // Nothing is missed for no reason: only Legendary, Mythical and Ultra Beast ones, forms without the Mega their number has, and the size that is always XXL.
     const special = new Set(Object.values(rankings.special).flat());
-    expect(seen.missed.filter((id) => !special.has(numberOf(id)))).toEqual(['raichu_alolan', 'slowbro_galarian', 'pumpkaboo_super', 'gourgeist_super']);
+    expect(seen.missed.filter((id) => !special.has(numberOf(id))).filter((id) => !/_super$/.test(id) && !withoutItsMega(id))).toEqual([]);
     expect(seen.found.length).toBeGreaterThan(600);
   }, 120_000);
 

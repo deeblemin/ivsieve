@@ -37,6 +37,8 @@ export function keptBy({ bases, spreads }: Asked): Uint8Array {
 
 /** Times the numbers are dealt out again, each to the paste it loses least in. More gain next to nothing. */
 const ROUNDS = 3;
+/** What a species may lose more, as a share of its catches, to have everything in one paste. */
+const NO_WORSE = 0.002;
 let last: { options: string; builder: ManyBuilder } | null = null;
 export function build({ needs, count, options, from }: Build): Built {
   const key = JSON.stringify(options);
@@ -75,7 +77,9 @@ export function build({ needs, count, options, from }: Build): Built {
     if (!now.length) break;
     of = regroup(all, now);
   }
-  return finish(best);
+  // Where little is kept, or much the same (no PvP at all), one paste may do as well as several.
+  const single = best.length > 1 ? builder.paste(all) : null, alone: Filled[] = single ? [{ ...single, has: all }] : [];
+  return finish(single && !out.length && cost(alone) <= least + all.length * NO_WORSE ? alone : best);
 
   function finish(pastes: Filled[]): Built {
     const has = new Set(pastes.flatMap((p) => p.dexes)), total = all.reduce((v, s) => v + s.need.weight, 0);

@@ -6,7 +6,7 @@
 import { translateOwn, usableLang, wordsFor } from './i18n';
 import { KEEPS, list, lowerFirst } from './linkSafety';
 import { get, set } from './setupStore';
-import { GUARD_LABELS, MAX_EXTRA, ONLY_SHADOW, OPTIONAL_GUARDS, SCHEMA, example, extraTerms, keepsStars, migrate, readCompact, typedTerms, type State } from './state';
+import { GUARD_LABELS, MAX_EXTRA, ONLY_SHADOW, OPTIONAL_GUARDS, SCHEMA, SPECIAL_LABELS, example, extraTerms, keepsStars, migrate, readCompact, typedTerms, type State } from './state';
 
 export const STARTS_KEY = 'ivsieve-starts';
 export type Starts = Pick<State, 'keepHundo' | 'keepFunctional' | 'keepNundo' | 'guardsOff' | 'guardsOn' | 'extraGuards'>;
@@ -74,6 +74,7 @@ export function offHere(st: State): { unexpected: string[]; chosen: string[] } {
   const lost = [
     ...GUARD_LABELS.filter(([g]) => g !== '!shadow' && st.guardsOff.includes(g) && !typed(g)).map(([g, l]) => ({ l, chose: !!own?.guardsOff.includes(g) && g !== '!favorite' && g !== '!#' })),
     ...KEEPS.filter(([k]) => !st[k]).map(([k, l]) => ({ l, chose: !!own && !own[k] })),
+    ...SPECIAL_LABELS.filter(([k]) => st.all?.sort.includes(k)).map(([, l]) => ({ l, chose: false })),
   ];
   return { unexpected: lost.filter((x) => !x.chose).map((x) => x.l), chosen: lost.filter((x) => x.chose).map((x) => x.l) };
 }

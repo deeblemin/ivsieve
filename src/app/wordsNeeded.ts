@@ -9,7 +9,8 @@ import { state } from './session';
 import { answerOf, changedSince, standing, WORD_INFO, wordProblem, wordsToAsk } from './wordCheck';
 
 const formWords = () => {
-  const rows = state.targets.map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
+  // Strings for all species name numbers, never forms.
+  const rows = (state.all ? [] : state.targets).map((t) => byId.get(t.species)).filter((s): s is SpeciesRow => !!s);
   // The Mega Evolved protection is written for species with a Mega, and lets Shadow ones through by name when those are sorted.
   const mega = !state.guardsOff.includes('mega0') && hasMega(state);
   return [...(mega ? ['mega', ...(state.guardsOff.includes('!shadow') ? ['shadow'] : [])] : []), ...(rows.some((s) => genderOf(s)) ? ['male', 'female'] : []), ...(rows.some((s) => sizesOf(s)) ? ['xxs', 'xs', 'xl', 'xxl'] : []), ...(rows.some((s) => costumeOf(storageForm(s))) ? ['costume'] : []),

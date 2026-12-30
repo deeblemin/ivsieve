@@ -19,8 +19,11 @@ export async function build(st: AllState, lang = 'english'): Promise<AllOutcome 
 // ---------- from here on, nothing of the site's: only the files
 interface Files { open: Record<string, [string, number][]>; mega: Record<string, [string, number, number][]>; raid: { types: Record<string, number[]>; megas: Record<string, number[]> } }
 const FILE: Files = JSON.parse(readFileSync('src/data/rankings.json', 'utf8'));
-const ROWS: { id: string; dex: number; from?: number; mega?: string }[] = JSON.parse(readFileSync('src/data/species.json', 'utf8'));
+const ROWS: { id: string; dex: number; from?: number; mega?: string; base: { atk: number; def: number; hp: number } }[] = JSON.parse(readFileSync('src/data/species.json', 'utf8'));
 const dexOf = (id: string) => ROWS.find((r) => r.id === id)!.dex;
+const CAPS = { great: 1500, ultra: 2500 };
+/** The CP of a perfect one at level 50. */
+const most = (id: string) => { const { atk, def, hp } = ROWS.find((r) => r.id === id)!.base; return Math.floor(((atk + 15) * Math.sqrt(def + 15) * Math.sqrt(hp + 15) * 0.8403 ** 2) / 10); };
 /** What the default rules keep at a level: [top, top in Master, the others], as cards of one species each. */
 export function generalCards([top, master, rest]: readonly [number, number, number]): Card[] {
   const by = new Map<string, Spread[]>();
@@ -28,7 +31,7 @@ export function generalCards([top, master, rest]: readonly [number, number, numb
   for (const league of ['great', 'ultra', 'master'] as const) {
     const lists: [string, number, number][] = [...FILE.open[league].map(([id, s], i): [string, number, number] => [id, s, i + 1]), ...(FILE.mega[league] ?? [])];
     for (const [id, score, place] of lists) {
-      if (place <= 100) add(id, league, league === 'master' ? master : top); else if (league !== 'master' && score >= 75) add(id, league, rest);
+      if (place <= 100) add(id, league, league === 'master' ? master : top); else if (league !== 'master' && (score >= 75 || most(id) >= 0.9 * CAPS[league])) add(id, league, rest);
     }
   }
   return [...by].map(([species, spreads]) => ({ species, family: true, spreads }));

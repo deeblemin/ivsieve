@@ -1,7 +1,7 @@
 // Builds src/data/rankings.json, what "All species" goes by: pvpoke's rankings (MIT License, (c) 2019 pvpoke) and the best raid
-// attackers, worked out from the game's own data. Then src/data/groups.json: which species share a string (see build-groups.mjs).
+// attackers, worked out from the game's own data.
 // Usage: node scripts/build-rankings.mjs [--force] [--accept]
-// Does nothing if this month's are here already, unless --force is given. Refuses to overwrite when something looks wrong, unless --accept is.
+// Does nothing if this month's are here already (new ones are taken from the 10th on), unless --force is given. Refuses to overwrite when something looks wrong, unless --accept is.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { GAME_MASTER, getJson } from './game-sources.mjs';
 import { CUP_SPECIES, OPEN, cupsIn, dueForRefresh, mergeCups, raidAttackers, rankingProblems, rows, serializeRankings, specialIn } from './rankings-lib.mjs';
@@ -14,7 +14,7 @@ const ranking = (cup, cp) => getJson(`${PVPOKE}rankings/${cup}/overall/rankings-
 const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null;
 const today = new Date().toISOString().slice(0, 10);
 if (!args.has('--force') && !dueForRefresh(before, today)) {
-  console.log(`rankings are from ${before.date}: nothing to do until next month`);
+  console.log(`rankings are from ${before.date}: nothing to do until the 10th of the next month`);
   process.exit(0);
 }
 const species = JSON.parse(readFileSync(new URL('../src/data/species.json', import.meta.url), 'utf8'));

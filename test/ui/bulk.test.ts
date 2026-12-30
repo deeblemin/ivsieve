@@ -52,7 +52,7 @@ describe('copying several setups', () => {
     await click('#bulk-link');
     await click('#bulk-message');
     const [link, message] = clips();
-    expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#b=5\.[\w-]+$/);
+    expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#b=6\.[\w-]+$/);
     expect(message.split('\n')).toEqual(['2 IV Sieve setups:', '- GL sweep', '- Lanturn, Registeel', link]);
     expect($('#bulk-size').textContent).toBe('Copied a link to 2 setups. If you change them later, share a new link.');
     const got = await unpackSetups(link.split('#b=')[1]);
@@ -90,7 +90,7 @@ describe('copying several setups', () => {
     (document as unknown as { execCommand: () => boolean }).execCommand = () => false;
     await openCopy();
     await click('#bulk-link');
-    expect($<HTMLTextAreaElement>('#bulk-text').value).toMatch(/#b=5\./);
+    expect($<HTMLTextAreaElement>('#bulk-text').value).toMatch(/#b=6\./);
     expect(document.activeElement?.id).toBe('bulk-text');
     tickBox(box(0), false);
     expect($('#bulk-text')).toBeNull(); // no longer what is ticked

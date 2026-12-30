@@ -13,14 +13,16 @@ import links4 from '../fixtures/links-v4.json';
 import saved4 from '../fixtures/setups-v4.json';
 import links5 from '../fixtures/links-v5.json';
 import saved5 from '../fixtures/setups-v5.json';
+import links6 from '../fixtures/links-v6.json';
+import saved6 from '../fixtures/setups-v6.json';
 import {
-  FROZEN_V1, FROZEN_V2, FROZEN_V3, FROZEN_V4, FROZEN_V5, SCHEMA, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
+  FROZEN_V1, FROZEN_V2, FROZEN_V3, FROZEN_V4, FROZEN_V5, FROZEN_V6, SCHEMA, allPart, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
 import { loadState, parseStore, serialize, type Store } from '../../src/app/setups';
 
 /** Golden fixtures of every version: written once when that version shipped, never edited. */
-const LINKS: Record<number, { name: string; link: string; settings: unknown }[]> = { 1: links1, 2: links2, 3: links3, 4: links4, 5: links5 };
-const SAVED: Record<number, { stamped: string; expected: unknown }> = { 1: saved1, 2: saved2, 3: saved3, 4: saved4, 5: saved5 };
+const LINKS: Record<number, { name: string; link: string; settings: unknown }[]> = { 1: links1, 2: links2, 3: links3, 4: links4, 5: links5, 6: links6 };
+const SAVED: Record<number, { stamped: string; expected: unknown }> = { 1: saved1, 2: saved2, 3: saved3, 4: saved4, 5: saved5, 6: saved6 };
 const saved = saved1;
 /** What settings saved by version v must open as today: that version's settings run through the upgrade steps. */
 const today = (settings: unknown, v: number) => migrate(upgradeState(settings, v));
@@ -29,7 +31,7 @@ const storeToday = (store: unknown, v: number) => { const s = store as Store; re
 const HOW = 'The settings shape or its defaults changed. Bump SCHEMA, freeze the old defaults, add an upgrade step and new fixtures: see docs/compatibility.md.';
 
 /** The fields of each settings version, recorded when that version shipped. */
-const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[] }> = {
+const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[]; all?: string[]; own?: string[] }> = {
   1: {
     state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
     target: ['family', 'rules', 'species'],
@@ -55,8 +57,16 @@ const FIELDS: Record<number, { state: string[]; target: string[]; rule: string[]
     target: ['family', 'rules', 'species'],
     rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
   },
+  // `all`, and a target's `how` and `stars`, are there only in a setup for all species.
+  6: {
+    state: ['catchDays', 'extraGuards', 'fresh', 'guardsOff', 'guardsOn', 'keepFunctional', 'keepHundo', 'keepNundo', 'lang', 'maxLen', 'prefer', 'targets', 'words'],
+    target: ['family', 'rules', 'species'],
+    rule: ['atkMax', 'atkMin', 'bestBuddy', 'bulkMin', 'cpMin', 'defMax', 'defMin', 'hpMax', 'hpMin', 'league', 'maxLevel', 'mode', 'productMin', 'rankBy', 'topAtkMin', 'topN'],
+    all: ['amount', 'cups', 'leagues', 'megas', 'own', 'pastes', 'raid', 'sort'],
+    own: ['master', 'near', 'rest', 'score', 'species', 'top'],
+  },
 };
-const FROZEN: Record<number, { rule: object; target: object; top: object }> = { 1: FROZEN_V1, 2: FROZEN_V2, 3: FROZEN_V3, 4: FROZEN_V4, 5: FROZEN_V5 };
+const FROZEN: Record<number, { rule: object; target: object; top: object; all?: object }> = { 1: FROZEN_V1, 2: FROZEN_V2, 3: FROZEN_V3, 4: FROZEN_V4, 5: FROZEN_V5, 6: FROZEN_V6 };
 const sorted = (o: object) => Object.keys(o).sort();
 
 describe('settings contract (fails when the settings change without a new version)', () => {
@@ -65,6 +75,8 @@ describe('settings contract (fails when the settings change without a new versio
     expect(sorted(st), HOW).toEqual(FIELDS[SCHEMA].state);
     expect(sorted(st.targets[0]), HOW).toEqual(FIELDS[SCHEMA].target);
     expect(sorted(rule()), HOW).toEqual(FIELDS[SCHEMA].rule);
+    expect(sorted(allPart()), HOW).toEqual(FIELDS[SCHEMA].all);
+    expect(sorted(allPart().own), HOW).toEqual(FIELDS[SCHEMA].own);
   });
   it("leaves out exactly the app's current defaults", () => {
     const { targets, ...top } = example();
@@ -72,6 +84,7 @@ describe('settings contract (fails when the settings change without a new versio
     expect(top, HOW).toEqual(FROZEN[SCHEMA].top);
     expect(target, HOW).toEqual(FROZEN[SCHEMA].target);
     expect(rules, HOW).toEqual([FROZEN[SCHEMA].rule]);
+    expect(allPart(), HOW).toEqual(FROZEN[SCHEMA].all);
     expect(targets[0].rules[0], HOW).toEqual(FROZEN[SCHEMA].rule);
   });
   it('freezes the defaults so nothing can change them at run time', () => {
@@ -96,7 +109,8 @@ describe('links people already shared', () => {
     expect(st).toMatchObject(rest);
     expect(st.targets).toHaveLength(targets.length);
     targets.forEach((t, i) => {
-      expect(st.targets[i]).toMatchObject({ species: t.species, family: t.family });
+      const { rules: _rules, ...rest } = t;
+      expect(st.targets[i]).toMatchObject(rest);
       expect(st.targets[i].rules).toHaveLength(t.rules.length);
       t.rules.forEach((r, j) => expect(st.targets[i].rules[j]).toMatchObject(r));
     });

@@ -6,6 +6,7 @@ import { changedSinceCopy, keptBy, newGuards } from './copies';
 import { onlyThese, tagNames } from './device';
 import { $, asIs, esc } from './dom';
 import { branchesAt, eventOnly, otherBranches } from './evolve';
+import { forAll } from './kind';
 import { langNow, shownOwn, shownTerm } from './gameLang';
 import { langName } from './i18n';
 import { KEEPS, lowerFirst } from './linkSafety';
@@ -16,7 +17,8 @@ import { daysText, STARS_LABEL } from './options';
 import { borrow, byId, clashingSetups, hasMega, strongElsewhere, type Borrowed } from './plan';
 import { openId, returning, sharedPending, slot, state, store } from './session';
 import { marksKept, offHere, typedToo } from './starts';
-import { BUILT, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
+import { sameSettings, type Setup } from './setups';
+import { BUILT, example, extraTerms, GUARD_LABELS, inLeague, KEEP_STARS, keepsStars, leftOut, looseOr, minCp, OPTIONAL_GUARDS, shadowsOf, SHORT, tidied, typedTerms, type Rule, type Target } from './state';
 import { extraCopies, shownPieces, shownUserTerms } from './strings';
 import { TYPES } from './translate';
 
@@ -48,7 +50,7 @@ const worstFirst = (labels: string[]) => [...new Set([...REGRET.filter((l) => la
  */
 export function coverHtml(): { sum: string; stays: string; off: string; full: string } {
   const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', Number(r.topAtkMin))}`}${least('CP', minCp(r))}`;
-  const ts = state.targets.filter((t) => byId.has(t.species));
+  const ts = state.all ? [] : state.targets.filter((t) => byId.has(t.species));
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
   const named = each.length > 4 ? [...each.slice(0, 4), `${each.length - 4} more`] : each;
   const short = (l: string) => l.replace(/ \(.*\)$/, '');
@@ -57,17 +59,18 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const byIvs = KEEPS.filter(([k]) => state[k]).map(([, l]) => lowerFirst(l)); // keepers, so the percentage counts them, unlike the rest
   // Named first: what the player switched on, then the ones an event is often about (a costume or Dynamax day), whose strings then select nothing.
   const chosen = on.filter((l) => l === STARS_LABEL || OPTIONAL_GUARDS.some(([g, o]) => l === lowerFirst(g === BUILT ? o : short(o))));
-  const first = [...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
-  const shown = 4 + chosen.length;
+  const always = (state.all && forAll?.alwaysKept()) || [];
+  const first = [...always, ...chosen, ...['shiny', 'shadow', 'costume', 'Dynamax'].filter((l) => on.includes(l))];
+  const shown = 4 + chosen.length + always.length;
   // Every optional protection that is off, as a list that names only some reads as all of them. One typed by hand is on too. A usual one that is off has a line of its own (offHere).
   const said = typedToo(state);
   const notKept = [...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g) && !said(g)).map(([, l]) => lowerFirst(short(l))),
-    ...(keepsStars(state.extraGuards) ? [] : [`${STARS_LABEL}${strongElsewhere(state).length ? ' (for raids)' : ''}`])]; // why they matter, for species that are good there
+    ...(keepsStars(state.extraGuards) || state.all ? [] : [`${STARS_LABEL}${strongElsewhere(state).length ? ' (for raids)' : ''}`])]; // why they matter, for species that are good there
   const names = [...first, ...on.filter((l) => !first.includes(l))];
   const here = offHere(state), off = worstFirst(here.unexpected), asChosen = worstFirst(here.chosen);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t);
-  const ownTyped = typed.length ? `<p class="hint">Your own search terms (${asIs(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${asIs(t)}” is written as “${asIs(shownOwn(t))}”`).join(', and ')}. ` : ''}The percentage doesn't count them.</p>` : '';
+  const ownTyped = typed.length ? `<p class="hint">Your own search terms (${asIs(listNames(typed))}) are added ${written.length ? 'too' : 'as you typed them'}, so check that they do what you want. ${written.length ? `So your game understands ${written.length === 1 ? 'it' : 'them'}, ${written.map((t) => `“${asIs(t)}” is written as “${asIs(shownOwn(t))}”`).join(', and ')}. ` : ''}${state.all ? '' : "The percentage doesn't count them."}</p>` : '';
   // Not where every part of it is left out anyway, by a protection or another term: then nothing is lost.
   const lossy = (t: string) => leftOut(t)!.split('&').some((x) => shownPieces.some((p) => !p.split('&').includes(shownOwn(x))));
   const loose = typed.filter((t) => (looseOr(t) || tidied(t)) && !onlyThese.read().has(t) && lossy(t)).map((t) => {
@@ -83,14 +86,14 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   stays: `<p class="hint">${names.length + byIvs.length ? `Always kept: ${esc(few([...names, ...byIvs], shown))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
   off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(few(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(few(asChosen.map(lowerFirst)))}.</p>` : ''}`,
   full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">
-      <li>Keepers for ${each.join(', ')}</li>
+      <li>${state.all ? 'The PvP keepers of every species, by the rules and exceptions you set' : `Keepers for ${each.join(', ')}`}</li>
       ${byIvs.length ? `<li>${esc(listNames(byIvs).replace(/^./, (c) => c.toUpperCase()))}</li>` : ''}
       <li>The ones left to check: non-keepers the search can't tell apart from keepers.</li>
       ${state.catchDays ? '<li>Older catches</li>' : ''}
       ${sort === 'only' ? '<li>Every Pokémon that isn\'t a Shadow</li>' : ''}
-      ${names.length ? `<li>Protected: ${esc(listNames(names))}. The percentage doesn't count these.</li>` : ''}
+      ${names.length ? `<li>Protected: ${esc(listNames(names))}.${state.all ? '' : " The percentage doesn't count these."}</li>` : ''}
       ${arrive ? '<li>Catches that arrive with a Mega Level, as from some raid events: they count as Mega Evolved.</li>' : ''}
-      ${typed.length ? `<li>Anything your own search terms leave out (${asIs(listNames(typed))}). The percentage doesn't count it.</li>` : ''}</ul>
+      ${typed.length ? `<li>Anything your own search terms leave out (${asIs(listNames(typed))}).${state.all ? '' : " The percentage doesn't count it."}</li>` : ''}</ul>
     <h3 class="group">What isn't protected</h3><ul class="tight">
       <li>Unless you ${marks.length ? `${marks.join(' or ')} them, or ` : ''}turn it on under What to keep: ${esc(listNames([...[...off, ...asChosen].map((l) => lowerFirst(short(l))), ...notKept, 'old Pokémon', 'ones you like for other reasons']))}.</li></ul></div>` };
 }
@@ -136,24 +139,27 @@ export function branchHtml(hits: Clashing): string {
   }).join('');
 }
 
+/** What the settings on screen keep, to compare with what was copied. */
+export const keptNow = () => keptBy(state, forAll?.RANKED_ON);
 /** Strings live on in the game, in its saved searches: says when these keep more or other Pokémon than the ones copied did. */
 export function changedCopyHtml(): string {
-  const changed = changedSinceCopy(slot(), keptBy(state));
+  const changed = changedSinceCopy(slot(), keptNow());
   const inUse = (g: string) => !state.guardsOff.includes(g) && (g !== 'mega0' || hasMega(state));
   const late = newGuards(returning).filter(inUse);
   const label = (gs: readonly string[]) => esc(listNames(GUARD_LABELS.filter(([g]) => gs.includes(g)).map(([, l]) => lowerFirst(l.replace(/ \(.*\)$/, '')))));
   const added = changed?.added.filter((g) => inUse(g) && !late.includes(g)) ?? [];
   if (!changed && !late.length) return '';
-  return `<div class="note-ask" id="changed-copy"><p>${changed ? `<b>You changed what these strings keep since you copied them.</b>${added.length ? ` They now protect Pokémon that match: ${label(added)}.` : ''} ` : ''}${
-    late.length ? `<b>Protections were added recently</b>, for Pokémon that match: ${label(late)}. ` : ''}If you saved strings for ${state.targets.length > 1 ? 'these species' : 'this species'} in the game, save these instead.</p><div class="row"><button type="button" class="ghost small" id="changes-seen">Got it</button></div></div>`;
+  return `<div class="note-ask" id="changed-copy"><p>${changed?.ranks ? '<b>The rankings are newer than when you copied these strings</b>, so other species or IVs may be kept now. ' : changed ? `<b>You changed what these strings keep since you copied them.</b>${added.length ? ` They now protect Pokémon that match: ${label(added)}.` : ''} ` : ''}${
+    late.length ? `<b>Protections were added recently</b>, for Pokémon that match: ${label(late)}. ` : ''}If you saved ${state.all ? 'strings from this setup' : `strings for ${state.targets.length > 1 ? 'these species' : 'this species'}`} in the game, save these instead.</p><div class="row"><button type="button" class="ghost small" id="changes-seen">Got it</button></div></div>`;
 }
 
 type Clashing = ReturnType<typeof clashingSetups>;
-const otherSetups = () => (store?.setups ?? []).filter((x) => sharedPending || x.id !== openId);
+/** The untouched example is nobody's setup: it has nothing to protect here. */
+export const otherSetups = (): Setup[] => (store?.setups ?? []).filter((x) => (sharedPending || x.id !== openId) && !(state.all && !x.typed && sameSettings(x.state, example())));
 /** The other setups here whose keepers these strings can select. */
-export const clashesNow = (): Clashing => clashingSetups(state, otherSetups());
+export const clashesNow = (): Clashing => (state.all ? forAll?.clashes() ?? [] : clashingSetups(state, otherSetups()));
 /** What “Protect them here too” adds, if it fits. */
-export const borrowNow = (hits?: Clashing) => borrow(state, otherSetups(), hits);
+export const borrowNow = (hits?: Clashing) => (state.all ? forAll?.borrowAll() ?? null : borrow(state, otherSetups(), hits));
 /** What that button adds, said before it is tapped: each rule as its card will show it, as two for one league can differ in any setting. */
 function borrowText({ rules, cards, keeps }: Borrowed, whose: string): string {
   const by = new Map<string, string[]>();
@@ -164,7 +170,7 @@ function borrowText({ rules, cards, keeps }: Borrowed, whose: string): string {
 }
 /** Said once they are added. The other setups stay as they are, and one can still take what is kept here: its own warning shows only once it is open. */
 export function borrowedText(from: string[]): string {
-  const still = otherSetups().filter((x) => from.includes(x.name) && clashingSetups(x.state, [{ name: '', state }], false).length).map((x) => `“${x.name}”`);
+  const still = otherSetups().filter((x) => !state.all && from.includes(x.name) && clashingSetups(x.state, [{ name: '', state }], false).length).map((x) => `“${x.name}”`);
   return `This setup now protects them too.${still.length ? ` ${few(still, 2)} ${still.length === 1 ? "hasn't changed: its" : "haven't changed: their"} strings can still select keepers from this one.` : ''}`;
 }
 /** Another setup here keeps some of these Pokémon too, for other leagues (Flareon) or for another evolution (Jolteon, which shares
@@ -268,7 +274,7 @@ export function tagNamesHtml(i: number): string {
  * Species with two Megas (Charizard, Raichu, Mewtwo): "mega0" still finds one that has done only one of them, and "!" doesn't
  * work on Mega Levels, so no string can leave those out. Says so, with a search that finds them so they can be protected by hand.
  */
-export function twoMegasHtml(entries: OptimizeInput['entries'], dexes: number[], tr: (t: string) => string): string {
+export function twoMegasHtml(entries: Pick<OptimizeInput['entries'][number], 'scope' | 'formTerms'>[], dexes: number[], tr: (t: string) => string): string {
   const two = state.guardsOff.includes('mega0') ? [] : dexes.filter((d) => entries.some((e) => e.scope.includes(d) && megasOf(d, e.formTerms ?? []).length > 1));
   if (!two.length) return '';
   const each = two.map((d) => displayName(SPECIES.find((s) => s.dex === d)!)), names = listNames(each);

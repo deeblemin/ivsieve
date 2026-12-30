@@ -62,6 +62,18 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
     expect(await moved(page, '.evo-adds', () => page.locator('[data-evo-add]').first().click(), [1])).toEqual([]);
   });
 
+  test(`${name}: the first change to a link's settings, which saves them, moves nothing`, async ({ page }) => {
+    await open(page, '/', size);
+    await page.locator('[data-k=topN]').fill('90'); // now there are setups of one's own, so a link isn't saved as it opens
+    await page.waitForTimeout(500);
+    await page.goto('about:blank');
+    await open(page, SWAMPERT, size);
+    await expect(page.locator('#shared-keep')).toBeVisible();
+    await middle(page, '[data-league=ultra]');
+    expect(await moved(page, '.leagues, .leagues *', () => page.locator('[data-league=ultra]').click())).toEqual([]);
+    await expect(page.locator('#shared-keep')).toHaveCount(0);
+  });
+
   test(`${name}: choosing what to keep doesn't resize the choice`, async ({ page }) => {
     await open(page, SWAMPERT, size);
     await middle(page, '[data-k=mode]');

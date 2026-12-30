@@ -87,7 +87,7 @@ export const isTrusted = (lang: string) => canTrust(lang) && !checkHere().includ
 
 /* ---------- questions asked once ---------- */
 /** Questions this device's player already answered with "yes, as it is", kept so they are asked once. */
-function answered(key: string) {
+export function answered(key: string) {
   const known = new Set<string>(); // and for this visit, in case storage is unavailable
   const read = () => { try { const v = JSON.parse(localStorage.getItem(key) ?? '[]'); if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && known.add(x)); } catch { /* this visit only */ } return known; };
   return { read, add(xs: string[]) { xs.forEach((x) => read().add(x)); try { localStorage.setItem(key, JSON.stringify([...known].slice(-200))); } catch { /* kept for this visit */ } } };

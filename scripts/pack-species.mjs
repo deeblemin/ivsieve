@@ -51,18 +51,20 @@ export function speciesPlugin({ fromPage = false } = {}) {
 
 /** Vite plugin: importing rankings.json gives what the file holds, shipped with species as places in the species table. */
 export function rankingsPlugin() {
-  const VIRTUAL = '\0ivsieve-rankings';
+  // The packed data is a module of its own: it is what vite.config.ts keeps in a file apart, without the species table it refers to.
+  const VIRTUAL = '\0ivsieve-rankings', DATA = '\0ivsieve-packed-rankings';
   const at = (path) => fileURLToPath(new URL(path, import.meta.url));
   const file = at('../src/data/rankings.json'), species = at('../src/data/species.json');
   return {
     name: 'ivsieve-pack-rankings',
     enforce: 'pre',
-    resolveId(source) { return source.endsWith('/rankings.json') && !source.includes('?') ? VIRTUAL : null; },
+    resolveId(source) { return source.endsWith('/rankings.json') && !source.includes('?') ? VIRTUAL : source === 'ivsieve-packed-rankings' ? DATA : null; },
     load(id) {
-      if (id !== VIRTUAL) return null;
+      if (id === VIRTUAL) return `import { unpackRankings } from ${JSON.stringify(at('../src/data/rankings-pack.ts'))};\nimport rows from ${JSON.stringify(species)};\nimport packed from 'ivsieve-packed-rankings';\nexport default unpackRankings(packed, rows.map((s) => s.id));\n`;
+      if (id !== DATA) return null;
       this.addWatchFile?.(file);
       const ids = JSON.parse(readFileSync(species, 'utf8')).map((s) => s.id);
-      return `import { unpackRankings } from ${JSON.stringify(at('../src/data/rankings-pack.ts'))};\nimport rows from ${JSON.stringify(species)};\nexport default unpackRankings(${JSON.stringify(packRankings(JSON.parse(readFileSync(file, 'utf8')), ids))}, rows.map((s) => s.id));\n`;
+      return `export default ${JSON.stringify(packRankings(JSON.parse(readFileSync(file, 'utf8')), ids))};\n`;
     },
   };
 }

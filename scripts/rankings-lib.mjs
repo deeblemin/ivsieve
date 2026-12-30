@@ -126,8 +126,16 @@ export function rankingProblems(data, before = null) {
   return out;
 }
 
-/** Rankings are refreshed at most once a calendar month: every refresh changes what strings keep, and players save those in the game. */
-export const dueForRefresh = (before, today) => !before || before.date.slice(0, 7) < today.slice(0, 7);
+/** The day of the month from which new rankings are taken: seasons start in the first days of one, and pvpoke goes on adjusting for about a week. */
+export const REFRESH_DAY = 10;
+/** Rankings are refreshed at most once a month: every refresh changes what strings keep, and players save those in the game. */
+export function dueForRefresh(before, today) {
+  if (!before) return true;
+  const day = new Date(`${today}T00:00:00Z`);
+  if (day.getUTCDate() < REFRESH_DAY) day.setUTCMonth(day.getUTCMonth(), 0); // the last day of the month before
+  day.setUTCDate(REFRESH_DAY);
+  return before.date < day.toISOString().slice(0, 10);
+}
 
 /** One line per list, so a refresh can be read as a diff. */
 export function serializeRankings(data) {

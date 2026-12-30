@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+/** What a setup for all species keeps, species by species, before any string: the general rules, and the exceptions that win over them. */
+import { describe, expect, it } from 'vitest';
+import { exceptionText, rulesText } from '../../src/app/all/text';
+import { asksOf, generalRules, mostCp, raidDexes, type AllState, type General } from '../../src/app/all/wants';
+import { allPart, migrate, rule, type AllPart, type Target } from '../../src/app/state';
+import type { Rankings } from '../../src/data/rankings';
+
+/** Small rankings, best first: Azumarill and Medicham at the top, then a good one, a weak one that can reach the cap, and one that can't. */
+const DATA: Rankings = {
+  date: '2026-12-10',
+  open: {
+    great: [['azumarill', 95], ['medicham', 90], ['lanturn', 80], ['grumpig', 54], ['sunkern', 20]],
+    ultra: [['swampert', 94], ['lanturn', 70], ['plusle', 40]],
+    master: [['garchomp', 90], ['plusle', 10]],
+    little: [['bronzor', 90]],
+  },
+  mega: { great: [['charizard_mega_y', 88, 2]] },
+  cups: [{ id: 'spring-1500', name: 'Spring Cup', league: 'great', date: '2026-12-10', species: ['sunkern'] }],
+  special: { legendary: [150], mythical: [151], ultrabeast: [793] },
+  raid: { types: { dragon: [445, 149], water: [260] }, megas: { fire: [6] } },
+};
+const st = (all: Partial<AllPart> = {}, targets: Target[] = []): AllState => migrate({ targets, catchDays: 30, all: { ...allPart(), amount: 'own', own: { species: '2', top: '100', master: '20', rest: '20', score: '75', near: '90' }, ...all } }) as AllState;
+const brief = (gs?: General[]) => gs?.map((g) => `${g.league} ${g.n} ${g.why}`);
+const ex = (species: string, more: Partial<Target> = {}): Target => ({ species, family: true, rules: [{ ...rule('great'), topN: '7' }], ...more });
+const wanted = (s: AllState, id: string) => asksOf(s, DATA).wants.filter((w) => w.id === id).map((w) => [w.dexes.join(), w.rules.map((r) => `${r.league} ${r.topN}`).join()]);
+
+describe('the general rules', () => {
+  const all = generalRules(st().all, DATA);
+  it('keep the most of the best species, fewer of good ones, and fewer in Master League', () => {
+    expect(brief(all.get('azumarill'))).toEqual(['great 100 top']);
+    expect(brief(all.get('garchomp'))).toEqual(['master 20 top']);
+    expect(brief(all.get('lanturn'))).toEqual(['great 20 score', 'ultra 100 top']);
+    expect(brief(all.get('charizard_mega_y'))).toEqual(['great 100 top']); // by its place among all, not among Megas
+  });
+  it('keep some of a weak species that can reach the CP cap, as a move update can lift it, and none of one that never will', () => {
+    expect(brief(all.get('grumpig'))).toEqual(['great 20 near']);
+    expect(all.get('sunkern')).toBeUndefined();
+    expect(mostCp('sunkern')).toBeLessThan(1350);
+    expect(brief(all.get('plusle'))).toEqual(['master 20 top']); // 2,010 CP: not near 2,500
+    expect(brief(generalRules(st({ own: { ...st().all.own, near: '0' } }).all, DATA).get('grumpig'))).toBeUndefined();
+    expect(brief(generalRules(st({ own: { ...st().all.own, near: '0', score: '50' } }).all, DATA).get('grumpig'))).toEqual(['great 20 score']);
+  });
+  it.each([['great', ['azumarill', 'medicham', 'lanturn', 'grumpig', 'charizard_mega_y']], ['ultra', ['swampert', 'lanturn']], ['master', ['garchomp', 'plusle']], ['little', ['bronzor']]] as const)('count %s alone, where only that is played', (league, ids) => {
+    const got = generalRules(st({ leagues: [league] }).all, DATA);
+    expect([...got.keys()].sort()).toEqual([...ids].sort());
+    expect([...got.values()].flat().every((g) => g.league === league)).toBe(true);
+  });
+  it('keep nothing for a player with no PvP, but raid attackers, exceptions and what the strings sort stay', () => {
+    const none = st({ leagues: [] }, [ex('medicham')]), asks = asksOf(none, DATA);
+    expect(generalRules(none.all, DATA).size).toBe(0);
+    expect(asks.wants.map((w) => w.id)).toEqual(['medicham']);
+    expect([...asks.stars].sort((a, b) => a - b)).toEqual(expect.arrayContaining([4, 5, 6, 147, 148, 149, 443, 444, 445]));
+    expect(asks.dexes).toEqual(asksOf(st(), DATA).dexes);
+    expect(rulesText(none.all)).toMatch(/^Nothing is kept for PvP/);
+  });
+  it('count a ticked cup, and only then, and leave Megas out where the player says so', () => {
+    expect(brief(generalRules(st({ cups: ['spring-1500'] }).all, DATA).get('sunkern'))).toEqual(['great 100 cup']);
+    expect(brief(generalRules(st({ leagues: [], cups: ['spring-1500'] }).all, DATA).get('sunkern'))).toEqual(['great 100 cup']);
+    expect(generalRules(st({ megas: false }).all, DATA).has('charizard_mega_y')).toBe(false);
+  });
+});
+
+describe('what the strings sort', () => {
+  it('leaves out Legendary, Mythical and Ultra Beasts unless told, and what no ranking has', () => {
+    const data = { ...DATA, open: { ...DATA.open, master: [...DATA.open.master, ['mewtwo', 80] as const] } };
+    expect(asksOf(st(), data).dexes).not.toContain(150);
+    expect(asksOf(st({ sort: ['legendary'] }), data).dexes).toContain(150);
+    expect(asksOf(st(), data).dexes).not.toContain(132); // Ditto
+    expect(asksOf(st({}, [ex('mewtwo')]), data).dexes).toContain(150); // an exception asks for it
+  });
+  it('keeps 3-star ones of the raid list and their earlier evolutions, with the player\'s changes', () => {
+    expect([...raidDexes(st(), DATA)].sort((a, b) => a - b)).toEqual([6, 149, 260, 445]);
+    expect(raidDexes(st({ raid: 'none' }), DATA).size).toBe(0);
+    const s = st({}, [ex('garchomp', { stars: false }), ex('medicham', { stars: true })]), { stars } = asksOf(s, DATA);
+    expect(stars.has(445)).toBe(false);
+    expect(stars.has(308) && stars.has(307)).toBe(true);
+    expect(asksOf(st({ raid: 'all' }), DATA).stars.size).toBe(asksOf(st(), DATA).dexes.length);
+  });
+});
+
+describe('exceptions', () => {
+  it('take the place of the general rule for their league only, for the species and what evolves into it', () => {
+    expect(wanted(st({}, [ex('lanturn')]), 'lanturn')).toEqual([['170,171', 'great 7'], ['170,171', 'ultra 100']]);
+    expect(wanted(st({}, [ex('lanturn', { family: false })]), 'lanturn')).toEqual([['171', 'great 7'], ['170', 'great 20'], ['170,171', 'ultra 100']]);
+  });
+  it('are followed however weak the species is, and whatever leagues are played', () => {
+    expect(wanted(st({ leagues: ['ultra'] }, [ex('sunkern', { rules: [{ ...rule('great'), topN: '9' }] })]), 'sunkern')).toEqual([['191', 'great 9']]);
+  });
+  it('keep none for PvP, or leave a species alone', () => {
+    const none = asksOf(st({}, [ex('azumarill', { how: 'none' })]), DATA);
+    expect(none.wants.some((w) => w.id === 'azumarill')).toBe(false);
+    expect(none.dexes).toEqual(expect.arrayContaining([183, 184, 298]));
+    const left = asksOf(st({}, [ex('azumarill', { how: 'leave' })]), DATA);
+    expect(left.dexes.filter((d) => [183, 184, 298].includes(d))).toEqual([]);
+  });
+  it('are put in a line each', () => {
+    expect(exceptionText(ex('azumarill'))).toMatch(/Great.*7/);
+    expect(exceptionText(ex('azumarill', { how: 'leave' }))).toBe('Left alone: never selected');
+    expect(exceptionText(ex('azumarill', { how: 'none', family: false, stars: true }))).toBe('Keeps none for PvP · only this evolution · 3-star ones kept');
+  });
+});
+
+it('says the rules in a few sentences, for the leagues that are on', () => {
+  expect(rulesText(allPart())).toBe('For the top 100 species of each league, keeps the best 100 IVs in Great and Ultra League and the best 20 in Master League. For the others, the best 20 in Great and Ultra League if they score 75 or more there, or can reach 90% of the CP cap. Earlier evolutions keep the best for what they can become.');
+  expect(rulesText({ ...allPart(), leagues: ['great'] })).toMatch(/^For the top 100 species of Great League, keeps the best 100 IVs\. For the others, the best 20 if/);
+  expect(rulesText({ ...allPart(), leagues: ['master'] })).not.toMatch(/Great|others/);
+});

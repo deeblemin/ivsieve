@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+/** Setups for all species, on the page: the switch, the choices, exceptions, the questions first, and what is said beside the strings.
+ * The strings themselves are made up here, so each step is quick: test/integration/all-species.test.ts checks real ones. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodeState, encodeState, example, migrate, allPart, rule, type State } from '../../src/app/state';
+import { $, $$, flush, pieces, reopen, settle, tick, type } from './setup';
+
+vi.mock('../../src/app/all/solve', async (real) => {
+  const it = await real<typeof import('../../src/app/all/solve')>(), { asksOf } = await import('../../src/app/all/wants');
+  return { ...it, solveAll: vi.fn(async (st, data, t) => {
+    const { dexes, stars } = asksOf(st, data), half = Math.ceil(dexes.length / 2);
+    const piece = (d: number[]) => { const core = [d.join(), '0*', ...t.extraTerms, ...t.guards].join('&'); return { dexes: d, core, text: [core, ...t.own].join('&'), note: '' }; };
+    return { pieces: [piece(dexes.slice(0, half)), piece(dexes.slice(half))], out: [], wrong: [], needs: dexes.map((dex) => ({ dex, keep: new Uint8Array(4096), stars: stars.has(dex), weight: 1 })) };
+  }) };
+});
+
+const kind = async (v: 'all' | 'picked') => { const r = $<HTMLInputElement>(`input[name=kind][value=${v}]`); r.checked = true; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); await vi.waitFor(() => { if (!!document.querySelector('#pvp-h') !== (v === 'all')) throw new Error('not yet'); }, 5000); await settle(); };
+const click = async (s: string) => { $(s).click(); await settle(); };
+const now = (): State => decodeState(location.hash.slice(3));
+const text = (s = '#result') => $(s).textContent!.replace(/\s+/g, ' ');
+const allSetup = (more: Partial<State> = {}): State => migrate({ ...example(), targets: [], catchDays: 30, all: allPart(), ...more });
+const open = async (st: State) => { await reopen(`#s=${encodeState(st)}`); await vi.waitFor(() => { if (!document.querySelector('#pvp-h')) throw new Error('not yet'); }, 5000); await settle(); };
+
+beforeEach(async () => { localStorage.clear(); sessionStorage.clear(); await reopen(); });
+
+describe('the switch', () => {
+  it('opens a setup of its own for all species, and goes back to the one before as it was', async () => {
+    const was = $<HTMLInputElement>('#sp-0').value;
+    await kind('all');
+    expect(text('.facts')).toMatch(/2pastes.*species covered 0exceptions/);
+    expect(now()).toMatchObject({ catchDays: 30, targets: [], all: allPart() });
+    expect($('#kind-hint').textContent).toBe('For clearing out recent catches of any species.');
+    await click('#no-pvp');
+    await kind('picked');
+    expect($<HTMLInputElement>('#sp-0').value).toBe(was);
+    expect(now().all).toBeUndefined();
+    await kind('all');
+    expect(now().all!.leagues).toEqual([]); // the same one, not a new one
+    expect(JSON.parse(localStorage.getItem('ivsieve-setups')!).setups).toHaveLength(2);
+  });
+  it('shows what is open, also after a reload', async () => {
+    await kind('all');
+    await reopen(location.hash);
+    await settle();
+    expect($<HTMLInputElement>('input[name=kind][value=all]').checked).toBe(true);
+    expect($('#pvp-h')).not.toBeNull();
+  });
+});
+
+describe('the leagues', () => {
+  beforeEach(() => kind('all'));
+  it('can be any one alone', async () => {
+    for (const l of ['great', 'ultra', 'master'] as const) if (l !== 'ultra') await click(`[data-all-league=${l}]`);
+    expect(now().all!.leagues).toEqual(['ultra']);
+    expect($('#all-says').textContent).toMatch(/^For the top 100 species of Ultra League, keeps the best 100 IVs\./);
+    expect($('#no-pvp').getAttribute('aria-pressed')).toBe('false');
+  });
+  it('can all go with one tap, for a player with no PvP, and come back with Undo or a tap', async () => {
+    await click('#no-pvp');
+    expect(now().all).toMatchObject({ leagues: [], cups: [] });
+    expect($$('[data-all-league][aria-pressed=true]')).toHaveLength(0);
+    expect($('#no-pvp').getAttribute('aria-pressed')).toBe('true');
+    expect($('#all-says').textContent).toMatch(/^Nothing is kept for PvP/);
+    expect($('#all-amount').closest('[hidden]')).not.toBeNull(); // nothing left for it to change
+    expect(text('#before')).toMatch(/None are kept for PvP.*Always kept: 3-star raid attackers, Legendary, Mythical, Ultra Beasts/);
+    expect(pieces()).toHaveLength(2);
+    await click('#undo');
+    expect(now().all!.leagues).toEqual(['great', 'ultra', 'master']);
+    await click('#no-pvp');
+    await click('[data-all-league=great]');
+    expect(now().all!.leagues).toEqual(['great']);
+    expect($('#no-pvp').getAttribute('aria-pressed')).toBe('false');
+  });
+  it('say the same once the last one goes off by itself', async () => {
+    for (const l of ['great', 'ultra', 'master']) await click(`[data-all-league=${l}]`);
+    expect($('#no-pvp').getAttribute('aria-pressed')).toBe('true');
+    expect(pieces()).toHaveLength(2);
+  });
+});
+
+describe('the numbers', () => {
+  beforeEach(() => kind('all'));
+  it('start from the level chosen once one is typed, and must be numbers', async () => {
+    type($<HTMLSelectElement>('#all-amount'), 'fewer');
+    await settle();
+    expect($<HTMLInputElement>('[data-all-own=top]').value).toBe('50');
+    type($<HTMLInputElement>('[data-all-own=rest]'), '3');
+    await settle();
+    expect(now().all).toMatchObject({ amount: 'own', own: { species: '100', top: '50', master: '10', rest: '3', score: '75', near: '90' } });
+    expect($<HTMLSelectElement>('#all-amount').value).toBe('own');
+    type($<HTMLInputElement>('[data-all-own=top]'), 'many');
+    await settle();
+    expect(document.querySelector('#result .copy')).toBeNull();
+    expect(text()).toContain('PvP keepers, Best IVs kept for those');
+    expect($('[data-all-own=top]').getAttribute('aria-invalid')).toBe('true');
+    type($<HTMLInputElement>('[data-all-own=top]'), '60');
+    await settle();
+    expect($('[data-all-own=top]').getAttribute('aria-invalid')).not.toBe('true');
+    expect(pieces()).toHaveLength(2);
+  });
+  it('ask nothing of a player with no PvP', async () => {
+    type($<HTMLInputElement>('[data-all-own=top]'), '');
+    await settle();
+    expect(document.querySelector('#result .copy')).toBeNull();
+    await click('#no-pvp');
+    expect(pieces()).toHaveLength(2);
+  });
+  it('sort Legendary ones and keep raid attackers as asked', async () => {
+    tick($<HTMLInputElement>('[data-all-special=legendary]'), false);
+    await settle();
+    expect(now().all!.sort).toEqual(['legendary']);
+    expect(text()).toContain('Not protected in this setup: Legendary.');
+    expect(text('#before')).toMatch(/Always kept: 3-star raid attackers, Mythical/);
+    type($<HTMLSelectElement>('#all-raid'), 'none');
+    await settle();
+    expect(now().all!.raid).toBe('none');
+    expect(text('#before')).not.toContain('3-star raid attackers');
+  });
+});
+
+describe('exceptions', () => {
+  beforeEach(() => kind('all'));
+  const add = async (name: string) => { $('#add').click(); await flush(); type($<HTMLInputElement>(`#sp-${$$('.exc').length - 1}`), name); await settle(); };
+  it('have their own rules, none for PvP, or are left alone', async () => {
+    await add('Azumarill');
+    expect(now().targets).toMatchObject([{ species: 'azumarill', family: true }]);
+    expect(text('.exc')).toContain('Same for its earlier evolutions, Marill and Azurill');
+    await click('[data-ex-how="0|none"]');
+    expect(now().targets[0].how).toBe('none');
+    expect(text('.exc')).toContain('None is kept for this species in any league.');
+    await click('[data-ex-how="0|leave"]');
+    expect(now().targets[0].how).toBe('leave');
+    expect(document.querySelector('[data-ex-stars]')).toBeNull();
+    await click('.exc [data-toggle]');
+    expect(text('.exc')).toContain('Left alone: never selected');
+    expect($('.exc [data-toggle]').getAttribute('aria-label')).toBe('Edit Azumarill');
+    expect(text('.facts')).toContain('1exception');
+  });
+  it('say what they do for 3-star ones, and can be removed with Undo', async () => {
+    await add('Machamp');
+    expect($('[data-ex-stars] option').textContent).toBe('As under What to keep (kept)');
+    type($<HTMLSelectElement>('[data-ex-stars]'), 'false');
+    await settle();
+    expect(now().targets[0].stars).toBe(false);
+    await click('.exc [data-del]');
+    expect(now().targets).toEqual([]);
+    await click('#undo');
+    expect(now().targets).toHaveLength(1);
+  });
+  it('can be searched once there are many', async () => {
+    const names = ['azumarill', 'medicham', 'swampert', 'lanturn', 'skarmory', 'umbreon', 'registeel', 'altaria', 'whiscash'];
+    await open(allSetup({ targets: names.map((species) => ({ species, family: true, rules: [rule('great')] })) }));
+    type($<HTMLInputElement>('#ex-find'), 'sKar');
+    await flush();
+    expect($$('.exc').filter((x) => !x.hidden).map((x) => x.querySelector('b')!.textContent)).toEqual(['Skarmory']);
+    type($<HTMLInputElement>('#ex-find'), '');
+    await flush();
+    expect($$('.exc').filter((x) => !x.hidden)).toHaveLength(names.length);
+  });
+});
+
+describe('what is asked first', () => {
+  it('is whether Pokémon of any age are meant', async () => {
+    await kind('all');
+    await click('#before [data-days]');
+    expect(text()).toContain('Pokémon of any age?');
+    expect(document.querySelector('#result .copy')).toBeNull();
+    await click('#any-age-ok');
+    expect(pieces()).toHaveLength(2);
+    expect(pieces()[0]).not.toContain('age');
+    await click('#before [data-days]');
+    expect(pieces()[0]).toContain('&age0-29&');
+    await click('#before [data-days]'); // answered once for this setup
+    expect(pieces()).toHaveLength(2);
+  });
+  it('says so when a link sorts Legendary ones', async () => {
+    localStorage.clear();
+    await open(allSetup({ all: { ...allPart(), sort: ['legendary', 'mythical'] } }));
+    expect(text('body')).toContain('This link turns off protection for Legendary and Mythical.');
+  });
+});
+
+describe('looking a species up', () => {
+  beforeEach(() => kind('all'));
+  it('says which rules keep it, and offers an exception', async () => {
+    type($<HTMLInputElement>('#look-sp'), 'Marill');
+    await flush();
+    expect(text('#look-out')).toMatch(/Kept for PvP: ?As Azumarill: Great League: best 100, ranked \d+/);
+    $('[data-look-add]').click();
+    await settle();
+    expect(now().targets.map((t) => t.species)).toEqual(['marill']);
+    expect(document.activeElement!.id).toBe('card-h-0');
+  });
+  it('says why a species is left alone', async () => {
+    for (const [name, why] of [['Mewtwo', 'Legendary Pokémon are never sorted'], ['Ditto', 'no ranking has it']]) {
+      type($<HTMLInputElement>('#look-sp'), name);
+      await flush();
+      expect(text('#look-out')).toContain(`${name} is left alone: ${why}`);
+    }
+  });
+});
+
+it('copies the search for what is left, and the strings, as shown', async () => {
+  await kind('all');
+  const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
+  $('#rest button').click();
+  await flush();
+  expect(write.mock.calls.at(-1)![0]).toMatch(/^age0-29&(!\w+&)*!/);
+  expect(write.mock.calls.at(-1)![0]).not.toContain('mega0');
+  $('.piece .copy').click();
+  await flush();
+  expect(write.mock.calls.at(-1)![0]).toBe(pieces()[0]);
+});
+
+it('says when the last copy was, and how far back to go', async () => {
+  await kind('all');
+  $$('.piece .copy').forEach((b) => b.click());
+  await flush();
+  const all = JSON.parse(localStorage.getItem('ivsieve-copied')!);
+  for (const k in all) all[k].at -= 41 * 86_400_000;
+  localStorage.setItem('ivsieve-copied', JSON.stringify(all));
+  await reopen(location.hash);
+  await settle();
+  expect(text('.since')).toContain('You last copied these strings 41 days ago. Use 42 days');
+  await click('.since [data-days]');
+  expect(now().catchDays).toBe(42);
+  expect(text('.since')).toContain('42 days covers everything since.');
+});

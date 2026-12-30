@@ -1,7 +1,7 @@
 /* The page itself: draws it, answers every input, tap and change made in another tab, and starts it. What it is made of is in app/. */
 import './style.css';
 import { startAnalytics } from './app/analytics';
-import { borrowedText, borrowNow, fullTagSearch, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
+import { borrowedText, borrowNow, fullTagSearch, keptNow, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
 import { barAway, jumpToStrings } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
@@ -9,7 +9,7 @@ import { cardOpen, isOpen, moreOpen, pinCards } from './app/cardState';
 import { listNames, spreadsFor } from './app/cardText';
 import { notes, renderTargets, setNote, showCard, toggleLeague } from './app/cardView';
 import { dropRules, setSpecies } from './app/cards';
-import { acceptChange, keptBy, knowGuards, noteCopy } from './app/copies';
+import { acceptChange, knowGuards, noteCopy } from './app/copies';
 import { copyText } from './app/copyText';
 import {
   CAP_KEY, CHECK_HERE_KEY, confirmedWords, LANG_KEY, LEN_KEY, ONLY_KEY, onlyThese, readDeviceLang, readWords, setTrusted, tagNames, underCap, writeDeviceLang,
@@ -21,6 +21,7 @@ import { boundProblem, BOUNDS, daysProblem, halfWidth } from './app/fields';
 import { badWords, langNow, leavingLang, namesWait, relabelSetups, setLangNote, setNamesWait, setWords } from './app/gameLang';
 import { langName, usableLang, VERIFIED } from './app/i18n';
 import { ivCheck, ivChecks, keeperTable } from './app/ivCheck';
+import { forAll, loadAll } from './app/kind';
 import { lowerFirst, unprotected } from './app/linkSafety';
 import {
   canaryTerms, daysBad, daysText, lenCustom, maxBad, renderOpts, renderSession, setDays, setDaysBad, setExtra, setExtraBad, setFreshBefore, setLenCustom, setMaxBad,
@@ -29,7 +30,7 @@ import {
 import { bulk, closeWordPanel, openPastedLink, openWordPanel, panel, refreshWords, returnAfterReload, setWallAsk, wallAsk, withBulk, withPanel } from './app/panels';
 import { byId, lend, findSpecies } from './app/plan';
 import { feedbackUrl } from './app/reports';
-import { markStale, show } from './app/results';
+import { markStale, noStrings, show } from './app/results';
 import {
   adding, address, connect, deletedName, deviceLen, drafts, englishName, freshRunsOut, keptName, langKey, langSeen, LINK, linkNote, noteSaid, opened, openId,
   openSetup, persist, save, savedKey, saveLeaving, saveNow, see, seenKey, seenRev, setAskFresh, setBrokenLink, setDeletedName, setDrafts, setFirstVisit, setKeptName,
@@ -37,7 +38,7 @@ import {
 } from './app/session';
 import {
   deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace, setFixesBefore,
-  setRenameTimer,
+  setRenameTimer, switchKind,
 } from './app/setupBar';
 import { KEYS, readStore, sayFresh } from './app/setupStore';
 import { byId as setupById, canonical, MAX_SETUPS, reconcile } from './app/setups';
@@ -59,7 +60,14 @@ import { displayName, type SpeciesRow } from './data';
 
 /* ---------- drawing the page ---------- */
 
-connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => later(), clearUndo, tellSaved });
+connect({ renderSetups, renderSetupBar, renderOpts, draw, refresh, later: () => later(), clearUndo, tellSaved, noPart });
+/** What a setup for all species needs couldn't be loaded. */
+function noPart() {
+  if (reloadIfStale('page')) return;
+  if (!state.all) return tell("Couldn't load “All species”. Check your connection, then try again.");
+  noStrings(`<p class="warn">Couldn't load the part of IV Sieve for all species. Check your connection, then try again. Your settings are kept.</p>
+    <button type="button" class="ghost" id="try-again">Try again</button>`, "Couldn't load the page.");
+}
 /** What the fields on screen were drawn for (see drafts). */
 let drawnDrafts = drafts;
 
@@ -158,6 +166,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'link-in') return;
   if (el.id === 'theme') return setTheme(el.value);
   if (el.id === 'setup-pick') { const to = el.value; saveNow(); return openSetup(to); }
+  if (el instanceof HTMLInputElement && el.name === 'kind') return switchKind(el.value === 'all');
   if (el.id === 'setup-name') { clearTimeout(renameTimer); setRenameTimer(window.setTimeout(flushRename, 400)); return; }
   // Once whatever this input changes is in the settings: letters that change nothing yet leave Undo there.
   if (undoState) queueMicrotask(() => { if (undoKey !== JSON.stringify(state)) clearUndo(); });
@@ -169,6 +178,7 @@ document.addEventListener('input', (e) => {
   }
   if (el.dataset.k === 'speciesName') setTypedFor(null); // typed anew since
   if (el.dataset.iv) { const i = +el.dataset.iv.split('-')[0]; return afterPaint(ivChecks[i] ??= () => ivCheck(i)); }
+  if (state.all && forAll?.onInput(el, (e as InputEvent).isComposing)) return;
   const k = el.dataset.k;
   if (k && el.dataset.t !== undefined) {
     const t = state.targets[+el.dataset.t];
@@ -325,6 +335,7 @@ document.addEventListener('click', (e) => {
   }
   if (undoState && b.closest('#app') && !b.closest('#setup-bar')) clearUndo();
   if (b.id === 'bar-go') return jumpToStrings();
+  if (state.all && forAll?.onClick(b)) return;
   if (b.dataset.past) return $(`#piece-${b.dataset.past} :is(.copy,#tag-names)`).focus(); // a screen reader would read thousands of characters on the way there
   if (b.dataset.del) {
     const sp = byId.get(state.targets[+b.dataset.del].species); const name = sp ? displayName(sp) : 'species';
@@ -355,7 +366,7 @@ document.addEventListener('click', (e) => {
     const i = +paste, text = shownPieces[i] ?? '', all = shownPieces, asked = b.dataset.tagsOk ? [...tagRisks(all).keys()] : null;
     return copyText(text, b, all.length > 1 ? `Copied paste ${i + 1} ✓` : 'Copied ✓', () => {
       if (asked) { tagNames.add(asked); setTagAsk(null); }
-      setRefusedFor(''); noteCopy(slot(), text, all, keptBy(state));
+      setRefusedFor(''); noteCopy(slot(), text, all, keptNow());
       if (!asked) { if (shown) show(shown); return; }
       const find = () => $<HTMLButtonElement>(`[data-copy="${i}"]`);
       stayPut(() => { if (shown) show(shown); }, find); // the question can be taller than the screen: without it, Copied ✓ would be out of sight
@@ -458,7 +469,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.dataset.shadows) { setShadows(state, b.dataset.shadows as Shadows); refresh(true); return announce({ none: 'Shadow Pokémon are left out.', both: 'Shadow Pokémon are sorted along with the others.', only: 'Only Shadow Pokémon are sorted.' }[b.dataset.shadows as Shadows]); }
-  if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptBy(state)); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
+  if (b.id === 'changes-seen') { knowGuards(); acceptChange(slot(), keptNow()); if (shown) show(shown); $('#result').focus({ preventScroll: true }); return; }
   if (b.id === 'fresh-yes') { state.fresh = true; setAskFresh(false); noteSaid(); sayFresh(slot(), true); return refresh(true); }
   if (b.dataset.days) {
     setDays(+b.dataset.days); setDaysBad(false);
@@ -539,7 +550,7 @@ document.addEventListener('toggle', (e) => {
 }, true);
 
 applyTheme(themeNow());
-refresh(true);
+if (state.all) loadAll().then(() => refresh(true), () => { renderSetupBar(); noPart(); }); else refresh(true);
 // Checking words means leaving for the game, and a phone may reload the page meanwhile: reopen the check where it was.
 let reopen = false;
 try { reopen = sessionStorage.getItem('ivsieve-wordcheck-open') === langNow(); } catch { /* ignore */ }

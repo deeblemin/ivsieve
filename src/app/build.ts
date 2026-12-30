@@ -10,6 +10,7 @@ import { boundProblem, BOUNDS, daysProblem, extraProblem } from './fields';
 import { badWords, langNow } from './gameLang';
 import { langName, VERIFIED, wordsFor } from './i18n';
 import { ivCheck, keeperTable } from './ivCheck';
+import { forAll } from './kind';
 import { changedHtml } from './langView';
 import { lowerFirst } from './linkSafety';
 import { n } from './num';
@@ -33,7 +34,7 @@ const makeWorker = () => { const w = new Worker(new URL('./workerEntry.ts', impo
 export let pool: Pool | null = null;
 try { pool = new Pool(makeWorker, Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))); } catch { pool = null; }
 // Which engine computed the strings: 'worker' (background threads) or 'inline' (fallback). Read by browser tests.
-const markEngine = () => { document.documentElement.dataset.engine = pool ? 'worker' : 'inline'; };
+export const markEngine = () => { document.documentElement.dataset.engine = pool ? 'worker' : 'inline'; };
 let current: Job | null = null;
 function dispatch(job: Job) {
   current = job;
@@ -48,13 +49,15 @@ function dispatch(job: Job) {
 }
 
 // If the browser can't run the background workers (or one crashes), compute on the page instead.
-if (pool) pool.onBroken = () => { pool = null; if (current?.id === jobId) dispatch(current); };
+if (pool) pool.onBroken = () => { pool = null; if (state.all) forAll?.rebuild(); else if (current?.id === jobId) dispatch(current); };
 export function compute() {
   setShownKey(''); // the strings on screen are for the previous settings until the new ones arrive
   setJobKey(inputKey());
   $('#result').classList.remove('stale');
   refreshWords(); // which words need checking depends on the species (genders and sizes)
-  const { entries, targets, warnings } = plan(state);
+  const all = state.all ? forAll : null;
+  if (state.all && !all) return;
+  const { entries, targets, warnings } = all ? { entries: [], targets: [], warnings: [] } : plan(state);
   const bad = new Set(settingProblems(state).map((p) => p.ti));
   targets.forEach((tp, i) => {
     const t = state.targets[i];
@@ -69,7 +72,7 @@ export function compute() {
     ivCheck(i);
   });
   const out = $('#result');
-  if (!entries.length) return noStrings('<p class="hint">Choose a species to get started.</p>', '');
+  if (!all && !entries.length) return noStrings('<p class="hint">Choose a species to get started.</p>', '');
   const problems = settingProblems(state);
   stayPut(() => {
     for (const el of document.querySelectorAll<HTMLInputElement>('input[data-k][aria-invalid="true"]')) markField(el, null);
@@ -82,13 +85,15 @@ export function compute() {
       if (more && !more.open) more.open = true;
     }
   });
-  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map(([w, problem]) => `Game language, the word for ${w}: ${lowerFirst(problem)}`)];
+  const where = [...problems.map((p) => `${p.where}: ${p.message}`), ...(all?.numberProblems() ?? []), ...(daysBad ? [`Which catches are you sorting?, ${BOUNDS.catchDays.label}: ${daysProblem($<HTMLInputElement>('#o-days').value)}`] : []), ...(maxBad ? [`This device, ${BOUNDS.maxLen.label}: ${boundProblem($<HTMLInputElement>('#o-max').value, BOUNDS.maxLen)}`] : []), ...(extraBad ? [`What to keep, other search terms to exclude: ${extraProblem($<HTMLInputElement>('#o-extra').value)}`] : []), ...[...badWords].map(([w, problem]) => `Game language, the word for ${w}: ${lowerFirst(problem)}`)];
   if (where.length) {
     return noStrings(`<p class="warn">Strings appear once ${where.length > 1 ? 'these fields can' : 'this field can'} be read:</p>
       <ul class="tight">${where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`, `No strings yet: ${where.length === 1 ? 'a field needs' : `${where.length} fields need`} fixing.`);
   }
-  const asks = underCapAsks();
+  const asks = all ? [] : underCapAsks();
   if (asks.length) return noStrings(underCapHtml(asks), `No strings yet: ${asks.length === 1 ? 'a question' : `${asks.length} questions`} about ${listNames(asks.map((a) => prose(a.s)))}.`);
+  const wait = all?.waiting();
+  if (wait) return noStrings(wait.html, wait.short);
   const only = onlyAsks();
   if (only.length) return noStrings(onlyHtml(only), 'No strings yet: a question about your extra search terms.');
   const lang = langNow();
@@ -112,5 +117,6 @@ export function compute() {
   if (status) status.textContent = 'Finding the best strings…'; // in a line kept free for it
   else { drawResult('<p class="meta" id="status" role="status">Finding the best strings…</p>'); bar('Finding the best strings…'); }
   compares.clear();
+  if (all) return all.build(input);
   dispatch({ id: newJob(), input, compareLen: input.maxLen <= ANDROID_SAFE ? 20000 : undefined });
 }

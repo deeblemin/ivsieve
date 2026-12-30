@@ -5,6 +5,7 @@ import { cardOpen, isOpen, keyOf, moreOpen } from './cardState';
 import { cardSummary, leaguesHtml, moreLabel, onlyText, prose, setOnlyTapped } from './cardText';
 import { addLeague, dropRules } from './cards';
 import { $, announce, check, esc, opt } from './dom';
+import { forAll } from './kind';
 import { paint } from './paint';
 import { byId } from './plan';
 import { firstVisit, page, state } from './session';
@@ -12,6 +13,7 @@ import { CAPS, inLeague, MAX_RULES, shadowsOf, SHORT, spreadName, type League, t
 import { withUndo } from './undo';
 
 export function renderTargets(fresh = false) {
+  if (state.all) return forAll?.renderAll(fresh);
   paint($('#targets'), state.targets.map((t, i) => {
     const s = byId.get(t.species);
     if (!t.species) cardOpen.set(t, true); // stays open once a species is picked in it
@@ -60,9 +62,10 @@ export function renderTargets(fresh = false) {
   // The list's own add button sits outside the cards: off, with the reason, once the list is full.
   $<HTMLButtonElement>('#add').disabled = !room();
   $('#add-full').hidden = room() > 0;
+  $('#add').textContent = '+ Add another species';
 }
 
-function ruleHtml(rules: Rule[], ti: number, ri: number): string {
+export function ruleHtml(rules: Rule[], ti: number, ri: number): string {
   const r = rules[ri];
   const name = spreadName(rules, ri);
   const k = (name: string) => `data-t="${ti}" data-r="${ri}" data-k="${name}"`;
@@ -132,7 +135,7 @@ function shadowHint(t: Target, i: number): string {
  */
 interface Note { text: (t: Target, i: number) => string; warn?: boolean }
 export const notes = new WeakMap<Target, Note>();
-function drawNote(t: Target, i: number) {
+export function drawNote(t: Target, i: number) {
   const p = $(`#shint-${i}`), note = notes.get(t);
   if (!p) return; // its card isn't drawn yet
   paint(p, note?.text(t, i) ?? '');

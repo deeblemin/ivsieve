@@ -8,7 +8,7 @@
  */
 import { LANGUAGES, VERIFIED, WORD_LIST, langName, langSig, usableLang, wordsFor } from './i18n';
 import { n } from './num';
-import { ANDROID_SAFE, GUARD_LABELS, example, typedTerms, type State } from './state';
+import { ANDROID_SAFE, GUARD_LABELS, SPECIAL_LABELS, example, typedTerms, type State } from './state';
 
 /** Whether protections a link switched off are switched back on (the owner chose this; false only lists them). */
 export const RESET_PROTECTIONS = false;
@@ -46,6 +46,7 @@ export function noteLines({ changed, carried, off, from }: Adjusted, now: State)
 export const unprotected = (st: State): string[] => [
   ...GUARD_LABELS.filter(([t]) => st.guardsOff.includes(t)).map(([, label]) => label.replace(/ \(.*\)$/, '')),
   ...KEEPS.filter(([k]) => !st[k]).map(([, label]) => label),
+  ...SPECIAL_LABELS.filter(([k]) => st.all?.sort.includes(k)).map(([, label]) => label),
 ];
 /** The note on protections a link turned off, for those still off in the settings as they are now. */
 export function offNote(off: string[], now: State): string[] {
@@ -94,6 +95,7 @@ export function adjustForNewcomer(input: State, own?: Lang, resetProtections = R
     const def = example();
     st.guardsOff = def.guardsOff;
     for (const [k] of KEEPS) st[k] = def[k];
+    if (st.all) st.all.sort = [];
     changed.push(`Protection is back on for ${list(off)}. The link had switched it off: change it under What to keep if you mean to.`);
   }
   // Word fixes come with the language: strings in it stay hidden until this device runs the language check on

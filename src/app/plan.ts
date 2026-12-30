@@ -254,7 +254,9 @@ export function clashingSetups(state: State, others: { name: string; state: Stat
   return others.flatMap(({ name, state: st }) => {
     const theirs = shadowsOf(st);
     if ((sorts === 'only' && theirs === 'none') || (sorts === 'none' && theirs === 'only')) return []; // one sorts Shadow ones, the other all the rest
+    // A setup for all species counts here by the exceptions a player made there, not by its general rules: those would clash with nearly any setup.
     const hit = st.targets.flatMap((t, i) => {
+      if (t.how) return [];
       const s = byId.get(t.species);
       return s && [...coveredLine(storageForm(s)), ...(eventSources(storageForm(s))?.scope ?? [])].some((d) => here.has(d)) && takes(st, i) ? [{ species: s, ...(why ? causes(st, t) : { leagues: [], keeps: [] }) }] : [];
     });
@@ -312,7 +314,7 @@ export function lend(st: State, { rules, cards, keeps }: Borrowed) {
 }
 
 /** Whether the Mega Evolved protection has anything to say about the species here: it is written only for those with a Mega. */
-export const hasMega = (state: State) => state.targets.some((t) => {
+export const hasMega = (state: State) => !!state.all || state.targets.some((t) => {
   const s = byId.get(t.species);
   if (!s) return false;
   const stored = storageForm(s), line = t.family ? lineDex(stored) : [stored.dex], terms = formTerms(stored, line);
@@ -322,7 +324,7 @@ export const hasMega = (state: State) => state.targets.some((t) => {
 /** A Pokémon at or above this CP at its best is strong enough that players keep good ones for raids. */
 const RAID_CP = 3000;
 /** Species that are strong in raids (themselves or once evolved) and aren't sorted for Master League: their good ones can be selected. */
-export const strongElsewhere = (state: State): SpeciesRow[] => state.targets.flatMap((t) => {
+export const strongElsewhere = (state: State): SpeciesRow[] => (state.all ? [] : state.targets).flatMap((t) => {
   const s = byId.get(t.species);
   if (!s || t.rules.some((r) => r.league === 'master')) return [];
   return [s, ...laterForms(s)].some((x) => topCp(x, rule('master')) >= RAID_CP) ? [s] : [];

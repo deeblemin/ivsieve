@@ -2,9 +2,10 @@
    always win. Pure: it depends only on the settings and the rankings it is given. */
 import { SPECIES, coveredLine, earlierDex, storageForm, type SpeciesRow } from '../../data';
 import type { Ranked, Rankings } from '../../data/rankings';
+import { cpOf } from '../../engine/stats';
 import { eventSources } from '../evolve';
 import { byId } from '../plan';
-import { AMOUNTS, LEAGUES, rule, type AllPart, type League, type OwnNumbers, type Rule, type State, type Target } from '../state';
+import { AMOUNTS, CAPS, LEAGUES, rule, type AllPart, type League, type OwnNumbers, type Rule, type State, type Target } from '../state';
 
 export type AllState = State & { all: AllPart };
 /** Species limited cups count as their top: the rest of a cup's ranking isn't in the data. */
@@ -14,15 +15,18 @@ export const CUP_TOP = 50;
 export const numbersOf = (a: AllPart): OwnNumbers => (a.amount === 'own' ? a.own : AMOUNTS[a.amount]);
 
 /** Why the general rules keep the best `n` of a species for a league: its place or score there, or a cup it does well in. */
-export interface General { league: League; n: number; why: 'top' | 'score' | 'cup'; place: number; score: number; cup?: string }
+export interface General { league: League; n: number; why: 'top' | 'score' | 'near' | 'cup'; place: number; score: number; cp?: number; cup?: string }
 
 /** A species as everything here names it: forms that are picked together are one. */
 const same = (id: string) => byId.get(id)?.id ?? id;
 
+/** The most CP a species can have, without a Best Buddy. */
+export const mostCp = (id: string) => { const s = byId.get(id); return s ? cpOf(s.base, [15, 15, 15], 50) : 0; };
+
 /** What the general rules keep, by species. */
 export function generalRules(a: AllPart, data: Rankings): Map<string, General[]> {
   const v = numbersOf(a), num = (s: string) => Math.floor(Number(s)) || 0;
-  const species = num(v.species), top = num(v.top), master = num(v.master), rest = num(v.rest), score = Number(v.score) || 0;
+  const species = num(v.species), top = num(v.top), master = num(v.master), rest = num(v.rest), score = Number(v.score) || 0, near = Number(v.near) || 0;
   const out = new Map<string, General[]>();
   const keep = (id: string, g: General) => {
     if (g.n < 1) return;
@@ -34,7 +38,12 @@ export function generalRules(a: AllPart, data: Rankings): Map<string, General[]>
     const place = at ?? i + 1, best = league === 'master' ? master : top;
     if (place <= species) keep(id, { league, n: best, why: 'top', place, score: s });
     // Past its best, Master League is no place for a species whose stats are too low, however good its IVs.
-    else if (league !== 'master' && s >= score) keep(id, { league, n: rest, why: 'score', place, score: s });
+    else if (league !== 'master') {
+      if (s >= score) keep(id, { league, n: rest, why: 'score', place, score: s });
+      // A move update can take a weak species to the top of a league: about one a season did in 2022 to 2026, and its score before told
+      // nothing. All of those could reach the league's CP cap, or nearly.
+      else if (near) { const cp = mostCp(id); if (cp >= CAPS[league] * near / 100) keep(id, { league, n: rest, why: 'near', place, score: s, cp }); }
+    }
   });
   for (const league of LEAGUES) {
     if (!a.leagues.includes(league)) continue;

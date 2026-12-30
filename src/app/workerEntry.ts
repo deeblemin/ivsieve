@@ -8,20 +8,21 @@ import type { Job, Task } from './worker';
 
 type Init = { species: unknown[] };
 const waiting: (Job | Task)[] = [];
-let handle: ((m: Job | Task) => unknown) | null = null;
+let answer: ((m: Job | Task, post: (r: unknown) => void) => void) | null = null;
+const post = (r: unknown) => (self as unknown as Worker).postMessage(r);
 
 self.onmessage = (ev: MessageEvent<Init | Job | Task>) => {
   const m = ev.data;
   if (m && 'species' in m) { void start(m.species); return; }
-  if (handle) (self as unknown as Worker).postMessage(handle(m)); else waiting.push(m);
+  if (answer) answer(m, post); else waiting.push(m);
 };
 
 async function start(species: unknown[]) {
   (globalThis as { __ivsieveSpecies?: unknown[] }).__ivsieveSpecies = species;
   try {
     const engine = await import('./worker');
-    handle = engine.handle;
-    for (const m of waiting.splice(0)) (self as unknown as Worker).postMessage(handle(m));
+    answer = engine.answer;
+    for (const m of waiting.splice(0)) answer(m, post);
   } catch (e) {
     // Throw where the page sees it: an uncaught error is the worker's error event, and the pool then computes in the page.
     setTimeout(() => { throw e; });

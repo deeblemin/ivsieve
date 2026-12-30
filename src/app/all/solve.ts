@@ -7,7 +7,7 @@ import type { Piece } from '../../engine/piece';
 import { translateOwn, translateWith } from '../translate';
 import type { AllResult, AllTask, Built } from './job';
 import { asked, collected, hasAMega, isFirst } from './keep';
-import { asksOf, type AllState } from './wants';
+import { asksOf, type AllState, type Want } from './wants';
 
 /** Does these steps and gives their results in the same order: side by side where there are workers. */
 export type Run = (tasks: AllTask[]) => Promise<AllResult[]>;
@@ -88,3 +88,5 @@ export async function solveAll(st: AllState, data: Rankings, t: Terms, run: Run)
   const wrong = (await run(checks)).flatMap((r) => r.wrong ?? ['the check gave no answer']);
   return { pieces, out, needs: checked, wrong };
 }
+/** What a species keeps by some rules, as worked out for the strings on screen. */
+export const keptFor = (w: Want): Uint8Array | undefined => kept.get(JSON.stringify(asked(w.id, w.rules)));

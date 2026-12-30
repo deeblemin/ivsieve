@@ -8,6 +8,7 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "data": "node scripts/build-data.mjs",
+    "rankings": "node scripts/build-rankings.mjs",
     "terms": "node scripts/build-terms.mjs",
     "test:coverage": "vitest run --coverage",
     "budget": "node scripts/check-budget.mjs",

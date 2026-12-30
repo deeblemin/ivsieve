@@ -17,13 +17,16 @@ const MAX_KEPT = 2 * MAX_SETUPS;
 /** What a setup's strings stand for: a string saved in the game is out of date only when this changes. How far back to look,
  * the paste length and other settings give other strings too, but leave the saved ones as good as they were. The same choices give
  * the same digest in whatever order they were made, and numbers typed in fields that aren't in use don't count. */
-export interface Kept { species: string[]; keeps: string; guards: string[] }
-export function keptBy(st: State): Kept {
+/** ranks: the date of the rankings, for a setup for all species: a newer one keeps others by the same settings. */
+export interface Kept { species: string[]; keeps: string; guards: string[]; ranks?: string }
+export function keptBy(st: State, ranks = ''): Kept {
   const guards = GUARD_LABELS.map(([g]) => g).filter((g) => !st.guardsOff.includes(g) && g !== '!shadow'); // which Shadow ones to sort is about the catches
   const on = st.guardsOn.filter((g) => g !== ONLY_SHADOW); // absent when none, as in digests from before they counted
   const picked = st.targets.filter((t) => t.species), once = (xs: string[]) => [...new Set(xs)].sort();
-  const targets = once(picked.map((t) => `[${JSON.stringify(t.species)},${t.family},[${once(t.rules.map((r) => JSON.stringify(inUse(r))))}]]`));
-  return { species: once(picked.map((t) => digest(t.species))), keeps: digest(JSON.stringify([targets, st.keepHundo, st.keepFunctional, st.keepNundo, once(extraTerms(st.extraGuards)).join('&'), guards, ...(on.length ? [on] : [])])), guards };
+  const targets = once(picked.map((t) => `[${JSON.stringify(t.species)},${t.family},[${t.how ? t.how : once(t.rules.map((r) => JSON.stringify(inUse(r))))}]${t.stars === undefined ? '' : `,${t.stars}`}]`));
+  // For all species, every setup sorts the same Pokémon: only what it keeps can change.
+  const all = st.all && [{ ...st.all, own: st.all.amount === 'own' ? st.all.own : 0, pastes: 0 }];
+  return { ...(all ? { ranks } : {}), species: all ? ['all'] : once(picked.map((t) => digest(t.species))), keeps: digest(JSON.stringify([...(all ? [all] : []), targets, st.keepHundo, st.keepFunctional, st.keepNundo, once(extraTerms(st.extraGuards)).join('&'), guards, ...(on.length ? [on] : [])])), guards };
 }
 /** texts: when each was copied. */
 export interface CopyRecord extends Kept { at: number; texts: Record<string, number> }
@@ -48,7 +51,7 @@ function read(): Records {
     return Object.fromEntries(Object.entries(v).slice(0, MAX_KEPT).flatMap(([id, x]) => {
       const r = x as Partial<CopyRecord> | null;
       if (!r || typeof r.at !== 'number' || typeof r.keeps !== 'string' || !r.texts || typeof r.texts !== 'object' || Array.isArray(r.texts)) return [];
-      return [[id, { at: r.at, keeps: r.keeps, species: strings(r.species), guards: strings(r.guards), texts: Object.fromEntries(Object.entries(r.texts).filter(([, at]) => typeof at === 'number').slice(0, 200)) }]];
+      return [[id, { at: r.at, keeps: r.keeps, species: strings(r.species), guards: strings(r.guards), ...(typeof r.ranks === 'string' ? { ranks: r.ranks } : {}), texts: Object.fromEntries(Object.entries(r.texts).filter(([, at]) => typeof at === 'number').slice(0, 200)) }]];
     }));
   } catch { return {}; }
 }
@@ -58,13 +61,14 @@ function write(r: Records) {
 
 /** Whether these settings still sort everything the copied strings did: other species are another job, not a change to it. */
 const sameJob = (was: CopyRecord, now: Kept) => was.species.every((x) => now.species.includes(x));
+const same = (a: Kept, b: Kept) => a.keeps === b.keeps && a.ranks === b.ranks;
 /** Notes that this string was copied from a setup whose strings are now `all`. Those copied before count as out of date until
  * each of the present ones has been copied. */
 export function noteCopy(setup: string, text: string, all: readonly string[], kept: Kept, now = Date.now()) {
   const { [setup]: old, ...rest } = read(), was = old && sameJob(old, kept) ? old : undefined, current = all.map(digest);
   const texts = { ...Object.fromEntries(Object.entries(was?.texts ?? {}).filter(([x]) => current.includes(x))), [digest(text)]: now };
-  const done = !was || was.keeps === kept.keeps || current.every((x) => x in texts);
-  write(Object.fromEntries([[setup, { ...(done ? kept : { species: was.species, keeps: was.keeps, guards: was.guards }), at: now, texts }], ...Object.entries(rest).slice(0, MAX_KEPT - 1)]));
+  const done = !was || same(was, kept) || current.every((x) => x in texts);
+  write(Object.fromEntries([[setup, { ...(done ? kept : { species: was.species, keeps: was.keeps, guards: was.guards, ...(was.ranks === undefined ? {} : { ranks: was.ranks }) }), at: now, texts }], ...Object.entries(rest).slice(0, MAX_KEPT - 1)]));
 }
 /** The settings copied from are kept under another name now (a link kept as a setup, the first change to the example). */
 export function moveCopies(from: string, to: string) {
@@ -76,12 +80,15 @@ export function copiedLately(texts: readonly string[], now = Date.now()): boolea
   const done = new Set(Object.values(read()).flatMap((r) => Object.entries(r.texts).filter(([, at]) => now - at < MARK_MS).map(([x]) => x)));
   return texts.map((t) => done.has(digest(t)));
 }
-/** Whether what a setup keeps has changed since its strings were copied, and the protections (terms) added meanwhile. Null if not. */
-export function changedSinceCopy(setup: string, kept: Kept): { added: string[] } | null {
+/** Whether what a setup keeps has changed since its strings were copied, and the protections (terms) added meanwhile. Null if not.
+ * ranks: only the rankings are newer. */
+export function changedSinceCopy(setup: string, kept: Kept): { added: string[]; ranks?: true } | null {
   const was = read()[setup];
-  if (!was || was.keeps === kept.keeps || !sameJob(was, kept)) return null;
-  return { added: kept.guards.filter((g) => !was.guards.includes(g)) };
+  if (!was || same(was, kept) || !sameJob(was, kept)) return null;
+  return { ...(was.keeps === kept.keeps ? { ranks: true } : {}), added: kept.guards.filter((g) => !was.guards.includes(g)) };
 }
+/** When strings were last copied from a setup, or null. */
+export const lastCopied = (setup: string): number | null => read()[setup]?.at ?? null;
 /** The player has been told, and has no need to be told again. */
 export function acceptChange(setup: string, kept: Kept) {
   const all = read();

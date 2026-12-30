@@ -111,6 +111,9 @@ export function reconcile(saved: Setup, mine: { key: string; rev: number; unsave
   return saved.rev !== undefined && saved.rev < mine.rev ? 'rewrite' : 'follow';
 }
 
+/** Setups of the same kind as these settings: the list shows only those, and the switch at the top goes to the other kind's. */
+export const ofKind = (setups: readonly Setup[], all: boolean) => setups.filter((s) => !!s.state.all === all);
+
 export const byId = (store: Store, id: string) => store.setups.find((s) => s.id === id);
 
 /** A name that fits, cut after a whole word with "…" when it has to be. */
@@ -140,6 +143,7 @@ export function autoName(st: State, speciesName: (id: string) => string | undefi
 }
 /** A setup's name from its species, before it is made unique ("Medicham, Registeel"; "New setup" with none). */
 function autoBase(st: State, speciesName: (id: string) => string | undefined): string {
+  if (st.all) return 'All species';
   const names = [...new Set(st.targets.map((t) => speciesName(t.species)).filter((x): x is string => !!x))];
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') || 'New setup';
 }

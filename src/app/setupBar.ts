@@ -1,8 +1,9 @@
 /* The setups line at the top: picking, naming, adding and deleting setups, and the note about a shared link. */
 import { readDeviceLang, writeDeviceLang } from './device';
-import { $, announce, esc } from './dom';
+import { $, announce, esc, focusQuietly } from './dom';
 import { leavingLang, meaningOf, myLang, setLangNote, setNamesWait, setWords } from './gameLang';
 import { langName, LANGUAGES } from './i18n';
+import { forAll, lastOfKind, loadAll, noteKind } from './kind';
 import { langLine, noteLines, wordDiff } from './linkSafety';
 import { keepingFocus, paint } from './paint';
 import { byId } from './plan';
@@ -12,15 +13,18 @@ import {
 } from './session';
 import { carryFresh, readStore } from './setupStore';
 import {
-  addSetup, addSetups, autoName, byId as setupById, cleanName, deleteSetup, followName, MAX_NAME, MAX_SETUPS, renameSetup, uniqueName, type Incoming, type Setup,
+  addSetup, addSetups, autoName, byId as setupById, cleanName, deleteSetup, followName, MAX_NAME, MAX_SETUPS, ofKind, renameSetup, uniqueName, type Incoming, type Setup,
   type Store,
 } from './setups';
 import { describeStarts, readStarts } from './starts';
-import { blankTarget, migrate, type State } from './state';
+import { ALL_DAYS, allPart, blankTarget, keepsStars, migrate, withStars, type State } from './state';
+import { stayPut } from './stay';
 import { showUndo, tell } from './undo';
 
-/** The setups line (a picker with 2 or more), and the note about a shared link. */
-export function renderSetupBar() {
+/** The setups line (a picker with 2 or more), and the note about a shared link.
+ * Drawn again by itself too, a moment after a change, once that is saved: a link's settings become a setup, and the note above the cards is another one. */
+export const renderSetupBar = () => stayPut(drawSetupBar);
+function drawSetupBar() {
   const bar = $('#setup-bar');
   const count = store?.setups.length ?? 0;
   const full = count >= MAX_SETUPS;
@@ -61,10 +65,13 @@ export function renderSetupBar() {
       <div class="row"><button type="button" id="shared-rename" class="ghost">Rename</button><button type="button" id="shared-close" class="ghost">Close</button></div></div>`;
   }
   const current = store && setupById(store, openId);
-  const cur = !sharedPending && current ? current : null, several = count > 1;
+  const cur = !sharedPending && current ? current : null, several = count > 1, kind = ofKind(store?.setups ?? [], !!state.all);
+  // Which kind it is: the switch above, which is always there and in the same place.
+  for (const r of document.querySelectorAll<HTMLInputElement>('input[name=kind]')) r.checked = (r.value === 'all') === !!state.all;
+  $('#kind-hint').textContent = state.all ? 'For clearing out recent catches of any species.' : 'For a few species, each with its own rules.';
   const nameHtml = cur ? `<label>Name<input id="setup-name" data-id="${esc(openId)}" value="${esc(cur.name)}" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"></label>
-      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}Named after its species until you type a name; clear it to go back.</p>` : '';
-  const picker = `${cur && several ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${store!.setups.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+      <p class="hint">${copiedFrom ? `A copy of “${esc(copiedFrom)}”: change anything here, and that one stays as it was. ` : ''}${state.all ? 'Named “All species”' : 'Named after its species'} until you type a name; clear it to go back.</p>` : '';
+  const picker = `${cur && kind.length > 1 ? `<div class="setup-pick"><label for="setup-pick">Setup</label><select id="setup-pick">${kind.map((x) => `<option value="${esc(x.id)}"${x.id === openId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
     <details id="setup-manage"><summary>${several ? 'Manage or share setups' : 'Save or share this setup'}</summary>
       ${nameHtml}
       ${setupActionsHtml()}
@@ -85,12 +92,12 @@ function setupActionsHtml(): string {
   const own = readStarts();
   return `<div class="setup-actions">
     <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ' Keep several, for example one per event or cup, and switch between them here. Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn\'t list.'}`}</p></div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ` Keep several, for example one per event or cup, and switch between them here.${state.all ? '' : " Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn't list."}`}`}</p></div>
     <div><h3 class="group">Share or back up</h3>
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
       <details class="link-about"><summary>What a link holds, and what someone sees</summary>
         <p class="hint">${several ? 'A link to one setup or several is a copy of them as they are now. If you change one later, share a new link. Nothing anyone does with your link changes your setups.' : 'A link is a copy of your setup as it is now. If you change your setup later, share a new link. Nothing anyone does with your link changes your setup.'}</p>
-        <p class="hint">A link holds the species, options and game language, but not your word checks or the paste length. ${several ? 'A link to several has their names too; a link to one leaves its name out.' : "The setup's name stays out of it too."}</p>
+        <p class="hint">A link holds the ${state.all ? 'settings, exceptions' : 'species, options'} and game language, but not your word checks or the paste length. ${several ? 'A link to several has their names too; a link to one leaves its name out.' : "The setup's name stays out of it too."}</p>
         <p class="hint">Someone new gets it as their setup, with your game language. Anyone else sees it unsaved, in their own language, and it becomes a new setup when they change it, or add it under a name they choose.${several ? ' With a link to several, they choose which to add, and can rename each.' : ''} "Never powered up" is turned off, and any protection or word the link changes is listed. Strings in another language appear only after that device checks their words.</p></details></div>
     <div><h3 class="group">Add a setup</h3>
       <div class="row"><button type="button" id="setup-new" class="ghost"${full ? ' disabled' : ''}>Start a blank one</button></div>${own ? `
@@ -117,8 +124,8 @@ export function newSetup(copy: boolean) {
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = onScreen();
   if (cur) { const nm = followName(cur, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
-  const st: State = copy ? migrate(state) : { ...anew(), targets: [blankTarget()], ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
-  const name = copy ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
+  const st: State = copy ? migrate(state) : { ...(state.all ? anewForAll() : { ...anew(), targets: [blankTarget()] }), ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
+  const name = copy || st.all ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   setPendingCopy(copy ? onScreen()?.name ?? '' : '');
   let id = '';
   commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, name); id = added.id; return added.store; });
@@ -133,8 +140,38 @@ export function newSetup(copy: boolean) {
     nameBox?.focus(); nameBox?.select();
     return announce(`Saved as a new setup, ${now}. Type a name to rename it.`);
   }
+  if (st.all) { focusQuietly(document.getElementById('pvp-h')); return announce(`Started a new setup, ${now}.`); }
   document.getElementById('sp-0')?.focus(); // a blank one needs a species, and is named after it
   announce(`Started a new setup, ${now}. Type the species you're sorting for.`);
+}
+
+/** What a setup for all species starts from: what the player keeps in new setups, and catches of the last month. Their "3 stars or
+ * better" becomes the choice this kind has for it. */
+function anewForAll(): State {
+  const st = anew(), stars = keepsStars(st.extraGuards);
+  return migrate({ ...st, targets: [], catchDays: ALL_DAYS, extraGuards: withStars(st.extraGuards, false), all: { ...allPart(), ...(stars ? { raid: 'all' as const } : {}) } });
+}
+/** The switch at the top: opens the setup of the other kind that was open last, or starts one. Nothing is turned into the other kind. */
+export function switchKind(all: boolean) {
+  if (all === !!state.all) return;
+  const back = () => renderSetupBar(); // the switch shows what is on screen
+  if (all && !forAll) {
+    $('#kind-hint').textContent = 'Loading…';
+    return void loadAll().then(() => switchKind(all), () => { back(); page.noPart(); });
+  }
+  flushRename(); saveNow();
+  if (!store) persist(); // the example, or the settings so far, stay as they are
+  if (!store) return back();
+  if (!sharedPending && !deletedName) noteKind(!!state.all, openId);
+  const list = ofKind(store.setups, all), was = lastOfKind()[all ? 'all' : 'picked'], to = list.find((x) => x.id === was) ?? list[list.length - 1];
+  const said = all ? 'All species' : 'Species you pick';
+  if (to) { openSetup(to.id, true); return announce(`${said}: ${to.name} is open.`); }
+  const st: State = { ...(all ? anewForAll() : { ...anew(), targets: [blankTarget()] }), ...myLang(), maxLen: state.maxLen };
+  let id = '';
+  commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, all ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames())); id = added.id; return added.store; });
+  if (!id) { back(); return tell(`You have ${MAX_SETUPS} setups, the most this page keeps. Delete one to start another.`); }
+  openSetup(id, true);
+  announce(`${said}: started a new setup.`);
 }
 
 export let renameTimer = 0;
@@ -162,6 +199,7 @@ export function flushRename(leaving = false) {
 
 /** Adds setups from a link beside the ones here, and opens the first. lang: the link's game language, if the player took it. */
 export function addSent(list: Incoming[], lang: Pick<State, 'lang' | 'words'> | null) {
+  if (list[0]?.state.all && !forAll) return void loadAll().then(() => addSent(list, lang), () => page.noPart());
   flushRename(); saveNow();
   const before = readStore() ?? store, was = openId, langBefore = lang ? { ...deviceLang() } : null;
   const other = !!lang && lang.lang !== state.lang;
@@ -191,7 +229,9 @@ export function deleteOpenSetup() {
   const r = deleteSetup(readStore() ?? store, openId);
   if (!r) return;
   commit(() => r.store);
-  openSetup(r.store.current, true);
+  // The next one of the same kind, if there is one: the switch at the top stays as it is.
+  const same = ofKind(r.store.setups, !!r.removed.state.all), next = same.find((x) => x.id === r.store.current) ?? same[same.length - 1];
+  openSetup(next?.id ?? r.store.current, true);
   showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
 }
 

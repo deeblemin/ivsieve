@@ -5,6 +5,7 @@ import { digest, moveCopies, newGuards } from './copies';
 import { readDeviceLang, storedLen, writeDeviceLang, writeDeviceLen, type DeviceLang } from './device';
 import { announce } from './dom';
 import { phoneLang } from './i18n';
+import { forAll, loadAll, noteKind } from './kind';
 import { adjustForNewcomer, type Adjusted } from './linkSafety';
 import { byId } from './plan';
 import { addressOf, carryFresh, forgetAddress, freshHolds, isTabAddress, readStore, rememberAddress, setTabSetup, storageWorks, tabSetup, writeStore } from './setupStore';
@@ -23,6 +24,8 @@ interface Page {
   clearUndo: () => void;
   /** An edit saved the link on screen as a setup of this name. */
   tellSaved: (name: string) => void;
+  /** The part of the page for all species couldn't be loaded. */
+  noPart: () => void;
 }
 export let page: Page;
 export function connect(p: Page) { page = p; }
@@ -368,6 +371,8 @@ export function unkeep(was: ReturnType<typeof linkShown>) {
 export function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
+  // The part for all species comes first: the page is never drawn without it.
+  if (st.state.all && !forAll) return void loadAll().then(() => openSetup(id, quiet), () => page.noPart());
   // An iPhone leaves the focus in the name box when a button is tapped. Left now, while its setup is open, or its text would name this one.
   const box = document.activeElement as HTMLElement | null;
   if (box?.id === 'setup-name') box.blur();
@@ -385,6 +390,7 @@ export function openSetup(id: string, quiet = false) {
   commit((now) => ({ ...(setupById(now, id) ? now : from), current: id }));
   seeNew();
   setTabSetup(id);
+  noteKind(!!state.all, id);
   firstVisit = false;
   page.draw();
   page.later();
