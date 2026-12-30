@@ -13,6 +13,8 @@ export interface Rankings {
   mega: Partial<Record<League, readonly Ranked[]>>;
   cups: readonly Cup[];
   special: Record<'legendary' | 'mythical' | 'ultrabeast', readonly number[]>;
+  /** Numbers that were in the game then, but that no ranking has, nor anything they evolve into. */
+  unranked: readonly number[];
   /** The best attackers of each type as Pokédex numbers, best first. */
   raid: { types: Record<string, readonly number[]>; megas: Record<string, readonly number[]> };
 }

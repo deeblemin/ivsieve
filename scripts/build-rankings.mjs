@@ -4,7 +4,7 @@
 // Does nothing if this month's are here already (new ones are taken from the 10th on), unless --force is given. Refuses to overwrite when something looks wrong, unless --accept is.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { GAME_MASTER, getJson } from './game-sources.mjs';
-import { CUP_SPECIES, OPEN, cupsIn, dueForRefresh, mergeCups, raidAttackers, rankingProblems, rows, serializeRankings, specialIn } from './rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, cupsIn, dueForRefresh, mergeCups, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from './rankings-lib.mjs';
 
 const args = new Set(process.argv.slice(2));
 const OUT = new URL('../src/data/rankings.json', import.meta.url);
@@ -27,7 +27,7 @@ for (const [league, , cp] of OPEN.slice(0, 3)) mega[league] = rows(await ranking
 const cups = [];
 for (const { file, ...cup } of cupsIn(gm.formats)) cups.push({ ...cup, date: today, species: rows(await ranking(...file), known).slice(0, CUP_SPECIES).map((r) => r[0]) });
 const data = {
-  date: today, open, mega, cups: mergeCups(cups, before?.cups), special,
+  date: today, open, mega, cups: mergeCups(cups, before?.cups), special, unranked: unrankedIn(species, { open, mega }),
   raid: raidAttackers(game, { released: new Set(species.map((s) => s.dex)), special: new Set(Object.values(special).flat()) }),
 };
 const problems = rankingProblems(data, before);

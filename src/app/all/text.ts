@@ -6,12 +6,12 @@ import { cardSummary, lineNames, listNames, prose } from '../cardText';
 import { n } from '../num';
 import { byId } from '../plan';
 import { inLeague, LEAGUES, SHORT, type AllPart, type League, type RaidList, type Target } from '../state';
-import { numbersOf, type General } from './wants';
+import { noPvp, numbersOf, type General } from './wants';
+export { noPvp };
 
 export const leagueName = (l: League) => inLeague(SHORT[l]);
 /** "Great and Ultra League" */
 export const leaguesText = (ls: readonly League[]) => (ls.includes('little') ? listNames(ls.map(leagueName)) : `${listNames(ls.map((l) => SHORT[l]))} League`);
-export const noPvp = (a: AllPart) => !a.leagues.length && !a.cups.length;
 
 /** What the general rules keep, in two or three sentences. */
 export function rulesText(a: AllPart): string {

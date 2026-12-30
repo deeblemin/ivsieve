@@ -12,6 +12,7 @@ export type AllState = State & { all: AllPart };
 /** Species limited cups count as their top: the rest of a cup's ranking isn't in the data. */
 export const CUP_TOP = 50;
 
+export const noPvp = (a: AllPart) => !a.leagues.length && !a.cups.length;
 /** The numbers in use, from the level chosen or the player's own. */
 export const numbersOf = (a: AllPart): OwnNumbers => (a.amount === 'own' ? a.own : AMOUNTS[a.amount]);
 
@@ -78,7 +79,8 @@ const comesFrom = once((s: SpeciesRow): number[] => [...new Set([...lineOf(s), .
 /** What an exception is about: its species, and unless it is for that one alone, what evolves into it. */
 export const scopeOf = (t: Target, s: SpeciesRow): number[] => (t.family ? lineOf(s) : [storageForm(s).dex]);
 
-/** Every number some ranking has, or that evolves into one. The others, such as Ditto, are left alone: nobody can say which are good. */
+/** Every number some ranking has, or that evolves into one. The others, such as Ditto, are left alone: nobody can say which are
+ * good, and Smeargle and Shuckle, not in today's Little Cup, led some before. Without PvP that doesn't matter, so they are sorted too (`unranked`), but never one newer than the rankings: it may be good for raids. */
 let known: { of: Rankings; dexes: Set<number> } | undefined;
 export function rankedDexes(data: Rankings): Set<number> {
   if (known?.of !== data) {
@@ -135,7 +137,7 @@ export function asksOf(st: AllState, data: Rankings): Asks {
     wants.push(...by.values());
   }
   const special = new Set((['legendary', 'mythical', 'ultrabeast'] as const).filter((k) => !all.sort.includes(k)).flatMap((k) => data.special[k]));
-  const dexes = new Set([...rankedDexes(data)].filter((d) => !special.has(d)));
+  const dexes = new Set([...rankedDexes(data), ...(noPvp(all) ? data.unranked : [])].filter((d) => !special.has(d)));
   for (const { t, scope } of exceptions) if (t.how !== 'leave') scope.forEach((d) => dexes.add(d));
   for (const { t, scope } of exceptions) if (t.how === 'leave') scope.forEach((d) => dexes.delete(d));
   for (const s of SPECIES) if (s.stays) dexes.delete(s.dex); // the game never transfers it

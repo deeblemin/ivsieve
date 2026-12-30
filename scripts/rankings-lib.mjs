@@ -98,6 +98,15 @@ export function raidAttackers(gm, { released, special }) {
 export const SPECIAL = ['legendary', 'mythical', 'ultrabeast'];
 export const specialIn = (pokemon) => Object.fromEntries(SPECIAL.map((tag) => [tag, [...new Set(pokemon.filter((p) => p.tags?.includes(tag)).map((p) => p.dex))].sort((a, b) => a - b)]));
 
+/** The numbers in the data that no ranking has, nor anything they evolve into, such as Ditto. Named one by one, so that a species which is
+ * newer than these rankings, and than the raid attackers beside them, is told apart from them. */
+export function unrankedIn(species, { open, mega }) {
+  const ids = new Set([...Object.values(open), ...Object.values(mega)].flatMap((l) => l.map((r) => r[0])));
+  const ranked = new Set(species.filter((s) => ids.has(s.id)).map((s) => s.dex));
+  for (const d of ranked) for (const s of species) if (s.dex === d && s.from) ranked.add(s.from); // grows while it is read
+  return [...new Set(species.map((s) => s.dex))].filter((d) => !ranked.has(d)).sort((a, b) => a - b);
+}
+
 /** What looks wrong in new rankings, compared with the ones before: said, and nothing is written. */
 export function rankingProblems(data, before = null) {
   const out = [], share = (a, b) => a.filter((x) => b.has(x)).length / Math.max(1, a.length);
@@ -117,6 +126,7 @@ export function rankingProblems(data, before = null) {
   }
   for (const league of ['great', 'ultra', 'master']) if ((data.mega[league] ?? []).length < 40) out.push(`Mega ${league}: only ${(data.mega[league] ?? []).length} species`);
   for (const [tag, min] of [['legendary', 60], ['mythical', 15], ['ultrabeast', 8]]) if (data.special[tag].length < min) out.push(`${tag}: only ${data.special[tag].length} species`);
+  if (data.unranked.length > 30) out.push(`${data.unranked.length} species that no ranking has, where fewer than 10 is usual`);
   if (Object.keys(data.raid.types).length !== 17) out.push(`raid attackers: ${Object.keys(data.raid.types).length} types, not 17`);
   for (const [type, list] of Object.entries(data.raid.types)) if (list.length < 3) out.push(`raid attackers: only ${list.length} for ${type}`);
   if (before) {

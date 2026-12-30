@@ -328,6 +328,11 @@ describe('looking a species up', () => {
       await flush();
       expect(text('#look-out')).toContain(`${name} is left alone: ${why}`);
     }
+    expect(text('.stays')).toContain('Left alone altogether: Pokémon that no ranking has, such as Ditto, and any that is newer than the rankings.');
+    // With nothing kept for PvP, no ranking is needed.
+    await click('#no-pvp');
+    expect(text('#look-out')).toContain('No Ditto is kept for PvP.');
+    expect(text('.stays')).toContain('Left alone altogether: any that is newer than the rankings.');
   });
 });
 

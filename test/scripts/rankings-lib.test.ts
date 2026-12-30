@@ -1,7 +1,7 @@
 /** What "All species" goes by: how pvpoke's rankings are read, when they are taken again, and what is refused. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { CUP_SPECIES, OPEN, SPECIAL, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn } from '../../scripts/rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, SPECIAL, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from '../../scripts/rankings-lib.mjs';
 import now from '../../src/data/rankings.json';
 import species from '../../src/data/species.json';
 import { unpackRankings } from '../../src/data/rankings-pack';
@@ -53,6 +53,7 @@ describe('what is refused', () => {
     ['another top 100', (d) => { d.open.great = d.open.great.map(([, s]: [string, number], i: number, all: [string, number][]) => [all[(i + 300) % all.length][0], s]); }, /last time's top 100/],
     ['no Megas', (d) => { d.mega.great = []; }, /Mega great/],
     ['no Legendary ones', (d) => { d.special.legendary = []; }, /legendary: only 0/],
+    ['many species with no ranking', (d) => { d.unranked = Array.from({ length: 31 }, (_, i) => i); }, /31 species that no ranking has/],
     ['a raid type missing', (d) => { delete d.raid.types.fire; }, /16 types/],
     ['a league missing', (d) => { d.open.little = undefined; }, /little: only 0 species, fewer than 80/],
     ['a best score that is too high', (d) => { d.open.great[0][1] = 101; }, /great: the best scores 101/],
@@ -90,4 +91,10 @@ it('ranks raid attackers by what their moves do, never for Normal, and leaves ou
   for (const [type, dex] of [['dragon', 445], ['fighting', 448], ['ice', 473], ['ghost', 609]] as const) expect(types[type], type).toContain(dex);
   expect(Object.values(megas).flat().length).toBeGreaterThan(30);
   expect(raidAttackers).toBeTypeOf('function');
+});
+
+it('names the species no ranking has, but none that evolves into a ranked one', () => {
+  const rows = [{ id: 'azurill', dex: 298 }, { id: 'marill', dex: 183, from: 298 }, { id: 'azumarill', dex: 184, from: 183 }, { id: 'ditto', dex: 132 }, { id: 'charizard', dex: 6 }, { id: 'charizard_mega_y', dex: 6 }];
+  expect(unrankedIn(rows, { open: { great: [['azumarill', 95]] }, mega: { great: [['charizard_mega_y', 88, 2]] } })).toEqual([132]);
+  expect((now as any).unranked).toEqual(unrankedIn(species, now as any));
 });

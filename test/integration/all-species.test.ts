@@ -62,6 +62,15 @@ describe('strings for all species', () => {
     expect(freed(o.texts, raidNumbers())).toBeGreaterThan(5000);
   }, 240_000);
 
+  it('sort what no ranking has as well when nothing is kept for PvP', async () => {
+    const o = await build(allState({ leagues: [] })), sorted = o.pieces.flatMap((p) => p.dexes);
+    expect([o.wrong, o.out]).toEqual([[], []]);
+    expect(sorted).toEqual(expect.arrayContaining([132, 213, 225, 235, 292, 370]));
+    expect(sorted).not.toContain(795); // an Ultra Beast
+    expect(wrongly(o.texts, [], raidNumbers(), sorted).wrong).toEqual([]);
+    expect(freed(o.texts, [132])).toBeGreaterThan(0);
+  }, 240_000);
+
   it('hold in another language, at another length, with Shadow Pokémon sorted', async () => {
     const o = await build(allState({ pastes: 'fewer' }, { maxLen: 8000, guardsOff: ['!shadow'] }), 'german');
     expect(o.wrong).toEqual([]);

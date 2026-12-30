@@ -18,6 +18,7 @@ const DATA: Rankings = {
   mega: { great: [['charizard_mega_y', 88, 2]] },
   cups: [{ id: 'spring-1500', name: 'Spring Cup', league: 'great', date: '2026-12-10', species: ['sunkern'] }],
   special: { legendary: [150], mythical: [151], ultrabeast: [793] },
+  unranked: [132, 793],
   raid: { types: { dragon: [445, 149], water: [260] }, megas: { fire: [6] } },
 };
 const st = (all: Partial<AllPart> = {}, targets: Target[] = []): AllState => migrate({ targets, catchDays: 30, all: { ...allPart(), amount: 'own', own: { species: '2', top: '100', master: '20', rest: '20', score: '75', near: '90' }, ...all } }) as AllState;
@@ -51,7 +52,12 @@ describe('the general rules', () => {
     expect(generalRules(none.all, DATA).size).toBe(0);
     expect(asks.wants.map((w) => w.id)).toEqual(['medicham']);
     expect([...asks.stars.keys()].sort((a, b) => a - b)).toEqual(expect.arrayContaining([4, 5, 6, 147, 148, 149, 443, 444, 445]));
-    expect(asks.dexes).toEqual(asksOf(st(), DATA).dexes);
+    expect(asks.dexes).toEqual([...asksOf(st(), DATA).dexes, 132].sort((a, b) => a - b));
+    // A cup is PvP too. An Ultra Beast no ranking has goes by its own choice, and one newer than the rankings is never sorted.
+    expect(asksOf(st({ leagues: [], cups: ['spring-1500'] }), DATA).dexes).not.toContain(132);
+    expect(asksOf(st({ leagues: [], sort: ['ultrabeast'] }), DATA).dexes).toContain(793);
+    expect(asksOf(st({ leagues: [] }), { ...DATA, unranked: [] }).dexes).not.toContain(132);
+    expect(asksOf(st({ leagues: [] }, [ex('ditto', { how: 'leave' })]), DATA).dexes).not.toContain(132);
     expect(rulesText(none.all)).toMatch(/^Nothing is kept for PvP/);
   });
   it('keep as few for a Master League cup as for Master League, and name the place in the cup', () => {
