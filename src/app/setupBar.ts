@@ -151,13 +151,16 @@ function anewForAll(): State {
   const st = anew(), stars = keepsStars(st.extraGuards);
   return migrate({ ...st, targets: [], catchDays: ALL_DAYS, extraGuards: withStars(st.extraGuards, false), all: { ...allPart(), ...(stars ? { raid: 'all' as const } : {}) } });
 }
+/** The kind tapped last: on a slow connection the player can tap back before the other one is there. */
+let wanted = false;
 /** The switch at the top: opens the setup of the other kind that was open last, or starts one. Nothing is turned into the other kind. */
 export function switchKind(all: boolean) {
-  if (all === !!state.all) return;
+  wanted = all;
   const back = () => renderSetupBar(); // the switch shows what is on screen
+  if (all === !!state.all) return back();
   if (all && !forAll) {
     $('#kind-hint').textContent = 'Loading…';
-    return void loadAll().then(() => switchKind(all), () => { back(); page.noPart(); });
+    return void loadAll().then(() => { if (wanted === all) switchKind(all); }, () => { back(); page.noPart(); });
   }
   flushRename(); saveNow();
   if (!store) persist(); // the example, or the settings so far, stay as they are

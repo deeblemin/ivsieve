@@ -35,6 +35,26 @@ test('switching to all species gives strings for hundreds of them, checked, and 
   expect(errors).toEqual([]);
 });
 
+test.describe('on a slow connection', () => {
+  test.use({ serviceWorkers: 'block' }); // or it answers from its cache
+  test('tapping back while the part for all species still loads stays with the picked species', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one engine is enough for the routing');
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route(/\/assets\/(view|rankings)-/, async (route) => { await held; await route.continue(); });
+    await page.goto('/');
+    await expect(page.locator('.piece code').first()).toBeVisible(SLOW);
+    await page.locator('input[name=kind][value=all]').check();
+    await expect(page.locator('#kind-hint')).toHaveText('Loading…');
+    await page.locator('input[name=kind][value=picked]').check();
+    await expect(page.locator('#kind-hint')).toContainText('For a few species');
+    go();
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#pvp-h')).toHaveCount(0);
+    await expect(page.locator('input[name=kind][value=picked]')).toBeChecked();
+  });
+});
+
 test('a player with no PvP gets strings that keep nothing for it, and one league alone works', async ({ page }) => {
   await page.goto(link({}));
   await expect(page.locator('.piece')).toHaveCount(6, SLOW);
