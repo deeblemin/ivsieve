@@ -42,7 +42,7 @@ describe('the general rules', () => {
     expect(brief(generalRules(st({ own: { ...st().all.own, near: '0' } }).all, DATA).get('grumpig'))).toBeUndefined();
     expect(brief(generalRules(st({ own: { ...st().all.own, near: '0', score: '50' } }).all, DATA).get('grumpig'))).toEqual(['great 20 score']);
   });
-  it.each([['great', ['azumarill', 'medicham', 'lanturn', 'grumpig', 'charizard_mega_y']], ['ultra', ['swampert', 'lanturn']], ['master', ['garchomp', 'plusle']], ['little', ['bronzor']]] as const)('count %s alone, where only that is played', (league, ids) => {
+  it.each([['great', ['azumarill', 'medicham', 'lanturn', 'grumpig', 'charizard_mega_y', 'nihilego']], ['ultra', ['swampert', 'lanturn', 'nihilego']], ['master', ['garchomp', 'plusle']], ['little', ['bronzor', 'ditto', 'nihilego']]] as const)('count %s alone, where only that is played', (league, ids) => {
     const got = generalRules(st({ leagues: [league] }).all, DATA);
     expect([...got.keys()].sort()).toEqual([...ids].sort());
     expect([...got.values()].flat().every((g) => g.league === league)).toBe(true);
@@ -52,9 +52,8 @@ describe('the general rules', () => {
     expect(generalRules(none.all, DATA).size).toBe(0);
     expect(asks.wants.map((w) => w.id)).toEqual(['medicham']);
     expect([...asks.stars.keys()].sort((a, b) => a - b)).toEqual(expect.arrayContaining([4, 5, 6, 147, 148, 149, 443, 444, 445]));
-    expect(asks.dexes).toEqual([...asksOf(st(), DATA).dexes, 132].sort((a, b) => a - b));
-    // A cup is PvP too. An Ultra Beast no ranking has goes by its own choice, and one newer than the rankings is never sorted.
-    expect(asksOf(st({ leagues: [], cups: ['spring-1500'] }), DATA).dexes).not.toContain(132);
+    expect(asks.dexes).toEqual(asksOf(st(), DATA).dexes);
+    // An Ultra Beast no ranking has goes by its own choice, and one newer than the rankings is never sorted.
     expect(asksOf(st({ leagues: [], sort: ['ultrabeast'] }), DATA).dexes).toContain(793);
     expect(asksOf(st({ leagues: [] }), { ...DATA, unranked: [] }).dexes).not.toContain(132);
     expect(asksOf(st({ leagues: [] }, [ex('ditto', { how: 'leave' })]), DATA).dexes).not.toContain(132);
@@ -75,12 +74,28 @@ describe('the general rules', () => {
   });
 });
 
+describe('a species that no ranking has', () => {
+  const data = { ...DATA, unranked: [132, 213, 235, 292, 795] };
+  const kept = (all: Partial<AllPart>, id: string) => brief(generalRules(st(all).all, data).get(id));
+  it('counts as a top one where it can get near the CP cap, and only in a league that is on', () => {
+    for (const id of ['ditto', 'shuckle', 'smeargle']) expect(kept({ leagues: ['little', 'great', 'ultra', 'master'] }, id)).toEqual(['little 100 unranked']);
+    expect(kept({}, 'smeargle')).toBeUndefined();
+    expect(kept({ leagues: ['little'] }, 'shedinja')).toBeUndefined(); // 445 CP at most
+    expect(kept({ leagues: ['great', 'ultra', 'master'] }, 'pheromosa')).toEqual(['great 100 unranked', 'ultra 100 unranked']);
+  });
+  it('goes by the player\'s part of the cap, or by 90% where that is off', () => {
+    const near = (v: string) => kept({ leagues: ['little'], own: { ...st().all.own, near: v } }, 'shuckle'); // 458 CP at most
+    expect([near('92'), near('91'), near('0')]).toEqual([undefined, ['little 100 unranked'], ['little 100 unranked']]);
+  });
+});
+
 describe('what the strings sort', () => {
-  it('leaves out Legendary, Mythical and Ultra Beasts unless told, and what no ranking has', () => {
+  it('leaves out Legendary, Mythical and Ultra Beasts unless told, and what is newer than the rankings', () => {
     const data = { ...DATA, open: { ...DATA.open, master: [...DATA.open.master, ['mewtwo', 80] as const] } };
     expect(asksOf(st(), data).dexes).not.toContain(150);
     expect(asksOf(st({ sort: ['legendary'] }), data).dexes).toContain(150);
-    expect(asksOf(st(), data).dexes).not.toContain(132); // Ditto
+    expect(asksOf(st(), data).dexes).toContain(132); // Ditto: in no ranking, but not new
+    expect(asksOf(st(), { ...data, unranked: [] }).dexes).not.toContain(132);
     expect(asksOf(st({}, [ex('mewtwo')]), data).dexes).toContain(150); // an exception asks for it
   });
   it('keeps 3-star ones of the raid list and their earlier evolutions, with the player\'s changes', () => {

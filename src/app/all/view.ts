@@ -1,7 +1,7 @@
 /* The page of a setup for all species: its cards, what it adds to the options, and its strings. The rest of the page reaches it through
    `forAll` (kind.ts), once it is loaded. */
 import { dexInfo, displayName, SPECIES, storageForm, type SpeciesRow } from '../../data';
-import { RANKINGS } from '../../data/rankings';
+import { RANKINGS, type Cup } from '../../data/rankings';
 import { digit, starKept, stars as starsOf, type KeepStars } from '../../engine/appraisal';
 import { plain } from '../../engine/levels';
 import { byStatsAlone, compile } from '../../engine/simulate';
@@ -50,9 +50,11 @@ const NUMBERS: [keyof OwnNumbers, Bound][] = [
 ];
 const AMOUNT_LABELS: [Amount, string][] = [['most', 'Most: safest, more left to check'], ['fewer', 'Fewer'], ['fewest', 'Fewest: least left to check'], ['own', 'Your own numbers']];
 
+const cupHtml = (c: Cup, a: AllPart) => check(`data-all-cup="${esc(c.id)}"`, a.cups.includes(c.id), `${esc(c.name)} <span class="meta">${leagueName(c.league)}${c.date === RANKINGS.date ? '' : `, ranked ${esc(dateText(c.date))}`}</span>`);
 function keepersCard(): string {
   const a = all(), none = noPvp(a), v = numbersOf(a);
   const cups = RANKINGS.cups, known = new Set(cups.map((c) => c.id)), gone = a.cups.filter((c) => !known.has(c));
+  const ended = cups.filter((c) => c.ended).sort((x, y) => y.date.localeCompare(x.date));
   return `<div class="card" data-key="pvp">
     <header><h3 id="pvp-h" tabindex="-1">PvP keepers</h3></header>
     <div class="leagues" role="group" aria-labelledby="pvp-l"><p id="pvp-l">Keep the best for</p><div class="row">${LEAGUES.map((l) =>
@@ -62,10 +64,12 @@ function keepersCard(): string {
     <p class="hint" id="all-says">${esc(rulesText(a))}</p>
     <div${none ? ' hidden' : ''}><details id="all-own"><summary>Set the numbers yourself</summary>
       <div class="grid">${NUMBERS.map(([k, b]) => `<label>${b.label}<input inputmode="numeric" data-all-own="${k}" value="${esc(v[k])}" autocomplete="off"></label>`).join('')}</div>
-      <p class="hint">Scores are PvPoke's, from 0 to 100, for how well a species does in a league. The CP cap counts because a move update can lift a weak species to the top, as long as it has the CP: 0 turns that off.</p></details>
+      <p class="hint">Scores are PvPoke's, from 0 to 100, for how well a species does in a league. The CP cap counts because a move update can lift a weak species to the top, as long as it has the CP: 0 turns that off. A species that no ranking has, such as Smeargle, counts as a top one where it can reach that much of the cap (90% if you put 0).</p></details>
     <details id="all-cups"><summary>Limited cups${a.cups.length ? ` (${a.cups.length} on)` : ''}</summary>
       <p class="hint">Tick a cup you play: its top ${CUP_TOP} species count as top species of its league.</p>
-      ${cups.map((c) => check(`data-all-cup="${esc(c.id)}"`, a.cups.includes(c.id), `${esc(c.name)} <span class="meta">${leagueName(c.league)}${c.date === RANKINGS.date ? '' : `, ranked ${esc(dateText(c.date))}`}</span>`)).join('')}
+      ${cups.filter((c) => !c.ended).map((c) => cupHtml(c, a)).join('')}
+      ${ended.length ? `<details id="cups-ended"${ended.some((c) => a.cups.includes(c.id)) ? ' open' : ''}><summary>Earlier cups</summary>
+        <p class="hint">PvPoke no longer lists these. Each goes by its last ranking, for when it comes back.</p>${ended.map((c) => cupHtml(c, a)).join('')}</details>` : ''}
       ${gone.map((c) => check(`data-all-cup="${esc(c)}"`, true, `${esc(c.replace(/-\d+$/, ''))} <span class="meta">no longer ranked, so nothing is kept for it</span>`)).join('')}</details>
     ${check('id="all-megas"', a.megas, 'Keep the best for Mega Evolutions too')}</div>
     <p class="hint">Rankings from <a href="https://pvpoke.com/rankings/">PvPoke</a>, ${esc(dateText(RANKINGS.date))}.</p>
@@ -271,7 +275,7 @@ export function showAll(o: AllOutcome) {
     ${reviewHtml(count, byHand, reviewText)}
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}
-      <p class="meta">Left alone altogether: ${noPvp(all()) ? '' : 'Pokémon that no ranking has, such as Ditto, and '}any that is newer than the rankings.</p>
+      <p class="meta">Left alone altogether: any that is newer than the rankings.</p>
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, at any level, in every form, and no string selects a species it isn't for.</p>
     </details>`);
@@ -307,7 +311,7 @@ function leftAlone(dex: number, o: AllOutcome): string | null {
   if (special) return `${special[1] === 'Ultra Beasts' ? 'Ultra Beasts are' : `${special[1]} Pokémon are`} never sorted, unless you change that under What to keep`;
   if (o.out.includes(dex)) return 'there is no room in a paste for all it keeps';
   if (rankedDexes(RANKINGS).has(dex)) return 'the game never lets you transfer it';
-  return RANKINGS.unranked.includes(dex) ? 'no ranking has it, so nothing tells which ones are good' : 'it is newer than the rankings';
+  return 'it is newer than the rankings';
 }
 function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);
@@ -320,7 +324,7 @@ function foundHtml(s: SpeciesRow, o: AllOutcome): string {
     return `<li>${w.id === s.id ? '' : `<b>As ${esc(nameOf(w.id))}:</b> `}${own ? `your exception: ${esc(exceptionText({ species: '', family: true, rules: w.rules }))}` : esc(gs.map(generalText).join('; '))}</li>`;
   });
   const at = o.pieces.findIndex((p) => p.dexes.includes(dex)), iv = looked!.iv;
-  return `${lines.length ? `<p>Kept for PvP:</p><ul class="tight">${lines.join('')}</ul>` : `<p>No ${esc(name)} is kept for PvP${noPvp(all()) ? '' : ': neither it nor anything it evolves into does well enough in the leagues you play'}.</p>`}
+  return `${lines.length ? `<p>Kept for PvP:</p><ul class="tight">${lines.join('')}</ul>` : `<p>No ${esc(name)} is kept for PvP${noPvp(all()) ? '' : RANKINGS.unranked.includes(dex) ? ': no ranking has it, and its CP is too low for the leagues you play' : ': neither it nor anything it evolves into does well enough in the leagues you play'}.</p>`}
     <p class="hint">${asks.stars.has(dex) ? `3-star ones${asks.stars.get(dex) === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
     <p id="look-iv">Check one ${esc(name)}'s IVs:</p>
     <div class="ivrow" role="group" aria-labelledby="look-iv">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-look-iv="${j}" value="${esc(iv[j])}" placeholder="0-15" autocomplete="off"></label>`).join('')}</div>

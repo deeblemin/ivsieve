@@ -1,7 +1,7 @@
 /** What "All species" goes by: how pvpoke's rankings are read, when they are taken again, and what is refused. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { CUP_SPECIES, OPEN, SPECIAL, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from '../../scripts/rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, SPECIAL, cupChanges, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from '../../scripts/rankings-lib.mjs';
 import now from '../../src/data/rankings.json';
 import species from '../../src/data/species.json';
 import { unpackRankings } from '../../src/data/rankings-pack';
@@ -24,6 +24,16 @@ describe('reading a ranking', () => {
     expect(cupsIn(formats)).toEqual([{ id: 'spring-1500', name: 'Spring Cup', league: 'great', file: ['spring', 1500] }]);
     const was = [{ id: 'spring-1500', date: '2026-01-10' }, { id: 'love-1500', date: '2026-02-10' }];
     expect(mergeCups([{ id: 'spring-1500', date: '2026-03-10' }], was)).toEqual([{ id: 'spring-1500', date: '2026-03-10' }, { id: 'love-1500', date: '2026-02-10', ended: true }]);
+  });
+  it('takes a cup that is new or back on any day, and leaves the others as they are until the next refresh', () => {
+    const before = [{ id: 'paw-1500', date: '2026-12-10' }, { id: 'holiday-1500', date: '2026-12-13' }, { id: 'love-1500', date: '2026-02-10', ended: true }];
+    const offered = [{ id: 'love-1500' }, { id: 'fighting-1500' }, { id: 'paw-1500' }];
+    expect(cupChanges(offered, before)).toEqual({ take: [{ id: 'love-1500' }, { id: 'fighting-1500' }], ended: true });
+    expect(cupChanges([{ id: 'paw-1500' }, { id: 'holiday-1500' }], before)).toEqual({ take: [], ended: false });
+    const ids = offered.map((c) => c.id), fighting = { id: 'fighting-1500', date: '2026-12-29' }, love = { id: 'love-1500', date: '2026-12-29' };
+    expect(mergeCups([love, fighting], before, ids)).toEqual([love, fighting, before[0], { ...before[1], ended: true }]);
+    // One whose file did not arrive stays as it was: still ended, or still there.
+    expect(mergeCups([fighting], before, ids)).toEqual([fighting, before[0], { ...before[1], ended: true }, before[2]]);
   });
   it("reads pvpoke's files for the four leagues, and leaves out what is no cup", () => {
     expect(OPEN).toEqual([['great', 'all', 1500], ['ultra', 'all', 2500], ['master', 'all', 10000], ['little', 'little', 500]]);

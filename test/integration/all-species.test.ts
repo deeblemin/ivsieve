@@ -62,6 +62,15 @@ describe('strings for all species', () => {
     expect(freed(o.texts, raidNumbers())).toBeGreaterThan(5000);
   }, 240_000);
 
+  it('keep the best of what no ranking has where it has the CP, and sort the rest of it', async () => {
+    const o = await build(allState({ leagues: ['little'] })), sorted = o.pieces.flatMap((p) => p.dexes);
+    expect([o.wrong, o.out]).toEqual([[], []]);
+    expect(sorted).toEqual(expect.arrayContaining([213, 235]));
+    const cards: Card[] = ['shuckle', 'smeargle', 'ditto', 'delibird', 'luvdisc'].map((species) => ({ species, family: true, spreads: [{ league: 'little', topN: 100 }] }));
+    expect(wrongly(o.texts, cards, raidNumbers(), sorted).wrong).toEqual([]);
+    expect(freed(o.texts, [213, 235])).toBeGreaterThan(0);
+  }, 240_000);
+
   it('sort what no ranking has as well when nothing is kept for PvP', async () => {
     const o = await build(allState({ leagues: [] })), sorted = o.pieces.flatMap((p) => p.dexes);
     expect([o.wrong, o.out]).toEqual([[], []]);

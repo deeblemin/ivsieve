@@ -32,7 +32,7 @@ npm run data       # rebuild src/data/species.json from pvpoke (evolutions and p
 
 `node scripts/build-data.mjs --source=game` builds the stats from the game's own data too, should pvpoke stop. Where that data and the game's text are downloaded from is set in `scripts/game-sources.mjs`. Add or fix species by hand in `src/data/overrides.json`. The daily GitHub Action refuses data that looks wrong (species disappearing, base stats jumping by more than 20%) and opens an issue instead. When the data changes, it also runs `npm run sweep` (about 8 minutes): every species alone and every pair of related species, built and safety-checked. It also reviews the data for new forms the search can't tell apart, or forms missing size classes. Anything it finds opens an issue, without holding back the update.
 
-Once a month, from the 10th, the same run takes new rankings. If they look wrong it opens an issue, and the site keeps the ones it has.
+Once a month, from the 10th, the same run takes new rankings. Limited cups change more often, so a new one is taken the day after PvPoke lists it. If they look wrong it opens an issue, and the site keeps the ones it has.
 
 The same daily run compares the search words in the game's text with those the site uses, in every language, and looks for search words new to the game. It opens an issue for what it finds and changes nothing: a word has to be tried in the game first.
 

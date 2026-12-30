@@ -27,7 +27,7 @@ export function rulesText(a: AllPart): string {
   return `${top}${rest} Earlier evolutions keep the best for what they can become.`;
 }
 
-const WHY = { top: (g: General) => (g.place ? `, ranked ${n(g.place)}` : ''), score: (g: General) => `, scores ${g.score}`, near: (g: General) => `, can reach ${n(g.cp!)} CP`, cup: (g: General) => `, for ${g.cup}` };
+const WHY = { top: (g: General) => (g.place ? `, ranked ${n(g.place)}` : ''), score: (g: General) => `, scores ${g.score}`, near: (g: General) => `, can reach ${n(g.cp!)} CP`, cup: (g: General) => `, for ${g.cup}`, unranked: (g: General) => `, in no ranking, but can reach ${n(g.cp!)} CP` };
 /** "Great League: best 100, ranked 12" */
 export const generalText = (g: General) => `${leagueName(g.league)}: best ${n(g.n)}${WHY[g.why](g)}`;
 export const byLeague = (gs: readonly General[]) => [...gs].sort((a, b) => LEAGUES.indexOf(a.league) - LEAGUES.indexOf(b.league));

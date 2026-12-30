@@ -143,6 +143,18 @@ describe('limited cups and Megas', () => {
     expect(text('#all-cups summary')).toBe('Limited cups (1 on)');
     expect($$('[data-all-cup]')).toHaveLength(RANKINGS.cups.length);
   });
+  it('keep one that ended to choose, apart from those there are now', async () => {
+    await kind('all');
+    const ended = RANKINGS.cups.filter((c) => c.ended), box = '#cups-ended', id = ended[0].id;
+    expect(ended.length).toBeGreaterThan(0);
+    expect($$(`${box} [data-all-cup]`)).toHaveLength(ended.length);
+    expect($<HTMLDetailsElement>(box).open).toBe(false);
+    expect(text(box)).toContain(`${ended[0].name} `);
+    expect(text(box)).toMatch(/ranked [A-Z][a-z]+ \d+, \d{4}/);
+    await open(allSetup({ all: { ...allPart(), cups: [id] } }));
+    expect($<HTMLDetailsElement>(box).open).toBe(true); // or nobody would find what is on
+    expect($<HTMLInputElement>(`[data-all-cup="${id}"]`).checked).toBe(true);
+  });
   it('say so of a cup that is gone, which can still be turned off', async () => {
     await open(allSetup({ all: { ...allPart(), cups: ['gone-1500'] } }));
     expect(text('#all-cups')).toContain('gone no longer ranked, so nothing is kept for it');
@@ -323,16 +335,21 @@ describe('looking a species up', () => {
     expect(document.activeElement!.id).toBe('card-h-0');
   });
   it('says why a species is left alone', async () => {
-    for (const [name, why] of [['Mewtwo', 'Legendary Pokémon are never sorted'], ['Ditto', 'no ranking has it']]) {
-      type($<HTMLInputElement>('#look-sp'), name);
-      await flush();
-      expect(text('#look-out')).toContain(`${name} is left alone: ${why}`);
-    }
-    expect(text('.stays')).toContain('Left alone altogether: Pokémon that no ranking has, such as Ditto, and any that is newer than the rankings.');
-    // With nothing kept for PvP, no ranking is needed.
-    await click('#no-pvp');
-    expect(text('#look-out')).toContain('No Ditto is kept for PvP.');
+    type($<HTMLInputElement>('#look-sp'), 'Mewtwo');
+    await flush();
+    expect(text('#look-out')).toContain('Mewtwo is left alone: Legendary Pokémon are never sorted');
     expect(text('.stays')).toContain('Left alone altogether: any that is newer than the rankings.');
+  });
+  it('says what is kept of one that no ranking has: the best where it has the CP', async () => {
+    type($<HTMLInputElement>('#look-sp'), 'Smeargle');
+    await flush();
+    expect(text('#look-out')).toContain('No Smeargle is kept for PvP: no ranking has it, and its CP is too low for the leagues you play.');
+    await open(allSetup({ all: { ...allPart(), leagues: ['little'] } }));
+    type($<HTMLInputElement>('#look-sp'), 'Smeargle');
+    await flush();
+    expect(text('#look-out')).toContain('Little Cup: best 100, in no ranking, but can reach 487 CP');
+    await click('#no-pvp');
+    expect(text('#look-out')).toContain('No Smeargle is kept for PvP.');
   });
 });
 

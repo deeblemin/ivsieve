@@ -28,10 +28,13 @@ export const cupsIn = (formats) => formats
   .filter((f) => f.showFormat && !f.hideRankings && !NOT_CUPS.has(f.cup) && LEAGUE_OF[f.cp])
   .map((f) => ({ id: `${f.cup}-${f.cp}`, name: f.title.replace(/\s+/g, ' ').trim().slice(0, 60), league: LEAGUE_OF[f.cp], file: [f.cup, f.cp] }));
 
-/** Cups as saved: those offered now, and those that were, with the ranking they had last. A player who ticked one still has it. */
-export function mergeCups(now, before = []) {
-  const ids = new Set(now.map((c) => c.id));
-  return [...now, ...before.filter((c) => !ids.has(c.id)).map((c) => ({ ...c, ended: true }))];
+/**
+ * Cups as saved: those taken now, then those there were, with the ranking they had last. A player who ticked one still has it. One that is
+ * no longer offered has ended. offered: the ids pvpoke offers, in its order; one of those that wasn't taken stays as it was.
+ */
+export function mergeCups(taken, before = [], offered = taken.map((c) => c.id)) {
+  const ids = new Set(taken.map((c) => c.id)), at = (c) => { const i = c.ended ? -1 : offered.indexOf(c.id); return i < 0 ? offered.length : i; };
+  return [...taken, ...before.filter((c) => !ids.has(c.id)).map((c) => (offered.includes(c.id) ? c : { ...c, ended: true }))].sort((a, b) => at(a) - at(b));
 }
 
 /* ---------- raid attackers ---------- */
@@ -97,6 +100,16 @@ export function raidAttackers(gm, { released, special }) {
 /** Legendary, Mythical and Ultra Beast numbers, from pvpoke's tags. */
 export const SPECIAL = ['legendary', 'mythical', 'ultrabeast'];
 export const specialIn = (pokemon) => Object.fromEntries(SPECIAL.map((tag) => [tag, [...new Set(pokemon.filter((p) => p.tags?.includes(tag)).map((p) => p.dex))].sort((a, b) => a - b)]));
+
+/**
+ * What to do about cups on a day the rankings stay as they are. pvpoke offers other cups every week or two, and a new one changes nobody's
+ * strings, so those are taken at once. One already here keeps its ranking until the monthly refresh: players who ticked it have its strings.
+ * take: the cups to read. ended: whether one here is no longer offered.
+ */
+export function cupChanges(now, before) {
+  const here = new Map(before.map((c) => [c.id, c])), ids = new Set(now.map((c) => c.id));
+  return { take: now.filter((c) => !here.has(c.id) || here.get(c.id).ended), ended: before.some((c) => !c.ended && !ids.has(c.id)) };
+}
 
 /** The numbers in the data that no ranking has, nor anything they evolve into, such as Ditto. Named one by one, so that a species which is
  * newer than these rankings, and than the raid attackers beside them, is told apart from them. */

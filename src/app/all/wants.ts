@@ -11,13 +11,15 @@ import { AMOUNTS, CAPS, LEAGUES, rule, type AllPart, type League, type OwnNumber
 export type AllState = State & { all: AllPart };
 /** Species limited cups count as their top: the rest of a cup's ranking isn't in the data. */
 export const CUP_TOP = 50;
+/** The part of the CP cap, in percent, a species that no ranking has must reach to be kept, where the player's own number for that is off. */
+const UNRANKED_NEAR = 90;
 
 export const noPvp = (a: AllPart) => !a.leagues.length && !a.cups.length;
 /** The numbers in use, from the level chosen or the player's own. */
 export const numbersOf = (a: AllPart): OwnNumbers => (a.amount === 'own' ? a.own : AMOUNTS[a.amount]);
 
-/** Why the general rules keep the best `n` of a species for a league: its place or score there, or a cup it does well in. */
-export interface General { league: League; n: number; why: 'top' | 'score' | 'near' | 'cup'; place: number; score: number; cp?: number; cup?: string }
+/** Why the general rules keep the best `n` of a species for a league: its place or score there, a cup it does well in, or that no ranking has it. */
+export interface General { league: League; n: number; why: 'top' | 'score' | 'near' | 'cup' | 'unranked'; place: number; score: number; cp?: number; cup?: string }
 
 /** A species as everything here names it: forms that are picked together are one. */
 const same = (id: string) => byId.get(id)?.id ?? id;
@@ -50,6 +52,12 @@ export function generalRules(a: AllPart, data: Rankings): Map<string, General[]>
   for (const league of LEAGUES) {
     if (!a.leagues.includes(league)) continue;
     each(league, data.open[league]);
+    // Nobody can say how good a species is that no ranking has, and Smeargle and Shuckle led some Little Cups. So it counts as a top one wherever
+    // it has the CP to matter. In Master League, which has no cap to compare with, those are far too weak.
+    if (league !== 'master') for (const s of SPECIES) if (data.unranked.includes(s.dex) && !s.mega) {
+      const cp = mostCp(s.id);
+      if (cp >= CAPS[league] * (near || UNRANKED_NEAR) / 100) keep(s.id, { league, n: top, why: 'unranked', place: 0, score: 0, cp });
+    }
     if (a.megas) each(league, data.mega[league]);
   }
   for (const c of data.cups) if (a.cups.includes(c.id)) c.species.slice(0, CUP_TOP).forEach((id, i) => keep(id, { league: c.league, n: c.league === 'master' ? master : top, why: 'cup', place: i + 1, score: 0, cup: c.name }));
@@ -79,8 +87,7 @@ const comesFrom = once((s: SpeciesRow): number[] => [...new Set([...lineOf(s), .
 /** What an exception is about: its species, and unless it is for that one alone, what evolves into it. */
 export const scopeOf = (t: Target, s: SpeciesRow): number[] => (t.family ? lineOf(s) : [storageForm(s).dex]);
 
-/** Every number some ranking has, or that evolves into one. The others, such as Ditto, are left alone: nobody can say which are
- * good, and Smeargle and Shuckle, not in today's Little Cup, led some before. Without PvP that doesn't matter, so they are sorted too (`unranked`), but never one newer than the rankings: it may be good for raids. */
+/** Every number some ranking has, or that evolves into one. Those that were in the game then but in no ranking are `unranked`. Any other is newer than the rankings, so nothing is known of it, and it is never sorted. */
 let known: { of: Rankings; dexes: Set<number> } | undefined;
 export function rankedDexes(data: Rankings): Set<number> {
   if (known?.of !== data) {
@@ -137,7 +144,7 @@ export function asksOf(st: AllState, data: Rankings): Asks {
     wants.push(...by.values());
   }
   const special = new Set((['legendary', 'mythical', 'ultrabeast'] as const).filter((k) => !all.sort.includes(k)).flatMap((k) => data.special[k]));
-  const dexes = new Set([...rankedDexes(data), ...(noPvp(all) ? data.unranked : [])].filter((d) => !special.has(d)));
+  const dexes = new Set([...rankedDexes(data), ...data.unranked].filter((d) => !special.has(d)));
   for (const { t, scope } of exceptions) if (t.how !== 'leave') scope.forEach((d) => dexes.add(d));
   for (const { t, scope } of exceptions) if (t.how === 'leave') scope.forEach((d) => dexes.delete(d));
   for (const s of SPECIES) if (s.stays) dexes.delete(s.dex); // the game never transfers it

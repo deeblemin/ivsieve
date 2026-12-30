@@ -92,7 +92,7 @@ A setup of this kind has `state.all` (the rules), and its cards are exceptions t
 special about it through `forAll` in `src/app/kind.ts`: all of it is in `src/app/all/`, and loads the first time such a setup opens.
 
 1. `asksOf` in [`src/app/all/wants.ts`](../src/app/all/wants.ts) turns the rules, exceptions and rankings into what each species keeps. An exception takes the place of the rule for its
-   league. A number that no ranking has (unless nothing is kept for PvP), or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether.
+   league. A species that no ranking has counts as a top one in each league where it has the CP. A number that is newer than the rankings, or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether.
 2. `solveAll` in [`src/app/all/solve.ts`](../src/app/all/solve.ts) has the workers find those IVs, build the strings and check them.
 3. [`src/engine/many.ts`](../src/engine/many.ts) builds them. Species that keep much the same IVs share a paste: it leaves out the boxes any of them needs, then a few boxes for one
    number alone (`!183,…`).
@@ -160,7 +160,7 @@ Each part of the page has one job, so that a new feature has a place without mov
 | A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. The list of tag names to avoid gets it by itself. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
 | A search word the game changed or added | `scripts/terms-lib.mjs` | The daily refresh opens an issue for each, and leaves the site alone. Try the word in the game, then `npm run terms` for a changed one. A new one is either a protection (above) or goes in the list of words not used. |
 | What “All species” keeps by default | `AMOUNTS` in `src/app/state.ts` for the numbers, `generalRules` for how they are used | Setups and links hold the level (“Most”), not its numbers, so everyone who didn't type their own gets the new ones. Also the question “Which Pokémon does “All species” keep?” in `index.html`, and `test/integration/all-species.ts`, which has them by hand. |
-| The rankings, or the raid attackers | `scripts/rankings-lib.mjs` | `npm run rankings -- --force`. The daily refresh takes new ones once a month, from the 10th, and opens an issue if they look wrong. |
+| The rankings, or the raid attackers | `scripts/rankings-lib.mjs` | `npm run rankings -- --force`. The daily refresh takes new ones once a month, from the 10th, and new limited cups at once, and opens an issue if they look wrong. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:
