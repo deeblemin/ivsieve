@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0-1attack&amp;3-4defense&amp;3-4hp: The PvP IVs It Misses</title>
+<meta name="description" content="The common low Attack search for Pokémon GO PvP IVs misses 56 of the 100 best IVs for a typical Great League species. Why, and what to use.">
+<link rel="canonical" href="https://ivsieve.com/low-attack-search-string">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/guide.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="IV Sieve">
+<meta property="og:url" content="https://ivsieve.com/low-attack-search-string">
+<meta property="og:title" content="The low Attack search string misses about half of the best PvP IVs">
+<meta property="og:description" content="The common low Attack search for Pokémon GO PvP IVs misses 56 of the 100 best IVs for a typical Great League species. Why, and what to use.">
+<meta property="og:image" content="https://ivsieve.com/og-image.png">
+<meta property="og:image:alt" content="IV Sieve: transfer the trash, never the keepers.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "The low Attack search string misses about half of the best PvP IVs",
+  "description": "The common low Attack search for Pokémon GO PvP IVs misses 56 of the 100 best IVs for a typical Great League species. Why, and what to use.",
+  "url": "https://ivsieve.com/low-attack-search-string",
+  "image": "https://ivsieve.com/og-image.png",
+  "datePublished": "2026-12-31",
+  "author": {
+    "@type": "Organization",
+    "name": "IV Sieve",
+    "url": "https://ivsieve.com/"
+  }
+}
+</script>
+</head>
+<body>
+<header><a class="brand" href="/">IV Sieve</a></header>
+<main>
+  <h1>The low Attack search string misses about half of the best PvP IVs</h1>
+  <p class="lede">You've probably seen this search for good Great and Ultra League IVs. It does find some. It's a poor way to decide what to transfer.</p>
+  <code class="s" translate="no">0-1attack&amp;3-4defense&amp;3-4hp&amp;!4*</code>
+  <p>It asks for an Attack IV of 0 to 5, and Defense and HP IVs of 11 or more. That is the right idea: CP counts Attack more heavily than Defense or HP, so under a CP cap, low Attack leaves room for more of the others. But “low Attack, high the rest” is a rule of thumb, and each species has its own best IVs.</p>
+  <h2>How much it misses</h2>
+  <p>I took the 100 top-ranked species in each league on PvPoke on December 31, 2026, worked out the 100 best IVs of each by stat product, up to level 50, and counted how many this search doesn't find.</p>
+  <table>
+    <tr><th>League</th><th>Typical species</th><th>Best case</th><th>Worst case</th><th>Species whose #1 it misses</th></tr>
+    <tr><td>Great</td><td>56 of 100</td><td>16</td><td>all 100</td><td>9 of 100</td></tr>
+    <tr><td>Ultra</td><td>about 49 of 100</td><td>19</td><td>all 100</td><td>28 of 100</td></tr>
+  </table>
+  <p>There wasn't one species in either league for which it found all 100.</p>
+  <h2>Why it misses them</h2>
+  <ul>
+    <li><b>Some species need more Attack.</b> Medicham needs a high level to come near 1,500 CP. Its best IVs in Great League are 5/15/15, and 6/15/15 is in its top 10. But 6 Attack is one step up on the appraisal bar, so the search leaves it out. Of Medicham's 100 best, it misses 80.</li>
+    <li><b>Defense or HP can be low.</b> For Umbreon in Great League, 0/6/15 is in the top 10. With 6 Defense, the search doesn't find it.</li>
+    <li><b>Some barely reach the cap.</b> Tinkaton can only just pass 2,500 CP, so in Ultra League its best IVs are close to perfect. The search misses all 100.</li>
+  </ul>
+  <h2>When it's fine, and when it isn't</h2>
+  <p>To find a decent catch quickly, use it: what it finds is worth a look. The trouble starts when you transfer everything it <em>doesn't</em> find. For a typical Great League species, that's more than half of the top 100.</p>
+  <h2>What to use instead</h2>
+  <p>Use a search made for the species. <a href="/">IV Sieve</a> works out the IVs you want to keep, writes a string that selects only the others, and tests it against every keeper before showing it. You decide how many of the best to keep, or set your own limits. The strings are longer, so <a href="/search-string-too-long">check that all of it was pasted</a>.</p>
+  <p>Not sure where to start? See <a href="/pvp-iv-transfer-strings">how to set one up for a Community Day</a>, or <a href="/pokemon-go-storage-full">how to clear a full storage</a>.</p>
+  <p><a class="go" href="/">Make your search strings</a></p>
+</main>
+<nav aria-labelledby="more">
+  <h2 id="more">More guides</h2>
+  <ul>
+    <li><a href="/pokemon-go-storage-full">Storage full? What to transfer, and what to keep</a></li>
+    <li><a href="/pvp-iv-transfer-strings">PvP IV transfer strings for Community Day</a></li>
+    <li><a href="/search-string-too-long">Search string cut off? The 5,000-character limit</a></li>
+  </ul>
+</nav>
+<footer>
+  <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. PvP rankings and species data come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). Pokémon and Pokémon GO are trademarks of their respective owners.</p>
+  <p>Transfers can't be undone, so look over what a search selects before you transfer. <a href="https://github.com/deeblemin/ivsieve">Read the code on GitHub</a>.</p>
+</footer>
+</body>
+</html>

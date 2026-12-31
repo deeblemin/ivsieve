@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>IV Sieve: Pokémon GO PvP IV Search String Generator</title>
+<title>Pokémon GO Transfer Search Strings for PvP IVs | IV Sieve</title>
 <meta name="description" content="Free Pokémon GO search string generator for PvP IVs. Sort all species at once, or pick a few, and bulk transfer only Pokémon that aren't keepers.">
 <meta name="claude:search" content="A web tool that builds Pokémon GO search strings for sorting PvP IVs. Sort all species at once by PvP rankings, or pick species, leagues and stat rules, and copy strings that select only Pokémon that cannot be keepers, for safe bulk transfers. Black and white layout with a yellow accent, copy buttons and a paste test.">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2">
@@ -41,7 +41,7 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
       "@id": "https://ivsieve.com/#app",
       "name": "IV Sieve",
       "url": "https://ivsieve.com/",
-      "description": "Builds Pokémon GO search strings that select only Pokémon whose IVs can never meet your PvP requirements, so you can bulk transfer without losing a keeper.",
+      "description": "Builds Pokémon GO search strings that select only Pokémon that can't be keepers by your rules, for all species at once or the ones you pick, so you can clear storage without losing good PvP IVs.",
       "applicationCategory": "GameApplication",
       "operatingSystem": "Any",
       "browserRequirements": "Requires JavaScript",
@@ -126,6 +126,15 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
     <details><summary>How do I move my setups to another device?</summary><p>Under “Manage or share setups” at the top of the page, “Copy link to several” puts the ones you tick in one link, with their names. Open it on the other device, or paste it there under “Add from a link”, and choose which to add. Your setups are in the link itself, so nothing is uploaded, and setups already on that device never change. With only one setup, copy a link to it instead.</p></details>
     <details><summary>Does IV Sieve track me?</summary><p>No. It counts anonymous visits with Cloudflare Web Analytics, which uses no cookies. Your settings and setups stay in your browser. Even in a link, the settings come after the “#”, a part of the address browsers never send to a server, so nothing about your Pokémon is sent anywhere.</p></details>
     <details><summary>Where does the data come from?</summary><p>Base stats and CP multipliers come from the open source <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> project (MIT License) and are checked for updates every day. “All species” also uses PvPoke's rankings, also checked every day, and a list of raid attackers that IV Sieve works out from the attacks and stats in the game's data. What evolves into what, search words and species names in other game languages come from the game's own data files, as published by <a href="https://github.com/alexelgt/game_masters">alexelgt</a> and <a href="https://github.com/sora10pls/holoholo-text">sora10pls</a>. A change goes live only after every test passes.</p></details>
+  </section>
+  <section class="guides" aria-labelledby="guides-h">
+    <h2 id="guides-h">Guides</h2>
+    <ul>
+      <li><a href="/pokemon-go-storage-full">Storage full? What to transfer, and what to keep</a></li>
+      <li><a href="/pvp-iv-transfer-strings">PvP IV transfer strings for Community Day</a></li>
+      <li><a href="/search-string-too-long">Search string cut off? The 5,000-character limit</a></li>
+      <li><a href="/low-attack-search-string">What the low Attack search string misses</a></li>
+    </ul>
   </section>
 </div>
 </main>

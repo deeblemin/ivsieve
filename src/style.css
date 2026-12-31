@@ -251,3 +251,4 @@ html.panel-open{overflow:hidden}.word-panel{overscroll-behavior:contain}
 .evo-ask,.note-ask{margin:8px 0 14px}.evo-ask .row,.note-ask .row{margin-top:8px}
 .evo-adds{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .card h3,.card-toggle,.shared-note,.setup-pick,button{overflow-wrap:anywhere}
+.guides{margin-top:24px;max-width:75ch}.guides ul{margin:0;padding-left:22px}.guides a{display:inline-block;vertical-align:top;padding:0 0 14px}
