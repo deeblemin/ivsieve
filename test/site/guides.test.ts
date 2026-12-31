@@ -8,7 +8,9 @@ import { decodeState } from '../../src/app/state';
 import { GUIDES } from './guides';
 
 const parse = (f: string) => new DOMParser().parseFromString(readFileSync(f, 'utf8'), 'text/html');
-const pages = GUIDES.map((name) => ({ name, doc: parse(`public/${name}.html`) }));
+const pages = GUIDES.map((name) => ({ name, doc: parse(`public/guides/${name}.html`) }));
+/** The guides, and the page that lists them. */
+const all = [...pages, { name: 'index', doc: parse('public/guides/index.html') }];
 const meta = (d: Document, sel: string) => d.querySelector(sel)?.getAttribute('content') ?? '';
 const links = (d: ParentNode, sel: string) => [...d.querySelectorAll(sel)].map((a) => a.getAttribute('href')!);
 
@@ -16,34 +18,36 @@ const links = (d: ParentNode, sel: string) => [...d.querySelectorAll(sel)].map((
 const lowAttack = (iv: IV) => digit(iv[0]) <= 1 && digit(iv[1]) >= 3 && digit(iv[2]) >= 3 && stars(iv) < 4;
 
 describe('the guides', () => {
-  it('are all linked from the main page and from each other', () => {
+  it('are all linked from the main page, the list and each other', () => {
     expect(GUIDES.length).toBeGreaterThanOrEqual(4);
-    expect(links(parse('index.html'), '.guides a')).toEqual(GUIDES.map((g) => `/${g}`));
-    for (const { name, doc } of pages) expect(links(doc, 'nav a'), name).toEqual(GUIDES.filter((g) => g !== name).map((g) => `/${g}`));
+    expect(links(parse('index.html'), '.guides a')).toEqual(GUIDES.map((g) => `/guides/${g}`));
+    expect(links(all.at(-1)!.doc, '.all a')).toEqual(GUIDES.map((g) => `/guides/${g}`));
+    for (const { doc, name } of pages) expect(links(doc, 'header a'), name).toEqual(['/', '/guides/']);
+    for (const { name, doc } of pages) expect(links(doc, 'nav a'), name).toEqual(GUIDES.filter((g) => g !== name).map((g) => `/guides/${g}`));
   });
   it('each have a title, description, address and heading of their own', () => {
-    for (const { name, doc } of pages) {
+    for (const { name, doc } of all) {
       expect(doc.title.length, name).toBeLessThanOrEqual(60);
       const d = meta(doc, 'meta[name=description]');
       expect(d.length, name).toBeGreaterThan(70);
       expect(d.length, name).toBeLessThanOrEqual(160);
       expect(doc.querySelectorAll('h1'), name).toHaveLength(1);
-      const url = `https://ivsieve.com/${name}`, h1 = doc.querySelector('h1')!.textContent;
+      const url = `https://ivsieve.com/guides/${name === 'index' ? '' : name}`, h1 = doc.querySelector('h1')!.textContent;
       expect([links(doc, 'link[rel=canonical]')[0], meta(doc, 'meta[property="og:url"]')], name).toEqual([url, url]);
       const ld = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!);
-      expect([ld.headline, ld.url, ld.description, meta(doc, 'meta[property="og:title"]')], name).toEqual([h1, url, d, h1]);
+      expect([ld.headline ?? ld.name, ld.url, ld.description, meta(doc, 'meta[property="og:title"]')], name).toEqual([h1, url, d, h1]);
     }
-    for (const of of [(d: Document) => d.title, (d: Document) => meta(d, 'meta[name=description]')]) expect(new Set(pages.map((p) => of(p.doc))).size).toBe(pages.length);
+    for (const of of [(d: Document) => d.title, (d: Document) => meta(d, 'meta[name=description]')]) expect(new Set(all.map((p) => of(p.doc))).size).toBe(all.length);
   });
   it('link only to pages and files that exist, and hold nothing the security headers would block', () => {
-    for (const { name, doc } of pages) {
+    for (const { name, doc } of all) {
       const local = links(doc, 'a[href],link[href]').filter((h) => !/^https:/.test(h)).map((h) => h.replace(/#.*$/, ''));
-      expect(local.filter((h) => h !== '/' && !GUIDES.includes(h.slice(1)) && !existsSync(`public${h}`)), name).toEqual([]);
+      expect(local.filter((h) => !['/', '/guides/', ...GUIDES.map((g) => `/guides/${g}`)].includes(h) && !existsSync(`public${h}`)), name).toEqual([]);
       expect(doc.querySelectorAll('style,[style],script:not([type="application/ld+json"])'), name).toHaveLength(0);
     }
   });
   it('end the same way', () => {
-    expect(new Set(pages.map(({ doc }) => doc.querySelector('footer')!.innerHTML)).size).toBe(1);
+    expect(new Set(all.map(({ doc }) => doc.querySelector('footer')!.innerHTML)).size).toBe(1);
   });
   it('show only searches the game understands', () => {
     const shown = pages.flatMap(({ doc }) => [...doc.querySelectorAll('code.s')].map((c) => c.textContent!));
@@ -66,7 +70,7 @@ describe('the example in the guide to deep dives', () => {
     expect(top(309)).not.toContain('0,4,10');
   });
   it('opens as setups that keep them, and the top 100: one for picked species, one for all', () => {
-    const link = links(parse('public/pvp-iv-deep-dive.html'), 'a[href*="#"]');
+    const link = links(parse('public/guides/pvp-iv-deep-dive.html'), 'a[href*="#"]');
     expect(link).toHaveLength(2);
     const [one, all] = link.map((l) => decodeState(l.replace('/#s=', '')));
     expect([!!one.all, !!all.all]).toEqual([false, true]);

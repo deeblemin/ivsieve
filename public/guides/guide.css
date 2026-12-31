@@ -1,4 +1,4 @@
-/* The guides (the other .html files here). They stand alone, like 404.css: the site's own stylesheet has a new name each release. Same colors as src/style.css. */
+/* The guides (the .html files here). They stand alone, like ../404.css: the site's own stylesheet has a new name each release. Same colors as src/style.css. */
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5a5a57;--plane:#ececE8;--line:#d2d2cd;--acc:#ffe600}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1a1a19;--ink:#ededea;--mute:#a9a9a4;--plane:#262624;--line:#3b3b38}}
 *{box-sizing:border-box}
@@ -22,6 +22,10 @@ table{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:15px}
 th,td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .go{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:6px;background:var(--acc);color:#111;font-weight:700;text-decoration:none}
 a:focus-visible{outline:3px solid #2e6fff;outline-offset:2px}
+.up{margin-left:8px;display:inline-block;padding:2px 0}
+.all{list-style:none;padding:0}
+.all li{margin-bottom:18px}
+.all a{font-weight:700}
 nav li a{display:inline-block;vertical-align:top;padding:0 0 4px}
 footer{margin-top:32px;padding-top:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom));font-size:14px;color:var(--mute)}
 @media (forced-colors:active){.brand,.go{border:1px solid CanvasText}}

@@ -64,7 +64,7 @@ describe('search engine basics', () => {
     expect(read('public/robots.txt')).toMatch(/Sitemap: https:\/\/ivsieve\.com\/sitemap\.xml/);
     const sm = new DOMParser().parseFromString(read('public/sitemap.xml'), 'application/xml');
     expect(sm.querySelector('parsererror')).toBeNull();
-    expect([...sm.getElementsByTagName('loc')].map((l) => l.textContent)).toEqual(['https://ivsieve.com/', ...GUIDES.map((g) => `https://ivsieve.com/${g}`)]);
+    expect([...sm.getElementsByTagName('loc')].map((l) => l.textContent)).toEqual(['https://ivsieve.com/', 'https://ivsieve.com/guides/', ...GUIDES.map((g) => `https://ivsieve.com/guides/${g}`)]);
   });
   it('answers an address that does not exist with a page that leads back', () => {
     expect(read('wrangler.jsonc')).toContain('"not_found_handling": "404-page"');

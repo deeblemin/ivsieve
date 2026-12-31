@@ -13,10 +13,10 @@ let dist: string, site: string, server: Server, replies: Record<string, Reply>;
 const HEADERS = '/assets/*\n  Cache-Control: public\n/*\n  X-Content-Type-Options: nosniff\n';
 beforeEach(async () => {
   dist = mkdtempSync(join(tmpdir(), 'ivsieve-live-'));
-  mkdirSync(join(dist, 'assets'));
-  for (const [f, text] of Object.entries({ 'index.html': '<p>new</p>', '404.html': '<p>nothing here</p>', 'sw.js': 'sw', 'guide.html': '<p>guide</p>', 'assets/a.js': 'a', _headers: HEADERS })) writeFileSync(join(dist, f), text);
+  for (const d of ['assets', 'guides']) mkdirSync(join(dist, d));
+  for (const [f, text] of Object.entries({ 'index.html': '<p>new</p>', '404.html': '<p>nothing here</p>', 'sw.js': 'sw', 'guides/index.html': '<p>list</p>', 'guides/a.html': '<p>guide</p>', 'assets/a.js': 'a', _headers: HEADERS })) writeFileSync(join(dist, f), text);
   const all = { 'x-content-type-options': 'nosniff' };
-  replies = { '/': { body: '<p>new</p>', headers: all }, '/sw.js': { body: 'sw' }, '/assets/a.js': { body: 'a' }, '/404.html': { status: 307 }, '/guide.html': { status: 307 }, '/guide': { body: '<p>guide</p>' }, '/no-such-page': { status: 404, body: '<p>nothing here</p>' } };
+  replies = { '/': { body: '<p>new</p>', headers: all }, '/sw.js': { body: 'sw' }, '/assets/a.js': { body: 'a' }, '/404.html': { status: 307 }, '/guides/index.html': { status: 307 }, '/guides': { status: 307 }, '/guides/': { body: '<p>list</p>' }, '/guides/a.html': { status: 307 }, '/guides/a': { body: '<p>guide</p>' }, '/no-such-page': { status: 404, body: '<p>nothing here</p>' } };
   server = createServer((req, res) => { const r = replies[req.url!] ?? { status: 404 }; res.writeHead(r.status ?? 200, r.headers).end(r.body); });
   await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
   site = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -25,7 +25,7 @@ afterEach(() => { server.closeAllConnections(); server.close(); });
 
 describe('comparing the published site with the build', () => {
   it('finds nothing wrong when every file is served', async () => {
-    expect(builtFiles(dist)).toEqual(['404.html', 'assets/a.js', 'guide.html', 'index.html', 'sw.js']);
+    expect(builtFiles(dist)).toEqual(['404.html', 'assets/a.js', 'guides/a.html', 'guides/index.html', 'index.html', 'sw.js']);
     expect(await liveProblems(site, dist)).toEqual([]);
   });
   it('says when the site still serves another version', async () => {
