@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { digit, stars, topKeepers, type BaseStats, type IV } from '../../src/engine';
+import { digit, keepers, stars, topKeepers, type BaseStats, type IV } from '../../src/engine';
 import { compile } from '../../src/engine/simulate';
+import { plan } from '../../src/app/plan';
+import { decodeState } from '../../src/app/state';
 import { GUIDES } from './guides';
 
 const parse = (f: string) => new DOMParser().parseFromString(readFileSync(f, 'utf8'), 'text/html');
 const pages = GUIDES.map((name) => ({ name, doc: parse(`public/${name}.html`) }));
 const meta = (d: Document, sel: string) => d.querySelector(sel)?.getAttribute('content') ?? '';
 const links = (d: ParentNode, sel: string) => [...d.querySelectorAll(sel)].map((a) => a.getAttribute('href')!);
+
+/** What 0-1attack&3-4defense&3-4hp&!4* finds. */
+const lowAttack = (iv: IV) => digit(iv[0]) <= 1 && digit(iv[1]) >= 3 && digit(iv[2]) >= 3 && stars(iv) < 4;
 
 describe('the guides', () => {
   it('are all linked from the main page and from each other', () => {
@@ -32,7 +37,7 @@ describe('the guides', () => {
   });
   it('link only to pages and files that exist, and hold nothing the security headers would block', () => {
     for (const { name, doc } of pages) {
-      const local = links(doc, 'a[href],link[href]').filter((h) => !/^https:/.test(h));
+      const local = links(doc, 'a[href],link[href]').filter((h) => !/^https:/.test(h)).map((h) => h.replace(/#.*$/, ''));
       expect(local.filter((h) => h !== '/' && !GUIDES.includes(h.slice(1)) && !existsSync(`public${h}`)), name).toEqual([]);
       expect(doc.querySelectorAll('style,[style],script:not([type="application/ld+json"])'), name).toHaveLength(0);
     }
@@ -47,17 +52,37 @@ describe('the guides', () => {
   });
 });
 
+describe('the example in the guide to deep dives', () => {
+  const ALTARIA = { atk: 141, def: 201, hp: 181 }, top = (n: number) => topKeepers(ALTARIA, 1500, 50, false, n, 'product').map(String);
+  const spread = keepers(ALTARIA, { cap: 1500, maxLevel: 50, bestBuddy: false, atk: { min: 102.97 }, def: { min: 149.02 }, hp: { min: 139 } });
+  it('has the counts it gives', () => {
+    expect(spread).toHaveLength(40);
+    expect(spread.filter((iv) => !top(100).includes(String(iv)))).toHaveLength(32);
+    expect(spread.filter((iv) => stars(iv) > 2)).toEqual([]);
+    expect(spread.filter(lowAttack)).toHaveLength(1);
+    expect(top(1)).toEqual(['0,14,15']);
+    expect(spread.map(String)).toContain('0,4,10');
+    expect(top(310)).toContain('0,4,10');
+    expect(top(309)).not.toContain('0,4,10');
+  });
+  it('opens as a setup that keeps them, and the top 100', () => {
+    const link = links(parse('public/pvp-iv-deep-dive.html'), 'a[href*="#"]');
+    expect(link).toHaveLength(1);
+    const kept = new Set(plan(decodeState(link[0].replace('/#s=', ''))).entries.flatMap((e) => e.keepers.map(String)));
+    for (const iv of [...spread.map(String), ...top(100)]) expect(kept, iv).toContain(iv);
+  });
+});
+
 // The guide's counts over 100 species are of 31 Dec 2026. These are the species it names, with their stats of that day.
 describe('what the low Attack guide says', () => {
-  const found = (iv: IV) => digit(iv[0]) <= 1 && digit(iv[1]) >= 3 && digit(iv[2]) >= 3 && stars(iv) < 4;
   const best = (base: BaseStats, cap: number, n: number) => topKeepers(base, cap, 50, false, n, 'product');
-  const missed = (base: BaseStats, cap: number) => best(base, cap, 100).filter((iv) => !found(iv)).length;
+  const missed = (base: BaseStats, cap: number) => best(base, cap, 100).filter((iv) => !lowAttack(iv)).length;
   const MEDICHAM = { atk: 121, def: 152, hp: 155 }, UMBREON = { atk: 126, def: 240, hp: 216 }, TINKATON = { atk: 155, def: 196, hp: 198 };
   it('is what the engine works out', () => {
     expect(missed(MEDICHAM, 1500)).toBe(80);
     expect(best(MEDICHAM, 1500, 1)).toContainEqual([5, 15, 15]);
     expect(best(MEDICHAM, 1500, 10)).toContainEqual([6, 15, 15]);
     expect(best(UMBREON, 1500, 10)).toContainEqual([0, 6, 15]);
-    expect(best(TINKATON, 2500, 100).filter(found)).toEqual([]);
+    expect(best(TINKATON, 2500, 100).filter(lowAttack)).toEqual([]);
   });
 });
