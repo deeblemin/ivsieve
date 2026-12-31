@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pokémon GO Search String Cut Off? The 5,000 Limit</title>
+<meta name="description" content="Pokémon GO on Android cuts a pasted search after 5,000 characters, without warning. How to spot it, why it is risky, and how to split a string.">
+<link rel="canonical" href="https://ivsieve.com/guides/search-string-too-long">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/guides/guide.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="IV Sieve">
+<meta property="og:url" content="https://ivsieve.com/guides/search-string-too-long">
+<meta property="og:title" content="Pokémon GO search string cut off? The 5,000-character limit">
+<meta property="og:description" content="Pokémon GO on Android cuts a pasted search after 5,000 characters, without warning. How to spot it, why it is risky, and how to split a string.">
+<meta property="og:image" content="https://ivsieve.com/og-image.png">
+<meta property="og:image:alt" content="IV Sieve: transfer the trash, never the keepers.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Pokémon GO search string cut off? The 5,000-character limit",
+  "description": "Pokémon GO on Android cuts a pasted search after 5,000 characters, without warning. How to spot it, why it is risky, and how to split a string.",
+  "url": "https://ivsieve.com/guides/search-string-too-long",
+  "image": "https://ivsieve.com/og-image.png",
+  "datePublished": "2026-12-31",
+  "author": {
+    "@type": "Organization",
+    "name": "IV Sieve",
+    "url": "https://ivsieve.com/"
+  }
+}
+</script>
+</head>
+<body>
+<header><a class="brand" href="/">IV Sieve</a> <a class="up" href="/guides/">Guides</a></header>
+<main>
+  <h1>Pokémon GO search string cut off? The 5,000-character limit</h1>
+  <p class="lede">Pokémon GO on Android keeps the first 5,000 characters of a search you paste, and drops the rest without a word. With a transfer string, that can cost you Pokémon you meant to keep.</p>
+  <h2>What the limit is</h2>
+  <ul>
+    <li><b>Android:</b> 5,000 characters. I tested it in December 2026 with Latin, Cyrillic and Japanese text, and it was the same for each.</li>
+    <li><b>iPad:</b> mine took 100,000. That took about 3 seconds to paste and 2 to search.</li>
+    <li><b>iPhone:</b> it may take far more than 5,000 too, but test yours before you rely on it.</li>
+  </ul>
+  <h2>How to tell that yours was cut</h2>
+  <p>Tap into the search box, go to the very end, and compare it with the end of what you copied. If the last few characters differ, some of it is missing. The game shows results either way, so they won't tell you.</p>
+  <p><a href="/">IV Sieve</a> shows how each string should end, right under it. It also has a paste test, under “This device”, that shows whether your phone takes a certain length.</p>
+  <h2>Why a cut transfer string is dangerous</h2>
+  <p>Each part after an <code translate="no">&amp;</code> narrows the search. Take this one:</p>
+  <code class="s" translate="no">0*,1*,2*&amp;!shiny&amp;!lucky&amp;!#</code>
+  <p>Without its last part, <code translate="no">!#</code>, it selects Pokémon you tagged as well. Protections often come last, so they are the first to go. In a long PvP string, the lost part may be the one that kept your best IVs out.</p>
+  <h2>How to make a long string fit</h2>
+  <p>You can't just cut it in half. Each half would be missing the other half's conditions, and would select too much. What does work is giving each paste all of the conditions, but only some of the Pokémon:</p>
+  <code class="s" translate="no">1-500&amp;0*,1*,2*&amp;!shiny&amp;!lucky&amp;!#</code>
+  <code class="s" translate="no">501-&amp;0*,1*,2*&amp;!shiny&amp;!lucky&amp;!#</code>
+  <p>The numbers are Pokédex numbers. Together, the two find exactly what the single search would.</p>
+  <p>To save characters, use number ranges, such as <code translate="no">1-9</code>, in place of lists, and Pokédex numbers in place of names.</p>
+  <p>IV Sieve does this for you. It keeps every string under your device's limit and splits the work safely when it needs to. All species at once takes six pastes of 5,000 characters, or one of 30,000 where that fits.</p>
+  <p><a class="go" href="/">Make your search strings</a></p>
+</main>
+<nav aria-labelledby="more">
+  <h2 id="more">More guides</h2>
+  <ul>
+    <li><a href="/guides/pokemon-go-storage-full">Storage full? What to transfer, and what to keep</a></li>
+    <li><a href="/guides/pvp-iv-transfer-strings">PvP IV transfer strings for Community Day</a></li>
+    <li><a href="/guides/low-attack-search-string">What the low Attack search string misses</a></li>
+    <li><a href="/guides/pvp-iv-deep-dive">Breakpoints, bulkpoints and IV deep dives</a></li>
+  </ul>
+</nav>
+<footer>
+  <p>IV Sieve is an unofficial fan tool and is not affiliated with Niantic, Scopely, Nintendo, Creatures, GAME FREAK or The Pokémon Company. PvP rankings and species data come from <a href="https://github.com/pvpoke/pvpoke">pvpoke</a> (MIT License, © 2019 pvpoke). Pokémon and Pokémon GO are trademarks of their respective owners.</p>
+  <p>Transfers can't be undone, so look over what a search selects before you transfer. <a href="https://github.com/deeblemin/ivsieve">Read the code on GitHub</a>.</p>
+</footer>
+</body>
+</html>

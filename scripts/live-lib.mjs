@@ -43,7 +43,7 @@ export async function liveProblems(site, dist) {
   } catch (e) { problems.push(`An address that doesn't exist could not be fetched (${why(e)}).`); }
   await Promise.all(builtFiles(dist).filter((f) => f !== 'index.html' && f !== '404.html').map(async (f) => {
     try {
-      const res = await get(new URL(f, site));
+      const res = await get(new URL(f.replace(/(^|\/)index\.html$|\.html$/, '$1'), site)); // Cloudflare serves the guides without ".html" (and index.html as its folder), and sends the full name there
       const same = Buffer.from(await res.arrayBuffer()).equals(readFileSync(join(dist, f)));
       if (res.status !== 200) problems.push(`${f} answered with status ${res.status}.`);
       else if (!same) problems.push(`${f} is not the file built from this release.`);
