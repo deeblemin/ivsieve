@@ -101,16 +101,6 @@ export function raidAttackers(gm, { released, special }) {
 export const SPECIAL = ['legendary', 'mythical', 'ultrabeast'];
 export const specialIn = (pokemon) => Object.fromEntries(SPECIAL.map((tag) => [tag, [...new Set(pokemon.filter((p) => p.tags?.includes(tag)).map((p) => p.dex))].sort((a, b) => a - b)]));
 
-/**
- * What to do about cups on a day the rankings stay as they are. pvpoke offers other cups every week or two, and a new one changes nobody's
- * strings, so those are taken at once. One already here keeps its ranking until the monthly refresh: players who ticked it have its strings.
- * take: the cups to read. ended: whether one here is no longer offered.
- */
-export function cupChanges(now, before) {
-  const here = new Map(before.map((c) => [c.id, c])), ids = new Set(now.map((c) => c.id));
-  return { take: now.filter((c) => !here.has(c.id) || here.get(c.id).ended), ended: before.some((c) => !c.ended && !ids.has(c.id)) };
-}
-
 /** The numbers in the data that no ranking has, nor anything they evolve into, such as Ditto. Named one by one, so that a species which is
  * newer than these rankings, and than the raid attackers beside them, is told apart from them. */
 export function unrankedIn(species, { open, mega }) {
@@ -149,15 +139,24 @@ export function rankingProblems(data, before = null) {
   return out;
 }
 
-/** The day of the month from which new rankings are taken: seasons start in the first days of one, and pvpoke goes on adjusting for about a week. */
-export const REFRESH_DAY = 10;
-/** Rankings are refreshed at most once a month: every refresh changes what strings keep, and players save those in the game. */
-export function dueForRefresh(before, today) {
-  if (!before) return true;
-  const day = new Date(`${today}T00:00:00Z`);
-  if (day.getUTCDate() < REFRESH_DAY) day.setUTCMonth(day.getUTCMonth(), 0); // the last day of the month before
-  day.setUTCDate(REFRESH_DAY);
-  return before.date < day.toISOString().slice(0, 10);
+/** Days a number has to be here without a ranking before it counts as one that is never ranked. */
+export const WAIT_DAYS = 30;
+/**
+ * Splits the numbers no ranking has. Those known as unranked before stay so. One that is new may just not be ranked yet, and nothing is known of
+ * it: it waits, with the day it was first seen, and until then no string selects it.
+ */
+export function waitingIn(unranked, before, today) {
+  if (!before) return { unranked };
+  const known = new Set(before.unranked), since = (d) => before.waiting?.[d] ?? today;
+  const waits = (d) => !known.has(d) && (Date.parse(today) - Date.parse(since(d))) / 86400e3 < WAIT_DAYS;
+  const waiting = unranked.filter(waits).map((d) => [d, since(d)]);
+  return { unranked: unranked.filter((d) => !waits(d)), ...(waiting.length ? { waiting: Object.fromEntries(waiting) } : {}) };
+}
+
+/** Whether these say the same but for the days they were read. The day in the file is the one something last changed, so most nights write nothing. */
+export function sameRankings(a, b) {
+  const plain = (x) => JSON.stringify(x, (k, v) => (k === 'date' ? undefined : v));
+  return !!a && !!b && plain(a) === plain(b);
 }
 
 /** One line per list, so a refresh can be read as a diff. */
@@ -173,5 +172,6 @@ export function packRankings(data, ids) {
   const at = new Map(ids.map((id, i) => [id, i]));
   const pack = (list) => { let last = 100; const kept = list.filter((r) => at.has(r[0])); return [kept.map((r) => at.get(r[0])), kept.map((r) => { const step = last - r[1]; last = r[1]; return step; }), ...(kept[0]?.length > 2 ? [kept.map((r) => r[2])] : [])]; };
   const each = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, pack(v)]));
-  return { ...data, open: each(data.open), mega: each(data.mega), cups: data.cups.map((c) => ({ ...c, species: c.species.filter((id) => at.has(id)).map((id) => at.get(id)) })) };
+  const { waiting, ...page } = data; // the page only needs to know that nothing is known of those
+  return { ...page, open: each(data.open), mega: each(data.mega), cups: data.cups.map((c) => ({ ...c, species: c.species.filter((id) => at.has(id)).map((id) => at.get(id)) })) };
 }

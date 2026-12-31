@@ -292,7 +292,7 @@ export function showAll(o: AllOutcome) {
     ${reviewHtml(count, byHand, reviewText)}
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}
-      <p class="meta">Left alone altogether: any that is newer than the rankings.</p>
+      <p class="meta">Left alone altogether: any too new to have a ranking.</p>
       <h3 class="group">What was checked</h3>
       <p class="meta checked">No keeper IV matches any string, at any level, in every form, and no string selects a species it isn't for.</p>
     </details>`);
@@ -328,7 +328,7 @@ function leftAlone(dex: number, o: AllOutcome): string | null {
   if (special) return `${special[1] === 'Ultra Beasts' ? 'Ultra Beasts are' : `${special[1]} Pokémon are`} never sorted, unless you change that under What to keep`;
   if (o.out.includes(dex)) return 'there is no room in a paste for all it keeps';
   if (rankedDexes(RANKINGS).has(dex)) return 'the game never lets you transfer it';
-  return 'it is newer than the rankings';
+  return 'it is too new to have a ranking';
 }
 function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);

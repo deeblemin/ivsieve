@@ -16,7 +16,7 @@ export default defineConfig({
     input: { index: 'index.html' },
     // The game-language word tables load as their own file, in parallel with the main script, as they did when a second page shared them.
     // The species table (packed, with its unpacker) too: it changes only when the data is rebuilt, so returning players
-    // keep it cached across code-only releases. The rankings likewise: they change once a month, and only "All species" loads them.
+    // keep it cached across code-only releases. The rankings likewise: they change about five times a month, and only "All species" loads them.
     output: { manualChunks: (id) => (/src\/app\/i18n\.ts|src\/data\/terms\.json/.test(id) ? 'i18n' : id.includes('ivsieve-species') || /src\/data\/pack\.ts/.test(id) ? 'species' : id.includes('ivsieve-packed-rankings') ? 'rankings' : undefined) },
   } },
 });

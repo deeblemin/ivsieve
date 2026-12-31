@@ -1,7 +1,7 @@
 /** What "All species" goes by: how pvpoke's rankings are read, when they are taken again, and what is refused. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS module without types
-import { CUP_SPECIES, OPEN, SPECIAL, cupChanges, cupsIn, dueForRefresh, mergeCups, packRankings, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from '../../scripts/rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, SPECIAL, cupsIn, mergeCups, packRankings, raidAttackers, rankingProblems, rows, sameRankings, serializeRankings, specialIn, unrankedIn, waitingIn } from '../../scripts/rankings-lib.mjs';
 import now from '../../src/data/rankings.json';
 import species from '../../src/data/species.json';
 import { unpackRankings } from '../../src/data/rankings-pack';
@@ -28,8 +28,6 @@ describe('reading a ranking', () => {
   it('takes a cup that is new or back on any day, and leaves the others as they are until the next refresh', () => {
     const before = [{ id: 'paw-1500', date: '2026-12-10' }, { id: 'holiday-1500', date: '2026-12-13' }, { id: 'love-1500', date: '2026-02-10', ended: true }];
     const offered = [{ id: 'love-1500' }, { id: 'fighting-1500' }, { id: 'paw-1500' }];
-    expect(cupChanges(offered, before)).toEqual({ take: [{ id: 'love-1500' }, { id: 'fighting-1500' }], ended: true });
-    expect(cupChanges([{ id: 'paw-1500' }, { id: 'holiday-1500' }], before)).toEqual({ take: [], ended: false });
     const ids = offered.map((c) => c.id), fighting = { id: 'fighting-1500', date: '2026-12-29' }, love = { id: 'love-1500', date: '2026-12-29' };
     expect(mergeCups([love, fighting], before, ids)).toEqual([love, fighting, before[0], { ...before[1], ended: true }]);
     // One whose file did not arrive stays as it was: still ended, or still there.
@@ -47,11 +45,23 @@ describe('reading a ranking', () => {
   });
 });
 
-describe('when new rankings are taken', () => {
-  it.each([
-    [null, '2026-12-30', true], ['2026-12-30', '2026-12-31', false], ['2026-12-30', '2027-01-09', false], ['2026-12-30', '2027-01-10', true],
-    ['2027-01-10', '2027-01-11', false], ['2027-01-12', '2027-02-09', false], ['2027-01-12', '2027-02-10', true], ['2026-12-10', '2027-03-01', true], ['2027-02-10', '2027-03-09', false],
-  ])('last %s, today %s: %s', (date, today, due) => { expect(dueForRefresh(date && { date }, today)).toBe(due); });
+describe('when new rankings are written', () => {
+  it('only if something but the days changed', () => {
+    const later = copy(); later.date = '2030-01-01'; later.cups.forEach((c: any) => { c.date = '2030-01-01'; });
+    expect(sameRankings(now, later)).toBe(true);
+    later.open.great[5][1] -= 1;
+    expect(sameRankings(now, later)).toBe(false);
+    expect(sameRankings(now, null)).toBe(false);
+  });
+  it('a new number without a ranking waits 30 days, from the day it was first seen, before it counts as unranked', () => {
+    const before = { unranked: [132], waiting: { 1026: '2027-01-01' } };
+    expect(waitingIn([132, 1026, 1027], before, '2027-01-30')).toEqual({ unranked: [132], waiting: { 1026: '2027-01-01', 1027: '2027-01-30' } });
+    expect(waitingIn([132, 1026, 1027], before, '2027-01-31')).toEqual({ unranked: [132, 1026], waiting: { 1027: '2027-01-31' } });
+    expect(waitingIn([132], before, '2027-01-02')).toEqual({ unranked: [132] }); // ranked since
+    expect(waitingIn([132], { unranked: [] }, '2027-01-02').waiting).toEqual({ 132: '2027-01-02' });
+    expect(waitingIn([132], null, '2027-01-02')).toEqual({ unranked: [132] });
+    expect(packRankings({ ...copy(), waiting: { 1026: '2027-01-01' } }, species.map((s) => s.id))).not.toHaveProperty('waiting');
+  });
 });
 
 describe('what is refused', () => {
@@ -106,5 +116,6 @@ it('ranks raid attackers by what their moves do, never for Normal, and leaves ou
 it('names the species no ranking has, but none that evolves into a ranked one', () => {
   const rows = [{ id: 'azurill', dex: 298 }, { id: 'marill', dex: 183, from: 298 }, { id: 'azumarill', dex: 184, from: 183 }, { id: 'ditto', dex: 132 }, { id: 'charizard', dex: 6 }, { id: 'charizard_mega_y', dex: 6 }];
   expect(unrankedIn(rows, { open: { great: [['azumarill', 95]] }, mega: { great: [['charizard_mega_y', 88, 2]] } })).toEqual([132]);
-  expect((now as any).unranked).toEqual(unrankedIn(species, now as any));
+  const { unranked, waiting = {} } = now as any;
+  expect([...unranked, ...Object.keys(waiting).map(Number)].sort((a, b) => a - b)).toEqual(unrankedIn(species, now as any));
 });

@@ -363,7 +363,7 @@ describe('looking a species up', () => {
     type($<HTMLInputElement>('#look-sp'), 'Mewtwo');
     await flush();
     expect(text('#look-out')).toContain('Mewtwo is left alone: Legendary Pokémon are never sorted');
-    expect(text('.stays')).toContain('Left alone altogether: any that is newer than the rankings.');
+    expect(text('.stays')).toContain('Left alone altogether: any too new to have a ranking.');
   });
   it('says what is kept of one that no ranking has: the best where it has the CP', async () => {
     type($<HTMLInputElement>('#look-sp'), 'Smeargle');

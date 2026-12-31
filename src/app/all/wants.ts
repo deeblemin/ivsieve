@@ -87,7 +87,7 @@ const comesFrom = once((s: SpeciesRow): number[] => [...new Set([...lineOf(s), .
 /** What an exception is about: its species, and unless it is for that one alone, what evolves into it. */
 export const scopeOf = (t: Target, s: SpeciesRow): number[] => (t.family ? lineOf(s) : [storageForm(s).dex]);
 
-/** Every number some ranking has, or that evolves into one. Those that were in the game then but in no ranking are `unranked`. Any other is newer than the rankings, so nothing is known of it, and it is never sorted. */
+/** Every number some ranking has, or that evolves into one. Those that were in the game then but in no ranking are `unranked`. Any other is too new to have a ranking, so nothing is known of it, and it is never sorted. */
 let known: { of: Rankings; dexes: Set<number> } | undefined;
 export function rankedDexes(data: Rankings): Set<number> {
   if (known?.of !== data) {

@@ -1,5 +1,5 @@
 /* What "All species" goes by: pvpoke's PvP rankings, the best raid attackers, and which species are Legendary, Mythical or Ultra
-   Beasts. Built by scripts/build-rankings.mjs, about once a month. Loaded only for a setup of that kind. */
+   Beasts. Built by scripts/build-rankings.mjs on any night something changed. Loaded only for a setup of that kind. */
 import raw from './rankings.json';
 
 /** The leagues, by the names the settings use. */

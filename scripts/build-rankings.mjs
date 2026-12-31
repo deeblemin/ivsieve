@@ -1,10 +1,10 @@
 // Builds src/data/rankings.json, what "All species" goes by: pvpoke's rankings (MIT License, (c) 2019 pvpoke) and the best raid
 // attackers, worked out from the game's own data.
-// Usage: node scripts/build-rankings.mjs [--force] [--accept]
-// If this month's are here already (new ones are taken from the 10th on), only takes limited cups that are new, unless --force is given. Refuses to overwrite when something looks wrong, unless --accept is.
+// Usage: node scripts/build-rankings.mjs [--accept]
+// Writes only if something changed. Refuses to overwrite when something looks wrong, unless --accept is given.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { GAME_MASTER, getJson } from './game-sources.mjs';
-import { CUP_SPECIES, OPEN, cupChanges, cupsIn, dueForRefresh, mergeCups, raidAttackers, rankingProblems, rows, serializeRankings, specialIn, unrankedIn } from './rankings-lib.mjs';
+import { CUP_SPECIES, OPEN, cupsIn, mergeCups, raidAttackers, rankingProblems, rows, sameRankings, serializeRankings, specialIn, unrankedIn, waitingIn } from './rankings-lib.mjs';
 
 const args = new Set(process.argv.slice(2));
 const OUT = new URL('../src/data/rankings.json', import.meta.url);
@@ -25,16 +25,6 @@ async function cupRankings(list) {
   }
   return out;
 }
-if (!args.has('--force') && !dueForRefresh(before, today)) {
-  const { take, ended } = cupChanges(offered, before.cups), taken = await cupRankings(take);
-  if (!taken.length && !ended) {
-    console.log(`rankings are from ${before.date}: nothing to do until the 10th of the next month`);
-    process.exit(0);
-  }
-  writeFileSync(OUT, serializeRankings({ ...before, cups: mergeCups(taken, before.cups, offered.map((c) => c.id)) }));
-  console.log(`limited cups: ${taken.map((c) => `took ${c.name}`).join(', ') || 'none new'}${ended ? '; some have ended' : ''}. The other rankings stay those of ${before.date}`);
-  process.exit(0);
-}
 const game = await getJson(GAME_MASTER);
 const special = specialIn(gm.pokemon);
 const open = {}, mega = {};
@@ -42,9 +32,13 @@ for (const [league, cup, cp] of OPEN) open[league] = rows(await ranking(cup, cp)
 for (const [league, , cp] of OPEN.slice(0, 3)) mega[league] = rows(await ranking('mega', cp), known, true);
 const cups = await cupRankings(offered);
 const data = {
-  date: today, open, mega, cups: mergeCups(cups, before?.cups, offered.map((c) => c.id)), special, unranked: unrankedIn(species, { open, mega }),
+  date: today, open, mega, cups: mergeCups(cups, before?.cups, offered.map((c) => c.id)), special, ...waitingIn(unrankedIn(species, { open, mega }), before, today),
   raid: raidAttackers(game, { released: new Set(species.map((s) => s.dex)), special: new Set(Object.values(special).flat()) }),
 };
+if (sameRankings(data, before)) {
+  console.log(`nothing changed since ${before.date}`);
+  process.exit(0);
+}
 const problems = rankingProblems(data, before);
 if (problems.length && !args.has('--accept')) {
   console.error('Rankings look wrong, not writing:\n' + problems.join('\n'));
