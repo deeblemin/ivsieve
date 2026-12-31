@@ -390,6 +390,15 @@ it('copies the search for what is left, and the strings, as shown', async () => 
   expect(write.mock.calls.at(-1)![0]).toBe(pieces()[0]);
 });
 
+it('says that the search for what stayed is for after the transfer, below the way to look before it', async () => {
+  await kind('all');
+  expect(text('#rest h3')).toBe('After you transfer: check what stayed');
+  expect(text('#rest')).toContain(`only once you have transferred what all ${pieces().length} pastes found`);
+  expect(text('#rest')).toContain("Don't transfer them all.");
+  expect($('.review').compareDocumentPosition($('#rest')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(text('.how-steps')).toContain(`“${text('#rest h3')}”`); // the steps and the questions name it
+});
+
 it('says when the last copy was, and how far back to go', async () => {
   await kind('all');
   $$('.piece .copy').forEach((b) => b.click());

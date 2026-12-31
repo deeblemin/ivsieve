@@ -284,12 +284,13 @@ export function showAll(o: AllOutcome) {
     ${lookHtml(o)}
     ${longer && onApple() ? `<p class="hint" id="one-paste">On an iPhone or iPad, one paste may do all of this. <button type="button" class="link" id="go-len">Choose ${n(longer)} characters or more</button> under This device, then run the paste test there.</p>` : ''}
     ${piecesHtml(texts, o.pieces.map((p) => `${n(p.dexes.length)} species`), copiedLately(texts), input.maxLen, '')}
-    <div class="before" id="rest"><h3>Then check what's left</h3>
-      <p>This search shows what stayed from the same catches: your keepers, and others that look like one to a search. Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
-      <button type="button" class="ghost" data-xcopy="${LEFT}">Copy the search for what's left</button></div>
     ${note}
-    ${stepsHtml(byHand, `Use the search under “Then check what's left” to look through the rest.`)}
+    ${stepsHtml(byHand, `Then use the search under “After you transfer: check what stayed”.`)}
     ${reviewHtml(count, byHand, reviewText)}
+    <div class="before" id="rest"><h3>After you transfer: check what stayed</h3>
+      <p>Use this search only once you have transferred what ${count === 1 ? 'the paste' : `all ${count} pastes`} found. Before that, it also shows what they would transfer.</p>
+      <p>It finds what stayed of ${shadowsOf(state) === 'only' ? 'the Shadow Pokémon' : 'the Pokémon'} ${caught}: your keepers, and others that look like one to a search. <b>Don't transfer them all.</b> Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
+      <button type="button" class="ghost" data-xcopy="${LEFT}">Copy the search for what stayed</button></div>
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}
       <p class="meta">Left alone altogether: any too new to have a ranking.</p>
@@ -301,7 +302,7 @@ export function showAll(o: AllOutcome) {
 }
 /** iPhones and iPads take much longer pastes than Android. An iPad says it is a Mac, but no Mac has a touch screen. */
 const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-/** Where the search for what's left is among the texts a button copies (0 to 3 are taken). */
+/** Where the search for what stayed is among the texts a button copies (0 to 3 are taken). */
 const LEFT = 4;
 
 /* ---------- looking a species up ---------- */
