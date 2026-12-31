@@ -65,10 +65,13 @@ describe('the example in the guide to deep dives', () => {
     expect(top(310)).toContain('0,4,10');
     expect(top(309)).not.toContain('0,4,10');
   });
-  it('opens as a setup that keeps them, and the top 100', () => {
+  it('opens as setups that keep them, and the top 100: one for picked species, one for all', () => {
     const link = links(parse('public/pvp-iv-deep-dive.html'), 'a[href*="#"]');
-    expect(link).toHaveLength(1);
-    const kept = new Set(plan(decodeState(link[0].replace('/#s=', ''))).entries.flatMap((e) => e.keepers.map(String)));
+    expect(link).toHaveLength(2);
+    const [one, all] = link.map((l) => decodeState(l.replace('/#s=', '')));
+    expect([!!one.all, !!all.all]).toEqual([false, true]);
+    expect(all.targets).toEqual(one.targets);
+    const kept = new Set(plan(one).entries.flatMap((e) => e.keepers.map(String)));
     for (const iv of [...spread.map(String), ...top(100)]) expect(kept, iv).toContain(iv);
   });
 });
