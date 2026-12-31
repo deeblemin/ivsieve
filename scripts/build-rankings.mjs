@@ -8,6 +8,8 @@ import { CUP_SPECIES, OPEN, cupsIn, mergeCups, raidAttackers, rankingProblems, r
 
 const args = new Set(process.argv.slice(2));
 const OUT = new URL('../src/data/rankings.json', import.meta.url);
+// Only ever pvpoke's master branch. Its preview of the next season rests on guesses about moves: it is made on a branch of its own, shown at an
+// address of its own, and merged on the day the season starts.
 const PVPOKE = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/';
 const ranking = (cup, cp) => getJson(`${PVPOKE}rankings/${cup}/overall/rankings-${cp}.json`);
 

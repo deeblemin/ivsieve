@@ -51,7 +51,7 @@ jobs:
             const open = mine.find((i) => i.state === 'open');
             if (open) await github.rest.issues.createComment({ ...context.repo, issue_number: open.number, body });
             else await github.rest.issues.create({ ...context.repo, title, body, assignees: [context.repo.owner] });
-      # What setups for all species go by. PvPoke changes its rankings on about five days a month, most around a new season; other nights this writes nothing. If it fails, or the new ones look
+      # What setups for all species go by. PvPoke changes its rankings on about four days a month; other nights this writes nothing. If it fails, or the new ones look
       # wrong, the site keeps the ones it has, everything else goes on, and it is tried again the next day.
       - name: Build the PvP rankings and raid attackers (refuses suspicious changes)
         id: rankings
