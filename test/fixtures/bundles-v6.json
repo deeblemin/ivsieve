@@ -1,0 +1,728 @@
+[
+  {
+    "name": "every version 6 link",
+    "link": "6.eJytVEtu2zAQvUr8CnTFBJJiJy13CYq2QNv0AIYXY2lsC6YogqTiuIY37Tl6gCx7hhwlFylIWf72t-hGEDnDmffIN28FBzlcQUPiAxt_lsiz52_fn7_-gICPIWc4L9lBgr40FdlSKaxHa7H6U1ys2pRt3ewPdSsuynxGFQQmVJVqCTkh5VjAxkxLen67hMS4UfNwvjY3fv6pDMXT5PJiEPpBMU0bhoQqvVcMgYoePvI9K8h-IjBm52-botirflr3DhLZINkQ3EG0PC2dZ1boQG3bNcpbCt3qIiydJ-8gkJsWYNZPEghQB7hb0AMkLiFQ8GRDJdusYigdQGBmOpbtYhcxti6a3G96pLFHoLHZeJUkpyQmisZPj-Onx1MSFTnPNpwYCeTk89kbWjrIa4E5s3nf6KLe3lvYedvo3Je1JnWwfXeQOG3IFu7zZAI5RM_NSr2EQO8FRgL84C29iwmQ6L0w9-Zlz1squIj0eMI2PCZPPP4itkOl9f-Pgkdb-Dqi30LLzXna778WuUkHSXqetf9Z-Mchkqt_RHJ6UVTUCxwh6Ha7FjdKnUUxKQW5Wh8822Wyn5VC4AFyOBzuRm0kVv88bGEo-kl8hSOR024M-xdZK5_hEEY1rp3AUjc69prVC0joWjPaHGdKW_q6Gu-FFdN9F68o4DQx6jxZd4TzaP661lOy-aw-POdtc3pso_gtwcGuBOsp2f0CIO8pn_92bI6KjLpH2SQGi9250tQy-fC4eWNixBlb6ul5OkiSsF3xlHZkqaob7SFRLzRE_Mp9HV0lbXdIvEqi50VEEtcBLTvfGYvLaxsgXycXwT80k41utA4-WBYRfPt705LdXJurbdAuqqWflTkFA4w3PmZykYYJHaO98CJYyIEQ02xfiBl-cTOjLYAQWodxUEFihnTpZhBYRMbRPCTGYWZIe8Z6_RO1oyr_",
+    "lang": {
+      "lang": "spanish",
+      "words": {
+        "shiny": "brillante"
+      }
+    },
+    "setups": [
+      {
+        "name": "Kept 0: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "Kept 2: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "medicham",
+              "family": false,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": "103.5"
+                },
+                {
+                  "league": "little",
+                  "maxLevel": 40,
+                  "bestBuddy": false,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "250",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "registeel",
+              "family": true,
+              "rules": [
+                {
+                  "league": "ultra",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "stats",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "2400",
+                  "atkMin": "0",
+                  "atkMax": "3",
+                  "defMin": "12",
+                  "defMax": "15",
+                  "hpMin": "10",
+                  "hpMax": "15",
+                  "productMin": "2100",
+                  "bulkMin": "28000",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "flabébé",
+              "family": true,
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 7,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": false,
+          "keepFunctional": false,
+          "keepNundo": false,
+          "guardsOff": [
+            "!shiny",
+            "!#"
+          ],
+          "guardsOn": [],
+          "extraGuards": "!#pvp&!traded",
+          "prefer": "left",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "Kept 4: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [
+            "!traded",
+            "cp-1449,cp1501-2449,cp2501-"
+          ],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "Kept 6: ポケ",
+        "state": {
+          "targets": [
+            {
+              "species": "azumarill",
+              "family": true,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [
+            "!shadow"
+          ],
+          "guardsOn": [
+            "shadow"
+          ],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {}
+        }
+      },
+      {
+        "name": "All 0",
+        "state": {
+          "targets": [],
+          "catchDays": 30,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {},
+          "all": {
+            "leagues": [
+              "great",
+              "ultra",
+              "master"
+            ],
+            "cups": [],
+            "megas": true,
+            "amount": "most",
+            "own": {
+              "species": "100",
+              "top": "100",
+              "master": "20",
+              "rest": "20",
+              "score": "75",
+              "near": "90"
+            },
+            "raid": "10",
+            "raidAttack": false,
+            "sort": [],
+            "pastes": "usual"
+          }
+        }
+      },
+      {
+        "name": "All 1",
+        "state": {
+          "targets": [
+            {
+              "species": "medicham",
+              "family": false,
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "bulk",
+                  "topN": "40",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                },
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "stats",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "104.2",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "plusle",
+              "family": true,
+              "how": "none",
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "minun",
+              "family": true,
+              "how": "none",
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "spiritomb",
+              "family": true,
+              "how": "leave",
+              "rules": [
+                {
+                  "league": "great",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "machamp",
+              "family": true,
+              "stars": false,
+              "rules": [
+                {
+                  "league": "ultra",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "100",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "garchomp",
+              "family": true,
+              "stars": true,
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "5",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            },
+            {
+              "species": "gengar",
+              "family": true,
+              "stars": "attack",
+              "rules": [
+                {
+                  "league": "master",
+                  "maxLevel": 50,
+                  "bestBuddy": true,
+                  "mode": "top",
+                  "rankBy": "product",
+                  "topN": "5",
+                  "cpMin": "",
+                  "atkMin": "",
+                  "atkMax": "",
+                  "defMin": "",
+                  "defMax": "",
+                  "hpMin": "",
+                  "hpMax": "",
+                  "productMin": "",
+                  "bulkMin": "",
+                  "topAtkMin": ""
+                }
+              ]
+            }
+          ],
+          "catchDays": 12,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {},
+          "all": {
+            "leagues": [
+              "little",
+              "great"
+            ],
+            "cups": [
+              "spring-1500"
+            ],
+            "megas": false,
+            "amount": "own",
+            "own": {
+              "species": "60",
+              "top": "80",
+              "master": "7",
+              "rest": "12",
+              "score": "70.5",
+              "near": "0"
+            },
+            "raid": "5",
+            "raidAttack": true,
+            "sort": [
+              "mythical",
+              "ultrabeast"
+            ],
+            "pastes": "fewer"
+          }
+        }
+      },
+      {
+        "name": "All 2",
+        "state": {
+          "targets": [],
+          "catchDays": 0,
+          "fresh": false,
+          "maxLen": 5000,
+          "keepHundo": true,
+          "keepFunctional": true,
+          "keepNundo": true,
+          "guardsOff": [],
+          "guardsOn": [],
+          "extraGuards": "",
+          "prefer": "pastes",
+          "lang": "english",
+          "words": {},
+          "all": {
+            "leagues": [],
+            "cups": [],
+            "megas": true,
+            "amount": "most",
+            "own": {
+              "species": "100",
+              "top": "100",
+              "master": "20",
+              "rest": "20",
+              "score": "75",
+              "near": "90"
+            },
+            "raid": "all",
+            "raidAttack": false,
+            "sort": [],
+            "pastes": "usual"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -2,13 +2,14 @@
    to several, or the one a link put on screen. Loaded the first time it is needed, so the main script stays
    small. The page hands it the setups and does the saving, through init(). */
 import type { SpeciesRow } from '../data';
+import { leaguesText, noPvp, RAID_LABELS, rulesText } from './all/text';
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
 import { KEEPS, langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
 import { paint } from './paint';
 import { MAX_SETUPS, addSetups, autoName, ownName, placeholder, roomFor, sentKey, cleanName, MAX_NAME, type Incoming, type Setup, type Store } from './setups';
-import { GUARD_LABELS, OPTIONAL_GUARDS, SHORT, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
+import { GUARD_LABELS, OPTIONAL_GUARDS, SHORT, SPECIAL_LABELS, shadowsOf, typedTerms, type PastedLink, type Rule, type State, type Target } from './state';
 
 /** shown: adding the one setup that a link put on screen, whose game language the page has asked about already. */
 type Mode = 'copy' | 'add' | 'shown';
@@ -48,6 +49,10 @@ let turn = 0;
 
 /** "Azumarill, Medicham, Registeel +2 · Great, Ultra" */
 function about(st: State): string {
+  if (st.all) {
+    const k = st.targets.filter((t) => t.species).length;
+    return ['All species', noPvp(st.all) ? 'none kept for PvP' : st.all.leagues.length ? leaguesText(st.all.leagues) : 'limited cups', ...(k ? [many(k, 'exception')] : [])].join(' · ');
+  }
   const names = [...new Set(st.targets.map((t) => p.speciesName(t.species)).filter((x): x is string => !!x))];
   const leagues = [...new Set(st.targets.flatMap((t) => t.rules.map((r) => SHORT[r.league])))];
   return names.length ? `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''} · ${leagues.join(', ')}` : 'No species yet';
@@ -71,20 +76,22 @@ function seeHtml(st: State): string {
   const cards = new Map<string, [names: string[], earlier: string[]]>();
   for (const t of st.targets) if (t.species) {
     const name = p.speciesName(t.species), before = name ? p.family({ ...t, family: true }).slice(1) : [];
-    const asks = [...t.rules.map((r) => spread(t, r)), before.length && !t.family ? 'Earlier evolutions not sorted: ' : 'Earlier evolutions sorted too: '].join('\n');
+    const asks = [...(t.how ? [t.how === 'leave' ? 'Left alone: never selected' : 'Keeps none for PvP'] : t.rules.map((r) => spread(t, r))), ...(t.stars === undefined ? [] : [t.stars ? '3-star ones kept' : '3-star ones not kept']), before.length && !t.family ? 'Earlier evolutions not sorted: ' : 'Earlier evolutions sorted too: '].join('\n');
     const [names, earlier] = cards.get(asks) ?? cards.set(asks, [[], []]).get(asks)!;
     names.push(name ?? 'Unknown species'); earlier.push(...before);
   }
   const off = unprotected(st), kept = DEFAULTS.filter((x) => !off.includes(x)).map(lowerFirst), own = typedTerms(st.extraGuards), shadows = shadowsOf(st);
   const more = [...OPTIONAL_GUARDS.filter(([g]) => st.guardsOn.includes(g)).map(([, label]) => lowerFirst(label)), ...(own !== st.extraGuards ? ['3 stars or better'] : [])];
+  const sorted = st.all ? SPECIAL_LABELS.filter(([k]) => st.all!.sort.includes(k)).map(([, label]) => label) : [];
   const also = [
+    ...(st.all ? [rulesText(st.all), st.all.raid === 'none' ? 'Keeps no 3-star ones for raids.' : `3-star ones kept for raids: ${lowerFirst(RAID_LABELS.find(([v]) => v === st.all!.raid)![1])}.`, ...(sorted.length ? [`Sorts these too: ${list(sorted)}.`] : [])] : []),
     `Sorts ${shadows === 'only' ? 'only Shadow Pokémon' : 'Pokémon'} caught ${st.catchDays ? `in the last ${st.catchDays === 1 ? '24 hours' : many(st.catchDays, 'day')}` : 'at any time'}${{ none: ', but no Shadow Pokémon', both: ', Shadow Pokémon included', only: '' }[shadows]}.`,
     ...(kept.length ? [`Protects ${off.length ? 'the rest of ' : ''}the site's defaults: ${few(kept)}.`] : []),
     ...(more.length ? [`Also protects: ${list(more)}.`] : []),
     ...(own.trim() ? [`Custom exclusions: ${own}`] : []),
     ...(st.prefer === 'left' ? ['Prefers fewest left to check.'] : []),
   ];
-  return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">Keeps these IVs:</p><ul>${[...cards].map(([asks, [names, earlier]]) => `<li><b>${esc(names.join(', '))}</b>${(earlier.length ? asks + few([...new Set(earlier)]) : asks.replace(/\n[^\n]*$/, '')).split('\n').map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
+  return `<details class="bulk-see"${one() ? ' open' : ''}><summary><span><b>Settings:</b> ${esc(about(st))}</span></summary><div>${cards.size ? `<p class="hint">${st.all ? 'Exceptions' : 'Keeps these IVs'}:</p><ul>${[...cards].map(([asks, [names, earlier]]) => `<li><b>${esc(names.join(', '))}</b>${(earlier.length ? asks + few([...new Set(earlier)]) : asks.replace(/\n[^\n]*$/, '')).split('\n').map((x) => `<span class="meta">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : ''}${also.map((x) => `<p class="hint">${esc(x)}</p>`).join('')}</div></details>`;
 }
 /** Kept while the panel is open, as every tick and letter typed draws it again: until the names of species may have changed (follow). */
 let seen = new WeakMap<State, string>();

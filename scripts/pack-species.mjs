@@ -3,6 +3,7 @@
 // script and the worker alike. src/data/pack.ts unpacks it; a test checks the round trip gives the file back exactly.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { packRankings } from './rankings-lib.mjs';
 
 /** The id a name gives: "Mr. Mime (Galarian)" gives "mr_mime_galarian". Must match idFromName in src/data/pack.ts. */
 export const idFromName = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -44,6 +45,26 @@ export function speciesPlugin({ fromPage = false } = {}) {
       this.addWatchFile?.(file);
       const packed = packSpecies(JSON.parse(readFileSync(file, 'utf8')));
       return `import { unpack } from ${JSON.stringify(unpacker)};\nexport default unpack(${JSON.stringify(packed)});\n`;
+    },
+  };
+}
+
+/** Vite plugin: importing rankings.json gives what the file holds, shipped with species as places in the species table. */
+export function rankingsPlugin() {
+  // The packed data is a module of its own: it is what vite.config.ts keeps in a file apart, without the species table it refers to.
+  const VIRTUAL = '\0ivsieve-rankings', DATA = '\0ivsieve-packed-rankings';
+  const at = (path) => fileURLToPath(new URL(path, import.meta.url));
+  const file = at('../src/data/rankings.json'), species = at('../src/data/species.json');
+  return {
+    name: 'ivsieve-pack-rankings',
+    enforce: 'pre',
+    resolveId(source) { return source.endsWith('/rankings.json') && !source.includes('?') ? VIRTUAL : source === 'ivsieve-packed-rankings' ? DATA : null; },
+    load(id) {
+      if (id === VIRTUAL) return `import { unpackRankings } from ${JSON.stringify(at('../src/data/rankings-pack.ts'))};\nimport rows from ${JSON.stringify(species)};\nimport packed from 'ivsieve-packed-rankings';\nexport default unpackRankings(packed, rows.map((s) => s.id));\n`;
+      if (id !== DATA) return null;
+      this.addWatchFile?.(file);
+      const ids = JSON.parse(readFileSync(species, 'utf8')).map((s) => s.id);
+      return `export default ${JSON.stringify(packRankings(JSON.parse(readFileSync(file, 'utf8')), ids))};\n`;
     },
   };
 }

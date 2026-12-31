@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPicked } from './open';
 
 /** Collect script errors so any browser-specific crash fails the test. */
 function watchErrors(page: Page) {
@@ -9,7 +10,7 @@ function watchErrors(page: Page) {
 }
 
 async function ready(page: Page) {
-  await page.goto('./');
+  await openPicked(page);
   await expect(page.locator('.piece code').first()).toBeVisible({ timeout: 45_000 });
 }
 

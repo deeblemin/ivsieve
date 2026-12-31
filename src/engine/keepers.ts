@@ -1,6 +1,6 @@
 /* Which IVs are keepers: those within the limits, or at the top of a ranking. */
 import { ALL_IVS, asTyped, bestStats } from './stats';
-import { cpmAt } from './cpm';
+import { ALL_LEVELS, CPMS, cpmAt } from './cpm';
 import type { BaseStats, Bound, IV, KeeperSpec } from './types';
 
 const within = (v: number, b?: Bound) => !b || ((b.min === undefined || v >= b.min) && (b.max === undefined || v <= b.max));
@@ -29,8 +29,14 @@ export type RankBy = 'product' | 'bulk';
  * rounded, is kept if it scores as well, on top of the N: it never takes the place of one that does reach it.
  */
 export function topKeepers(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0, minAtk = 0): IV[] {
-  const lists = (bestBuddy ? [maxLevel, maxLevel + 1] : [maxLevel]).map((L) => topAt(base, cap, L, n, by, minCp, minAtk));
-  return ALL_IVS.filter((_, i) => lists.some((keep) => keep[i]));
+  const keep = topKeeperSet(base, cap, maxLevel, bestBuddy, n, by, minCp, minAtk);
+  return ALL_IVS.filter((_, i) => keep[i]);
+}
+/** The same as a table: 1 at each kept IV's place in ALL_IVS (its ivIndex). */
+export function topKeeperSet(base: BaseStats, cap: number | null, maxLevel: number, bestBuddy: boolean, n: number, by: RankBy, minCp = 0, minAtk = 0): Uint8Array {
+  const keep = topAt(base, cap, maxLevel, n, by, minCp, minAtk);
+  if (bestBuddy) topAt(base, cap, maxLevel + 1, n, by, minCp, minAtk).forEach((v, i) => { if (v) keep[i] = 1; });
+  return keep;
 }
 
 interface Ranking { scores: Float64Array; ranked: Float64Array }
@@ -46,16 +52,35 @@ function ranking(base: BaseStats, cap: number | null, L: number, by: RankBy, min
   // Plain loops here: Float64Array.from and filter take several times as long.
   const scores = new Float64Array(ALL_IVS.length).fill(-1), reached = new Float64Array(ALL_IVS.length);
   let count = 0;
-  for (let i = 0; i < ALL_IVS.length; i++) {
+  if (minCp || minAtk) for (let i = 0; i < ALL_IVS.length; i++) {
     const s = bestStats(base, ALL_IVS[i], cap, L);
     if (!s || (minAtk && asTyped(s.atk, minAtk) < minAtk) || s.cp < minCp) continue;
     scores[i] = by === 'product' ? s.product : s.def * s.hp;
     if (s.atk >= minAtk) reached[count++] = scores[i];
-  }
+  } else count = eachScore(base, cap, L, by, scores, reached);
   const made = { scores, ranked: reached.subarray(0, count).sort() }; // numbers alone: far quicker than sorting the IVs
   if (rankings.size >= 250) rankings.clear(); // bounded: 64 KB each
   rankings.set(key, made);
   return made;
+}
+/** The scores without a minimum, as bestStats works them out, digit for digit, but without an object for each IV: hundreds of species
+ * are ranked at once in a setup for all of them. Returns how many IVs fit under the cap. */
+function eachScore(b: BaseStats, cap: number | null, L: number, by: RankBy, scores: Float64Array, reached: Float64Array): number {
+  const top = Math.min(ALL_LEVELS.length - 1, Math.floor((L - 1) * 2 + 1e-9)), most = cap ?? Infinity, roots = Array.from({ length: 16 }, (_, k) => [Math.sqrt(b.def + k), Math.sqrt(b.hp + k)]);
+  if (top < 0) return 0;
+  const cp = (stats: number, li: number) => Math.max(10, Math.floor((stats * CPMS[li] * CPMS[li]) / 10));
+  let count = 0, at = top;
+  for (let i = 0; i < ALL_IVS.length; i++) {
+    const iv = ALL_IVS[i], stats = (b.atk + iv[0]) * roots[iv[1]][0] * roots[iv[2]][1];
+    // The last IV's level is this one's, or near it: a step or two in place of a search through all of them.
+    while (at < top && cp(stats, at + 1) <= most) at++;
+    while (at >= 0 && cp(stats, at) > most) at--;
+    if (at < 0) { at = 0; continue; }
+    const c = CPMS[at], bulk = (b.def + iv[1]) * c * Math.max(10, Math.floor((b.hp + iv[2]) * c));
+    scores[i] = by === 'product' ? (b.atk + iv[0]) * c * ((b.def + iv[1]) * c) * Math.max(10, Math.floor((b.hp + iv[2]) * c)) : bulk;
+    reached[count++] = scores[i];
+  }
+  return count;
 }
 /** The IVs topKeepers keeps at one level, by place in ALL_IVS. */
 function topAt(base: BaseStats, cap: number | null, L: number, n: number, by: RankBy, minCp: number, minAtk: number): Uint8Array {

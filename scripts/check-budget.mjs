@@ -7,8 +7,11 @@ const gz = (p) => gzipSync(readFileSync(new URL(p, dist))).length;
 const assets = readdirSync(new URL('assets/', dist));
 const pick = (re) => assets.filter((f) => re.test(f)).map((f) => 'assets/' + f);
 const KB = 1024;
+/** Every script the page asks for right away: the bundler may move parts of the main one into files of their own, which the page then lists too. */
+const first = [...new Set([...readFileSync(new URL('index.html', dist), 'utf8').matchAll(/(?:src|href)="\.\/(assets\/[\w-]+\.js)"/g)].map((m) => m[1]))].filter((f) => !/\/(species|i18n)-/.test(f));
 const budgets = [
-  ['index.html', ['index.html'], 8 * KB],
+  // 9 KB since 30 Dec 2026: the questions about “All species” (0.9 KB), and its switch.
+  ['index.html', ['index.html'], 9 * KB],
   // 64 KB since Dec 2026: the language check page (its own 4.5 KB script) was folded into the main page's word check,
   // then the device-wide language and its safety checks (link-fix confirmation, words marked as not working) were added.
   // 66 KB since 19 Dec 2026: setup names that follow the species, the name box under Options and its notes.
@@ -39,7 +42,14 @@ const budgets = [
   // 70 KB since 26 Dec 2026: top lists remembered, and names prepared only when searched (0.1 KB, for a third less start-up work on a slow phone).
   // 71.5 KB since 27 Dec 2026: “Protect them here too”, which adds what another setup keeps to this one (1 KB).
   // 72 KB since 27 Dec 2026: the strings and “Copied ✓” on the screen after a tap whose button goes away (0.2 KB), when 59 bytes were left.
-  ['main script', pick(/^index-.*\.js$/), 72 * KB],
+  // 77 KB since 30 Dec 2026: two kinds of setup, their settings, and the switch between them (5 KB, about 30 ms on slow 4G). What only
+  // “All species” needs is in files of its own (below).
+  ['main script', first, 77 * KB],
+  // “All species”: its cards and strings, the rankings, and the worker's part (once for the workers, once as the page's fallback). Loaded
+  // the first time such a setup opens. The rankings grow a little with every limited cup, as one that has ended is kept.
+  ['all species', pick(/^(view|text)-.*\.js$/), 15 * KB],
+  ['rankings', pick(/^rankings-.*\.js$/), 10 * KB],
+  ['all, in workers', pick(/^job-.*\.js$/), 8 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
   // across code-only releases. The page hands it to the workers, so it is downloaded once.
   ['species table', pick(/^species-.*\.js$/), 21 * KB],
@@ -48,8 +58,9 @@ const budgets = [
   ['word check', pick(/^wordPanel-.*\.js$/), 5 * KB],
   // Copying and adding several setups, loaded the first time it is needed.
   // 6.5 KB since 27 Dec 2026: naming each before it is added, and its settings to look at first.
+  // 8 KB since 30 Dec 2026: what a setup for all species asks for (0.2 KB).
   // 7 KB since 27 Dec 2026: whose keepers here each setup in a link would take.
-  ['several setups', pick(/^bulkPanel-.*\.js$/), 7 * KB],
+  ['several setups', pick(/^bulkPanel-.*\.js$/), 8 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
   ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.

@@ -1,0 +1,729 @@
+[
+  {
+    "name": "the example",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dfQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "an empty species row",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn0se31dfQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "every field changed, including the version 2 spread fields",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoibWVkaWNoYW0iLCJmYW1pbHkiOmZhbHNlLCJyIjpbeyJyYW5rQnkiOiJidWxrIiwidG9wQXRrTWluIjoiMTAzLjUifSx7ImxlYWd1ZSI6ImxpdHRsZSIsIm1heExldmVsIjo0MCwiYmVzdEJ1ZGR5IjpmYWxzZSwicmFua0J5IjoiYnVsayIsInRvcE4iOiIyNTAifV19LHsic3BlY2llcyI6InJlZ2lzdGVlbCIsInIiOlt7ImxlYWd1ZSI6InVsdHJhIiwibW9kZSI6InN0YXRzIiwiY3BNaW4iOiIyNDAwIiwiYXRrTWluIjoiMCIsImF0a01heCI6IjMiLCJkZWZNaW4iOiIxMiIsImRlZk1heCI6IjE1IiwiaHBNaW4iOiIxMCIsImhwTWF4IjoiMTUiLCJwcm9kdWN0TWluIjoiMjEwMCIsImJ1bGtNaW4iOiIyODAwMCJ9XX0seyJzcGVjaWVzIjoiZmxhYsOpYsOpIiwiciI6W3sibGVhZ3VlIjoibWFzdGVyIn1dfV0sImNhdGNoRGF5cyI6NywiZnJlc2giOnRydWUsImtlZXBIdW5kbyI6ZmFsc2UsImtlZXBGdW5jdGlvbmFsIjpmYWxzZSwia2VlcE51bmRvIjpmYWxzZSwiZ3VhcmRzT2ZmIjpbIiFzaGlueSIsIiEjIl0sImV4dHJhR3VhcmRzIjoiISNwdnAmIXRyYWRlZCIsInByZWZlciI6ImxlZnQifQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "medicham",
+          "family": false,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "bulk",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": "103.5"
+            },
+            {
+              "league": "little",
+              "maxLevel": 40,
+              "bestBuddy": false,
+              "mode": "top",
+              "rankBy": "bulk",
+              "topN": "250",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "registeel",
+          "family": true,
+          "rules": [
+            {
+              "league": "ultra",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "stats",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "2400",
+              "atkMin": "0",
+              "atkMax": "3",
+              "defMin": "12",
+              "defMax": "15",
+              "hpMin": "10",
+              "hpMax": "15",
+              "productMin": "2100",
+              "bulkMin": "28000",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "flabébé",
+          "family": true,
+          "rules": [
+            {
+              "league": "master",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 7,
+      "fresh": true,
+      "maxLen": 5000,
+      "keepHundo": false,
+      "keepFunctional": false,
+      "keepNundo": false,
+      "guardsOff": [
+        "!shiny",
+        "!#"
+      ],
+      "guardsOn": [],
+      "extraGuards": "!#pvp&!traded",
+      "prefer": "left",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "a game language with corrected words",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dLCJsYW5nIjoic3BhbmlzaCIsIndvcmRzIjp7InNoaW55IjoidmFyaW9jb2xvciIsImx1Y2t5IjoiY29uIHN1ZXJ0ZSJ9fQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "spanish",
+      "words": {
+        "shiny": "variocolor",
+        "lucky": "con suerte"
+      }
+    }
+  },
+  {
+    "name": "a custom paste length is left out of the link",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dfQ",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "optional protections on",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dLCJndWFyZHNPbiI6WyIhdHJhZGVkIiwiY3AtMTQ0OSxjcDE1MDEtMjQ0OSxjcDI1MDEtIl19",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [
+        "!traded",
+        "cp-1449,cp1501-2449,cp2501-"
+      ],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "only Shadow Pokémon",
+    "link": "6.eyJ0IjpbeyJzcGVjaWVzIjoiYXp1bWFyaWxsIn1dLCJndWFyZHNPZmYiOlsiIXNoYWRvdyJdLCJndWFyZHNPbiI6WyJzaGFkb3ciXX0",
+    "settings": {
+      "targets": [
+        {
+          "species": "azumarill",
+          "family": true,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [
+        "!shadow"
+      ],
+      "guardsOn": [
+        "shadow"
+      ],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {}
+    }
+  },
+  {
+    "name": "all species, as it starts",
+    "link": "6.eyJhbGwiOnt9LCJjYXRjaERheXMiOjMwfQ",
+    "settings": {
+      "targets": [],
+      "catchDays": 30,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {},
+      "all": {
+        "leagues": [
+          "great",
+          "ultra",
+          "master"
+        ],
+        "cups": [],
+        "megas": true,
+        "amount": "most",
+        "own": {
+          "species": "100",
+          "top": "100",
+          "master": "20",
+          "rest": "20",
+          "score": "75",
+          "near": "90"
+        },
+        "raid": "10",
+        "raidAttack": false,
+        "sort": [],
+        "pastes": "usual"
+      }
+    }
+  },
+  {
+    "name": "all species, every choice changed, with exceptions of each kind",
+    "link": "6.eyJ4IjpbW1sibWVkaWNoYW0iXSx7ImZhbWlseSI6ZmFsc2UsInIiOlt7InJhbmtCeSI6ImJ1bGsiLCJ0b3BOIjoiNDAifSx7Im1vZGUiOiJzdGF0cyIsImF0a01pbiI6IjEwNC4yIn1dfV0sW1sicGx1c2xlIiwibWludW4iXSx7ImhvdyI6Im5vbmUifV0sW1sic3Bpcml0b21iIl0seyJob3ciOiJsZWF2ZSJ9XSxbWyJtYWNoYW1wIl0seyJzdGFycyI6ZmFsc2UsInIiOlt7ImxlYWd1ZSI6InVsdHJhIn1dfV0sW1siZ2FyY2hvbXAiXSx7InN0YXJzIjp0cnVlLCJyIjpbeyJsZWFndWUiOiJtYXN0ZXIiLCJ0b3BOIjoiNSJ9XX1dLFtbImdlbmdhciJdLHsic3RhcnMiOiJhdHRhY2siLCJyIjpbeyJsZWFndWUiOiJtYXN0ZXIiLCJ0b3BOIjoiNSJ9XX1dXSwiYWxsIjp7ImxlYWd1ZXMiOlsibGl0dGxlIiwiZ3JlYXQiXSwiY3VwcyI6WyJzcHJpbmctMTUwMCJdLCJtZWdhcyI6ZmFsc2UsImFtb3VudCI6Im93biIsIm93biI6eyJzcGVjaWVzIjoiNjAiLCJ0b3AiOiI4MCIsIm1hc3RlciI6IjciLCJyZXN0IjoiMTIiLCJzY29yZSI6IjcwLjUiLCJuZWFyIjoiMCJ9LCJyYWlkIjoiNSIsInJhaWRBdHRhY2siOnRydWUsInNvcnQiOlsibXl0aGljYWwiLCJ1bHRyYWJlYXN0Il0sInBhc3RlcyI6ImZld2VyIn0sImNhdGNoRGF5cyI6MTJ9",
+    "settings": {
+      "targets": [
+        {
+          "species": "medicham",
+          "family": false,
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "bulk",
+              "topN": "40",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            },
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "stats",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "104.2",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "plusle",
+          "family": true,
+          "how": "none",
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "minun",
+          "family": true,
+          "how": "none",
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "spiritomb",
+          "family": true,
+          "how": "leave",
+          "rules": [
+            {
+              "league": "great",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "machamp",
+          "family": true,
+          "stars": false,
+          "rules": [
+            {
+              "league": "ultra",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "100",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "garchomp",
+          "family": true,
+          "stars": true,
+          "rules": [
+            {
+              "league": "master",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "5",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        },
+        {
+          "species": "gengar",
+          "family": true,
+          "stars": "attack",
+          "rules": [
+            {
+              "league": "master",
+              "maxLevel": 50,
+              "bestBuddy": true,
+              "mode": "top",
+              "rankBy": "product",
+              "topN": "5",
+              "cpMin": "",
+              "atkMin": "",
+              "atkMax": "",
+              "defMin": "",
+              "defMax": "",
+              "hpMin": "",
+              "hpMax": "",
+              "productMin": "",
+              "bulkMin": "",
+              "topAtkMin": ""
+            }
+          ]
+        }
+      ],
+      "catchDays": 12,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {},
+      "all": {
+        "leagues": [
+          "little",
+          "great"
+        ],
+        "cups": [
+          "spring-1500"
+        ],
+        "megas": false,
+        "amount": "own",
+        "own": {
+          "species": "60",
+          "top": "80",
+          "master": "7",
+          "rest": "12",
+          "score": "70.5",
+          "near": "0"
+        },
+        "raid": "5",
+        "raidAttack": true,
+        "sort": [
+          "mythical",
+          "ultrabeast"
+        ],
+        "pastes": "fewer"
+      }
+    }
+  },
+  {
+    "name": "all species, for somebody who plays no PvP",
+    "link": "6.eyJhbGwiOnsibGVhZ3VlcyI6W10sInJhaWQiOiJhbGwifX0",
+    "settings": {
+      "targets": [],
+      "catchDays": 0,
+      "fresh": false,
+      "maxLen": 5000,
+      "keepHundo": true,
+      "keepFunctional": true,
+      "keepNundo": true,
+      "guardsOff": [],
+      "guardsOn": [],
+      "extraGuards": "",
+      "prefer": "pastes",
+      "lang": "english",
+      "words": {},
+      "all": {
+        "leagues": [],
+        "cups": [],
+        "megas": true,
+        "amount": "most",
+        "own": {
+          "species": "100",
+          "top": "100",
+          "master": "20",
+          "rest": "20",
+          "score": "75",
+          "near": "90"
+        },
+        "raid": "all",
+        "raidAttack": false,
+        "sort": [],
+        "pastes": "usual"
+      }
+    }
+  }
+]

@@ -16,6 +16,11 @@ const SEVERAL = link({
   ],
   guardsOn: ['!traded'],
 });
+// The kind of link came with version 6.
+const ALL = `./#s=6.${Buffer.from(JSON.stringify({
+  all: { leagues: ['great', 'little'] }, catchDays: 30,
+  x: [[['swampert'], { r: [{ rankBy: 'bulk', topN: '40' }] }], [['dratini'], { how: 'none' }], [['larvitar'], { how: 'leave' }]],
+})).toString('base64url')}`;
 
 const openAll = (page: Page) => page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
 const openSetups = (page: Page) => page.locator('#setup-manage > summary').click();
@@ -27,7 +32,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   // A species with two Megas, whose note has a search of its own to copy.
   'two-megas': async (page) => { await page.goto(link({ t: [{ species: 'charizard' }] })); await settled(page); await page.locator('#two-megas summary').click(); },
   'shared-link': async (page) => {
-    await page.goto('./');
+    await picked(page);
     await settled(page);
     await page.locator('[data-k="topN"]').fill('80'); // settings of their own, so that the link's are a visitor's
     await settled(page);
@@ -48,7 +53,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('dialog')).toBeVisible();
   },
   'two-setups': async (page) => {
-    await page.goto('./');
+    await picked(page);
     await settled(page);
     await openSetups(page);
     await page.getByRole('button', { name: 'Duplicate' }).click();
@@ -63,7 +68,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   },
   // The first copy, which asks about the player's tags before it copies.
   'first-copy': async (page) => {
-    await page.goto('./');
+    await picked(page);
     await settled(page);
     await page.locator('[data-copy="0"]').click();
   },
@@ -74,15 +79,22 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('dialog')).toBeVisible();
   },
   'check-words': async (page) => {
-    await page.goto('./');
+    await picked(page);
     await settled(page);
     await page.locator('#o-lang').evaluate((e: HTMLSelectElement) => { e.value = 'german'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     await expect(page.locator('#bar-text')).toContainText(/words/i);
     await page.locator('#words-open').evaluate((e: HTMLElement) => e.click());
     await expect(page.getByRole('dialog')).toBeVisible();
   },
+  // Setups for all species: as they start, and with every part of one open: limited cups, exceptions of each sort, the look-up.
+  'all-species': async (page) => { await page.goto('./'); await settled(page); await page.locator('input[name=kind][value=all]').check(); await settled(page); },
+  'all-species-open': async (page) => {
+    await page.goto(ALL);
+    await settled(page);
+    await openAll(page);
+  },
   'needs-fixing': async (page) => {
-    await page.goto('./');
+    await picked(page);
     await settled(page);
     await page.locator('[data-k="topN"]').fill('lots');
     await page.locator('[data-k="topN"]').press('Tab');
@@ -92,6 +104,15 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
 const SCREEN = ['add-several', 'add-one', 'copy-several', 'check-words'];
 
 /** The page has the answer to everything it asked its background workers, and has drawn it. */
+/** The example of picked species, which a first visit showed before there was a switch. */
+async function picked(page: Page) {
+  await page.goto('./');
+  const kind = page.locator('input[name=kind]');
+  if (!await kind.count()) return;
+  await expect(page.locator('input[name=kind]:checked')).toHaveCount(1);
+  await page.locator('input[name=kind][value=picked]').check();
+  await expect(page.locator('.card h3').first()).toBeVisible();
+}
 async function settled(page: Page) {
   await expect.poll(() => page.evaluate(async () => {
     const w = window as unknown as { asked: number };

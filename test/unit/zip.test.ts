@@ -2,12 +2,13 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import short5 from '../fixtures/short-links-v5.json';
+import short6 from '../fixtures/short-links-v6.json';
 import { readLinks } from '../../src/app/bundle';
 import { SCHEMA, decodeState, encodeState, example, linksIn, rule } from '../../src/app/state';
 import { longLink, shortLink } from '../../src/app/zip';
 
 /** Golden links of every version: written once when that version shipped, never edited. */
-const SHORT: Record<number, { name: string; link: string; long: string }[]> = { 5: short5 };
+const SHORT: Record<number, { name: string; link: string; long: string }[]> = { 5: short5, 6: short6 };
 const many = { ...example(), lang: 'japanese', words: { shiny: '色違い' }, targets: ['medicham', 'registeel', 'lanturn', 'swampert'].map((species) => ({ species, family: true, rules: [rule('great'), rule('ultra')] })) };
 
 describe('a short link to one setup', () => {

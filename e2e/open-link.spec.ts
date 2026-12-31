@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPicked } from './open';
 
 // Opened from a home screen icon there is no address bar, so links are pasted at the top of the page instead.
 test.beforeEach(async ({ page }) => {
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 test('the installed app opens a pasted link like a tapped one', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
   // A friend's link, never opened on this device (opening it here would save it: a new device has nothing to protect).
-  await page.goto('./');
+  await openPicked(page);
   const link = new URL('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ', page.url()).href;
   await expect(page.locator('.card h3')).toHaveText('Azumarill');
 
@@ -31,14 +32,14 @@ test('the installed app opens a pasted link like a tapped one', async ({ page, b
 
 test('a link opened in the same tab loads its setup, though only the part after # changed', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough: the page logic is the same everywhere');
-  await page.goto('./');
+  await openPicked(page);
   await expect(page.locator('.card h3')).toHaveText('Azumarill');
   await page.goto('./#s=1.eyJ0IjpbeyJzcGVjaWVzIjoicmVnaXN0ZWVsIn1dfQ');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
 });
 
 test('a copied link is short, and opens the setup on another device', async ({ page, browser }) => {
-  await page.goto('./');
+  await openPicked(page);
   const name = page.locator('[data-k="speciesName"]');
   await name.fill('Registeel'); await name.press('Tab');
   await expect(page.locator('.card h3')).toHaveText('Registeel');
@@ -47,7 +48,7 @@ test('a copied link is short, and opens the setup on another device', async ({ p
   const copied = async () => { await page.locator('#share').click(); return page.evaluate(() => (window as unknown as { copied: string }).copied); };
   await expect.poll(copied).toMatch(/#z=\d+\.[\w-]+$/);
   const link = await copied(), device = await browser.newContext(), other = await device.newPage();
-  await other.goto('./');
+  await openPicked(other);
   await expect(other.locator('.card h3')).toHaveText('Azumarill');
   await other.goto(link); // in the open page: only the part after # changes
   await expect(other.locator('.card h3')).toHaveText('Registeel');

@@ -6,16 +6,19 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 ## How settings are stored
 
 - **The version.** `SCHEMA` in `src/app/state.ts` is the version of the settings: their fields, what each field
-  means, and the defaults that links leave out. It is 5 today.
-- **Links.** `#s=5.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
+  means, and the defaults that links leave out. It is 6 today.
+- **Links.** `#s=6.<data>` (after the `#`, which browsers never send to the server) holds the version, a dot, and the settings as URL-safe base64 JSON. Every value that
   equals that version's frozen default is left out (`compact`). The example setup is a 44-character link.
-- **Short links to one setup.** `#z=5.<data>` (`src/app/zip.ts`): exactly what the `s` link holds, zlib-compressed. "Copy link to
+- **Short links to one setup.** `#z=6.<data>` (`src/app/zip.ts`): exactly what the `s` link holds, zlib-compressed. "Copy link to
   this setup" gives this one. On opening, the page unpacks it and puts the `s` form in the address, so every later step is the
   same. The zlib checksum refuses a link that was cut off or changed. Pages from before it (24 Dec 2026) ignore it.
-- **Links to several setups.** `#b=5.<data>` (`src/app/bundle.ts`): the settings version, a dot, and zlib-compressed JSON as
+- **Links to several setups.** `#b=6.<data>` (`src/app/bundle.ts`): the settings version, a dot, and zlib-compressed JSON as
   URL-safe base64. The JSON is `{ s: [...], l, w }`: each setup as in a link of its own, plus `n`, its name if the player typed
   one; then the game language and word fixes, once. The zlib checksum refuses a link that was cut off or changed. "Never
   powered up" is never in it. A new shape needs a new letter in the address, as pages that don't know it ignore it.
+- **Setups for all species** have one more field, `all`, and their `targets` are exceptions. In a link, exceptions that ask the same are written once,
+  with all their species (`x`). A link fixes what the player chose: leagues, cups, their own numbers, exceptions. It follows the site for the rest: the numbers behind
+  "Most", "Fewer" and "Fewest", and the rankings. So the same link keeps other Pokémon after a ranking refresh, and that is meant.
 - **Saved setups.** The list in localStorage (`ivsieve-setups`) holds full settings and a `schema` stamp. A list
   saved before the stamp existed counts as version 1.
 - **Reading either one** goes through the same steps:
@@ -49,6 +52,9 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
 - **What was copied.** localStorage `ivsieve-copied` holds, per setup, short digests of the strings last copied, when, and
   of what they keep (species, spreads and protections); `ivsieve-guards-known` lists the protections this player has been told about. They let the
   page say that a search saved in the game is out of date. Losing them only leaves that out. None are part of a link.
+- **Setups for all species.** localStorage `ivsieve-last-of-kind` says which setup of each kind was open last, and `ivsieve-any-age-ok` for which
+  setups the player said that catches of any age are meant. Losing them opens another setup of that kind, or asks again. A cup a setup has ticked keeps its last
+  ranking in `src/data/rankings.json` after it ends: don't remove it there.
 - **The single slot.** The page also keeps writing the open setup to `ivsieve2`, the slot older pages read.
   Settings found there are treated as version 1.
 
@@ -62,6 +68,8 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   Nothing changes in meaning: the upgrade step does nothing, and a version 3 link's length is ignored as before.
 - **5** (Dec 2026): `guardsOn`, the optional protections switched on (traded; near a league's CP cap) and `shadow`, which
   sorts only Shadow Pokémon. The upgrade step sets it empty, as before there were any.
+- **6** (Dec 2026): `all`, for a setup for all species, and `how` and `stars` on its exceptions (`stars` is true, false or `'attack'`). Without `all` a setup means what it did, so the upgrade step
+  does nothing.
 
 ## Changes that need no new version
 

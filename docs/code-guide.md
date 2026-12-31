@@ -18,7 +18,11 @@ finished strings and the IVs you keep, and tries every keeper against every stri
 It also checks that forms you didn't ask to sort are never selected. If a string has no CP or HP terms, one level is enough,
 because nothing else in it that the check relies on changes with level.
 
-If any string would select a keeper, that set of strings is dropped and the next best is checked. If none passes, `show` in
+Setups for all species have a check of their own, `selectsKept` in [`src/app/all/job.ts`](../src/app/all/job.ts), as they are built another way: every
+string against all 4,096 IVs of every Pokédex number, those it isn't for included, with that same copy of the search. Their strings have no CP or HP terms,
+so one level is enough. If any would select a keeper, none are shown.
+
+For species you pick: if any string would select a keeper, that set of strings is dropped and the next best is checked. If none passes, `show` in
 [`src/app/results.ts`](../src/app/results.ts) says so and shows no strings.
 
 To decide what a string selects, the check uses [`src/engine/simulate.ts`](../src/engine/simulate.ts), a small copy of the game's
@@ -41,6 +45,9 @@ error, never a guess.
   Pokémon has, so the page says to look for those in the game's list.
 - **It reads the strings in English**, before they are written in your game's language. That is why the page asks you to
   check the words in your game first (or, where others have checked a language, lets you skip that).
+- **For all species, “keeper” means what the rules say.** They go by PvPoke's rankings of a certain day, which the page names. A species ranked low today may be
+  good after the next move update. That is why some of the best IVs also stay for every species that can come near a league's CP cap (`generalRules` in
+  `src/app/all/wants.ts` says how often one rose). It won't keep them all.
 - **It shares code with the part that builds the strings**, such as the CP formula. So the tests also judge strings with
   [`test/integration/second-opinion.ts`](../test/integration/second-opinion.ts), written separately from the game's rules. It
   shares only the data files with the site. New species data is released only after that check has passed strings for every
@@ -79,13 +86,26 @@ let some boxes select more: they are values no keeper in that box can have.
 [`src/app/optimize.ts`](../src/app/optimize.ts) has steps 4 and 5 in one short function, `optimize`. It is the easiest place to follow
 them, and what the page runs if the browser can't use background workers.
 
+## All species at once
+
+A setup of this kind has `state.all` (the rules), and its cards are exceptions to them. A first visit starts with one (`firstForAll` in `src/app/state.ts`); the example of picked species is one tap away, and neither is saved until it is changed. [`src/main.ts`](../src/main.ts) and the rest of the page reach what is
+special about it through `forAll` in `src/app/kind.ts`: all of it is in `src/app/all/`, and loads the first time such a setup opens.
+
+1. `asksOf` in [`src/app/all/wants.ts`](../src/app/all/wants.ts) turns the rules, exceptions and rankings into what each species keeps. An exception takes the place of the rule for its
+   league. A species that no ranking has counts as a top one in each league where it has the CP. A number too new to have a ranking (for its first 30 days), or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether. An exception for a Legendary one or the like puts it in, and its card warns of that.
+2. `solveAll` in [`src/app/all/solve.ts`](../src/app/all/solve.ts) has the workers find those IVs, build the strings and check them.
+3. [`src/engine/many.ts`](../src/engine/many.ts) builds them. Species that keep much the same IVs share a paste: it leaves out the boxes any of them needs, then a few boxes for one
+   number alone (`!183,…`). Forms without a Mega are let past the term for Mega Evolved ones (`!26,alola,mega0`). Unlike in a setup for picked species, `!xxl` keeps Super Size Pumpkaboo.
+
+[`src/app/all/view.ts`](../src/app/all/view.ts) draws it. The rankings and raid attackers are in `src/data/rankings.json`, built by `scripts/build-rankings.mjs`.
+
 ## Where things are
 
 | Folder | What it holds |
 | --- | --- |
 | `src/engine/` | The rules: stats, keepers, building strings, checking them. Knows nothing of the page. |
 | `src/data/` | Species, names and search words. The JSON files are built by `scripts/`, except `overrides.json`, which is for fixes by hand. |
-| `src/app/` | The page, one file per part of it. |
+| `src/app/` | The page, one file per part of it. `src/app/all/` has what only a setup for all species needs. |
 | `src/main.ts` | Starts the page, and answers taps, typing and changes made in another tab. |
 | `scripts/` | Rebuild the data, check the size, speed and live site, and plant mistakes to see whether the tests notice. |
 | `test/`, `e2e/`, `e2e-looks/`, `e2e-live/` | Tests: see below. |
@@ -139,6 +159,8 @@ Each part of the page has one job, so that a new feature has a place without mov
 | How the game's search works | `src/engine/simulate.ts` | Make the same change in `second-opinion.ts` by hand. Never import from `src` there. |
 | A protection | `DEFAULT_GUARDS` in `src/engine/writer.ts` and `GUARD_LABELS` in `src/app/state.ts` | Also `CHECK_GUARDS` in `src/app/i18n.ts`. Tests fail until the lists agree. A new search word also goes in `scripts/terms-lib.mjs` (then `npm run terms`), in `WORD_LIST`, `WORD_INFO` and `ADDED_SINCE` in `src/app/i18n.ts`, and in `src/engine/simulate.ts`. The list of tag names to avoid gets it by itself. The page lists it under “Rare or special”, unless you add it to `MARKED` in `src/app/options.ts`. |
 | A search word the game changed or added | `scripts/terms-lib.mjs` | The daily refresh opens an issue for each, and leaves the site alone. Try the word in the game, then `npm run terms` for a changed one. A new one is either a protection (above) or goes in the list of words not used. |
+| What “All species” keeps by default | `AMOUNTS` in `src/app/state.ts` for the numbers, `generalRules` for how they are used | Setups and links hold the level (“Most”), not its numbers, so everyone who didn't type their own gets the new ones. Also the question “Which Pokémon does “All species” keep?” in `index.html`, and `test/integration/all-species.ts`, which has them by hand. |
+| The rankings, or the raid attackers | `scripts/rankings-lib.mjs` | `npm run rankings`. The daily refresh takes them whenever something changed on PvPoke's master branch, so never its preview of the next season. A new species that has no ranking yet waits 30 days before it counts as unranked. The refresh opens an issue if they look wrong. |
 | A setting, or its default | `src/app/state.ts` | Read [compatibility.md](compatibility.md) first: old links must keep working. |
 
 To test it:

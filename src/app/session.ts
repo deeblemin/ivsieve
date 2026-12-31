@@ -5,12 +5,13 @@ import { digest, moveCopies, newGuards } from './copies';
 import { readDeviceLang, storedLen, writeDeviceLang, writeDeviceLen, type DeviceLang } from './device';
 import { announce } from './dom';
 import { phoneLang } from './i18n';
+import { forAll, loadAll, noteKind } from './kind';
 import { adjustForNewcomer, type Adjusted } from './linkSafety';
 import { byId } from './plan';
 import { addressOf, carryFresh, forgetAddress, freshHolds, isTabAddress, readStore, rememberAddress, setTabSetup, storageWorks, tabSetup, writeStore } from './setupStore';
 import { MAX_SETUPS, addSetup, addSetups, autoName, byId as setupById, canonical, followName, fresh, isUntouchedExample, matchSetup, renameSetup, updateSetup, type Setup, type Store } from './setups';
 import { readStarts } from './starts';
-import { ANDROID_SAFE, OPTIONAL_GUARDS, clampLen, decodeState, encodeState, example, extraTerms, linksIn, migrate, shadowsOf, type State } from './state';
+import { ANDROID_SAFE, OPTIONAL_GUARDS, clampLen, decodeState, encodeState, example, extraTerms, firstForAll, linksIn, migrate, shadowsOf, type State } from './state';
 import { longLink, shortLink } from './zip';
 
 /** What the page does when the settings change here, handed over with connect(). */
@@ -23,6 +24,8 @@ interface Page {
   clearUndo: () => void;
   /** An edit saved the link on screen as a setup of this name. */
   tellSaved: (name: string) => void;
+  /** The part of the page for all species couldn't be loaded. */
+  noPart: () => void;
 }
 export let page: Page;
 export function connect(p: Page) { page = p; }
@@ -67,7 +70,7 @@ export let goneLink = false;
 export let askFresh = false;
 /** What it was said about, for the question. */
 export let askWhy: 'earlier' | 'fewer' = 'earlier';
-/** True on a first visit (nothing saved and no shared link): the page shows an example to start from. */
+/** True on a first visit (nothing saved and no shared link): the page shows all species, or an example of picked ones, to start from. */
 export let firstVisit = false;
 /** What was made safe, or worth knowing, in settings opened from someone else's link (shown in the note at the top). */
 export let linkNote: Adjusted | null = null;
@@ -112,7 +115,7 @@ function boot(): State {
   const h = new URLSearchParams(location.hash.slice(1)).get('s') ?? '';
   // This tab's own address, after a reload or when a phone brings the tab back: the setup itself, not a link to it.
   const own0 = tab && isTabAddress(h) ? store && setupById(store, tab) : null;
-  const unused = !tab && isTabAddress(h); // the example, never changed here: nothing to come back to
+  const unused = !tab && isTabAddress(h); // what a first visit shows, never changed here: nothing to come back to but its kind
   if (!own0 && !unused) try { if (h) linked = decodeState(h, trimmed); } catch { brokenLink = true; }
   const dev = deviceLang();
   langSeen = langKey(dev);
@@ -126,7 +129,7 @@ function boot(): State {
     return linkNote.state;
   }
   if (!store) {
-    if (!linked) { firstVisit = true; return withDevice(example()); }
+    if (!linked) { firstVisit = true; return withDevice(unused && !decodeState(h).all ? example() : firstForAll()); }
     linkNote = note(linked);
     return linkNote.state;
   }
@@ -255,8 +258,10 @@ export function freshRunsOut(): boolean {
   return askFresh = true;
 }
 noteSaid();
-/** The page opened on someone's settings, not on this device's own or the example. */
-export const byLink = !!linkNote && canonical(state) !== canonical(withDevice(example()));
+/** Whether these are the settings a first visit starts with, of either kind. */
+function isStart() { return canonical(state) === canonical(state.all ? firstForAll() : example()); }
+/** The page opened on someone's settings, not on this device's own or what a first visit shows. */
+export const byLink = !!linkNote && !isStart();
 // A link opened on a device with nothing to protect (nothing saved, or only the untouched example) is saved at once, so a reload keeps it.
 if (linkNote && !sharedPending) persist();
 
@@ -324,11 +329,21 @@ export function save() {
   saveLang();
   saveSetup();
   // Only settings the device really has: after a failed save, a reload must read them from the address.
-  if ((onScreen() || isExampleHere()) && canStore) rememberAddress(link, openId); else forgetAddress();
+  if ((onScreen() || isStartHere()) && canStore) rememberAddress(link, openId); else forgetAddress();
 }
 
-/** The example as a first visit shows it: not a setup, and not from a link. */
-const isExampleHere = () => !openId && !sharedPending && !linkNote && !deletedName && canonical(state) === canonical(example());
+/** What a first visit shows, unchanged: not a setup, and not from a link. */
+const isStartHere = () => !openId && !sharedPending && !linkNote && !deletedName && isStart();
+/** On a first visit with nothing changed yet, the switch between the kinds only shows the other start: neither is worth saving. */
+export function otherStart(all: boolean) {
+  page.clearUndo();
+  view = {}; drafts = {};
+  state = withDevice(all ? firstForAll() : example());
+  noteSaid();
+  savedKey = canonical(state);
+  page.draw();
+  page.later();
+}
 
 /** Saves the shared settings on screen as a new setup: under the name the player gave them ('' for their species), or on the
  * first edit (no name asked yet), which the note at the top then tells. Null if the list is full. */
@@ -368,6 +383,8 @@ export function unkeep(was: ReturnType<typeof linkShown>) {
 export function openSetup(id: string, quiet = false) {
   const st = store && setupById(store, id);
   if (!st) return;
+  // The part for all species comes first: the page is never drawn without it.
+  if (st.state.all && !forAll) return void loadAll().then(() => openSetup(id, quiet), () => page.noPart());
   // An iPhone leaves the focus in the name box when a button is tapped. Left now, while its setup is open, or its text would name this one.
   const box = document.activeElement as HTMLElement | null;
   if (box?.id === 'setup-name') box.blur();
@@ -385,6 +402,7 @@ export function openSetup(id: string, quiet = false) {
   commit((now) => ({ ...(setupById(now, id) ? now : from), current: id }));
   seeNew();
   setTabSetup(id);
+  noteKind(!!state.all, id);
   firstVisit = false;
   page.draw();
   page.later();

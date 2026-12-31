@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { $, boot, pieces, settle, type } from './setup';
+import { $, boot, pieces, settle, tick, type } from './setup';
 
 beforeAll(async () => {
   Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });
   await boot();
+  tick($<HTMLInputElement>('input[name=kind][value=picked]'), true); // nothing can be kept, so it starts as for anyone new
+  await settle();
 }, 60_000);
 
 describe('when the browser blocks storage', () => {

@@ -7,10 +7,10 @@ import { askLeagues, branchesAt, earlierStages, eventOnly, laterForms, otherBran
 import { n } from './num';
 import { byId, keptAlready } from './plan';
 import { state } from './session';
-import { CAPS, inLeague, leftOut, MAX_TARGETS, onlyTerms, SHORT, starsApart, turnedAround, type League, type Target } from './state';
+import { CAPS, inLeague, leftOut, MAX_EXCEPTIONS, MAX_TARGETS, onlyTerms, SHORT, starsApart, turnedAround, type League, type Target } from './state';
 
 /** Cards that still fit on the list. */
-export const room = () => Math.max(0, MAX_TARGETS - state.targets.length);
+export const room = () => Math.max(0, (state.all ? MAX_EXCEPTIONS : MAX_TARGETS) - state.targets.length);
 /** Whether x's best are among the IVs kept here already (Gallade beside Gardevoir): its top list for each of this card's leagues, without a
  * Min Attack, as long as the one here, or 100 where this card has stat limits. A Min Attack or limits here can leave some of them out. */
 export const sameBest = (t: Target, x: SpeciesRow) => keptAlready(state, { species: x.id, family: true, rules: spreadsFor(x, t.rules).rules.map((r) => (r.mode === 'stats' ? { ...r, mode: 'top', topN: '100', rankBy: 'product' } : r)) });

@@ -78,7 +78,7 @@ export interface FieldProblem { ti: number; ri: number; key: RuleField; message:
  */
 export function ruleProblems(state: State, speciesName: (id: string) => string | undefined, keepsNone: (ti: number, ri: number, blank?: RuleField) => boolean = () => false): FieldProblem[] {
   const out: FieldProblem[] = [];
-  state.targets.forEach((t, ti) => t.rules.forEach((r, ri) => {
+  state.targets.forEach((t, ti) => (t.how ? [] : t.rules).forEach((r, ri) => { // an exception that keeps none, or is left alone, has no rules in use
     const before = out.length;
     const where = (key: RuleField) => `${speciesName(t.species) ?? 'A species'}, ${inLeague(spreadName(t.rules, ri) || SHORT[r.league])}: ${LABELS[key] ?? key}`;
     for (const key of USED[r.mode]) {

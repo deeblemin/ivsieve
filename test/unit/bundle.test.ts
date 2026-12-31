@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import bundles5 from '../fixtures/bundles-v5.json';
+import bundles6 from '../fixtures/bundles-v6.json';
 import { prng } from '../helpers';
 import { UnreadError, packSetups, readLinks, unpackSetups } from '../../src/app/bundle';
 import { MAX_SETUPS, canonical, sentKey, type Incoming } from '../../src/app/setups';
 import { LEAGUES, SCHEMA, encodeState, example, linksIn, migrate, rule, upgradeState, type State } from '../../src/app/state';
 
 /** Golden links of every version: written once when that version shipped, never edited. */
-const BUNDLES: Record<number, { name: string; link: string; lang: unknown; setups: { name: string; state: unknown }[] }[]> = { 5: bundles5 };
+const BUNDLES: Record<number, { name: string; link: string; lang: unknown; setups: { name: string; state: unknown }[] }[]> = { 5: bundles5, 6: bundles6 };
 const ENGLISH = { lang: 'english', words: {} };
 const of = (...ids: string[]): State => ({ ...example(), targets: ids.map((species) => ({ species, family: true, rules: [rule('great')] })) });
 const craft = (data: unknown, v = SCHEMA) => `${v}.${deflateSync(typeof data === 'string' ? data : JSON.stringify(data)).toString('base64url')}`;

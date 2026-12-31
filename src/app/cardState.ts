@@ -4,8 +4,8 @@ import type { Rule, Target } from './state';
 
 /** Cards the player opened or closed. Not saved: with 2 or more cards, each starts closed, as a one-line summary. */
 export const cardOpen = new WeakMap<Target, boolean>();
-/** A lone card, or one with no species yet, is always open. */
-export const isOpen = (t: Target) => state.targets.length < 2 || !t.species || (cardOpen.get(t) ?? false);
+/** A lone card, or one with no species yet, is always open. An exception in a setup for all species starts closed even alone. */
+export const isOpen = (t: Target) => (state.targets.length < 2 && !state.all) || !t.species || (cardOpen.get(t) ?? false);
 /** Keep every card as it shows now, before a change to the list that would apply the defaults again. */
 export const pinCards = () => state.targets.forEach((t) => cardOpen.set(t, isOpen(t)));
 /** Spreads whose "More options" the player opened (or that opened for a field that can't be read). */

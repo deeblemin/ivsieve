@@ -64,7 +64,14 @@ export function showSuggestions(el: HTMLInputElement, said = true) {
 let justPicked: HTMLInputElement | null = null;
 /** Cards made by one tap on "Sort for all": typing another species in one leaves the rest, which is said there. */
 export const madeTogether = new WeakSet<Target>();
+/** A box that only looks a species up, on no card: what to do with it. */
+let lookedUp: (s: SpeciesRow) => void = () => {};
+export function onLookUp(f: typeof lookedUp) { lookedUp = f; }
 export function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
+  if (el.dataset.look !== undefined) {
+    if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); }
+    return lookedUp(s);
+  }
   const i = +el.dataset.t!;
   const t = state.targets[i];
   if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
@@ -81,7 +88,7 @@ function choose(el: HTMLInputElement, j: number) {
   const s = suggestions.get(el)?.list[j];
   if (!s) return;
   pickSpecies(el, s, true);
-  page.refresh();
+  if (el.dataset.look === undefined) page.refresh();
 }
 
 /** The species box whose note is being tapped. Safari doesn't say where the focus goes, as it gives buttons none. */

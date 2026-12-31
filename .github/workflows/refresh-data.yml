@@ -51,9 +51,15 @@ jobs:
             const open = mine.find((i) => i.state === 'open');
             if (open) await github.rest.issues.createComment({ ...context.repo, issue_number: open.number, body });
             else await github.rest.issues.create({ ...context.repo, title, body, assignees: [context.repo.owner] });
+      # What setups for all species go by. PvPoke changes its rankings on about four days a month; other nights this writes nothing. If it fails, or the new ones look
+      # wrong, the site keeps the ones it has, everything else goes on, and it is tried again the next day.
+      - name: Build the PvP rankings and raid attackers (refuses suspicious changes)
+        id: rankings
+        continue-on-error: true
+        run: node scripts/build-rankings.mjs
       - name: Check for changes
         id: diff
-        run: git add -N src/data/names && git diff --quiet src/data/species.json src/data/names && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
+        run: git add -N src/data/names && git diff --quiet src/data/species.json src/data/names src/data/rankings.json && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
       - if: steps.diff.outputs.changed == 'true'
         run: npm ci
       - if: steps.diff.outputs.changed == 'true'
@@ -84,7 +90,7 @@ jobs:
         run: |
           git config user.name "ivsieve-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/species.json src/data/names
+          git add src/data/species.json src/data/names src/data/rankings.json
           git commit -m "Refresh species data"
           git pull --rebase origin main # in case something was merged while the tests ran; CI tests the result before it deploys
           git push
@@ -107,6 +113,16 @@ jobs:
             const same = open.find((i) => i.title === title && !i.pull_request);
             if (same) await github.rest.issues.createComment({ ...context.repo, issue_number: same.number, body: `Found again:\n\n${body}` });
             else await github.rest.issues.create({ ...context.repo, title, body });
+      - name: Open an issue for rankings that could not be refreshed
+        if: steps.rankings.outcome == 'failure'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            // Tried again every day, so only open an issue when none is open yet.
+            const title = 'The PvP rankings could not be refreshed';
+            const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            if (!open.some((i) => i.title === title && !i.pull_request))
+              await github.rest.issues.create({ ...context.repo, title, body: `Setups for all species go by rankings that are taken from PvPoke every night (src/data/rankings.json). The newest were not taken: a file did not arrive, or they look wrong. The step "Build the PvP rankings" of the run says which. The site goes on with the last ones, and says so to players once those are more than 75 days old.\n\nIf a file moved, change scripts/build-rankings.mjs. If the new rankings look wrong but are right (a season that changed a lot), run \`npm run rankings -- --accept\`, look over the difference and commit it.\n\nIt is tried again every day, so close this once it works.\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` });
       - name: Open an issue for old game data
         if: steps.data.outputs.stale
         uses: actions/github-script@v9
