@@ -209,7 +209,7 @@ main:focus{outline:none}
 #kind-hint{margin:4px 0 10px}
 .exc{padding:8px 14px}.exc-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.exc-row>div{display:grid;padding-top:5px}.exc-row .meta{white-space:pre-line}.exc-row button{flex:none;min-width:64px}.leagues .row.one,.leagues .row.one button{width:100%}.leagues .row.one{grid-template-columns:1fr}.exc:not(.closed){padding-bottom:14px}
 .all-h{margin:18px 0 8px}.all-h .hint{margin:4px 0 8px}
-.look{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:4px 12px}.look .card{border:0;padding:0;margin:0 0 8px}
+.look{margin:8px 0}
 .setup-bar{margin:0 0 12px;display:grid;gap:8px}
 .setup-pick{display:flex;align-items:center;gap:8px}.setup-pick label{font-weight:500}.setup-pick select{flex:1;min-width:0}
 #setup-manage summary{font-weight:500;min-height:44px;display:flex;align-items:center;cursor:pointer}

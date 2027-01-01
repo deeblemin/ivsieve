@@ -186,9 +186,9 @@ export const reviewHtml = (count: number, byHand: Marks, reviewText: string) => 
           <button type="button" class="ghost" data-xcopy="1">Copy ${asIs(`#${REVIEW_TAG}`)}</button></li>
         <li>Happy with what's left? Paste ${asIs(`#${REVIEW_TAG}`)} again, tap Select All, then transfer.</li>
       </ol>
-      <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
+${state.all ? '' : `      <p class="meta">To see what stays instead${state.catchDays ? `, from Pokémon caught in the last ${daysText()}` : ''}: your keepers and the ones left to check.</p>
       <code translate="no" class="mini">${esc(reviewText)}</code>
-      <button type="button" class="ghost" data-xcopy="0">Copy review search</button>
+      <button type="button" class="ghost" data-xcopy="0">Copy review search</button>`}
     </details>`;
 
 /** Each string with its Copy button, and how to tell that all of it was pasted. marks: which were copied lately. */

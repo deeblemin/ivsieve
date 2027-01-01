@@ -3,7 +3,10 @@
  * The strings themselves are made up here, so each step is quick: test/integration/all-species.test.ts checks real ones. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeState, encodeState, example, migrate, allPart, rule, type State } from '../../src/app/state';
+import { dexInfo } from '../../src/data';
 import { RANKINGS } from '../../src/data/rankings';
+import { plain } from '../../src/engine/levels';
+import { compile } from '../../src/engine/simulate';
 import { $, $$, flush, pieces, reopen, settle, tick, type } from './setup';
 
 vi.mock('../../src/app/all/solve', async (real) => {
@@ -381,35 +384,52 @@ describe('looking a species up', () => {
 it('copies the search for what is left, and the strings, as shown', async () => {
   await kind('all');
   const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
-  $('#rest button').click();
+  $('#rest [data-xcopy]').click();
   await flush();
-  expect(write.mock.calls.at(-1)![0]).toMatch(/^age0-29&(!\w+&)*!/);
-  expect(write.mock.calls.at(-1)![0]).not.toContain('mega0');
+  expect(write.mock.calls.at(-1)![0]).toMatch(/^[\d,-]+&.*age0-29&(!\w+&)*!/);
   $('.piece .copy').click();
   await flush();
   expect(write.mock.calls.at(-1)![0]).toBe(pieces()[0]);
 });
 
-it('says that the search for what stayed is for after the transfer, below the way to look before it', async () => {
-  await kind('all');
-  expect(text('#rest h3')).toBe('After you transfer: check what stayed');
-  expect(text('#rest')).toContain(`only once you have transferred what all ${pieces().length} pastes found`);
-  expect(text('#rest')).toContain("Don't transfer them all.");
-  expect($('.review').compareDocumentPosition($('#rest')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(text('.how-steps')).toContain(`“${text('#rest h3')}”`); // the steps and the questions name it
-});
-
-it('says what the search for what stayed shows and leaves out, by the settings', async () => {
-  await kind('all');
-  expect(text('#rest')).toContain('Shows every Pokémon caught in the last 30 days that is still there');
-  expect(text('#rest')).toContain('such as Legendary ones.');
-  expect(text('#rest')).toMatch(/Leaves out what you protect, as the pastes do \(favorited, tagged, shiny, lucky and \d+ more\)\./);
-  const some = allPart(), off = migrate(example()).guardsOff;
-  await open(allSetup({ all: { ...some, sort: ['legendary', 'mythical', 'ultrabeast'] }, catchDays: 0, guardsOff: [...off, '!shiny', '!#'], extraGuards: '!cp2000-' }));
-  await click('#any-age-ok');
-  expect(text('#rest')).toContain('Shows every Pokémon you still have, of any age, whatever its IVs: your keepers');
-  expect(text('#rest')).not.toContain('such as');
-  expect(text('#rest')).toMatch(/Leaves out what you protect, as the pastes do \(favorited, lucky, .*\) and what your own search terms leave out\./);
+describe('what to do after the transfer', () => {
+  it('comes below the way to look before it, closed until every paste was copied', async () => {
+    await kind('all');
+    const rest = () => $<HTMLDetailsElement>('#rest');
+    expect(text('#rest > summary')).toBe('After you transfer: check what stayed');
+    expect($('.review').compareDocumentPosition(rest()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text('.how-steps')).toContain(`“${text('#rest > summary')}”`); // the steps name it
+    expect(text('#rest')).toContain(`Once you have transferred what all ${pieces().length} pastes found`);
+    expect(text('.review')).not.toContain('To see what stays instead'); // one search for that is enough
+    const copies = $$('.piece .copy').length;
+    for (let i = 0; i < copies; i++) {
+      expect(rest().open).toBe(false);
+      $$('.piece .copy')[i].click();
+      await flush();
+    }
+    expect(rest().open).toBe(true);
+  });
+  it('searches for what the pastes sort, whatever the IVs, and nothing else', async () => {
+    await kind('all');
+    const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
+    $('#rest [data-xcopy]').click();
+    await flush();
+    const search = compile(write.mock.calls.at(-1)![0]);
+    const finds = (dex: number) => search(plain(dex, dexInfo(dex), [1, 2, 3], 20));
+    expect(finds(183)).toBe(true);
+    expect(finds(150)).toBe(false); // Mewtwo: never sorted
+    await open(allSetup({ maxLen: 1000 }));
+    $('#rest [data-xcopy]').click();
+    await flush();
+    expect(write.mock.calls.at(-1)![0].length).toBeLessThanOrEqual(1000);
+  });
+  it('says what can go', async () => {
+    await kind('all');
+    expect(text('#rest')).toContain("Most of what stays isn't a keeper");
+    expect(text('#rest')).toContain('Tag the keepers, so this search and later strings skip them. The others can go.');
+    await open(allSetup({ guardsOff: [...migrate(example()).guardsOff, '!#', '!favorite'] }));
+    expect(text('#rest')).toContain('turn on Favorited or Tagged under What to keep. The others can go.');
+  });
 });
 
 it('says when the last copy was, and how far back to go', async () => {
