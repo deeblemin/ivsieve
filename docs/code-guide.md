@@ -92,7 +92,7 @@ A setup of this kind has `state.all` (the rules), and its cards are exceptions t
 special about it through `forAll` in `src/app/kind.ts`: all of it is in `src/app/all/`, and loads the first time such a setup opens.
 
 1. `asksOf` in [`src/app/all/wants.ts`](../src/app/all/wants.ts) turns the rules, exceptions and rankings into what each species keeps. An exception takes the place of the rule for its
-   league. A species that no ranking has counts as a top one in each league where it has the CP. A number too new to have a ranking (for its first 30 days), or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether. An exception for a Legendary one or the like puts it in, and its card warns of that.
+   league. A Mega's rules go by its own stats, not by those of the form it is stored as. A species that no ranking has counts as a top one in each league where it has the CP. A number too new to have a ranking (for its first 30 days), or that is Legendary, Mythical or an Ultra Beast, is left out of the strings altogether. An exception for a Legendary one or the like puts it in, and its card warns of that.
 2. `solveAll` in [`src/app/all/solve.ts`](../src/app/all/solve.ts) has the workers find those IVs, build the strings and check them.
 3. [`src/engine/many.ts`](../src/engine/many.ts) builds them. Species that keep much the same IVs share a paste: it leaves out the boxes any of them needs, then a few boxes for one
    number alone (`!183,…`). Forms without a Mega are let past the term for Mega Evolved ones (`!26,alola,mega0`). Unlike in a setup for picked species, `!xxl` keeps Super Size Pumpkaboo.

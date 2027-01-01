@@ -319,6 +319,7 @@ const LEFT = 4;
 /* ---------- looking a species up ---------- */
 let looked: { id: string; iv: string[] } | null = null;
 onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''] }; drawLook(); });
+const LOOK = '<p class="hint">Type its species and pick it from the list, then type its IVs.</p>';
 function lookHtml(o: AllOutcome): string {
   const s = looked && byId.get(looked.id);
   return `<div class="look" id="look">
@@ -326,11 +327,11 @@ function lookHtml(o: AllOutcome): string {
       <input id="look-sp" role="combobox" aria-expanded="false" aria-controls="look-l" aria-autocomplete="list" data-look data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
       <ul class="suggest" id="look-l" role="listbox" aria-label="Matching species" hidden></ul></div>
     <p class="hint" data-shint></p>
-    <div id="look-out">${s ? foundHtml(s, o) : '<p class="hint">Type its species, then its IVs.</p>'}</div></div>`;
+    <div id="look-out">${s ? foundHtml(s, o) : LOOK}</div></div>`;
 }
 function drawLook() {
   const s = looked && byId.get(looked.id), out = document.getElementById('look-out');
-  if (s && made && out) stayPut(() => paint(out, foundHtml(s, made!)));
+  if (made && out) stayPut(() => paint(out, s ? foundHtml(s, made!) : LOOK));
 }
 /** Why the strings leave a number alone, or null if they sort it. */
 function leftAlone(dex: number, o: AllOutcome): string | null {
@@ -376,10 +377,8 @@ function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wa
   const iv = typedIv();
   if (!iv) return 'Enter three IVs from 0 to 15.';
   const i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
-  const keeps = wants.filter((w) => keptFor(w)?.[i]);
-  // What is kept for a Mega is so for the species itself too, so a Mega is named only if it is among its own best.
-  const own = keeps.filter((w) => w.rules.some((r) => ruleKeepers(byId.get(w.id)!, r).some((x) => ivIndex(x) === i)));
-  const why = (own.length ? own : keeps).map((w) => nameOf(w.id)), need = o.needs.find((x) => x.dex === dex);
+  // Named as in the table below: the form that it is among the best for, which can be another than the one ranked.
+  const why = wants.filter((w) => keptFor(w)?.[i]).flatMap((w) => formsOfPick(byId.get(w.id)!).filter((f) => w.rules.some((r) => ruleKeepers(f, r).some((x) => ivIndex(x) === i)))).map(displayName), need = o.needs.find((x) => x.dex === dex);
   if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ` for raids: it has 3 stars${raids === 'attack' ? ' and 15 Attack' : ''}` : ', by what you chose under What to keep'}.`;
   return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so the strings leave it. You can transfer it, unless you like it for another reason.`;
 }
@@ -453,7 +452,8 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
     if (composing) return true;
     showSuggestions(el);
     const s = findSpecies(el.value);
-    if (s && s.id !== looked?.id) { looked = { id: s.id, iv: ['', '', ''] }; drawLook(); }
+    // With another name half typed, what was found for the last one would be read as being for this one.
+    if (s?.id !== looked?.id) { looked = s ? { id: s.id, iv: ['', '', ''] } : null; drawLook(); }
     return true;
   }
   if (d.lookIv) { if (looked) { looked.iv[+d.lookIv] = el.value; drawLook(); } return true; }

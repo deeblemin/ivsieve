@@ -29,9 +29,10 @@ export interface SpreadTable {
   buddyLevel: number;
 }
 
+const conditions = (r: Rule) => `${r.mode === 'top' && Number(r.topAtkMin) > 0 ? `, Attack ${r.topAtkMin}+` : ''}${minCp(r) ? `, CP ${r.cpMin}+` : ''}`;
 const ruleText = (r: Rule) => (r.mode === 'top'
-  ? `top ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''}${Number(r.topAtkMin) > 0 ? `, Attack ${r.topAtkMin}+` : ''}`
-  : 'your stat limits') + `${minCp(r) ? `, CP ${r.cpMin}+` : ''}, up to level ${r.maxLevel}`;
+  ? `top ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''}`
+  : 'your stat limits') + `${conditions(r)}, up to level ${r.maxLevel}`;
 
 /** Each IV with its rank under the rule at level L (1 + how many score higher, so ties share a rank), best first. */
 function ranked(s: SpeciesRow, r: Rule, ivs: IV[], L: number): IvRow[] {
@@ -47,7 +48,7 @@ function ranked(s: SpeciesRow, r: Rule, ivs: IV[], L: number): IvRow[] {
     // A stats-mode keeper can fall outside the ranked minimums; rank it among every IV that fits instead.
     const list = top ? sorted : all;
     let lo = 0, hi = list.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] > mine + 1e-9) lo = mid + 1; else hi = mid; }
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] > mine + 1e-6) lo = mid + 1; else hi = mid; }
     return [{ iv, rank: lo + 1, stats }];
   }).sort((a, z) => a.rank - z.rank);
 }
@@ -71,35 +72,45 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
   });
 }
 
-/** Where one IV stands under a rule, and whether the rule keeps it: at the regular level limit, or else as a best buddy. Null if it never fits the league. */
-export function standing(s: SpeciesRow, r: Rule, iv: IV): (IvRow & { kept: boolean }) | null {
+type Standing = IvRow & { kept: boolean; buddy: boolean };
+/** Where one IV stands under a rule: at the regular level limit, and as a best buddy if that keeps it and takes it past that limit,
+ * or is the only way it is kept. None if it never fits the league. */
+export function standings(s: SpeciesRow, r: Rule, iv: IV): Standing[] {
   const has = (rule: Rule) => ruleKeepers(s, rule).some((x) => x.every((v, i) => v === iv[i]));
-  const regular = has({ ...r, bestBuddy: false }), kept = regular || (r.bestBuddy && has(r));
-  const [found] = ranked(s, r, [iv], r.maxLevel + (kept && !regular ? 1 : 0));
-  return found ? { ...found, kept } : null;
+  const at = (level: number, kept: boolean, buddy: boolean) => ranked(s, r, [iv], level).map((x) => ({ ...x, kept, buddy }));
+  const top = (r.maxLevel + 1) as Rule['maxLevel'], regular = has({ ...r, bestBuddy: false });
+  const asBuddy = r.bestBuddy && (regular ? has({ ...r, bestBuddy: false, maxLevel: top }) : has(r)) ? at(top, true, true).filter((x) => !regular || x.stats.level > r.maxLevel) : [];
+  return [...at(r.maxLevel, regular, false), ...asBuddy];
 }
-const keeps = (r: Rule) => (r.mode === 'top' ? `best ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''} kept` : 'your stat limits');
+const keeps = (r: Rule) => (r.mode === 'top' ? `best ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''} kept` : 'your stat limits') + conditions(r);
 /** How many rows there are for an IV that no league keeps. */
 const CLOSEST = 3;
 /** One IV's stats in each league that keeps it, or, if none does, where it comes closest. */
 export function standingsHtml(asked: readonly { s: SpeciesRow; name: string; rules: readonly Rule[] }[], iv: IV): string {
   const limit = (r: Rule) => (r.mode === 'top' ? Number(r.topN) || 0 : 0);
-  const every = asked.flatMap(({ s, name, rules }) => rules.flatMap((r) => { const at = standing(s, r, iv); return at ? [{ ...at, r, name }] : []; })).sort((a, z) => a.rank - z.rank || Number(z.kept) - Number(a.kept) || limit(z.r) - limit(a.r));
-  // A species asked about twice in a league, as itself and for its Mega, is there once, with the rule that keeps the most.
+  const every = asked.flatMap(({ s, name, rules }) => rules.flatMap((r) => standings(s, r, iv).map((at) => ({ ...at, r, name })))).sort((a, z) => Number(z.kept) - Number(a.kept) || limit(z.r) - limit(a.r));
+  // A species asked about twice in a league, as itself and for its Mega, is there once, by the rule that keeps the most. As a best buddy it has a row of its own.
   const seen = new Set<string>();
-  const all = every.filter((x) => { const key = JSON.stringify([x.name, x.r.league, x.rank, x.stats]); return !seen.has(key) && seen.add(key); });
+  const all = every.filter((x) => { const key = `${x.r.league} ${x.buddy} ${x.name}`; return !seen.has(key) && seen.add(key); });
   // Species with the same stats (Gardevoir and Gallade) share a row.
   const by = new Map<string, (typeof all)[number] & { names: Set<string> }>();
   for (const x of all) {
-    const key = JSON.stringify([x.r.league, keeps(x.r), x.rank, x.stats, x.kept]);
+    const key = JSON.stringify([x.r.league, keeps(x.r), x.rank, x.stats, x.kept, x.buddy]);
     by.set(key, by.get(key) ?? { ...x, names: new Set() }).get(key)!.names.add(x.name);
   }
   const found = [...by.values()];
-  const kept = found.filter((x) => x.kept), rows = kept.length ? kept : found.slice(0, CLOSEST);
+  // Best rank first, with what it is as a best buddy right below. What isn't kept goes by how many places short it is.
+  const kept = found.filter((x) => x.kept && !x.buddy).sort((a, z) => a.rank - z.rank);
+  for (const x of found.filter((y) => y.kept && y.buddy).sort((a, z) => a.rank - z.rank)) {
+    const at = kept.findIndex((y) => !y.buddy && y.r.league === x.r.league && [...x.names].some((name) => y.names.has(name)));
+    kept.splice(at < 0 ? kept.length : at + 1, 0, x);
+  }
+  const short = (x: (typeof found)[number]) => (x.r.mode === 'top' ? Math.max(0, x.rank - limit(x.r)) : 4096);
+  const rows = kept.length ? kept : found.sort((a, z) => short(a) - short(z) || a.rank - z.rank).slice(0, CLOSEST);
   if (!rows.length) return '';
   return `<p class="hint">${kept.length ? 'Kept for' : 'Not kept for PvP. It comes closest in'}:</p>
-    <table class="iv-one"><thead><tr><th>Rank</th><th>CP</th><th>Level</th><th>Atk</th><th>Def</th><th>HP</th></tr></thead>${rows.map(({ names, r, rank, stats: b }) =>
-    `<tbody><tr><th colspan="6" scope="rowgroup">${esc(listNames([...names]))}, ${esc(inLeague(SHORT[r.league]))} <span class="meta">${keeps(r)}</span></th></tr><tr><td>${n(rank)}</td><td>${n(b.cp)}</td><td>${b.level}</td><td>${b.atk.toFixed(1)}</td><td>${b.def.toFixed(1)}</td><td>${b.hp}</td></tr></tbody>`).join('')}</table>`;
+    <table class="iv-one"><thead><tr><th>Rank</th><th>CP</th><th>Level</th><th>Atk</th><th>Def</th><th>HP</th></tr></thead>${rows.map(({ names, r, rank, buddy, stats: b }) =>
+    `<tbody><tr><th colspan="6" scope="rowgroup">${esc(listNames([...names]))}${buddy ? ' as a best buddy' : ''}, ${esc(inLeague(SHORT[r.league]))} <span class="meta">${keeps(r)}</span></th></tr><tr><td>${n(rank)}</td><td>${n(b.cp)}</td><td>${b.level}</td><td>${b.atk.toFixed(1)}</td><td>${b.def.toFixed(1)}</td><td>${b.hp}</td></tr></tbody>`).join('')}</table>`;
 }
 
 const row = ({ iv, rank, stats: b }: IvRow) =>

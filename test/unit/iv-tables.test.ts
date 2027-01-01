@@ -1,6 +1,6 @@
 /** The "Matching IVs" tables: one per spread, each listing exactly what that spread keeps, ranked. */
 import { describe, expect, it } from 'vitest';
-import { spreadTables, standing, standingsHtml, ivTablesHtml, tableHtml, MAX_ROWS } from '../../src/app/ivTables';
+import { spreadTables, standings, standingsHtml, ivTablesHtml, tableHtml, MAX_ROWS } from '../../src/app/ivTables';
 import { byId, ivReport, plan, ruleKeepers } from '../../src/app/plan';
 import { example, rule, type Rule } from '../../src/app/state';
 import { inseparableForms, storageForm, type SpeciesRow } from '../../src/data';
@@ -102,8 +102,8 @@ describe('where one IV stands', () => {
   it('agrees with the full tables on what is kept, its rank and its stats', () => {
     for (const [id, x] of [['medicham', rule('great')], ['azumarill', r({ rankBy: 'bulk', topAtkMin: '96' })], ['registeel', r({ bestBuddy: true })], ['venusaur_mega', rule('ultra')]] as const) {
       const [t] = spreadTables(sp(id), [x]), rows = new Map([...t.rows, ...t.buddy].map((v) => [key(v.iv), v]));
-      for (let k = 0; k < 4096; k += 37) { const iv = [k >> 8, (k >> 4) & 15, k & 15] as const, at = standing(sp(id), x, [...iv]); expect(at?.kept ?? false).toBe(rows.has(key(iv))); }
-      for (const v of rows.values()) expect(standing(sp(id), x, v.iv)).toEqual({ ...v, kept: true });
+      for (let k = 0; k < 4096; k += 37) { const iv = [k >> 8, (k >> 4) & 15, k & 15] as const, at = standings(sp(id), x, [...iv]); expect(at.some((v) => v.kept)).toBe(rows.has(key(iv))); }
+      for (const v of rows.values()) expect(standings(sp(id), x, v.iv)).toContainEqual({ ...v, kept: true, buddy: t.buddy.some((b) => key(b.iv) === key(v.iv)) });
     }
   });
   it('shows the leagues that keep it, or else the three where it comes closest', () => {
@@ -129,5 +129,13 @@ describe('where one IV stands', () => {
       expect(html.match(/<tbody>/g)).toHaveLength(1);
       expect(html).toContain('best 100 kept');
     }
+  });
+  it('tells apart how it ranks as a best buddy and how it ranks otherwise', () => {
+    const ask = (topN: string, bestBuddy = true) => ({ s: sp('medicham'), name: 'Medicham', rules: [{ ...rule('great'), topN, bestBuddy }] });
+    const heads = (...asked: ReturnType<typeof ask>[]) => [...standingsHtml(asked, [3, 15, 15]).matchAll(/rowgroup">(.*?)<\/th><\/tr><tr><td>(\d+)<\/td><td>[\d,]+<\/td><td>([\d.]+)/g)].map((m) => [m[1].replace(/<.*?>/g, ''), m[2], m[3]]);
+    const buddy = (n: number) => [`Medicham as a best buddy, Great League best ${n} kept`, '5', '51'], regular = ['Medicham, Great League best 100 kept', '63', '50'];
+    expect(heads(ask('20'))).toEqual([buddy(20)]);
+    expect(heads(ask('20'), ask('100'))).toEqual([regular, buddy(100)]);
+    expect(heads(ask('100', false))).toEqual([regular]);
   });
 });

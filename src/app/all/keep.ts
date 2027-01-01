@@ -9,8 +9,9 @@ import { byId, specOf } from '../plan';
 import { CAPS, minCp, type Rule, type State } from '../state';
 import type { Asked, Spread } from './job';
 
-/** A species and the forms picked with it that have other stats: a search can't tell them apart, so what any would keep stays. */
-export const formsOfPick = (s: SpeciesRow): SpeciesRow[] => [s, ...pickedForms(storageForm(s)).filter((f) => !sameStats(f, s))];
+/** A species and the forms picked with it that have other stats: a search can't tell them apart, so what any would keep stays.
+ * A Mega is in place of the form it is stored as, as in keepersOf in plan.ts: what is kept for Mega Medicham is the best for its stats, not Medicham's. */
+export const formsOfPick = (s: SpeciesRow): SpeciesRow[] => [s, ...pickedForms(storageForm(s)).filter((f) => !sameStats(f, storageForm(s)))];
 
 const spread = (r: Rule): Spread => (r.mode === 'top'
   ? { cap: CAPS[r.league], level: r.maxLevel, buddy: r.bestBuddy, n: Math.max(0, Math.floor(Number(r.topN) || 0)), by: r.rankBy, minCp: minCp(r), minAtk: Number(r.topAtkMin) || 0 }

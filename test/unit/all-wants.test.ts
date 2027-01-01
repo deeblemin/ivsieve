@@ -2,7 +2,9 @@
 /** What a setup for all species keeps, species by species, before any string: the general rules, and the exceptions that win over them. */
 import { describe, expect, it } from 'vitest';
 import { exceptionText, rulesText } from '../../src/app/all/text';
+import { formsOfPick } from '../../src/app/all/keep';
 import { asksOf, generalRules, mostCp, raidDexes, type AllState, type General } from '../../src/app/all/wants';
+import { byId } from '../../src/app/plan';
 import { allPart, migrate, rule, type AllPart, type Target } from '../../src/app/state';
 import type { Rankings } from '../../src/data/rankings';
 
@@ -151,4 +153,12 @@ it('says the rules in a few sentences, for the leagues that are on', () => {
   expect(rulesText(allPart())).toBe('For the top 100 species of each league, keeps the best 100 IVs in Great and Ultra League and the best 20 in Master League. For the others, the best 20 in Great and Ultra League if they score 75 or more there, or can reach 90% of the CP cap. Earlier evolutions keep the best for what they can become.');
   expect(rulesText({ ...allPart(), leagues: ['great'] })).toMatch(/^For the top 100 species of Great League, keeps the best 100 IVs\. For the others, the best 20 if/);
   expect(rulesText({ ...allPart(), leagues: ['master'] })).not.toMatch(/Great|others/);
+});
+
+describe('the forms that a rule goes by', () => {
+  const forms = (id: string) => formsOfPick(byId.get(id)!).map((f) => f.id);
+  it('takes a Mega by its own stats, not by those of the form it is stored as', () => {
+    expect(forms('medicham_mega')).toEqual(['medicham_mega']);
+    expect(forms('medicham')).toEqual(['medicham']);
+  });
 });

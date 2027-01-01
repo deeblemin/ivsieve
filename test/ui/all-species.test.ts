@@ -377,6 +377,15 @@ describe('looking a species up', () => {
     await flush();
     await ivs('8', '15', '15');
     expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(['Medicham, Great League best 100 kept']); // not again for its Mega's best 20
+    await ivs('3', '15', '15'); // as a best buddy it has another rank and level
+    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(['Medicham (Mega), Ultra League best 20 kept', 'Medicham, Great League best 100 kept', 'Medicham as a best buddy, Great League best 100 kept']);
+    await ivs('15', '15', '14'); // Medicham's best for Ultra League but for one, which only its Mega is kept for
+    expect(text('#look-says')).toContain("isn't a keeper");
+    expect(text('#look-out')).toContain('Not kept for PvP. It comes closest in:');
+    type($<HTMLInputElement>('#look-sp'), 'Burm'); // no species yet, so nothing is said that could be read as being about it
+    await flush();
+    expect(text('#look-out')).toBe('Type its species and pick it from the list, then type its IVs.');
+    $('#look-sp').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // an error here fails the run
     type($<HTMLInputElement>('#look-sp'), 'Ralts');
     await flush();
     await ivs('0', '14', '15');
