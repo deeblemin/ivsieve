@@ -373,6 +373,10 @@ describe('looking a species up', () => {
     expect(+cells[1].replace(',', '')).toBeLessThanOrEqual(1500);
     await ivs('15', '0', '0');
     expect(text('#look-out')).toContain('Not kept for PvP. It comes closest in:');
+    type($<HTMLInputElement>('#look-sp'), 'Meditite');
+    await flush();
+    await ivs('8', '15', '15');
+    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(['Medicham, Great League best 100 kept']); // not again for its Mega's best 20
     type($<HTMLInputElement>('#look-sp'), 'Ralts');
     await flush();
     await ivs('0', '14', '15');

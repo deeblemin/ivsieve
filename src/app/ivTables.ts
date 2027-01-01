@@ -83,8 +83,12 @@ const keeps = (r: Rule) => (r.mode === 'top' ? `best ${n(Math.max(0, Math.floor(
 const CLOSEST = 3;
 /** One IV's stats in each league that keeps it, or, if none does, where it comes closest. */
 export function standingsHtml(asked: readonly { s: SpeciesRow; name: string; rules: readonly Rule[] }[], iv: IV): string {
-  const all = asked.flatMap(({ s, name, rules }) => rules.flatMap((r) => { const at = standing(s, r, iv); return at ? [{ ...at, r, name }] : []; })).sort((a, z) => a.rank - z.rank);
-  // Species with the same stats (Gardevoir and Gallade) share a row, and one asked about twice, as itself and for its Mega, is there once.
+  const limit = (r: Rule) => (r.mode === 'top' ? Number(r.topN) || 0 : 0);
+  const every = asked.flatMap(({ s, name, rules }) => rules.flatMap((r) => { const at = standing(s, r, iv); return at ? [{ ...at, r, name }] : []; })).sort((a, z) => a.rank - z.rank || Number(z.kept) - Number(a.kept) || limit(z.r) - limit(a.r));
+  // A species asked about twice in a league, as itself and for its Mega, is there once, with the rule that keeps the most.
+  const seen = new Set<string>();
+  const all = every.filter((x) => { const key = JSON.stringify([x.name, x.r.league, x.rank, x.stats]); return !seen.has(key) && seen.add(key); });
+  // Species with the same stats (Gardevoir and Gallade) share a row.
   const by = new Map<string, (typeof all)[number] & { names: Set<string> }>();
   for (const x of all) {
     const key = JSON.stringify([x.r.league, keeps(x.r), x.rank, x.stats, x.kept]);

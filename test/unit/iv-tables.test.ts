@@ -122,4 +122,12 @@ describe('where one IV stands', () => {
     expect(html.match(/<tbody>/g)).toHaveLength(1);
     expect(html).toContain('gardevoir and gallade, Great League');
   });
+  it('has one row for a species kept at two sizes in a league, with the larger', () => {
+    const ask = (topN: string) => ({ s: sp('medicham'), name: 'Medicham', rules: [{ ...rule('great'), topN }] });
+    for (const asked of [[ask('100'), ask('20')], [ask('20'), ask('100')]]) for (const iv of [[8, 15, 15], [15, 0, 0]] as [number, number, number][]) {
+      const html = standingsHtml(asked, iv);
+      expect(html.match(/<tbody>/g)).toHaveLength(1);
+      expect(html).toContain('best 100 kept');
+    }
+  });
 });
