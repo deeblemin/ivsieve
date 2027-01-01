@@ -48,7 +48,7 @@ const worstFirst = (labels: string[]) => [...new Set([...REGRET.filter((l) => la
 /**
  * What the strings select, and what stays, said once above them. A default protection that is off here is a warning, since the player may expect it.
  */
-export function coverHtml(): { sum: string; stays: string; off: string; full: string } {
+export function coverHtml(): { sum: string; stays: string; off: string; full: string; out: string } {
   const spread = (r: Rule) => `${SHORT[r.league]}${r.mode === 'stats' ? ' custom' : `${r.topN.trim() === '100' ? '' : ` top ${r.topN.trim()}`}${r.rankBy === 'bulk' ? ' by bulk' : ''}${least('Attack', Number(r.topAtkMin))}`}${least('CP', minCp(r))}`;
   const ts = state.all ? [] : state.targets.filter((t) => byId.has(t.species));
   const each = ts.map((t) => `${esc(displayName(byId.get(t.species)!))} (${esc([...new Set(t.rules.map(spread))].join('; '))})`);
@@ -67,6 +67,8 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const notKept = [...OPTIONAL_GUARDS.filter(([g]) => !state.guardsOn.includes(g) && !said(g)).map(([, l]) => lowerFirst(short(l))),
     ...(keepsStars(state.extraGuards) || state.all ? [] : [`${STARS_LABEL}${strongElsewhere(state).length ? ' (for raids)' : ''}`])]; // why they matter, for species that are good there
   const names = [...first, ...on.filter((l) => !first.includes(l))];
+  // What the search for what stayed leaves out. It has no term for Mega Evolved ones, which would hide every species without a Mega.
+  const marked = ['favorited', 'tagged', 'shiny'].filter((l) => on.includes(l)), outs = [...marked, ...on.filter((l) => !marked.includes(l) && l !== 'ever Mega Evolved')];
   const here = offHere(state), off = worstFirst(here.unexpected), asChosen = worstFirst(here.chosen);
   const typed = extraTerms(typedTerms(state.extraGuards)).filter((t) => shownUserTerms.includes(t));
   const written = typed.filter((t) => shownOwn(t) !== t);
@@ -82,7 +84,8 @@ export function coverHtml(): { sum: string; stays: string; off: string; full: st
   const kept = marksKept(state), marks = [...(kept.favorite ? ['favorite'] : []), ...(kept.tag ? ['tag'] : [])];
   const arrive = !state.guardsOff.includes('mega0') && hasMega(state);
   const sort = shadowsOf(state);
-  return { sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
+  return { out: esc(listNames([...(outs.length ? [`what you protect, as the pastes do (${few(outs)})`] : []), ...(typed.length ? ['what your own search terms leave out'] : [])])),
+  sum: `<p>${sort === 'only' ? 'Only Shadow Pokémon: ' : ''}${ts.length === 1 ? takesOne(ts[0]) : `<b>These${ts.some((t) => family(t).length > 1) ? ' and their earlier evolutions' : ''}</b>, except your keepers for each: ${listNames(named)}`}.${sort === 'both' && !said('!shadow') ? ' Shadow Pokémon too.' : ''}</p>`,
   stays: `<p class="hint">${names.length + byIvs.length ? `Always kept: ${esc(few([...names, ...byIvs], shown))}. ` : ''}${notKept.length ? `Not kept: ${listNames(notKept)}. ` : ''}<button type="button" class="link" id="go-keep">Change what to keep</button></p>${ownTyped}${loose}`,
   off: `${off.length ? `<p class="warn">Not protected in this setup: ${esc(few(off))}. Change it under What to keep.</p>` : ''}${asChosen.length ? `<p class="hint">Not kept, as you chose for new setups: ${esc(few(asChosen.map(lowerFirst)))}.</p>` : ''}`,
   full: `<div class="keeps"><h3 class="group">Everything that stays</h3><ul class="tight">

@@ -261,6 +261,7 @@ export function showAll(o: AllOutcome) {
   const longer = count > 1 && LEN_PRESETS.find((l) => l > input.maxLen && pasteCount(st(), l) === 1);
   const byHand = marksKept(state), cover = coverHtml(), { warn, note } = langNotes(), old = (Date.now() - Date.parse(RANKINGS.date)) / DAY;
   const caught = state.catchDays ? `caught in the last ${days(state.catchDays)}` : 'you have, of any age';
+  const special = SPECIAL_LABELS.find(([k]) => !all().sort.includes(k))?.[1].replace(/s$/, '');
   drawResult(`
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
@@ -289,7 +290,9 @@ export function showAll(o: AllOutcome) {
     ${reviewHtml(count, byHand, reviewText)}
     <div class="before" id="rest"><h3>After you transfer: check what stayed</h3>
       <p>Use this search only once you have transferred what ${count === 1 ? 'the paste' : `all ${count} pastes`} found. Before that, it also shows what they would transfer.</p>
-      <p>It finds what stayed of ${shadowsOf(state) === 'only' ? 'the Shadow Pokémon' : 'the Pokémon'} ${caught}: your keepers, and others that look like one to a search. <b>Don't transfer them all.</b> Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
+      <ul class="tight"><li><b>Shows</b> every ${shadowsOf(state) === 'only' ? 'Shadow ' : ''}Pokémon ${state.catchDays ? `${caught} that is still there` : 'you still have, of any age'}, whatever its IVs: your keepers, others that look like one to a search, and species the pastes leave alone${special ? `, such as ${special} ones` : ''}.</li>
+      ${cover.out ? `<li><b>Leaves out</b> ${cover.out}.</li>` : ''}</ul>
+      <p><b>Don't transfer them all.</b> Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
       <button type="button" class="ghost" data-xcopy="${LEFT}">Copy the search for what stayed</button></div>
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}

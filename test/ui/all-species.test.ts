@@ -399,6 +399,19 @@ it('says that the search for what stayed is for after the transfer, below the wa
   expect(text('.how-steps')).toContain(`“${text('#rest h3')}”`); // the steps and the questions name it
 });
 
+it('says what the search for what stayed shows and leaves out, by the settings', async () => {
+  await kind('all');
+  expect(text('#rest')).toContain('Shows every Pokémon caught in the last 30 days that is still there');
+  expect(text('#rest')).toContain('such as Legendary ones.');
+  expect(text('#rest')).toMatch(/Leaves out what you protect, as the pastes do \(favorited, tagged, shiny, lucky and \d+ more\)\./);
+  const some = allPart(), off = migrate(example()).guardsOff;
+  await open(allSetup({ all: { ...some, sort: ['legendary', 'mythical', 'ultrabeast'] }, catchDays: 0, guardsOff: [...off, '!shiny', '!#'], extraGuards: '!cp2000-' }));
+  await click('#any-age-ok');
+  expect(text('#rest')).toContain('Shows every Pokémon you still have, of any age, whatever its IVs: your keepers');
+  expect(text('#rest')).not.toContain('such as');
+  expect(text('#rest')).toMatch(/Leaves out what you protect, as the pastes do \(favorited, lucky, .*\) and what your own search terms leave out\./);
+});
+
 it('says when the last copy was, and how far back to go', async () => {
   await kind('all');
   $$('.piece .copy').forEach((b) => b.click());
