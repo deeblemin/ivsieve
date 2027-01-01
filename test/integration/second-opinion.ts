@@ -64,8 +64,8 @@ export type Limits = Partial<Record<'atk' | 'def' | 'hp' | 'cp' | 'product' | 'b
 export interface Spread { league: 'little' | 'great' | 'ultra' | 'master'; topN: number; bulk?: boolean; topAtk?: number; topCp?: number; limits?: Limits; maxLevel?: number; bestBuddy?: boolean }
 export interface Card { species: string; family: boolean; spreads: Spread[] }
 const CAP = { little: 500, great: 1500, ultra: 2500, master: Infinity };
-/** The places in IVS of what a spread keeps at this level limit, each judged at its best level under the cap. */
-function keeps(b: Base, s: Spread, maxLevel: number): number[] {
+/** The places in IVS of what a spread keeps at this level limit, each judged at its best level under the cap. near: with near ties for last place too. */
+function keeps(b: Base, s: Spread, maxLevel: number, near = false): number[] {
   const at = IVS.map((iv) => {
     let i = (maxLevel - 1) * 2;
     while (i >= 0 && cpAt(b, iv, i) > CAP[s.league]) i--;
@@ -74,7 +74,7 @@ function keeps(b: Base, s: Spread, maxLevel: number): number[] {
     return { atk, def, hp, cp: cpAt(b, iv, i), bulk: def * hp, product: atk * def * hp };
   });
   // Only what is clearly in: on a near tie, or right at a limit, the last digits of the multipliers decide.
-  const over = (v: number, min: number) => v >= min * (1 + 1e-7);
+  const over = (v: number, min: number) => v >= min * (1 + (near ? -1e-7 : 1e-7));
   if (s.limits) {
     const limits = Object.entries(s.limits) as [keyof Limits, [number?, number?]][];
     const within = (v: number, whole: boolean, [min = 0, max = Infinity]: [number?, number?]) => (whole ? v >= min && v <= max : (!min || over(v, min)) && over(max, v));
@@ -90,7 +90,7 @@ type Kept = Map<Row, Partial<Record<Sex, Int16Array>>>;
  * For every stored row the cards sort, by gender (a male Espurr never becomes a female Meowstic): up to which level, as a place
  * in LEVELS, each IV must never be selected; -1: it isn't kept.
  */
-function protections(cards: readonly Card[]): Kept {
+function protections(cards: readonly Card[], near = false): Kept {
   const out: Kept = new Map();
   for (const c of cards) {
     const target = row(c.species), stored = target.mega ? row(target.mega) : target;
@@ -99,7 +99,7 @@ function protections(cards: readonly Card[]): Kept {
       const alike = group.filter((x) => look(x) === kind), keep = new Int16Array(4096).fill(-1);
       const judged = alike.includes(stored) && target.mega ? [target, ...alike.filter((x) => x !== stored)] : alike;
       for (const f of judged) for (const s of c.spreads) for (const L of s.bestBuddy === false ? [s.maxLevel ?? 50] : [s.maxLevel ?? 50, (s.maxLevel ?? 50) + 1]) {
-        for (const k of keeps(f.base, s, L)) {
+        for (const k of keeps(f.base, s, L, near)) {
           let last = LEVELS.length - 1; // a Mega's CP is scaled down to the cap, so it is kept at any level
           if (!f.mega) while (last >= 0 && cpAt(f.base, IVS[k], last) > CAP[s.league]) last--;
           keep[k] = Math.max(keep[k], last);
@@ -209,6 +209,16 @@ export function unprotected(texts: readonly string[], cards: readonly Card[], ma
     for (const [name, change] of Object.entries(marks)) if (tests.some((t) => t({ ...m, ...change(m) }))) out.push(`${r.id}: ${name}`);
   }
   return [...new Set(out)];
+}
+/** The IVs that stay for each number, by the rules here: what any of its rows keeps at any level, at each one's place in IVS. */
+export function keptByNumber(cards: readonly Card[], near = false): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
+  for (const [r, by] of protections(cards, near)) {
+    const all = out.get(r.dex) ?? new Uint8Array(4096);
+    out.set(r.dex, all);
+    for (const keep of Object.values(by)) keep?.forEach((level, k) => { if (level >= 0) all[k] = 1; });
+  }
+  return out;
 }
 export const sortedRows = (cards: readonly Card[]) => [...protections(cards).keys()].map((r) => r.id);
 /** How many IVs each spread keeps, by the rules here. */
