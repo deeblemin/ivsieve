@@ -87,7 +87,7 @@ jobs:
       - if: needs.plant.result == 'success'
         run: npm ci
       - if: needs.plant.result == 'success'
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: plant-*
           path: plant-results/
