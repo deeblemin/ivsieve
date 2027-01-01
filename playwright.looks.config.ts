@@ -21,6 +21,8 @@ export default defineConfig({
   snapshotPathTemplate: `${pictures}/{projectName}/{arg}{ext}`,
   // Both builds are drawn by the same browser on the same machine, so a difference comes from the page. The one exception: where the
   // page shows through the shade behind a panel, Chromium may round a color up or down, by 1 of 255. 0.004 lets that pass, but not 2 of 255.
+  // Since Chromium 161 (159 didn't), the edges of the bottom bar's letters can differ a little when the page below got taller or shorter: then
+  // "add-several" differs on a desktop though nothing in it changed. Look at the report, and if it is only that, name the picture.
   expect: { toHaveScreenshot: { threshold: 0.004, maxDiffPixels: 0, animations: 'disabled', caret: 'hide' } },
   use: { baseURL: url, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC', contextOptions: { reducedMotion: 'reduce' }, trace: 'off', launchOptions: { executablePath } },
   webServer: { command: `npx vite preview --port ${port} --strictPort --bypass-lock --outDir "${built}"`, url, reuseExistingServer: false },
