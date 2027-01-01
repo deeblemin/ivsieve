@@ -3,8 +3,9 @@
 import { bestStats } from '../engine/stats';
 import type { BestStats, IV } from '../engine/types';
 import { SPECIES, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../data';
+import { list as listNames } from './linkSafety';
 import { n } from './num';
-import { CAPS, inLeague, minCp, spreadName, type Rule } from './state';
+import { CAPS, inLeague, minCp, SHORT, spreadName, type Rule } from './state';
 import { ruleKeepers, scoresAt, type TargetPlan } from './plan';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -68,6 +69,33 @@ export function spreadTables(s: SpeciesRow, rules: Rule[]): SpreadTable[] {
       buddyLevel: r.maxLevel + 1,
     };
   });
+}
+
+/** Where one IV stands under a rule, and whether the rule keeps it: at the regular level limit, or else as a best buddy. Null if it never fits the league. */
+export function standing(s: SpeciesRow, r: Rule, iv: IV): (IvRow & { kept: boolean }) | null {
+  const has = (rule: Rule) => ruleKeepers(s, rule).some((x) => x.every((v, i) => v === iv[i]));
+  const regular = has({ ...r, bestBuddy: false }), kept = regular || (r.bestBuddy && has(r));
+  const [found] = ranked(s, r, [iv], r.maxLevel + (kept && !regular ? 1 : 0));
+  return found ? { ...found, kept } : null;
+}
+const keeps = (r: Rule) => (r.mode === 'top' ? `best ${n(Math.max(0, Math.floor(Number(r.topN) || 0)))}${r.rankBy === 'bulk' ? ' by bulk' : ''} kept` : 'your stat limits');
+/** How many rows there are for an IV that no league keeps. */
+const CLOSEST = 3;
+/** One IV's stats in each league that keeps it, or, if none does, where it comes closest. */
+export function standingsHtml(asked: readonly { s: SpeciesRow; name: string; rules: readonly Rule[] }[], iv: IV): string {
+  const all = asked.flatMap(({ s, name, rules }) => rules.flatMap((r) => { const at = standing(s, r, iv); return at ? [{ ...at, r, name }] : []; })).sort((a, z) => a.rank - z.rank);
+  // Species with the same stats (Gardevoir and Gallade) share a row, and one asked about twice, as itself and for its Mega, is there once.
+  const by = new Map<string, (typeof all)[number] & { names: Set<string> }>();
+  for (const x of all) {
+    const key = JSON.stringify([x.r.league, keeps(x.r), x.rank, x.stats, x.kept]);
+    by.set(key, by.get(key) ?? { ...x, names: new Set() }).get(key)!.names.add(x.name);
+  }
+  const found = [...by.values()];
+  const kept = found.filter((x) => x.kept), rows = kept.length ? kept : found.slice(0, CLOSEST);
+  if (!rows.length) return '';
+  return `<p class="hint">${kept.length ? 'Kept for' : 'Not kept for PvP. It comes closest in'}:</p>
+    <table class="iv-one"><thead><tr><th>Rank</th><th>CP</th><th>Level</th><th>Atk</th><th>Def</th><th>HP</th></tr></thead>${rows.map(({ names, r, rank, stats: b }) =>
+    `<tbody><tr><th colspan="6" scope="rowgroup">${esc(listNames([...names]))}, ${esc(inLeague(SHORT[r.league]))} <span class="meta">${keeps(r)}</span></th></tr><tr><td>${n(rank)}</td><td>${n(b.cp)}</td><td>${b.level}</td><td>${b.atk.toFixed(1)}</td><td>${b.def.toFixed(1)}</td><td>${b.hp}</td></tr></tbody>`).join('')}</table>`;
 }
 
 const row = ({ iv, rank, stats: b }: IvRow) =>

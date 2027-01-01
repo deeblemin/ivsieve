@@ -362,6 +362,26 @@ describe('looking a species up', () => {
     expect(now().targets.map((t) => t.species)).toEqual(['marill']);
     expect(document.activeElement!.id).toBe('card-h-0');
   });
+  it('shows the rank, CP and stats of an IV in the league that keeps it, or where it comes closest', async () => {
+    type($<HTMLInputElement>('#look-sp'), 'Marill');
+    await flush();
+    const ivs = async (...iv: string[]) => { iv.forEach((v, k) => type($<HTMLInputElement>(`[data-look-iv="${k}"]`), v)); await vi.waitFor(() => { if (!document.querySelector('.iv-one')) throw new Error('not yet'); }, 5000); await flush(); };
+    await ivs('0', '15', '15');
+    expect(text('#look-out')).toContain('Kept for:');
+    const cells = $$('.iv-one td').map((c) => c.textContent!);
+    expect(text('.iv-one tbody th')).toBe('Azumarill, Great League best 100 kept');
+    expect(+cells[1].replace(',', '')).toBeLessThanOrEqual(1500);
+    await ivs('15', '0', '0');
+    expect(text('#look-out')).toContain('Not kept for PvP. It comes closest in:');
+    type($<HTMLInputElement>('#look-sp'), 'Ralts');
+    await flush();
+    await ivs('0', '14', '15');
+    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/^(Gallade and Gardevoir|Gardevoir and Gallade), Great League/)]));
+    expect(new Set($$('.iv-one tbody th').map((c) => c.textContent)).size).toBe($$('.iv-one tbody').length);
+    type($<HTMLInputElement>('[data-look-iv="0"]'), '');
+    await flush();
+    expect(document.querySelector('.iv-one')).toBeNull();
+  });
   it('says why a species is left alone', async () => {
     type($<HTMLInputElement>('#look-sp'), 'Mewtwo');
     await flush();

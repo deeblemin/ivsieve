@@ -1,6 +1,6 @@
 /** The "Matching IVs" tables: one per spread, each listing exactly what that spread keeps, ranked. */
 import { describe, expect, it } from 'vitest';
-import { spreadTables, ivTablesHtml, tableHtml, MAX_ROWS } from '../../src/app/ivTables';
+import { spreadTables, standing, standingsHtml, ivTablesHtml, tableHtml, MAX_ROWS } from '../../src/app/ivTables';
 import { byId, ivReport, plan, ruleKeepers } from '../../src/app/plan';
 import { example, rule, type Rule } from '../../src/app/state';
 import { inseparableForms, storageForm, type SpeciesRow } from '../../src/data';
@@ -95,5 +95,31 @@ describe('IV tables', () => {
     };
     expect(heads('wormadam_plant')).toEqual(['Wormadam (Plant &amp; Sandy)', 'Wormadam (Trash)']);
     expect(heads('rotom')).toEqual(['Rotom', 'Rotom (Fan, Frost, Heat, Mow &amp; Wash)']);
+  });
+});
+
+describe('where one IV stands', () => {
+  it('agrees with the full tables on what is kept, its rank and its stats', () => {
+    for (const [id, x] of [['medicham', rule('great')], ['azumarill', r({ rankBy: 'bulk', topAtkMin: '96' })], ['registeel', r({ bestBuddy: true })], ['venusaur_mega', rule('ultra')]] as const) {
+      const [t] = spreadTables(sp(id), [x]), rows = new Map([...t.rows, ...t.buddy].map((v) => [key(v.iv), v]));
+      for (let k = 0; k < 4096; k += 37) { const iv = [k >> 8, (k >> 4) & 15, k & 15] as const, at = standing(sp(id), x, [...iv]); expect(at?.kept ?? false).toBe(rows.has(key(iv))); }
+      for (const v of rows.values()) expect(standing(sp(id), x, v.iv)).toEqual({ ...v, kept: true });
+    }
+  });
+  it('shows the leagues that keep it, or else the three where it comes closest', () => {
+    const asked = [{ s: sp('azumarill'), name: 'Azumarill', rules: [rule('great'), rule('ultra'), rule('master'), rule('little')] }];
+    const kept = standingsHtml(asked, [0, 15, 15]), not = standingsHtml(asked, [15, 0, 0]);
+    expect(kept).toContain('Kept for:');
+    expect(kept).toContain('Azumarill, Great League <span class="meta">best 100 kept</span>');
+    expect(kept).not.toContain('Master League');
+    expect(not).toContain('Not kept for PvP. It comes closest in:');
+    expect(not.match(/<tbody>/g)).toHaveLength(3);
+    expect(standingsHtml([], [0, 15, 15])).toBe('');
+  });
+  it('has one row for species with the same stats, however often they are asked about', () => {
+    const [a, b] = ['gardevoir', 'gallade'].map((id) => ({ s: sp(id), name: id, rules: [rule('great')] }));
+    const html = standingsHtml([a, b, a], [0, 14, 15]);
+    expect(html.match(/<tbody>/g)).toHaveLength(1);
+    expect(html).toContain('gardevoir and gallade, Great League');
   });
 });

@@ -23,17 +23,19 @@ import { n } from '../num';
 import type { OptimizeInput } from '../optimize';
 import { daysBad } from '../options';
 import { paint } from '../paint';
-import { byId, findSpecies, plan, type Borrowed, type Clash } from '../plan';
+import { byId, findSpecies, plan, ruleKeepers, type Borrowed, type Clash } from '../plan';
 import { drawResult, langNotes, noStrings, piecesHtml, reviewHtml, REVIEW_TAG, said, show, stepsHtml, unsafe, watchSlow, written } from '../results';
 import { page, slot, state } from '../session';
 import { onLookUp, showSuggestions } from '../speciesBox';
 import { marksKept } from '../starts';
 import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, LEN_PRESETS, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
+import { reloadIfStale } from '../stale';
 import { stayPut } from '../stay';
 import { jobId, jobKey, lastInput, newJob, setExtraCopies, setModelPieces, setShownEach, setShownKey, setShownNames, setShownPieces, setShownUserTerms } from '../strings';
 import { translateWith } from '../translate';
 import { withUndo } from '../undo';
 import type { AllResult, AllTask } from './job';
+import { formsOfPick } from './keep';
 import { keptFor, pasteCount, solveAll, type AllOutcome, type Run } from './solve';
 import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
 import { asksOf, CUP_TOP, generalRules, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
@@ -340,6 +342,14 @@ function leftAlone(dex: number, o: AllOutcome): string | null {
   if (rankedDexes(RANKINGS).has(dex)) return 'the game never lets you transfer it';
   return 'it is too new to have a ranking';
 }
+/** The table of one IV's stats comes with the keeper tables' file, asked for when the first IV is typed. */
+let tables: typeof import('../ivTables') | null = null;
+function standingHtml(wants: ReturnType<typeof asksOf>['wants']): string {
+  const iv = typedIv();
+  if (!iv || !wants.length) return '';
+  if (!tables) { void import('../ivTables').then((m) => { tables = m; drawLook(); }, () => { reloadIfStale('page'); }); return ''; }
+  return tables.standingsHtml(wants.flatMap((w) => { const s = byId.get(w.id); return s ? formsOfPick(s).map((f) => ({ s: f, name: displayName(f), rules: w.rules })) : []; }), iv);
+}
 function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);
   const add = `<div class="row"><button type="button" class="ghost small" data-look-add="${esc(s.id)}">${state.targets.some((t) => t.species === s.id) ? 'Edit its exception' : `Make an exception for ${esc(prose(s))}`}</button></div>`;
@@ -355,13 +365,21 @@ function foundHtml(s: SpeciesRow, o: AllOutcome): string {
     <p class="hint">${asks.stars.has(dex) ? `3-star ones${asks.stars.get(dex) === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
     <p id="look-iv">Check one ${esc(name)}'s IVs:</p>
     <div class="ivrow" role="group" aria-labelledby="look-iv">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-look-iv="${j}" value="${esc(iv[j])}" placeholder="0-15" autocomplete="off"></label>`).join('')}</div>
-    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p>${add}`;
+    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p><div>${standingHtml(wants)}</div>${add}`;
+}
+/** The IVs typed to check, once all three can be read. */
+function typedIv(): IV | null {
+  const typed = looked!.iv.map((x) => x.trim());
+  return typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15) ? null : typed.map(Number) as unknown as IV;
 }
 function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wants'], raids: KeepStars | undefined): string {
-  const typed = looked!.iv.map((x) => x.trim());
-  if (typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15)) return 'Enter three IVs from 0 to 15.';
-  const iv = typed.map(Number) as unknown as IV, i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
-  const why = wants.filter((w) => keptFor(w)?.[i]).map((w) => nameOf(w.id)), need = o.needs.find((x) => x.dex === dex);
+  const iv = typedIv();
+  if (!iv) return 'Enter three IVs from 0 to 15.';
+  const i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
+  const keeps = wants.filter((w) => keptFor(w)?.[i]);
+  // What is kept for a Mega is so for the species itself too, so a Mega is named only if it is among its own best.
+  const own = keeps.filter((w) => w.rules.some((r) => ruleKeepers(byId.get(w.id)!, r).some((x) => ivIndex(x) === i)));
+  const why = (own.length ? own : keeps).map((w) => nameOf(w.id)), need = o.needs.find((x) => x.dex === dex);
   if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ` for raids: it has 3 stars${raids === 'attack' ? ' and 15 Attack' : ''}` : ', by what you chose under What to keep'}.`;
   return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so the strings leave it. You can transfer it, unless you like it for another reason.`;
 }
