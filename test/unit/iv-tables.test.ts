@@ -141,7 +141,7 @@ describe('where one IV stands', () => {
   });
   it('tells apart how it ranks as a best buddy and how it ranks otherwise', () => {
     const ask = (topN: string, bestBuddy = true) => ({ s: sp('medicham'), name: 'Medicham', rules: [{ ...rule('great'), topN, bestBuddy }] });
-    const heads = (...asked: ReturnType<typeof ask>[]) => [...standingsHtml(asked, [3, 15, 15]).matchAll(/rowgroup">(.*?)<\/th><\/tr><tr><td>(\d+)<\/td><td>[\d,]+<\/td><td>([\d.]+)/g)].map((m) => [m[1].replace(/<.*?>/g, ''), m[2], m[3]]);
+    const heads = (...asked: ReturnType<typeof ask>[]) => [...standingsHtml(asked, [3, 15, 15]).matchAll(/<div>(.*?)<\/div><span class="\w+-mark">(.*?)<\/span><span class="meta">(.*?)<\/span><\/th><\/tr><tr><td>(\d+)<\/td><td>[\d,]+<\/td><td>([\d.]+)/g)].map((m) => [m[1] + m[2] + m[3], m[4], m[5]]);
     const buddy = (n: number) => [`Medicham as a best buddy, Great League✓ Keeper: among the best ${n}`, '5', '51'], regular = ['Medicham, Great League✓ Keeper: among the best 100', '63', '50'];
     expect(heads(ask('20'))).toEqual([['Medicham, Great League✗ Not for this league: only the best 20 are kept', '63', '50'], buddy(20)]);
     expect(heads(ask('20'), ask('100'))).toEqual([regular, buddy(100)]);
