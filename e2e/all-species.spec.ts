@@ -117,7 +117,7 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
       ['#all-raid', '#all-raid', () => page.locator('#all-raid').selectOption('15')],
       ['#all-raid-attack', '#all-raid, #all-raid-attack'],
       ['[data-all-special=legendary]', '[data-all-special]'],
-      ['#look > summary', '#look > summary'],
+      ['#rest > summary', '#rest > summary'],
       ['#look-sp', '#look-sp', () => page.locator('#look-sp').fill('Marill')],
       ['[data-look-iv="0"]', '[data-look-iv]', async () => { for (const [k, v] of ['0', '15', '15'].entries()) await page.locator(`[data-look-iv="${k}"]`).fill(v); }],
       ['input[name=kind][value=picked]', '#kind label'],

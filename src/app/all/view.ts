@@ -3,6 +3,7 @@
 import { dexInfo, displayName, SPECIES, storageForm, type SpeciesRow } from '../../data';
 import { RANKINGS, type Cup } from '../../data/rankings';
 import { digit, starKept, stars as starsOf, type KeepStars } from '../../engine/appraisal';
+import { dexTerms } from '../../engine/forms';
 import { plain } from '../../engine/levels';
 import { byStatsAlone, compile } from '../../engine/simulate';
 import { ivIndex } from '../../engine/stats';
@@ -22,17 +23,19 @@ import { n } from '../num';
 import type { OptimizeInput } from '../optimize';
 import { daysBad } from '../options';
 import { paint } from '../paint';
-import { byId, findSpecies, plan, type Borrowed, type Clash } from '../plan';
+import { byId, findSpecies, plan, ruleKeepers, type Borrowed, type Clash } from '../plan';
 import { drawResult, langNotes, noStrings, piecesHtml, reviewHtml, REVIEW_TAG, said, show, stepsHtml, unsafe, watchSlow, written } from '../results';
 import { page, slot, state } from '../session';
 import { onLookUp, showSuggestions } from '../speciesBox';
 import { marksKept } from '../starts';
 import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, LEN_PRESETS, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
+import { reloadIfStale } from '../stale';
 import { stayPut } from '../stay';
 import { jobId, jobKey, lastInput, newJob, setExtraCopies, setModelPieces, setShownEach, setShownKey, setShownNames, setShownPieces, setShownUserTerms } from '../strings';
 import { translateWith } from '../translate';
 import { withUndo } from '../undo';
 import type { AllResult, AllTask } from './job';
+import { formName, formsOfPick } from './keep';
 import { keptFor, pasteCount, solveAll, type AllOutcome, type Run } from './solve';
 import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
 import { asksOf, CUP_TOP, generalRules, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
@@ -255,12 +258,16 @@ export function showAll(o: AllOutcome) {
   setShownNames(o.pieces.map((p) => `${n(p.dexes.length)} species`));
   setShownEach({}); setShownUserTerms(input.own ?? []); setShownKey(jobKey);
   const guards = guardsFor(state).filter((g) => g !== 'mega0');
-  const leftText = [tr([...input.extraTerms, ...guards].join('&')), ...(input.own ?? [])].filter(Boolean).join('&'), reviewText = tr([...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
+  // The pastes without their IVs: their numbers, age and protections, with the terms that protect Mega Evolved ones of a number if there is room.
+  const megas = o.pieces.flatMap((p) => p.core!.split('&').filter((t) => /^!\d+,.*mega0/.test(t)));
+  const leftWith = (terms: string[]) => [tr([dexTerms(o.pieces.flatMap((p) => p.dexes).sort((a, b) => a - b)).join(','), ...terms, ...input.extraTerms, ...guards].join('&')), ...(input.own ?? [])].filter(Boolean).join('&');
+  const full = leftWith(megas), leftText = full.length > input.maxLen ? leftWith([]) : full, reviewText = tr([...input.extraTerms, `!#${REVIEW_TAG}`].join('&'));
   setExtraCopies([reviewText, `#${REVIEW_TAG}`, '', '', leftText]); // 2 and 3 are set while the notes below are drawn
   const dexes = o.pieces.flatMap((p) => p.dexes).sort((a, b) => a - b), count = o.pieces.length, k = state.targets.filter((t) => t.species).length;
   const longer = count > 1 && LEN_PRESETS.find((l) => l > input.maxLen && pasteCount(st(), l) === 1);
   const byHand = marksKept(state), cover = coverHtml(), { warn, note } = langNotes(), old = (Date.now() - Date.parse(RANKINGS.date)) / DAY;
   const caught = state.catchDays ? `caught in the last ${days(state.catchDays)}` : 'you have, of any age';
+  const copied = copiedLately(texts);
   drawResult(`
     <p class="meta" id="status" role="status"></p>
     <div class="facts">
@@ -281,15 +288,20 @@ export function showAll(o: AllOutcome) {
       <div class="age"><p>${state.catchDays ? `Only Pokémon ${caught}.` : 'Pokémon of any age.'}</p>
       <button type="button" class="ghost small" data-days="${state.catchDays ? 0 : ALL_DAYS}" data-wide="Only the last ${ALL_DAYS} days">${state.catchDays ? 'Any age' : `Only the last ${ALL_DAYS} days`}</button></div>
       ${cover.stays}</div>
-    ${lookHtml(o)}
     ${longer && onApple() ? `<p class="hint" id="one-paste">On an iPhone or iPad, one paste may do all of this. <button type="button" class="link" id="go-len">Choose ${n(longer)} characters or more</button> under This device, then run the paste test there.</p>` : ''}
-    ${piecesHtml(texts, o.pieces.map((p) => `${n(p.dexes.length)} species`), copiedLately(texts), input.maxLen, '')}
-    <div class="before" id="rest"><h3>Then check what's left</h3>
-      <p>This search shows what stayed from the same catches: your keepers, and others that look like one to a search. Appraise them, then ${byHand.tag ? 'tag the ones you keep' : byHand.favorite ? 'favorite the ones you keep' : 'mark the ones you keep'}: ${byHand.tag || byHand.favorite ? 'this search and later strings skip those.' : 'turn on Favorited or Tagged under What to keep, and later strings skip those.'}</p>
-      <button type="button" class="ghost" data-xcopy="${LEFT}">Copy the search for what's left</button></div>
+    ${piecesHtml(texts, o.pieces.map((p) => `${n(p.dexes.length)} species`), copied, input.maxLen, '')}
     ${note}
-    ${stepsHtml(byHand, `Use the search under “Then check what's left” to look through the rest.`)}
+    ${stepsHtml(byHand, `Then open “After you transfer: check what stayed”.`)}
     ${reviewHtml(count, byHand, reviewText)}
+    <details class="review" id="rest"${copied.every(Boolean) ? ' open' : ''}><summary>After you transfer: check what stayed</summary>
+      <p>Most of what stays isn't a keeper: it only looks like one to a search.</p>
+      <ol class="tight">
+        <li>Once you have transferred what ${count === 1 ? 'the paste' : `all ${count} pastes`} found, paste this search. It has the same species, age and protections as the ${count === 1 ? 'paste' : 'pastes'}, but no IVs, so it shows what ${count === 1 ? 'it' : 'they'} left.
+          <button type="button" class="ghost" data-xcopy="${LEFT}">Copy the search for what stayed</button></li>
+        <li>Appraise each one, and check here whether it's a keeper.
+          ${lookHtml(o)}</li>
+        <li>${byHand.tag ? 'Tag the keepers, so this search and later strings skip them.' : byHand.favorite ? 'Favorite the keepers, so this search and later strings skip them.' : 'Mark the keepers. For later strings to skip them, turn on Favorited or Tagged under What to keep.'} The others can go.</li>
+      </ol></details>
     <details class="stays"><summary>What stays, and what was checked</summary>
       ${cover.full}
       <p class="meta">Left alone altogether: any too new to have a ranking.</p>
@@ -301,24 +313,25 @@ export function showAll(o: AllOutcome) {
 }
 /** iPhones and iPads take much longer pastes than Android. An iPad says it is a Mac, but no Mac has a touch screen. */
 const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-/** Where the search for what's left is among the texts a button copies (0 to 3 are taken). */
+/** Where the search for what stayed is among the texts a button copies (0 to 3 are taken). */
 const LEFT = 4;
 
 /* ---------- looking a species up ---------- */
-let looked: { id: string; iv: string[]; open: boolean } | null = null;
-onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''], open: true }; drawLook(); });
+let looked: { id: string; iv: string[] } | null = null;
+onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''] }; drawLook(); });
+const LOOK = '<p class="hint">Type its species and pick it from the list, then type its IVs.</p>';
 function lookHtml(o: AllOutcome): string {
   const s = looked && byId.get(looked.id);
-  return `<details class="look" id="look"><summary>Look up what is kept for a species</summary><div class="card">
+  return `<div class="look" id="look">
     <div class="combo"><label for="look-sp">Species</label>
       <input id="look-sp" role="combobox" aria-expanded="false" aria-controls="look-l" aria-autocomplete="list" data-look data-k="speciesName" value="${s ? esc(displayName(s)) : ''}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
       <ul class="suggest" id="look-l" role="listbox" aria-label="Matching species" hidden></ul></div>
     <p class="hint" data-shint></p>
-    <div id="look-out">${s ? foundHtml(s, o) : '<p class="hint">See which rules keep it, and check one by its IVs.</p>'}</div></div></details>`;
+    <div id="look-out">${s ? foundHtml(s, o) : LOOK}</div></div>`;
 }
 function drawLook() {
   const s = looked && byId.get(looked.id), out = document.getElementById('look-out');
-  if (s && made && out) stayPut(() => paint(out, foundHtml(s, made!)));
+  if (made && out) stayPut(() => paint(out, s ? foundHtml(s, made!) : LOOK));
 }
 /** Why the strings leave a number alone, or null if they sort it. */
 function leftAlone(dex: number, o: AllOutcome): string | null {
@@ -329,6 +342,14 @@ function leftAlone(dex: number, o: AllOutcome): string | null {
   if (o.out.includes(dex)) return 'there is no room in a paste for all it keeps';
   if (rankedDexes(RANKINGS).has(dex)) return 'the game never lets you transfer it';
   return 'it is too new to have a ranking';
+}
+/** The table of one IV's stats comes with the keeper tables' file, asked for when the first IV is typed. */
+let tables: typeof import('../ivTables') | null = null;
+function standingHtml(wants: ReturnType<typeof asksOf>['wants']): string {
+  const iv = typedIv();
+  if (!iv || !wants.length) return '';
+  if (!tables) { void import('../ivTables').then((m) => { tables = m; drawLook(); }, () => { reloadIfStale('page'); }); return ''; }
+  return tables.standingsHtml(wants.flatMap((w) => { const s = byId.get(w.id); return s ? formsOfPick(s).map((f) => ({ s: f, name: formName(f, s), rules: w.rules })) : []; }), iv);
 }
 function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);
@@ -345,15 +366,21 @@ function foundHtml(s: SpeciesRow, o: AllOutcome): string {
     <p class="hint">${asks.stars.has(dex) ? `3-star ones${asks.stars.get(dex) === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
     <p id="look-iv">Check one ${esc(name)}'s IVs:</p>
     <div class="ivrow" role="group" aria-labelledby="look-iv">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-look-iv="${j}" value="${esc(iv[j])}" placeholder="0-15" autocomplete="off"></label>`).join('')}</div>
-    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p>${add}`;
+    <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p><div>${standingHtml(wants)}</div>${add}`;
+}
+/** The IVs typed to check, once all three can be read. */
+function typedIv(): IV | null {
+  const typed = looked!.iv.map((x) => x.trim());
+  return typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15) ? null : typed.map(Number) as unknown as IV;
 }
 function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wants'], raids: KeepStars | undefined): string {
-  const typed = looked!.iv.map((x) => x.trim());
-  if (typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15)) return 'Enter three IVs from 0 to 15.';
-  const iv = typed.map(Number) as unknown as IV, i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
-  const why = wants.filter((w) => keptFor(w)?.[i]).map((w) => nameOf(w.id)), need = o.needs.find((x) => x.dex === dex);
+  const iv = typedIv();
+  if (!iv) return 'Enter three IVs from 0 to 15.';
+  const i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
+  // Named as in the table below: the form that it is among the best for, which can be another than the one ranked.
+  const why = wants.filter((w) => keptFor(w)?.[i]).flatMap((w) => formsOfPick(byId.get(w.id)!).filter((f) => w.rules.some((r) => ruleKeepers(f, r).some((x) => ivIndex(x) === i))).map((f) => formName(f, byId.get(w.id)!))), need = o.needs.find((x) => x.dex === dex);
   if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ` for raids: it has 3 stars${raids === 'attack' ? ' and 15 Attack' : ''}` : ', by what you chose under What to keep'}.`;
-  return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so it is left to check.`;
+  return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so the strings leave it. You can transfer it, unless you like it for another reason.`;
 }
 
 /** Whether a string selects a Pokémon with nothing special about it. */
@@ -425,7 +452,8 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
     if (composing) return true;
     showSuggestions(el);
     const s = findSpecies(el.value);
-    if (s && s.id !== looked?.id) { looked = { id: s.id, iv: ['', '', ''], open: true }; drawLook(); }
+    // With another name half typed, what was found for the last one would be read as being for this one.
+    if (s?.id !== looked?.id) { looked = s ? { id: s.id, iv: ['', '', ''] } : null; drawLook(); }
     return true;
   }
   if (d.lookIv) { if (looked) { looked.iv[+d.lookIv] = el.value; drawLook(); } return true; }

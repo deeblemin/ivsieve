@@ -3,7 +3,10 @@
  * The strings themselves are made up here, so each step is quick: test/integration/all-species.test.ts checks real ones. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeState, encodeState, example, migrate, allPart, rule, type State } from '../../src/app/state';
+import { dexInfo } from '../../src/data';
 import { RANKINGS } from '../../src/data/rankings';
+import { plain } from '../../src/engine/levels';
+import { compile } from '../../src/engine/simulate';
 import { $, $$, flush, pieces, reopen, settle, tick, type } from './setup';
 
 vi.mock('../../src/app/all/solve', async (real) => {
@@ -359,6 +362,40 @@ describe('looking a species up', () => {
     expect(now().targets.map((t) => t.species)).toEqual(['marill']);
     expect(document.activeElement!.id).toBe('card-h-0');
   });
+  it('shows the rank, CP and stats of an IV in each league it is sorted for, and whether it is a keeper there', async () => {
+    type($<HTMLInputElement>('#look-sp'), 'Marill');
+    await flush();
+    const ivs = async (...iv: string[]) => { iv.forEach((v, k) => type($<HTMLInputElement>(`[data-look-iv="${k}"]`), v)); await vi.waitFor(() => { if (!document.querySelector('.iv-one')) throw new Error('not yet'); }, 5000); await flush(); };
+    await ivs('0', '15', '15');
+    expect(text('.iv-one')).toContain('✓ Keeper: among the best 100');
+    const cells = $$('.iv-one td').map((c) => c.textContent!);
+    expect(text('.iv-one tbody th')).toMatch(/^Azumarill, Great League ?✓ Keeper: among the best 100$/);
+    expect(+cells[1].replace(',', '')).toBeLessThanOrEqual(1500);
+    await ivs('15', '0', '0');
+    expect(text('#look-out')).not.toContain('✓ Keeper');
+    type($<HTMLInputElement>('#look-sp'), 'Meditite');
+    await flush();
+    await ivs('8', '15', '15');
+    const marks = () => $$('.iv-one tbody th > div').map((c) => `${/✓/.test(c.parentElement!.textContent!) ? '✓' : '✗'} ${c.textContent}`);
+    expect(marks()).toEqual(['✓ Medicham, Great League', expect.stringMatching(/^✗ Medicham .Mega., (Great|Ultra) League$/), expect.stringMatching(/^✗ Medicham .Mega., (Great|Ultra) League$/)]); // no Medicham in Ultra or Master League, where it can't reach the CP
+    await ivs('3', '15', '15'); // as a best buddy it has another rank and level
+    expect(marks()).toEqual(['✓ Medicham (Mega), Ultra League', '✓ Medicham, Great League', '✓ Medicham as a best buddy, Great League', '✗ Medicham (Mega), Great League']);
+    await ivs('15', '15', '14'); // Medicham's best for Ultra League but for one, which only its Mega is kept for
+    expect(text('#look-says')).toContain("isn't a keeper");
+    expect(text('#look-out')).not.toContain('✓ Keeper');
+    type($<HTMLInputElement>('#look-sp'), 'Burm'); // no species yet, so nothing is said that could be read as being about it
+    await flush();
+    expect(text('#look-out')).toBe('Type its species and pick it from the list, then type its IVs.');
+    $('#look-sp').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // an error here fails the run
+    type($<HTMLInputElement>('#look-sp'), 'Ralts');
+    await flush();
+    await ivs('0', '14', '15');
+    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/^(Gallade and Gardevoir|Gardevoir and Gallade), Great League/)]));
+    expect(new Set($$('.iv-one tbody th').map((c) => c.textContent)).size).toBe($$('.iv-one tbody').length);
+    type($<HTMLInputElement>('[data-look-iv="0"]'), '');
+    await flush();
+    expect(document.querySelector('.iv-one')).toBeNull();
+  });
   it('says why a species is left alone', async () => {
     type($<HTMLInputElement>('#look-sp'), 'Mewtwo');
     await flush();
@@ -381,13 +418,52 @@ describe('looking a species up', () => {
 it('copies the search for what is left, and the strings, as shown', async () => {
   await kind('all');
   const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
-  $('#rest button').click();
+  $('#rest [data-xcopy]').click();
   await flush();
-  expect(write.mock.calls.at(-1)![0]).toMatch(/^age0-29&(!\w+&)*!/);
-  expect(write.mock.calls.at(-1)![0]).not.toContain('mega0');
+  expect(write.mock.calls.at(-1)![0]).toMatch(/^[\d,-]+&.*age0-29&(!\w+&)*!/);
   $('.piece .copy').click();
   await flush();
   expect(write.mock.calls.at(-1)![0]).toBe(pieces()[0]);
+});
+
+describe('what to do after the transfer', () => {
+  it('comes below the way to look before it, closed until every paste was copied', async () => {
+    await kind('all');
+    const rest = () => $<HTMLDetailsElement>('#rest');
+    expect(text('#rest > summary')).toBe('After you transfer: check what stayed');
+    expect($('.review').compareDocumentPosition(rest()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text('.how-steps')).toContain(`“${text('#rest > summary')}”`); // the steps name it
+    expect(text('#rest')).toContain(`Once you have transferred what all ${pieces().length} pastes found`);
+    expect(text('.review')).not.toContain('To see what stays instead'); // one search for that is enough
+    const copies = $$('.piece .copy').length;
+    for (let i = 0; i < copies; i++) {
+      expect(rest().open).toBe(false);
+      $$('.piece .copy')[i].click();
+      await flush();
+    }
+    expect(rest().open).toBe(true);
+  });
+  it('searches for what the pastes sort, whatever the IVs, and nothing else', async () => {
+    await kind('all');
+    const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
+    $('#rest [data-xcopy]').click();
+    await flush();
+    const search = compile(write.mock.calls.at(-1)![0]);
+    const finds = (dex: number) => search(plain(dex, dexInfo(dex), [1, 2, 3], 20));
+    expect(finds(183)).toBe(true);
+    expect(finds(150)).toBe(false); // Mewtwo: never sorted
+    await open(allSetup({ maxLen: 1000 }));
+    $('#rest [data-xcopy]').click();
+    await flush();
+    expect(write.mock.calls.at(-1)![0].length).toBeLessThanOrEqual(1000);
+  });
+  it('says what can go', async () => {
+    await kind('all');
+    expect(text('#rest')).toContain("Most of what stays isn't a keeper");
+    expect(text('#rest')).toContain('Tag the keepers, so this search and later strings skip them. The others can go.');
+    await open(allSetup({ guardsOff: [...migrate(example()).guardsOff, '!#', '!favorite'] }));
+    expect(text('#rest')).toContain('turn on Favorited or Tagged under What to keep. The others can go.');
+  });
 });
 
 it('says when the last copy was, and how far back to go', async () => {

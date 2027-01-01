@@ -136,6 +136,7 @@ export function listenToSpeciesBoxes() {
     const el = e.target as HTMLInputElement;
     if (el.dataset?.k !== 'speciesName') return;
     closeSuggestions(el);
+    if (el.dataset.look !== undefined) return; // on no card: what is under it says to pick a name
     if (pressing === el || shintOf(el).contains(e.relatedTarget as Node | null)) return; // on the way to a button in the note: it must still be there
     const typed = el.value.trim(), t = state.targets[+el.dataset.t!];
     const s = t && byId.get(t.species);
