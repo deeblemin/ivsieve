@@ -97,7 +97,7 @@ export function renderOpts(fresh = false) {
     </select></label>
     ${choice === 'custom' ? `<label>Custom limit<input id="o-max" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(String(state.maxLen))}" title="${n(MIN_LEN)} to ${n(MAX_LEN)} characters"></label>` : ''}
   </div>
-  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones and iPads may take far more, enough for all species in one paste: run the paste test before relying on it. The longer it is, the fewer are left to check, but the game takes longer to paste it and search.</p>
+  <p class="hint">Pokémon GO on Android keeps up to 5,000 characters of a pasted search and cuts the rest without warning. iPhones and iPads may take far more, enough for all species in one paste: run the paste test before relying on it. The longer it is, the fewer are left to check, but the game takes longer to paste it and search. Have both an iPad and an Android phone? <a href="/guides/search-string-too-long#ipad-to-android">Save long strings on the iPad</a> and run them on the phone.</p>
     <details class="canary"><summary>Paste test: does your device take ${len} characters?</summary>
       <p>The test finds nothing except by its very last term, <code translate="no">${esc(canaryNow[1])}1-</code>, which finds everything.</p>
       <ul class="tight">

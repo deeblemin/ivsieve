@@ -13,7 +13,7 @@ Unofficial fan tool. Not affiliated with Niantic, Scopely, Nintendo, Creatures, 
 1. For the target species, league cap and max level, compute every IV combination (of 4,096) whose stats at its best level meet the requirements. With Best Buddy on, an IV also counts if it qualifies one level higher.
 2. Map keepers to the in-game appraisal grid (per-stat digits 0 to 4, optionally star ratings) and cover them with as few boxes as possible.
 3. Write one OR-group of "outside this box" terms per box. The game's search is AND of OR-groups, so the string matches exactly the Pokémon outside every keeper box.
-4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters).
+4. Split long strings by partitioning the IV space (adding a positive term to each piece), never by dropping groups, and keep each piece under the length limit (Android silently truncates pasted text at 5,000 characters, though not a longer search saved as a favorite on an iPad).
 5. Simulate the game's search over every keeper IV at every level (1 to 51) for every Pokédex number and form the string covers, and refuse to show a string that matches any keeper. Each species, and each form a search can tell apart (by region, size, gender, costume or type), is judged by its own keepers.
 
 **All species at once** works from [PvPoke's rankings](https://pvpoke.com/rankings/) instead of a list of species: about 900 species in six strings, with exceptions for the ones you treat differently. Species that keep much the same IVs share a string (`src/engine/many.ts`), and every string is tried against every IV of every species before it is shown.
