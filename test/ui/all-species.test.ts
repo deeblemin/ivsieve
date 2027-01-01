@@ -362,26 +362,27 @@ describe('looking a species up', () => {
     expect(now().targets.map((t) => t.species)).toEqual(['marill']);
     expect(document.activeElement!.id).toBe('card-h-0');
   });
-  it('shows the rank, CP and stats of an IV in the league that keeps it, or where it comes closest', async () => {
+  it('shows the rank, CP and stats of an IV in each league it is sorted for, and whether it is a keeper there', async () => {
     type($<HTMLInputElement>('#look-sp'), 'Marill');
     await flush();
     const ivs = async (...iv: string[]) => { iv.forEach((v, k) => type($<HTMLInputElement>(`[data-look-iv="${k}"]`), v)); await vi.waitFor(() => { if (!document.querySelector('.iv-one')) throw new Error('not yet'); }, 5000); await flush(); };
     await ivs('0', '15', '15');
-    expect(text('#look-out')).toContain('Kept for:');
+    expect(text('.iv-one')).toContain('✓ Keeper: among the best 100');
     const cells = $$('.iv-one td').map((c) => c.textContent!);
-    expect(text('.iv-one tbody th')).toBe('Azumarill, Great League best 100 kept');
+    expect(text('.iv-one tbody th')).toMatch(/^Azumarill, Great League ?✓ Keeper: among the best 100$/);
     expect(+cells[1].replace(',', '')).toBeLessThanOrEqual(1500);
     await ivs('15', '0', '0');
-    expect(text('#look-out')).toContain('Not kept for PvP. It comes closest in:');
+    expect(text('#look-out')).not.toContain('✓ Keeper');
     type($<HTMLInputElement>('#look-sp'), 'Meditite');
     await flush();
     await ivs('8', '15', '15');
-    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(['Medicham, Great League best 100 kept']); // not again for its Mega's best 20
+    const marks = () => $$('.iv-one tbody th > div').map((c) => `${/✓/.test(c.parentElement!.textContent!) ? '✓' : '✗'} ${c.textContent}`);
+    expect(marks()).toEqual(['✓ Medicham, Great League', expect.stringMatching(/^✗ Medicham .Mega., (Great|Ultra) League$/), expect.stringMatching(/^✗ Medicham .Mega., (Great|Ultra) League$/)]); // no Medicham in Ultra or Master League, where it can't reach the CP
     await ivs('3', '15', '15'); // as a best buddy it has another rank and level
-    expect($$('.iv-one tbody th').map((c) => c.textContent)).toEqual(['Medicham (Mega), Ultra League best 20 kept', 'Medicham, Great League best 100 kept', 'Medicham as a best buddy, Great League best 100 kept']);
+    expect(marks()).toEqual(['✓ Medicham (Mega), Ultra League', '✓ Medicham, Great League', '✓ Medicham as a best buddy, Great League', '✗ Medicham (Mega), Great League']);
     await ivs('15', '15', '14'); // Medicham's best for Ultra League but for one, which only its Mega is kept for
     expect(text('#look-says')).toContain("isn't a keeper");
-    expect(text('#look-out')).toContain('Not kept for PvP. It comes closest in:');
+    expect(text('#look-out')).not.toContain('✓ Keeper');
     type($<HTMLInputElement>('#look-sp'), 'Burm'); // no species yet, so nothing is said that could be read as being about it
     await flush();
     expect(text('#look-out')).toBe('Type its species and pick it from the list, then type its IVs.');

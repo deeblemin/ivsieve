@@ -19,8 +19,8 @@ it.each([['the usual settings', []], ['exceptions', [ex('medicham', { topN: '30'
     if (!asked.length) continue;
     const ins = [...keep.keys()].filter((k) => keep[k]), outs = [...keep.keys()].filter((k) => !keep[k]);
     for (const k of [0xfff, 0x0ff, 0x3ff, ...[1, 2, 3].flatMap((j) => [ins[(j * 37) % ins.length], outs[(j * 733) % outs.length]])]) {
-      const html = standingsHtml(asked, [k >> 8, (k >> 4) & 15, k & 15]), rows = html.match(/rowgroup">.*? <span/g) ?? [];
-      if (html.includes('Kept for:') !== !!keep[k] || !rows.length || new Set(rows).size !== rows.length) wrong.push(`#${dex} ${k.toString(16)}: ${rows.join()}`);
+      const html = standingsHtml(asked, [k >> 8, (k >> 4) & 15, k & 15]), rows = html.match(/rowgroup"><div>.*?<\/div>/g) ?? [];
+      if (html.includes('✓ Keeper') !== !!keep[k] || !rows.length || new Set(rows).size !== rows.length) wrong.push(`#${dex} ${k.toString(16)}: ${rows.join()}`);
     }
   }
   expect(wrong).toEqual([]);

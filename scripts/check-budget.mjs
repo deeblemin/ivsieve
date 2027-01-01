@@ -62,7 +62,7 @@ const budgets = [
   // 7 KB since 27 Dec 2026: whose keepers here each setup in a link would take.
   ['several setups', pick(/^bulkPanel-.*\.js$/), 8 * KB],
   // The "Matching IVs" tables, loaded when that list is first opened.
-  ['IV tables', pick(/^ivTables-.*\.js$/), 3 * KB],
+  ['IV tables', pick(/^ivTables-.*\.js$/), 4 * KB],
   // Species names, loaded only for the game language chosen (each file on its own), and their search.
   ...pick(/^names-.*\.js$/).map((f) => [f.replace(/^assets\/names-(\w+)-.*$/, '$1 names'), [f], 12 * KB]),
   ['name search', pick(/^localNames-.*\.js$/), 2 * KB],

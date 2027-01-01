@@ -106,14 +106,23 @@ describe('where one IV stands', () => {
       for (const v of rows.values()) expect(standings(sp(id), x, v.iv)).toContainEqual({ ...v, kept: true, buddy: t.buddy.some((b) => key(b.iv) === key(v.iv)) });
     }
   });
-  it('shows the leagues that keep it, or else the three where it comes closest', () => {
+  it('shows each league it is sorted for, and whether it is a keeper there', () => {
     const asked = [{ s: sp('azumarill'), name: 'Azumarill', rules: [rule('great'), rule('ultra'), rule('master'), rule('little')] }];
     const kept = standingsHtml(asked, [0, 15, 15]), not = standingsHtml(asked, [15, 0, 0]);
-    expect(kept).toContain('Kept for:');
-    expect(kept).toContain('Azumarill, Great League <span class="meta">best 100 kept</span>');
-    expect(kept).not.toContain('Master League');
-    expect(not).toContain('Not kept for PvP. It comes closest in:');
-    expect(not.match(/<tbody>/g)).toHaveLength(3);
+    const marks = (html: string) => [...html.matchAll(/<div>(.*?)<\/div>.*?>(✓ Keeper|✗ Not for this league)</g)].map((m) => `${m[2][0]} ${m[1]}`);
+    expect(marks(kept)[0]).toBe('✓ Azumarill, Great League');
+    expect(marks(kept)).toContain('✗ Azumarill, Master League');
+    expect(marks(not).filter((x) => x.startsWith('✓'))).toEqual([]);
+    expect(not).toContain('only the best 100 are kept');
+    const strict = [{ ...asked[0], rules: [{ ...rule('great'), topN: '50', topAtkMin: '95', cpMin: '1480' }] }];
+    expect(standingsHtml(strict, [0, 15, 15])).toContain('only the best 50 with Attack 95+, CP 1480+ are kept');
+  });
+  it('folds away those that are not keepers when there are many', () => {
+    const many = ['azumarill', 'medicham', 'swampert', 'altaria'].map((id) => ({ s: sp(id), name: id, rules: [rule('great'), rule('ultra')] }));
+    const [open, folded] = standingsHtml(many, [0, 15, 15]).split('<details>');
+    expect(open).toContain('✓ Keeper');
+    expect(folded).not.toContain('✓ Keeper');
+    expect(+/<summary>(\d+) more/.exec(folded)![1]).toBe(folded.match(/<tbody>/g)!.length);
     expect(standingsHtml([], [0, 15, 15])).toBe('');
   });
   it('has one row for species with the same stats, however often they are asked about', () => {
@@ -127,14 +136,14 @@ describe('where one IV stands', () => {
     for (const asked of [[ask('100'), ask('20')], [ask('20'), ask('100')]]) for (const iv of [[8, 15, 15], [15, 0, 0]] as [number, number, number][]) {
       const html = standingsHtml(asked, iv);
       expect(html.match(/<tbody>/g)).toHaveLength(1);
-      expect(html).toContain('best 100 kept');
+      expect(html).toContain('the best 100');
     }
   });
   it('tells apart how it ranks as a best buddy and how it ranks otherwise', () => {
     const ask = (topN: string, bestBuddy = true) => ({ s: sp('medicham'), name: 'Medicham', rules: [{ ...rule('great'), topN, bestBuddy }] });
     const heads = (...asked: ReturnType<typeof ask>[]) => [...standingsHtml(asked, [3, 15, 15]).matchAll(/rowgroup">(.*?)<\/th><\/tr><tr><td>(\d+)<\/td><td>[\d,]+<\/td><td>([\d.]+)/g)].map((m) => [m[1].replace(/<.*?>/g, ''), m[2], m[3]]);
-    const buddy = (n: number) => [`Medicham as a best buddy, Great League best ${n} kept`, '5', '51'], regular = ['Medicham, Great League best 100 kept', '63', '50'];
-    expect(heads(ask('20'))).toEqual([buddy(20)]);
+    const buddy = (n: number) => [`Medicham as a best buddy, Great League✓ Keeper: among the best ${n}`, '5', '51'], regular = ['Medicham, Great League✓ Keeper: among the best 100', '63', '50'];
+    expect(heads(ask('20'))).toEqual([['Medicham, Great League✗ Not for this league: only the best 20 are kept', '63', '50'], buddy(20)]);
     expect(heads(ask('20'), ask('100'))).toEqual([regular, buddy(100)]);
     expect(heads(ask('100', false))).toEqual([regular]);
   });
