@@ -315,8 +315,8 @@ const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintos
 const LEFT = 4;
 
 /* ---------- looking a species up ---------- */
-let looked: { id: string; iv: string[]; open: boolean } | null = null;
-onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''], open: true }; drawLook(); });
+let looked: { id: string; iv: string[] } | null = null;
+onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''] }; drawLook(); });
 function lookHtml(o: AllOutcome): string {
   const s = looked && byId.get(looked.id);
   return `<div class="look" id="look">
@@ -435,7 +435,7 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
     if (composing) return true;
     showSuggestions(el);
     const s = findSpecies(el.value);
-    if (s && s.id !== looked?.id) { looked = { id: s.id, iv: ['', '', ''], open: true }; drawLook(); }
+    if (s && s.id !== looked?.id) { looked = { id: s.id, iv: ['', '', ''] }; drawLook(); }
     return true;
   }
   if (d.lookIv) { if (looked) { looked.iv[+d.lookIv] = el.value; drawLook(); } return true; }
