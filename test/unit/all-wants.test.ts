@@ -2,9 +2,9 @@
 /** What a setup for all species keeps, species by species, before any string: the general rules, and the exceptions that win over them. */
 import { describe, expect, it } from 'vitest';
 import { exceptionText, rulesText } from '../../src/app/all/text';
-import { formsOfPick } from '../../src/app/all/keep';
+import { formName, formsOfPick } from '../../src/app/all/keep';
 import { asksOf, generalRules, mostCp, raidDexes, type AllState, type General } from '../../src/app/all/wants';
-import { byId } from '../../src/app/plan';
+import { byId, findSpecies } from '../../src/app/plan';
 import { allPart, migrate, rule, type AllPart, type Target } from '../../src/app/state';
 import type { Rankings } from '../../src/data/rankings';
 
@@ -160,5 +160,10 @@ describe('the forms that a rule goes by', () => {
   it('takes a Mega by its own stats, not by those of the form it is stored as', () => {
     expect(forms('medicham_mega')).toEqual(['medicham_mega']);
     expect(forms('medicham')).toEqual(['medicham']);
+  });
+  it('names each by its own name', () => {
+    const named = (id: string) => { const s = findSpecies(byId.get(id)!.name) ?? byId.get(id)!; return formsOfPick(s).map((f) => formName(f, s)); };
+    expect(named('wormadam_plant')).toEqual(['Wormadam (Plant & Sandy)', 'Wormadam (Trash)']);
+    expect(named('slowbro_mega')[0]).toBe('Slowbro (Mega)');
   });
 });

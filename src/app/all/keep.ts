@@ -1,6 +1,6 @@
 /* What a setup for all species keeps, put the way the background workers take it: stats and numbers only, so that they need neither
    the rankings nor the page's code. */
-import { SPECIES, dexInfo, lineDex, pickedForms, sameStats, storageForm, type SpeciesRow } from '../../data';
+import { SPECIES, dexInfo, displayName, lineDex, pickedForms, sameStats, sameStatsName, storageForm, type SpeciesRow } from '../../data';
 import { formsOf, tellApart } from '../../engine/forms';
 import { megaCount } from '../../engine/levels';
 import { ivIndex } from '../../engine/stats';
@@ -12,6 +12,8 @@ import type { Asked, Spread } from './job';
 /** A species and the forms picked with it that have other stats: a search can't tell them apart, so what any would keep stays.
  * A Mega is in place of the form it is stored as, as in keepersOf in plan.ts: what is kept for Mega Medicham is the best for its stats, not Medicham's. */
 export const formsOfPick = (s: SpeciesRow): SpeciesRow[] => [s, ...pickedForms(storageForm(s)).filter((f) => !sameStats(f, storageForm(s)))];
+/** One of those forms by its own name, with the ones that share its stats: "Wormadam (Trash)", where the pick is called "Wormadam (Plant, Sandy & Trash)". */
+export const formName = (f: SpeciesRow, s: SpeciesRow): string => (f.mega ? displayName(f) : sameStatsName(SPECIES.find((x) => x.id === f.id) ?? f, storageForm(s)));
 
 const spread = (r: Rule): Spread => (r.mode === 'top'
   ? { cap: CAPS[r.league], level: r.maxLevel, buddy: r.bestBuddy, n: Math.max(0, Math.floor(Number(r.topN) || 0)), by: r.rankBy, minCp: minCp(r), minAtk: Number(r.topAtkMin) || 0 }

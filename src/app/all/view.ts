@@ -35,7 +35,7 @@ import { jobId, jobKey, lastInput, newJob, setExtraCopies, setModelPieces, setSh
 import { translateWith } from '../translate';
 import { withUndo } from '../undo';
 import type { AllResult, AllTask } from './job';
-import { formsOfPick } from './keep';
+import { formName, formsOfPick } from './keep';
 import { keptFor, pasteCount, solveAll, type AllOutcome, type Run } from './solve';
 import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
 import { asksOf, CUP_TOP, generalRules, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
@@ -349,7 +349,7 @@ function standingHtml(wants: ReturnType<typeof asksOf>['wants']): string {
   const iv = typedIv();
   if (!iv || !wants.length) return '';
   if (!tables) { void import('../ivTables').then((m) => { tables = m; drawLook(); }, () => { reloadIfStale('page'); }); return ''; }
-  return tables.standingsHtml(wants.flatMap((w) => { const s = byId.get(w.id); return s ? formsOfPick(s).map((f) => ({ s: f, name: displayName(f), rules: w.rules })) : []; }), iv);
+  return tables.standingsHtml(wants.flatMap((w) => { const s = byId.get(w.id); return s ? formsOfPick(s).map((f) => ({ s: f, name: formName(f, s), rules: w.rules })) : []; }), iv);
 }
 function foundHtml(s: SpeciesRow, o: AllOutcome): string {
   const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);
@@ -378,7 +378,7 @@ function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wa
   if (!iv) return 'Enter three IVs from 0 to 15.';
   const i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
   // Named as in the table below: the form that it is among the best for, which can be another than the one ranked.
-  const why = wants.filter((w) => keptFor(w)?.[i]).flatMap((w) => formsOfPick(byId.get(w.id)!).filter((f) => w.rules.some((r) => ruleKeepers(f, r).some((x) => ivIndex(x) === i)))).map(displayName), need = o.needs.find((x) => x.dex === dex);
+  const why = wants.filter((w) => keptFor(w)?.[i]).flatMap((w) => formsOfPick(byId.get(w.id)!).filter((f) => w.rules.some((r) => ruleKeepers(f, r).some((x) => ivIndex(x) === i))).map((f) => formName(f, byId.get(w.id)!))), need = o.needs.find((x) => x.dex === dex);
   if (need?.keep[i] || three) return `✓ ${iv.join('/')} is a keeper${why.length ? ` for PvP, as ${listNames([...new Set(why)])}` : three ? ` for raids: it has 3 stars${raids === 'attack' ? ' and 15 Attack' : ''}` : ', by what you chose under What to keep'}.`;
   return selects(dex, iv, o) ? `${iv.join('/')} isn't a keeper: these strings select it, unless something protects it.` : `${iv.join('/')} isn't a keeper, but looks like one to a search, so the strings leave it. You can transfer it, unless you like it for another reason.`;
 }
