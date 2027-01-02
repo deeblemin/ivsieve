@@ -91,6 +91,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   'all-species-open': async (page) => {
     await page.goto(ALL);
     await settled(page);
+    if (await page.locator('#rule-sp').count()) { await page.locator('#rule-sp').fill('Mudkip'); await page.locator('#rule-sp').blur(); } // not there before 2 Jan 2027
     await openAll(page);
   },
   'needs-fixing': async (page) => {

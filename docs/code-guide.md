@@ -97,7 +97,7 @@ special about it through `forAll` in `src/app/kind.ts`: all of it is in `src/app
 3. [`src/engine/many.ts`](../src/engine/many.ts) builds them. Species that keep much the same IVs share a paste: it leaves out the boxes any of them needs, then a few boxes for one
    number alone (`!183,…`). Forms without a Mega are let past the term for Mega Evolved ones (`!26,alola,mega0`). Unlike in a setup for picked species, `!xxl` keeps Super Size Pumpkaboo.
 
-[`src/app/all/view.ts`](../src/app/all/view.ts) draws it. Its search for what stayed is the pastes without their IVs: the same numbers, age and protections. The rankings and raid attackers are in `src/data/rankings.json`, built by `scripts/build-rankings.mjs`.
+[`src/app/all/view.ts`](../src/app/all/view.ts) draws it. A species can be looked up in two places. “See what's kept for a species”, beside the exceptions, is for setting the rules: it goes by `asksOf` alone, so it answers before there are strings (only “no room in a paste” comes from the last ones built). The one under “After you transfer” is for going through what stayed: it goes by the strings on screen, and checks IVs. Its search for what stayed is the pastes without their IVs: the same numbers, age and protections. The rankings and raid attackers are in `src/data/rankings.json`, built by `scripts/build-rankings.mjs`.
 
 ## Where things are
 

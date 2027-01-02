@@ -263,7 +263,7 @@ document.addEventListener('click', (e) => {
     state.targets.forEach((t) => cardOpen.set(t, false)); // the new card is the one to fill in
     const at = b.id === 'add' ? state.targets.length : 0;
     state.targets.splice(at, 0, blankTarget());
-    stayWith(b.id === 'add' ? $('#targets').lastElementChild : null);
+    stayWith(b.id === 'add' ? document.getElementById('ruled')?.previousElementSibling ?? $('#targets').lastElementChild : null); // the new card comes after it
     refresh(true);
     return document.getElementById(`sp-${at}`)?.focus(); // its species is what comes next, as in a blank setup
   }

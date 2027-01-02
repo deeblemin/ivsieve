@@ -37,8 +37,8 @@ import { withUndo } from '../undo';
 import type { AllResult, AllTask } from './job';
 import { formName, formsOfPick } from './keep';
 import { keptFor, pasteCount, solveAll, type AllOutcome, type Run } from './solve';
-import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
-import { asksOf, CUP_TOP, generalRules, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
+import { byLeague, dateText, days, earlierText, exceptionText, generalText, leagueName, leaguesText, nameOf, noPvp, RAID_LABELS, rulesText, shortName, starsText } from './text';
+import { asksOf, CUP_TOP, generalRules, lineOf, numbersOf, raidDexes, rankedDexes, scopeOf, type AllState, type General } from './wants';
 
 /** The day the rankings are from. */
 export const RANKED_ON = RANKINGS.date;
@@ -131,8 +131,8 @@ function stillKept(t: Target, s: SpeciesRow | undefined): string {
 export function renderAll(fresh = false) {
   const general = generalRules(all(), RANKINGS), first = new Map<string, number>();
   state.targets.forEach((t, i) => { if (t.species && !first.has(t.species)) first.set(t.species, i); if (!t.species) cardOpen.set(t, true); });
-  if (fresh) { finding = ''; looked = null; }
-  paint($('#targets'), [keepersCard(), headHtml(), ...state.targets.map((t, i) => exceptionCard(t, i, general, first))], fresh);
+  if (fresh) { finding = ''; looked = null; asking = ''; noRoom = []; }
+  paint($('#targets'), [keepersCard(), headHtml(), ...state.targets.map((t, i) => exceptionCard(t, i, general, first)), ruledHtml(general)], fresh);
   state.targets.forEach((t, i) => { if (isOpen(t)) drawNote(t, i); });
   $('#list-top').hidden = true;
   $('#add').textContent = '+ Add an exception';
@@ -247,6 +247,7 @@ export const rebuild = () => compute();
 export function showAll(o: AllOutcome) {
   $('#result').classList.remove('busy');
   made = o;
+  if (o.out.join() !== noRoom.join()) { noRoom = o.out; if (asking) stayPut(() => renderAll()); }
   if (o.wrong.length) { console.error(o.wrong); return unsafe(o.wrong.slice(0, 5)); }
   const { input } = lastInput!;
   if (!o.pieces.length) return noStrings('<p class="warn"><b>Nothing to transfer.</b> These settings keep every Pokémon they cover, so there is no string to paste.</p>', 'Nothing to transfer with these settings.');
@@ -318,7 +319,12 @@ const LEFT = 4;
 
 /* ---------- looking a species up ---------- */
 let looked: { id: string; iv: string[] } | null = null;
-onLookUp((s) => { looked = { id: s.id, iv: looked?.id === s.id ? looked.iv : ['', '', ''] }; drawLook(); });
+onLookUp((s, el) => {
+  if (el.id === 'rule-sp') return ask(displayName(s));
+  look(s.id); drawLook();
+});
+/** To the IV check, which keeps the IVs typed for the same species. */
+function look(id: string) { looked = { id, iv: looked?.id === id ? looked.iv : ['', '', ''] }; }
 const LOOK = '<p class="hint">Type its species and pick it from the list, then type its IVs.</p>';
 function lookHtml(o: AllOutcome): string {
   const s = looked && byId.get(looked.id);
@@ -333,47 +339,120 @@ function drawLook() {
   const s = looked && byId.get(looked.id), out = document.getElementById('look-out');
   if (made && out) stayPut(() => paint(out, s ? foundHtml(s, made!) : LOOK));
 }
-/** Why the strings leave a number alone, or null if they sort it. */
-function leftAlone(dex: number, o: AllOutcome): string | null {
-  if (o.pieces.some((p) => p.dexes.includes(dex))) return null;
+/** Why the strings leave a number alone. */
+function whyAlone(dex: number, out: readonly number[]): string {
   if (state.targets.some((t) => { const s = byId.get(t.species); return t.how === 'leave' && s && scopeOf(t, s).includes(dex); })) return 'your exception says so';
   const special = SPECIAL_LABELS.find(([k]) => !all().sort.includes(k) && RANKINGS.special[k].includes(dex));
   if (special) return `${special[1] === 'Ultra Beasts' ? 'Ultra Beasts are' : `${special[1]} Pokémon are`} never sorted, unless you change that under What to keep`;
-  if (o.out.includes(dex)) return 'there is no room in a paste for all it keeps';
+  if (out.includes(dex)) return 'there is no room in a paste for all it keeps';
   if (rankedDexes(RANKINGS).has(dex)) return 'the game never lets you transfer it';
   return 'it is too new to have a ranking';
 }
 /** The table of one IV's stats comes with the keeper tables' file, asked for when the first IV is typed. */
 let tables: typeof import('../ivTables') | null = null;
-function standingHtml(wants: ReturnType<typeof asksOf>['wants']): string {
+function standingHtml(wants: Wants): string {
   const iv = typedIv();
   if (!iv || !wants.length) return '';
   if (!tables) { void import('../ivTables').then((m) => { tables = m; drawLook(); }, () => { reloadIfStale('page'); }); return ''; }
   return tables.standingsHtml(wants.flatMap((w) => { const s = byId.get(w.id); return s ? formsOfPick(s).map((f) => ({ s: f, name: formName(f, s), rules: w.rules })) : []; }), iv);
 }
-function foundHtml(s: SpeciesRow, o: AllOutcome): string {
-  const { dex } = storageForm(s), name = prose(storageForm(s)), alone = leftAlone(dex, o);
-  const add = `<div class="row"><button type="button" class="ghost small" data-look-add="${esc(s.id)}">${state.targets.some((t) => t.species === s.id) ? 'Edit its exception' : `Make an exception for ${esc(prose(s))}`}</button></div>`;
-  if (alone) return `<p><b>${esc(name)} is left alone:</b> ${esc(alone)}.</p>${add}`;
-  const asks = asksOf(st(), RANKINGS), general = generalRules(all(), RANKINGS), wants = asks.wants.filter((w) => w.dexes.includes(dex));
-  const lines = wants.map((w) => {
+type Wants = ReturnType<typeof asksOf>['wants'];
+/** What is kept for PvP of a number, by species it is or can become, its own first: "Great League: best 100, ranked 12". */
+function keptLines(s: SpeciesRow, wants: Wants, general: Map<string, General[]>): { id: string; says: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const w of [...wants].sort((x, y) => Number(y.id === s.id) - Number(x.id === s.id))) {
     const own = state.targets.some((t) => !t.how && t.species === w.id && t.rules === w.rules);
     const gs = byLeague((general.get(w.id) ?? []).filter((g) => w.rules.some((r) => r.league === g.league)));
-    return `<li>${w.id === s.id ? '' : `<b>As ${esc(nameOf(w.id))}:</b> `}${own ? `your exception: ${esc(exceptionText({ species: '', family: true, rules: w.rules }))}` : esc(gs.map(generalText).join('; '))}</li>`;
-  });
+    by.set(w.id, [...(by.get(w.id) ?? []), ...(own ? [`your exception: ${exceptionText({ species: '', family: true, rules: w.rules })}`] : gs.map(generalText))]);
+  }
+  return [...by].map(([id, says]) => ({ id, says }));
+}
+/** The exceptions that cover a number: its own, and those of what it can become. */
+const covering = (dex: number) => state.targets.filter((t) => { const s = byId.get(t.species); return s && scopeOf(t, s).includes(dex); });
+/** Whose "Keep none for PvP" covers a number. */
+const noneFor = (dex: number) => [...new Set(covering(dex).filter((t) => t.how === 'none').map((t) => shortName(t.species)))];
+const evolves = (dex: number) => SPECIES.some((x) => x.dex !== dex && lineOf(x).includes(dex));
+/** Why nothing is kept of a number. */
+function whyNone(dex: number): string {
+  const none = noneFor(dex);
+  if (none.length) return `: your ${none.length === 1 ? 'exception' : 'exceptions'} for ${listNames(none)} ${none.length === 1 ? 'says' : 'say'} so`;
+  if (noPvp(all())) return '';
+  if (RANKINGS.unranked.includes(dex)) return ': no ranking has it, and its CP is too low for the leagues you play';
+  return evolves(dex) ? ': neither it nor anything it evolves into does well enough in the leagues you play' : ": it doesn't do well enough in the leagues you play";
+}
+function foundHtml(s: SpeciesRow, o: AllOutcome): string {
+  const { dex } = storageForm(s), name = prose(storageForm(s));
+  const add = `<div class="row">${exceptionButton(s.id)}</div>`;
+  if (!o.pieces.some((p) => p.dexes.includes(dex))) return `<p><b>${esc(name)} is left alone:</b> ${esc(whyAlone(dex, o.out))}.</p>${add}`;
+  const asks = asksOf(st(), RANKINGS), wants = asks.wants.filter((w) => w.dexes.includes(dex));
+  const lines = keptLines(s, wants, generalRules(all(), RANKINGS)).map(({ id, says }) => `<li>${id === s.id ? '' : `<b>As ${esc(nameOf(id))}:</b> `}${esc(says.join('; '))}</li>`);
   const at = o.pieces.findIndex((p) => p.dexes.includes(dex)), iv = looked!.iv;
-  return `${lines.length ? `<p>Kept for PvP:</p><ul class="tight">${lines.join('')}</ul>` : `<p>No ${esc(name)} is kept for PvP${noPvp(all()) ? '' : RANKINGS.unranked.includes(dex) ? ': no ranking has it, and its CP is too low for the leagues you play' : ': neither it nor anything it evolves into does well enough in the leagues you play'}.</p>`}
-    <p class="hint">${asks.stars.has(dex) ? `3-star ones${asks.stars.get(dex) === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : ''}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
+  return `${lines.length ? `<p>Kept for PvP:</p><ul class="tight">${lines.join('')}</ul>` : `<p>No ${esc(name)} is kept for PvP${esc(whyNone(dex))}.</p>`}
+    <p class="hint">${raidText(asks.stars.get(dex))}${o.pieces.length > 1 ? `It is in paste ${at + 1} of ${o.pieces.length}.` : ''}</p>
     <p id="look-iv">Check one ${esc(name)}'s IVs:</p>
     <div class="ivrow" role="group" aria-labelledby="look-iv">${['Attack', 'Defense', 'HP'].map((x, j) => `<label>${x}<input inputmode="numeric" maxlength="2" data-look-iv="${j}" value="${esc(iv[j])}" placeholder="0-15" autocomplete="off"></label>`).join('')}</div>
     <p class="hint" id="look-says" aria-live="polite">${esc(ivText(dex, o, wants, asks.stars.get(dex)))}</p><div>${standingHtml(wants)}</div>${add}`;
+}
+const raidText = (stars: KeepStars | undefined) => (stars ? `3-star ones${stars === 'attack' ? ' with 15 Attack' : ''} are kept for raids. ` : '');
+const exceptionButton = (id: string) => `<button type="button" class="ghost small" data-look-add="${esc(id)}">${state.targets.some((t) => t.species === id) ? `Edit the exception for ${esc(shortName(id))}` : `Make an exception for ${esc(shortName(id))}`}</button>`;
+
+/* ---------- what the rules keep of a species, beside the exceptions ---------- */
+/** What is typed in its box. Not saved. It goes by the rules alone, so it answers before the strings are ready. */
+let asking = '';
+/** Left out of the strings last built, as there was no room: the one thing the rules can't tell. */
+let noRoom: number[] = [];
+function ask(typed: string) {
+  const was = findSpecies(asking), s = findSpecies(typed);
+  asking = typed;
+  renderAll();
+  if (s && s !== was) announce(`What is kept for ${displayName(s)} is shown below the box.`);
+}
+function ruledHtml(general: Map<string, General[]>): string {
+  const s = findSpecies(asking);
+  return `<div class="look ruled" data-key="ruled" id="ruled">
+    <div class="combo"><label for="rule-sp">See what's kept for a species</label>
+      <input id="rule-sp" role="combobox" aria-expanded="false" aria-controls="rule-l" aria-autocomplete="list" aria-describedby="rule-hint" data-look data-k="speciesName" value="${esc(s ? displayName(s) : asking)}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <ul class="suggest" id="rule-l" role="listbox" aria-label="Matching species" hidden></ul></div>
+    <p class="hint" data-shint id="rule-hint"></p>
+    <div id="rule-out">${s ? ruledFor(s, general) : '<p class="hint">Shows what your rules keep of it in each league, and why, so you can tell whether it needs an exception.</p>'}</div></div>`;
+}
+function ruledFor(s: SpeciesRow, general: Map<string, General[]>): string {
+  if (problemsNow().length) return '<p class="hint">First fix the number marked under PvP keepers.</p>';
+  const { dex } = storageForm(s), name = prose(storageForm(s)), asks = asksOf(st(), RANKINGS), cover = covering(dex);
+  const buttons = (ids: string[]) => `<div class="row">${[...new Set(ids)].map(exceptionButton).join('')}</div>`;
+  if (!asks.dexes.includes(dex) || noRoom.includes(dex)) {
+    // One more exception changes nothing for a species that another one leaves alone.
+    const leave = cover.filter((t) => t.how === 'leave').map((t) => t.species);
+    return `<p><b>${esc(name)} is left alone:</b> ${esc(whyAlone(dex, noRoom))}.</p>${buttons(leave.length ? leave : [s.id])}`;
+  }
+  const wants = asks.wants.filter((w) => w.dexes.includes(dex)), lines = keptLines(s, wants, general);
+  const without = all().leagues.filter((l) => !wants.some((w) => w.rules.some((r) => r.league === l)));
+  const why = noneFor(dex).length ? '' : RANKINGS.unranked.includes(dex) ? ": no ranking has it, and it's too weak there" : evolves(dex) ? ': neither it nor anything it evolves into does well enough there' : ": it doesn't do well enough there";
+  // Each species has a button of its own: what Marill keeps for Azumarill is changed by an exception for Azumarill.
+  const rows = lines.map(({ id, says }) => `<li><p><b>${id === s.id ? '' : 'As '}${esc(nameOf(id))}</b>${says.map((x) => `<span>${esc(x.replace(/^your/, 'Your'))}</span>`).join('')}</p>${exceptionButton(id)}</li>`);
+  const others = [...cover.map((t) => t.species), s.id].filter((id) => !lines.some((x) => x.id === id));
+  return `${rows.length ? `<p>Kept for PvP:</p><ul class="kept-for">${rows.join('')}</ul>${without.length ? `<p class="hint">Nothing for ${leaguesText(without)}${why}.</p>` : ''}` : `<p>No ${esc(name)} is kept for PvP${esc(whyNone(dex))}.</p>`}
+    <p class="hint">${raidText(asks.stars.get(dex))}What is ticked under What to keep stays too.</p>
+    ${others.length ? buttons(others) : ''}
+    <p class="hint">Is one of yours a keeper? <button type="button" class="link" data-look-check="${esc(s.id)}">Check its IVs</button></p>`;
+}
+/** To the IV check beside the strings, or to what the strings are waiting for. */
+function goCheck(id: string) {
+  const rest = document.getElementById('rest') as HTMLDetailsElement | null, s = byId.get(id);
+  look(id);
+  if (!rest || !s) { const r = $('#result'); r.scrollIntoView({ block: 'start' }); focusQuietly(r); return announce('The IV check comes with the strings, once they are ready.'); }
+  rest.open = true;
+  $<HTMLInputElement>('#look-sp').value = displayName(s);
+  drawLook();
+  $('#look').scrollIntoView({ block: 'start' });
+  focusQuietly(document.querySelector<HTMLElement>('[data-look-iv]') ?? $('#look-sp'));
 }
 /** The IVs typed to check, once all three can be read. */
 function typedIv(): IV | null {
   const typed = looked!.iv.map((x) => x.trim());
   return typed.some((x) => !/^\d{1,2}$/.test(x) || +x > 15) ? null : typed.map(Number) as unknown as IV;
 }
-function ivText(dex: number, o: AllOutcome, wants: ReturnType<typeof asksOf>['wants'], raids: KeepStars | undefined): string {
+function ivText(dex: number, o: AllOutcome, wants: Wants, raids: KeepStars | undefined): string {
   const iv = typedIv();
   if (!iv) return 'Enter three IVs from 0 to 15.';
   const i = ivIndex(iv), three = starKept(raids, digit(iv[0]), starsOf(iv));
@@ -451,6 +530,7 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
   if (d.look !== undefined) {
     if (composing) return true;
     showSuggestions(el);
+    if (el.id === 'rule-sp') { ask(el.value); return true; }
     const s = findSpecies(el.value);
     // With another name half typed, what was found for the last one would be read as being for this one.
     if (s?.id !== looked?.id) { looked = s ? { id: s.id, iv: ['', '', ''] } : null; drawLook(); }
@@ -481,6 +561,7 @@ export function onClick(b: HTMLButtonElement): boolean {
   }
   if (b.id === 'go-len') { const el = $('#o-len'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); return true; }
   if (b.id === 'any-age-ok') { anyAge.add([slot()]); page.refresh(true); $('#result').focus({ preventScroll: true }); return true; }
+  if (d.lookCheck) { goCheck(d.lookCheck); return true; }
   if (d.lookAdd) {
     let i = state.targets.findIndex((t) => t.species === d.lookAdd);
     if (i < 0) {
@@ -488,6 +569,7 @@ export function onClick(b: HTMLButtonElement): boolean {
       i = state.targets.push({ ...blankTarget(), species: d.lookAdd, ...(usual.length ? { rules: usual.map((g) => ({ ...rule(g.league), topN: String(g.n) })) } : {}) }) - 1;
     }
     state.targets.forEach((t, k) => cardOpen.set(t, k === i));
+    if (b.closest('#ruled')) asking = ''; // its card says the rest
     page.refresh(true);
     const at = document.getElementById(`card-h-${i}`);
     at?.scrollIntoView({ block: 'start' }); focusQuietly(at);

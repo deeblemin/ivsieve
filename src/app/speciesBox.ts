@@ -6,6 +6,7 @@ import { announce, esc, selectSoon } from './dom';
 import { langNow, namesWait } from './gameLang';
 import { langName, phoneLang } from './i18n';
 import { byId, CONFIDENT, findSpecies, searchScored, splitShadow } from './plan';
+import { paint } from './paint';
 import { page, setFirstVisit, state } from './session';
 import type { Target } from './state';
 
@@ -34,22 +35,25 @@ function setActive(el: HTMLInputElement, active: number, said = true) {
   else el.removeAttribute('aria-activedescendant');
 }
 
+const lookNote = (el: HTMLInputElement, text: string) => paint(el.closest('.look')!.querySelector('[data-shint]')!, text);
 export function showSuggestions(el: HTMLInputElement, said = true) {
-  const t = state.targets[+el.dataset.t!];
+  const t = state.targets[+el.dataset.t!], looks = el.dataset.look !== undefined;
+  // A box on no card has a place for it too, but no settings to keep it with.
+  const note = (text: string, warn = false) => { if (looks) lookNote(el, text); else setNote(t, text, warn); };
   const typed = el.value.trim();
   const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
     // Its language's names aren't here yet: that says nothing about the spelling.
-    if (namesWait && typed.length >= 2) { typedFor = { t, typed }; return setNote(t, namesMissing(typed, langNow()), true); }
+    if (namesWait && typed.length >= 2) { if (!looks) typedFor = { t, typed }; return note(namesMissing(typed, langNow()), true); }
     const several = typed.split(/[,;、，/]+/).filter((x) => findSpecies(x)).length > 1;
-    const say = several ? 'One species at a time: pick the first, then use “Add another species” for the next.' : typed.length >= 2 ? `Nothing matches "${esc(typed)}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under This device.` : '';
+    const say = several ? `One species at a time${looks ? '' : ': pick the first, then use “Add another species” for the next'}.` : typed.length >= 2 ? `Nothing matches "${esc(typed)}". Check the spelling, or try fewer letters. A Pokémon or Mega announced but not out may not be in our data yet. Names follow your game language, under This device.` : '';
     const phone = phoneLang(navigator.language ?? '');
-    return setNote(t, say + (!several && typed.length >= 2 && langNow() === 'english' && phone ? ` <button type="button" class="ghost small" data-use-lang="${phone}">My game is in ${esc(langName(phone))}</button>` : ''));
+    return note(say + (!several && !looks && typed.length >= 2 && langNow() === 'english' && phone ? ` <button type="button" class="ghost small" data-use-lang="${phone}">My game is in ${esc(langName(phone))}</button>` : ''));
   }
   // Enter picks only a close match: letters that merely appear in order ("Ditto" in "Diglett") are offered, not chosen.
   const sure = scored[0].score <= CONFIDENT;
-  setNote(t, sure ? '' : `No close match for "${esc(typed)}". Tap a suggestion, or keep typing.`);
+  note(sure ? '' : `No close match for "${esc(typed)}". Tap a suggestion, or keep typing.`);
   const ul = listOf(el);
   const exact = findSpecies(typed);
   // Highlight the closest match, so Enter picks it. Typed text is matched loosely; it is not shown as HTML.
@@ -65,12 +69,13 @@ let justPicked: HTMLInputElement | null = null;
 /** Cards made by one tap on "Sort for all": typing another species in one leaves the rest, which is said there. */
 export const madeTogether = new WeakSet<Target>();
 /** A box that only looks a species up, on no card: what to do with it. */
-let lookedUp: (s: SpeciesRow) => void = () => {};
+let lookedUp: (s: SpeciesRow, el: HTMLInputElement) => void = () => {};
 export function onLookUp(f: typeof lookedUp) { lookedUp = f; }
 export function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   if (el.dataset.look !== undefined) {
     if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); }
-    return lookedUp(s);
+    lookNote(el, '');
+    return lookedUp(s, el);
   }
   const i = +el.dataset.t!;
   const t = state.targets[i];
