@@ -149,7 +149,9 @@ describe('what a tag can not be named', () => {
     expect(keys('!&!shiny')).toEqual(['shiny']);
   });
   it('is said of capitals too, by the first word that has any', () => {
-    expect(capitalsHtml(tagRisks(['!4*&!shiny&!traded']).values()).replace(/<[^>]*>/g, '')).toBe('With capitals too: “Shiny” is just as risky as “shiny”.');
+    const said = document.createElement('p');
+    said.innerHTML = capitalsHtml(tagRisks(['!4*&!shiny&!traded']).values());
+    expect(said.textContent).toBe('With capitals too: “Shiny” is just as risky as “shiny”.');
     expect(capitalsHtml(tagRisks(['!色違い']).values())).toBe('');
   });
 });
