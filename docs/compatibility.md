@@ -42,7 +42,7 @@ someone posted a year ago has to work, and so does a setup saved on a phone that
   from someone's link. Losing them only changes what the note says.
 - **What new setups keep.** localStorage `ivsieve-starts` holds the player's own choices for what a new setup starts with
   (`src/app/starts.ts`), with a `schema` stamp. They are read like a link of that version: its frozen defaults, then the upgrade steps. Missing or empty: the site's
-  defaults. Shadow Pokémon are never part of them. They are copied into a setup when it starts here (blank, "Start fresh") and never read again for it. Links,
+  defaults. Shadow Pokémon are never part of them. They are copied into a setup when it starts here (blank, "Start fresh", "Clear") and never read again for it. Links,
   saved setups and imports must never be read with them: what a link leaves out is always the frozen default of its version. A
   new setting under What to keep belongs in `Starts` too (`test/unit/starts.test.ts` fails until it is sorted).
 - **Answers for this device.** localStorage `ivsieve-fresh-ok` says when "never powered up" was last ticked for a setup

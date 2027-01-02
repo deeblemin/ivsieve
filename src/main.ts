@@ -37,7 +37,7 @@ import {
   setLangSeen, setLinkNote, setSavedKey, setSharedPending, setState, setStore, setView, sharedPending, shareLink, slot, speciesName, state, store,
 } from './app/session';
 import {
-  deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace, setFixesBefore,
+  clearOpenSetup, deleteOpenSetup, fixesBefore, fixesLost, flushRename, followChoice, newSetup, renameTimer, renderSetupBar, restoreOwnLang, setConfirmReplace, setFixesBefore,
   setRenameTimer, switchKind,
 } from './app/setupBar';
 import { KEYS, readStore, sayFresh } from './app/setupStore';
@@ -301,6 +301,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'setup-save' || b.id === 'setup-dup') return newSetup(true);
   if (b.id === 'setup-new') return newSetup(false);
   if (b.id === 'setup-delete') return deleteOpenSetup();
+  if (b.id === 'setup-clear') return clearOpenSetup();
   if (b.id === 'shared-keep') { saveNow(); return withBulk((m) => { if (sharedPending) m.openShown(state, linkNote?.from.lang ?? state.lang); }); } // an edit from a moment ago has saved them by now
   if (b.id === 'shared-back') { restoreOwnLang(); setSharedPending(false); setView({}); if (store) openSetup(setupById(store, openId) ? openId : store.current); return; }
   if (b.id === 'shared-close') { setKeptName(''); setLinkNote(null); renderSetupBar(); return; }

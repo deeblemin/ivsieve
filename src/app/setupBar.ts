@@ -8,18 +8,18 @@ import { langLine, noteLines, wordDiff } from './linkSafety';
 import { keepingFocus, paint } from './paint';
 import { byId } from './plan';
 import {
-  anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, keepShared, linkShown, onScreen, openId, openSetup,
-  otherStart, ownLink, page, persist, saveLang, saveNow, see, setLangSeen, setPendingCopy, setStore, setupNames, sharedPending, slot, speciesName, state, store,
+  anew, brokenLink, byLink, canStore, commit, copiedFrom, deletedName, deviceLang, englishName, goneLink, keptName, langKey, linkNote, keepShared, linkShown, noteSaid, onScreen, openId, openSetup,
+  otherStart, ownLink, page, persist, saveLang, saveNow, see, setAskFresh, setDrafts, setFirstVisit, setLangSeen, setPendingCopy, setState, setStore, setupNames, sharedPending, slot, speciesName, state, store,
 } from './session';
 import { carryFresh, readStore } from './setupStore';
 import {
-  addSetup, addSetups, autoName, byId as setupById, cleanName, deleteSetup, followName, MAX_NAME, MAX_SETUPS, ofKind, renameSetup, uniqueName, type Incoming, type Setup,
+  addSetup, addSetups, autoName, byId as setupById, canonical, cleanName, deleteSetup, followName, MAX_NAME, MAX_SETUPS, ofKind, renameSetup, uniqueName, type Incoming, type Setup,
   type Store,
 } from './setups';
 import { describeStarts, readStarts } from './starts';
 import { ALL_DAYS, allPart, blankTarget, keepsStars, migrate, withStars, type State } from './state';
 import { stayPut } from './stay';
-import { showUndo, tell } from './undo';
+import { showUndo, tell, withUndo } from './undo';
 
 /** The setups line (a picker with 2 or more), and the note about a shared link.
  * Drawn again by itself too, a moment after a change, once that is saved: a link's settings become a setup, and the note above the cards is another one. */
@@ -89,10 +89,12 @@ function drawSetupBar() {
 /** What can be done with setups, in three groups: this one, links, and adding (from a link comes right after). */
 function setupActionsHtml(): string {
   const full = (store?.setups.length ?? 0) >= MAX_SETUPS, several = (store?.setups.length ?? 0) > 1;
+  // The last one of its kind is cleared, not deleted: the switch at the top would only start another.
+  const last = ofKind(store?.setups ?? [], !!state.all).length < 2, clears = last && !sharedPending && !deletedName;
   const own = readStarts();
   return `<div class="setup-actions">
-    <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button>${onScreen() && several ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
-      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ` Keep several, for example one per event or cup, and switch between them here.${state.all ? '' : " Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn't list."}`}`}</p></div>
+    <div><div class="row"><button type="button" id="setup-save" class="ghost"${full ? ' disabled' : ''}>Duplicate</button>${clears ? '<button type="button" id="setup-clear" class="ghost">Clear</button>' : onScreen() && !last ? '<button type="button" id="setup-delete" class="ghost">Delete</button>' : ''}</div>
+      <p class="hint">${full ? `You have ${MAX_SETUPS} setups. Delete one to add another.` : `Duplicate makes a copy and opens it; this one stays as it is.${several ? '' : ` Keep several, for example one per event or cup, and switch between them here.${state.all ? '' : " Leagues you play with the same species, or with evolutions of the same Pokémon, belong in one setup: its strings would transfer the keepers of any it doesn't list."}`}`}</p>${clears ? `<p class="hint">Clear ${state.all ? 'goes back to the rules a new setup starts with, without your exceptions' : 'takes out every species and goes back to what a new setup keeps'}. You can undo it.</p>` : ''}</div>
     <div><h3 class="group">Share or back up</h3>
       <div class="row"><button type="button" id="share" class="ghost">Copy link to this setup</button>${several ? '<button type="button" id="bulk-copy" class="ghost">Copy link to several</button>' : ''}</div>
       <details class="link-about"><summary>What a link holds, and what someone sees</summary>
@@ -124,7 +126,7 @@ export function newSetup(copy: boolean) {
   // are told apart by what they hold, not "My setup" and a copy named after the same species.
   const cur = onScreen();
   if (cur) { const nm = followName(cur, cur.state, cur.state, speciesName, setupNames().filter((x) => x !== cur.name), englishName); if (nm !== cur.name) commit((latest) => renameSetup(latest, openId, nm)); }
-  const st: State = copy ? migrate(state) : { ...(state.all ? anewForAll() : { ...anew(), targets: [blankTarget()] }), ...myLang(), maxLen: state.maxLen }; // the game language describes the player, not the setup
+  const st = copy ? migrate(state) : blank(!!state.all);
   const name = copy || st.all ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames());
   setPendingCopy(copy ? onScreen()?.name ?? '' : '');
   let id = '';
@@ -151,6 +153,18 @@ function anewForAll(): State {
   const st = anew(), stars = keepsStars(st.extraGuards);
   return migrate({ ...st, targets: [], catchDays: ALL_DAYS, extraGuards: withStars(st.extraGuards, false), all: { ...allPart(), ...(stars ? { raid: 'all' as const } : {}) } });
 }
+/** A setup with nothing in it yet. The game language and paste limit describe the player, not the setup. */
+const blank = (all: boolean): State => ({ ...(all ? anewForAll() : { ...anew(), targets: [blankTarget()] }), ...myLang(), maxLen: state.maxLen });
+
+/** "Clear", in place of Delete while a setup is the only one of its kind: it becomes what a new one is, and keeps the name the player gave it. */
+export function clearOpenSetup() {
+  flushRename();
+  const next = blank(!!state.all), own = readStarts();
+  if (canonical(next) === canonical(state)) return tell('This setup is already as a new one starts.');
+  withUndo(`Setup cleared. ${own ? `It starts with your defaults for What to keep (${describeStarts(own)}).` : 'Every default protection is on.'}`, () => {
+    setState(next); noteSaid(); setAskFresh(false); setDrafts({}); setFirstVisit(false);
+  });
+}
 /** The kind tapped last: on a slow connection the player can tap back before the other one is there. */
 let wanted = false;
 /** The switch at the top: opens the setup of the other kind that was open last, or starts one. Nothing is turned into the other kind. */
@@ -169,7 +183,7 @@ export function switchKind(all: boolean) {
   const list = ofKind(store.setups, all), was = lastOfKind()[all ? 'all' : 'picked'], to = list.find((x) => x.id === was) ?? list[list.length - 1];
   const said = all ? 'All species' : 'Species you pick';
   if (to) { openSetup(to.id, true); return announce(`${said}: ${to.name} is open.`); }
-  const st: State = { ...(all ? anewForAll() : { ...anew(), targets: [blankTarget()] }), ...myLang(), maxLen: state.maxLen };
+  const st = blank(all);
   let id = '';
   commit((latest) => { if (latest.setups.length >= MAX_SETUPS) return latest; const added = addSetup(latest, st, all ? autoName(st, speciesName, setupNames()) : uniqueName('New setup', setupNames())); id = added.id; return added.store; });
   if (!id) { back(); return tell(`You have ${MAX_SETUPS} setups, the most this page keeps. Delete one to start another.`); }

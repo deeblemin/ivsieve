@@ -127,22 +127,29 @@ describe('another new one', () => {
 });
 
 describe('deleting one', () => {
-  it('opens another of its kind, or whatever is left, and Undo brings it back', async () => {
+  it('opens another of its kind', async () => {
     have('A', { name: 'A', state: of('medicham') }, { name: 'All 1', state: forAll() }, { name: 'B', state: of('lanturn') }, { name: 'All 2', state: forAll(7) });
     await reopen();
     await click('#setup-delete');
     expect(names()).toEqual(['All 1', 'B', 'All 2']);
     expect(openName()).toBe('B');
     expect(toast()).toContain('Deleted A.');
+    expect($('#setup-delete')).toBeNull(); // the last of its kind is cleared instead
+  });
+  it('opens one of the other kind when another tab just deleted the rest of this one', async () => {
+    have('A', { name: 'A', state: of('medicham') }, { name: 'All 1', state: forAll() }, { name: 'B', state: of('lanturn') }, { name: 'All 2', state: forAll(7) });
+    await reopen();
+    const now = JSON.parse(localStorage.getItem('ivsieve-setups')!) as Store;
+    localStorage.setItem('ivsieve-setups', serialize({ ...now, setups: now.setups.filter((x) => x.name !== 'B') }));
     await click('#setup-delete');
     await until(isAll);
     expect(openName()).toMatch(/^All/);
     expect(names()).toEqual(['All 1', 'All 2']);
-    expect(toast()).toContain('Deleted B.'); // still there though the part for all species had to load first
+    expect(toast()).toContain('Deleted A.'); // still there though the part for all species had to load first
     await click('#undo');
     await until(() => !isAll());
-    expect(openName()).toBe('B');
-    expect(names()).toEqual(['All 1', 'B', 'All 2']);
+    expect(openName()).toBe('A');
+    expect(names()).toEqual(['A', 'All 1', 'All 2']);
   });
 });
 
