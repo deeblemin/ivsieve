@@ -169,6 +169,7 @@ To test it:
 - `npm test` runs everything in `test/` but the sweep: small parts (`unit`), the page in a simulated browser (`ui`), whole strings, many
   for random setups (`integration`), the page's HTML and styles (`site`), and the scripts (`scripts`). To run one file: `npx vitest run test/unit/paint.test.ts`.
   A page test waits with the functions in `test/ui/setup.ts`, never for a set time alone: that passes here and fails on a busy machine.
+- `test/unit/many.test.ts` compares the strings for all species with saved ones, as players keep theirs in the game. When a change is meant to alter them, run it with `-u` and look at how much each setup leaves.
 - [`test/integration/advice.ts`](../test/integration/advice.ts) holds what the page says beside the strings (other evolutions, other setups, what stays)
   against what the strings do, for random setups. If you reword one of those sentences, it may have to read the new words. A test fails until a new protection
   has a Pokémon to try it on there.

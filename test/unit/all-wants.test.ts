@@ -237,3 +237,20 @@ describe('the forms that a rule goes by', () => {
     expect([...new Set(named('rotom'))]).toEqual(['Rotom', 'Rotom (Fan, Frost, Heat, Mow & Wash)']);
   });
 });
+
+it('reads a number that is no number as none, and a fraction as the whole number below', () => {
+  const rules = (own: object) => generalRules({ ...allPart(), amount: 'own', own: { species: '2', top: '100', master: '20', rest: '20', score: '75', near: '90', ...own } }, DATA);
+  expect(rules({ species: '2.9' })).toEqual(rules({}));
+  expect(rules({ top: 'x' }).has('azumarill')).toBe(false);
+  expect(rules({ rest: '1' }).get('lanturn')!.some((g) => g.n === 1)).toBe(true);
+  expect(rules({ near: 'x' })).toEqual(rules({ near: '0' }));
+});
+it('a species no ranking has must still have the CP where the part of the cap is off', () => {
+  const near = (own: object) => generalRules({ ...allPart(), amount: 'own', own: { species: '2', top: '100', master: '20', rest: '20', score: '75', near: '0', ...own } }, { ...DATA, unranked: [10, 793] });
+  expect(brief(near({}).get('caterpie'))).toBeUndefined();
+  expect(brief(near({}).get('buzzwole') ?? near({}).get('nihilego'))).toContain('great 100 unranked');
+});
+it('keeps the best for what a species only becomes during some events, for that species too', () => {
+  const s = asksOf(st({ megas: false }), { ...DATA, open: { ...DATA.open, great: [['raichu_alolan', 95]] } }).wants.find((w) => w.id === 'raichu_alolan')!;
+  expect(s.dexes).toEqual(expect.arrayContaining([25, 26]));
+});
