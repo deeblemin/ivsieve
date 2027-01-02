@@ -9,7 +9,8 @@ permissions:
 concurrency: { group: ios-trial, cancel-in-progress: true }
 jobs:
   safari:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-26, macos-15, macos-15-intel] } }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -31,4 +32,4 @@ jobs:
           node ios-trial/run.mjs iPhone http://localhost:4173/ out/iphone || true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: ios, path: out, retention-days: 7 }
+        with: { name: 'ios-${{ matrix.os }}', path: out, retention-days: 7 }
