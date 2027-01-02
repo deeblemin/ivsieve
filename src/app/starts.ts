@@ -1,6 +1,6 @@
 /**
  * What a new setup keeps on this device, when the player chose something other than the site's defaults. Used only where a
- * setup starts anew here (a blank one, "Start fresh"), and copied into it: from then on the setup holds its own
+ * setup starts anew here (a blank one, "Start fresh", "Clear"), and copied into it: from then on the setup holds its own
  * choices, like any other. Links, saved setups and imports are always read with the site's defaults, never with these.
  */
 import { translateOwn, usableLang, wordsFor } from './i18n';

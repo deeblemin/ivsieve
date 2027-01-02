@@ -30,6 +30,8 @@ main{padding-top:20px;padding-bottom:32px}
   .opts{grid-area:opts;margin-top:18px}
   /* dvh: on an iPad, 100vh is taller than what Safari's toolbars leave in view */
   .result{grid-area:result;position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding-right:4px}
+  /* Room at its end for the bar, which comes back over it. Always there: what is tapped must not move when the bar comes or goes. */
+  .result::after{content:"";display:block;height:calc(56px + env(safe-area-inset-bottom))}
   h1{max-width:none}.top{padding:12px 0 16px}h1{margin:8px 0 6px;font-size:36px}.lede{max-width:none;font-size:16px}
 }
 /* Before the page is drawn: room for the first card, so what follows doesn't jump. */
@@ -127,7 +129,7 @@ footer{background:var(--plane);padding:18px 0 calc(18px + env(safe-area-inset-bo
   .stats{grid-template-columns:5.5em repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-.tight{margin:6px 0;padding-left:20px}.tight li{margin-bottom:4px}.canary code{font:13px ui-monospace,Menlo,Consolas,monospace}.before{margin:6px 0 12px}.age{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.age p{margin:0;flex:1 1 9em}.age{min-height:3.1em}.age button::after{content:attr(data-wide);display:block;height:0;visibility:hidden} /* as wide as the longer of its two labels, in any font */
+.tight{margin:6px 0;padding-left:20px}ol.tight{padding-left:24px}.tight li{margin-bottom:4px}.canary code{font:13px ui-monospace,Menlo,Consolas,monospace}.before{margin:6px 0 12px}.age{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.age p{margin:0;flex:1 1 9em}.age{min-height:3.1em}.age button::after{content:attr(data-wide);display:block;height:0;visibility:hidden} /* as wide as the longer of its two labels, in any font */
 /* Nothing moves when something is chosen: the ✓ has its place beside the words before it is there. */
 button[aria-pressed]{position:relative;padding:0 24px}button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}button[aria-pressed=true]::before{content:"✓";position:absolute;left:8px;top:50%;transform:translateY(-50%)}
 .apart{margin-top:14px}#o-days-hint{min-height:3.2em}#o-days-hint code{line-height:1}@media (max-width:359px){#o-days-hint{min-height:4.8em}#session label.check{min-height:60px}}
