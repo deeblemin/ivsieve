@@ -1,0 +1,29 @@
+# A trial, removed before this branch is merged: real Safari in iPad and iPhone simulators.
+name: iOS trial
+on:
+  push:
+    branches: [claude/project-thread-zkk821]
+    paths: ['ios-trial/**']
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm run build && mv dist /tmp/now && git checkout -q 69e738a^ -- src index.html && npm run build && mv dist /tmp/before
+      - run: sudo safaridriver --enable
+      - name: Run
+        run: |
+          npx vite preview --outDir /tmp/now --port 4173 --strictPort > /tmp/p1.log 2>&1 &
+          npx vite preview --outDir /tmp/before --port 4174 --strictPort > /tmp/p2.log 2>&1 &
+          sleep 4
+          run() { xcrun simctl shutdown all || true; safaridriver -p 4455 & d=$!; sleep 3; perl -e 'alarm 480; exec @ARGV' node ios-trial/run.mjs "$@" || true; kill $d; sleep 3; }
+          run iPad http://localhost:4173/ out/ipad
+          run iPad http://localhost:4174/ out/before before-
+          run iPhone http://localhost:4173/ out/iphone
