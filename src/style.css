@@ -28,7 +28,8 @@ main{padding-top:20px;padding-bottom:32px}
   .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"settings result" "opts result";align-items:start;row-gap:0}
   .settings{grid-area:settings}
   .opts{grid-area:opts;margin-top:18px}
-  .result{grid-area:result;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
+  /* dvh: on an iPad, 100vh is taller than what Safari's toolbars leave in view */
+  .result{grid-area:result;position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding-right:4px}
   h1{max-width:none}.top{padding:12px 0 16px}h1{margin:8px 0 6px;font-size:36px}.lede{max-width:none;font-size:16px}
 }
 /* Before the page is drawn: room for the first card, so what follows doesn't jump. */
