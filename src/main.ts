@@ -42,7 +42,7 @@ import {
 } from './app/setupBar';
 import { KEYS, readStore, sayFresh } from './app/setupStore';
 import { byId as setupById, canonical, MAX_SETUPS, reconcile } from './app/setups';
-import { listenToSpeciesBoxes, lookUpTyped, madeTogether, namesMissing, pickSpecies, setRestoringFocus, setTypedFor, showSuggestions, typedFor } from './app/speciesBox';
+import { isRead, listenToSpeciesBoxes, lookUpTyped, madeTogether, midWord, namesMissing, pickSpecies, setRestoringFocus, setTypedFor, showSuggestions, typedFor } from './app/speciesBox';
 import { reloadIfStale } from './app/stale';
 import { describeStarts, readStarts, restart, STARTS_KEY, startsOf, writeStarts } from './app/starts';
 import {
@@ -184,7 +184,7 @@ document.addEventListener('input', (e) => {
     const t = state.targets[+el.dataset.t];
     if (el.dataset.r === undefined) {
       if (k === 'speciesName') {
-        if ((e as InputEvent).isComposing) return; // mid-word in a Japanese or Korean keyboard: wait for the word
+        if (midWord(el, (e as InputEvent).isComposing)) return;
         showSuggestions(el);
         const s = findSpecies(el.value);
         if (!s) return;
@@ -536,8 +536,8 @@ listenToSpeciesBoxes();
 document.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).id === 'link-in' && e.key === 'Enter') { e.preventDefault(); openPastedLink(); }
 });
-// A Japanese or Korean keyboard finishes a word: read it now (input while composing is skipped).
-document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el instanceof HTMLInputElement) el.dispatchEvent(new Event('input', { bubbles: true })); });
+// A keyboard finishes a word: read it now, if input while composing was skipped.
+document.addEventListener('compositionend', (e) => { const el = e.target as HTMLElement; if (el instanceof HTMLInputElement && !(el.dataset.k === 'speciesName' && isRead(el))) el.dispatchEvent(new Event('input', { bubbles: true })); });
 
 document.addEventListener('toggle', (e) => {
   const d = e.target as HTMLDetailsElement;

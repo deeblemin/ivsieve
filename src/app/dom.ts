@@ -13,6 +13,10 @@ export function selectSoon(el: HTMLInputElement, then?: () => void) {
   setTimeout(() => { if (el.value === v) el.select(); then?.(); });
 }
 
+/** A key that the keyboard takes for the word being typed, such as the Enter that picks a Japanese one. isComposing doesn't tell: in Safari the word is
+ * already done by then, and on Android every English word counts as being composed, Enter after it included. */
+export const forKeyboard = (e: KeyboardEvent) => e.keyCode === 229;
+
 /** How long a pause in typing is taken for the end of it, where what is typed so far can't be read: "1" on the way to "10000". */
 export const UNFINISHED_MS = 1200;
 /** Drops a note that is waiting to be shown. */

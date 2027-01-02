@@ -129,3 +129,18 @@ test('long names without spaces wrap instead of widening the page', async ({ pag
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+
+test('a keyboard that composes English words, as many on Android do, still gets suggestions', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test compose words');
+  await openPicked(page);
+  const box = page.locator('#sp-0'), list = page.locator(`#${await box.getAttribute('aria-controls')}`);
+  await box.click();
+  await expect(list).toBeVisible(); // for the name that is there
+  const keyboard = await context.newCDPSession(page);
+  for (const text of ['t', 'tr', 'tre']) await keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await expect(list.locator('li').first()).toContainText('Treecko');
+  await list.locator('li').first().click();
+  await expect(box).toHaveValue('Treecko');
+  await expect(list).toBeHidden();
+  await expect(page.locator('.card h3').first()).toHaveText('Treecko');
+});

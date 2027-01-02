@@ -87,9 +87,9 @@ addEventListener('error',function(e){var old=e.target===window&&/\/assets\//.tes
 <div class="wrap layout">
   <div class="settings">
     <h2 class="sr">Your species and rules</h2>
-    <fieldset class="kind" id="kind" aria-describedby="kind-hint"><legend>Sort</legend>
+    <div class="kind" id="kind" role="radiogroup" aria-labelledby="kind-h" aria-describedby="kind-hint"><b id="kind-h">Sort</b>
       <label><input type="radio" name="kind" value="all"><span>All species</span></label><label><input type="radio" name="kind" value="picked"><span>Species I pick</span></label>
-    </fieldset>
+    </div>
     <p class="hint" id="kind-hint">&nbsp;</p>
     <div id="setup-bar" class="setup-bar" hidden></div>
     <div class="row list-top" id="list-top" hidden><button type="button" id="add-top" class="ghost">+ Add species</button><button type="button" id="start-fresh" class="ghost">Start fresh</button></div>
