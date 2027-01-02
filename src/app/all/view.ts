@@ -128,10 +128,14 @@ function stillKept(t: Target, s: SpeciesRow | undefined): string {
   return names.length ? ` Some of ${t.family && scope.length > 1 ? 'its line' : 'them'} are still kept for ${listNames(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names)}.` : '';
 }
 
+/** The setup the cards were last drawn for. */
+let drawnFor: string | null = null;
 export function renderAll(fresh = false) {
   const general = generalRules(all(), RANKINGS), first = new Map<string, number>();
   state.targets.forEach((t, i) => { if (t.species && !first.has(t.species)) first.set(t.species, i); if (!t.species) cardOpen.set(t, true); });
-  if (fresh) { finding = ''; looked = null; asking = ''; noRoom = []; }
+  // Undo draws everything anew too, but for the same setup: what was looked up there stays.
+  if (fresh) { noRoom = []; if (drawnFor !== slot()) { finding = ''; looked = null; asking = ''; asked = null; } }
+  drawnFor = slot();
   paint($('#targets'), [keepersCard(), headHtml(), ...state.targets.map((t, i) => exceptionCard(t, i, general, first)), ruledHtml(general)], fresh);
   state.targets.forEach((t, i) => { if (isOpen(t)) drawNote(t, i); });
   $('#list-top').hidden = true;
@@ -399,16 +403,18 @@ const exceptionButton = (id: string) => `<button type="button" class="ghost smal
 /* ---------- what the rules keep of a species, beside the exceptions ---------- */
 /** What is typed in its box. Not saved. It goes by the rules alone, so it answers before the strings are ready. */
 let asking = '';
+/** The species that is, if any: its name changes with the game language. */
+let asked: string | null = null;
 /** Left out of the strings last built, as there was no room: the one thing the rules can't tell. */
 let noRoom: number[] = [];
 function ask(typed: string) {
-  const was = findSpecies(asking), s = findSpecies(typed);
-  asking = typed;
+  const was = asked, s = findSpecies(typed);
+  asking = typed; asked = s?.id ?? null;
   renderAll();
-  if (s && s !== was) announce(`What is kept for ${displayName(s)} is shown below the box.`);
+  if (s && s.id !== was) announce(`What is kept for ${displayName(s)} is shown below the box.`);
 }
 function ruledHtml(general: Map<string, General[]>): string {
-  const s = findSpecies(asking);
+  const s = asked === null ? findSpecies(asking) : byId.get(asked);
   return `<div class="look ruled" data-key="ruled" id="ruled">
     <div class="combo"><label for="rule-sp">See what's kept for a species</label>
       <input id="rule-sp" role="combobox" aria-expanded="false" aria-controls="rule-l" aria-autocomplete="list" aria-describedby="rule-hint" data-look data-k="speciesName" value="${esc(s ? displayName(s) : asking)}" placeholder="Type a name, e.g. Medicham" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
@@ -569,7 +575,7 @@ export function onClick(b: HTMLButtonElement): boolean {
       i = state.targets.push({ ...blankTarget(), species: d.lookAdd, ...(usual.length ? { rules: usual.map((g) => ({ ...rule(g.league), topN: String(g.n) })) } : {}) }) - 1;
     }
     state.targets.forEach((t, k) => cardOpen.set(t, k === i));
-    if (b.closest('#ruled')) asking = ''; // its card says the rest
+    if (b.closest('#ruled')) { asking = ''; asked = null; } // its card says the rest
     page.refresh(true);
     const at = document.getElementById(`card-h-${i}`);
     at?.scrollIntoView({ block: 'start' }); focusQuietly(at);

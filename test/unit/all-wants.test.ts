@@ -44,6 +44,12 @@ describe('the general rules', () => {
     expect(brief(generalRules(st({ own: { ...st().all.own, near: '0' } }).all, DATA).get('grumpig'))).toBeUndefined();
     expect(brief(generalRules(st({ own: { ...st().all.own, near: '0', score: '50' } }).all, DATA).get('grumpig'))).toEqual(['great 20 score']);
   });
+  it("go by a form's own CP, though forms are picked together: Rotom (Wash) has more than the plain one", () => {
+    expect([mostCp('rotom'), mostCp('rotom_wash')]).toEqual([2296, 2916]);
+    const data = { ...DATA, open: { ...DATA.open, ultra: [...DATA.open.ultra!, ['rotom_wash', 60], ['rotom', 50]] as [string, number][] } };
+    expect(generalRules(st({ own: { ...st().all.own, near: '100' } }).all, data).get('rotom')).toMatchObject([{ league: 'ultra', n: 20, why: 'near', cp: 2916 }]);
+    expect(mostCp('charizard_mega_y')).toBeGreaterThan(mostCp('charizard'));
+  });
   it.each([['great', ['azumarill', 'medicham', 'lanturn', 'grumpig', 'charizard_mega_y', 'nihilego']], ['ultra', ['swampert', 'lanturn', 'nihilego']], ['master', ['garchomp', 'plusle']], ['little', ['bronzor', 'ditto', 'nihilego']]] as const)('count %s alone, where only that is played', (league, ids) => {
     const got = generalRules(st({ leagues: [league] }).all, DATA);
     expect([...got.keys()].sort()).toEqual([...ids].sort());
