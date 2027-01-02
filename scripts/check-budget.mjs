@@ -73,7 +73,8 @@ const budgets = [
   // 40 KB since 21 Dec 2026, with the packed species table (was 50). 17 KB since 22 Dec 2026: the workers get the table
   // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
   // 18 KB since 23 Dec 2026: each Pokémon judged by its own keepers, and forms told apart by type.
-  ['worker script', pick(/^worker(Entry)?-.*\.js$/), 18 * KB],
+  // 18.5 KB since 2 Jan 2027: it was a few bytes under, so that new names for the page's other files, which it lists, went over.
+  ['worker script', pick(/^worker(Entry)?-.*\.js$/), 18.5 * KB],
   // 7 KB since 2 Jan 2027: what is kept for a species, beside the exceptions.
   ['styles', pick(/\.css$/), 7 * KB],
 ];
