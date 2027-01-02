@@ -84,7 +84,7 @@ describe('the name boxes', () => {
     await click('[data-bulk-rename="1"]');
     expect([0, 1].map((i) => [nameBox(i).getAttribute('aria-label'), nameBox(i).value, nameBox(i).placeholder])).toEqual([['Name of GL', 'GL', 'Medicham'], ['Name of Lanturn', 'Lanturn', 'Lanturn']]);
     expect(press(nameBox(1), 'a').defaultPrevented).toBe(false);
-    press(nameBox(1), 'Enter', { isComposing: true }); // takes a word from a Japanese keyboard's list
+    press(nameBox(1), 'Enter', { isComposing: true, keyCode: 229 }); // takes a word from a Japanese keyboard's list
     expect(nameBox(1)).not.toBeNull();
     expect(press(nameBox(1), 'Enter').defaultPrevented).toBe(true);
     expect(nameBox(1)).toBeNull();

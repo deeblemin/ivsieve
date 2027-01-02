@@ -2,7 +2,7 @@
 import { bothNames, displayName, type SpeciesRow } from '../data';
 import { nameNow, setNote, showCard, typedShadow } from './cardView';
 import { setSpecies } from './cards';
-import { announce, esc, selectSoon } from './dom';
+import { announce, esc, forKeyboard, selectSoon } from './dom';
 import { langNow, namesWait } from './gameLang';
 import { langName, phoneLang } from './i18n';
 import { byId, CONFIDENT, findSpecies, searchScored, splitShadow } from './plan';
@@ -20,6 +20,21 @@ function closeSuggestions(el: HTMLInputElement) {
   el.setAttribute('aria-expanded', 'false');
   el.removeAttribute('aria-activedescendant');
   suggestions.delete(el);
+}
+
+/** What was last made of the text in a species box: the end of a word that changes nothing since must not bring a closed list back. */
+const readAs = new WeakMap<HTMLInputElement, string>();
+export const isRead = (el: HTMLInputElement) => readAs.get(el) === el.value;
+/** Japanese, Chinese or Korean, including the wide letters typed on the way to it. */
+const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\uff00-\uffef]/u;
+/**
+ * Whether what is in a species box is only on the way to a word, so nothing should be made of it yet. Many Android keyboards (Samsung's, SwiftKey)
+ * say of every English word that it is being composed, until the space after it: those are read letter by letter like any other.
+ */
+export function midWord(el: HTMLInputElement, composing: boolean): boolean {
+  const wait = composing && (EAST_ASIAN.test(el.value) || /^(japanese|chinese)/.test(langNow())); // there, Latin letters are on the way to others too
+  if (wait) closeSuggestions(el); // its list is for what was there before
+  return wait;
 }
 
 /** said: whether screen readers are told. They would read it in place of the box's own name when the box is only being arrived at. */
@@ -41,6 +56,7 @@ export function showSuggestions(el: HTMLInputElement, said = true) {
   // A box on no card has a place for it too, but no settings to keep it with.
   const note = (text: string, warn = false) => { if (looks) lookNote(el, text); else setNote(t, text, warn); };
   const typed = el.value.trim();
+  readAs.set(el, el.value);
   const scored = searchScored(typed), list = scored.map((x) => x.s);
   if (!typed || !list.length) {
     closeSuggestions(el);
@@ -73,14 +89,14 @@ let lookedUp: (s: SpeciesRow, el: HTMLInputElement) => void = () => {};
 export function onLookUp(f: typeof lookedUp) { lookedUp = f; }
 export function pickSpecies(el: HTMLInputElement, s: SpeciesRow, fromList: boolean) {
   if (el.dataset.look !== undefined) {
-    if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); }
+    if (fromList) { el.value = displayName(s); readAs.set(el, el.value); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); }
     lookNote(el, '');
     return lookedUp(s, el);
   }
   const i = +el.dataset.t!;
   const t = state.targets[i];
   if (splitShadow(el.value).shadow) typedShadow.add(t); else typedShadow.delete(t);
-  if (fromList) { el.value = displayName(s); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
+  if (fromList) { el.value = displayName(s); readAs.set(el, el.value); el.select(); setTimeout(() => { justPicked = el; }); closeSuggestions(el); announce(`${displayName(s)} chosen.${typedShadow.has(t) ? ' Whether to sort Shadow ones is asked below the box.' : ''}`); }
   setFirstVisit(false);
   setSpecies(t, s.id);
   const others = () => new Set(state.targets.filter((x) => x !== t && x.species !== t.species && madeTogether.has(x)).map((x) => x.species)).size;
@@ -110,7 +126,7 @@ export function listenToSpeciesBoxes() {
   document.addEventListener('click', (e) => { if (e.target === justPicked && justPicked) { selectSoon(justPicked); showSuggestions(justPicked); } justPicked = null; }); // selected after the tap has placed the caret (Safari does so last)
   document.addEventListener('keydown', (e) => {
     const el = e.target as HTMLInputElement;
-    if (el.dataset?.k !== 'speciesName') return;
+    if (el.dataset?.k !== 'speciesName' || forKeyboard(e)) return;
     const st = suggestions.get(el);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();

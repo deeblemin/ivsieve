@@ -26,7 +26,7 @@ import { paint } from '../paint';
 import { byId, findSpecies, plan, ruleKeepers, type Borrowed, type Clash } from '../plan';
 import { drawResult, langNotes, noStrings, piecesHtml, reviewHtml, REVIEW_TAG, said, show, stepsHtml, unsafe, watchSlow, written } from '../results';
 import { page, slot, state } from '../session';
-import { onLookUp, showSuggestions } from '../speciesBox';
+import { midWord, onLookUp, showSuggestions } from '../speciesBox';
 import { marksKept } from '../starts';
 import { ALL_DAYS, blankTarget, guardsFor, LEAGUES, LEN_PRESETS, rule, shadowsOf, SPECIAL_LABELS, type AllPart, type Amount, type League, type OwnNumbers, type RaidList, type Rule, type Special, type State, type Target } from '../state';
 import { reloadIfStale } from '../stale';
@@ -534,7 +534,7 @@ export function onInput(el: HTMLInputElement, composing = false): boolean {
   if (el.id === 'ex-find') { finding = el.value; renderAll(); return true; }
   if (d.exStars) { const t = state.targets[+d.exStars]; if (el.value) t.stars = el.value === 'attack' ? 'attack' : el.value === 'true'; else delete t.stars; page.refresh(true); return true; }
   if (d.look !== undefined) {
-    if (composing) return true;
+    if (midWord(el, composing)) return true;
     showSuggestions(el);
     if (el.id === 'rule-sp') { ask(el.value); return true; }
     const s = findSpecies(el.value);

@@ -360,14 +360,15 @@ describe('the numbers and the choices', () => {
     await open(allSetup());
     await look('Medicham');
     const box = $<HTMLInputElement>('#look-sp'), was = text('#look-out'), offered = $$('#look-l li').length;
-    box.value = 'Mari';
+    box.value = 'まり';
     box.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
     await flush();
     expect(text('#look-out')).toBe(was);
-    expect($$('#look-l li')).toHaveLength(offered);
-    type(box, 'Mari');
+    expect($$('#look-l li')).toHaveLength(0); // what was offered was for the name before
+    box.value = 'Mari';
+    box.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
     await flush();
-    expect($$('#look-l li').length).not.toBe(offered);
+    expect($$('#look-l li').length).toBeGreaterThan(0);
   });
 });
 

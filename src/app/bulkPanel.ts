@@ -4,6 +4,7 @@
 import type { SpeciesRow } from '../data';
 import { leaguesText, noPvp, RAID_LABELS, rulesText } from './all/text';
 import { UnreadError, packSetups, readLinks, type GameLang, type Sent, type Unread } from './bundle';
+import { forKeyboard } from './dom';
 import { LANGUAGES, langName, langSig, usableLang } from './i18n';
 import { KEEPS, langLine, list, lowerFirst, unprotected, wordDiff } from './linkSafety';
 import { n } from './num';
@@ -310,7 +311,7 @@ function open(as: typeof mode) {
     // Enter is done with the name: for one setup that is all there is to choose.
     dlg.addEventListener('keydown', (e) => {
       const i = (e.target as HTMLElement).dataset.bulkName;
-      if (!i || e.key !== 'Enter' || e.isComposing) return;
+      if (!i || e.key !== 'Enter' || forKeyboard(e)) return;
       e.preventDefault();
       if (one()) return document.getElementById('bulk-add')!.click();
       naming.delete(+i); draw();
