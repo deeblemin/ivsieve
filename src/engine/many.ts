@@ -136,7 +136,7 @@ export class ManyBuilder {
     const parts = [this.sized(dexTerms(dexes).join(','))];
     const all: number[] = [];
     for (let c = 0; c < NC; c++) if (shared[c]) all.push(c);
-    // With every cell left out there is no "outside" to write, and the game may well read a blank term as "anything": no Pokémon has two star ratings.
+    // With every cell left out there is no "outside" to write, and we write no blank terms. Instead: no Pokémon has two star ratings.
     if (all.length) parts.push(...this.cover(all, shared).map((x) => (x.text ? x : NOTHING)));
     for (const s of species) {
       const own = s.kept.filter((c) => !shared[c]);

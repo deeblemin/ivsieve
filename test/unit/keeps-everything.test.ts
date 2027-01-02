@@ -23,6 +23,6 @@ it('does so too when its 3-star ones stay for raids and its rules keep the rest'
 it('has no paste when everything stays', () => {
   expect(built([need(183, all), need(16, all)])).toMatchObject({ pastes: [], out: [] });
 });
-it('reads a blank term as an error, as what the game does with one is not known', () => {
+it('reads a blank term as an error, as little is known of what the game does with one', () => {
   for (const text of ['183&!183,', '183,,184', '183&!', ',183']) expect(() => compile(text), text).toThrow(/not modelled/);
 });
