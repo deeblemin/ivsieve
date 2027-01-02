@@ -10,6 +10,8 @@ const all = (more: Partial<State> = {}): State => ({ ...example(), targets: [], 
 const saved = (): Store => JSON.parse(localStorage.getItem('ivsieve-setups')!);
 const open = () => saved().setups.find((x) => x.id === saved().current)!;
 const click = async (sel: string) => { $<HTMLButtonElement>(sel).click(); await settle(); };
+/** Clears without waiting for the strings: on a slow machine those of all species take longer than Undo is offered. */
+const clear = async () => { const was = JSON.stringify(open().state); $<HTMLButtonElement>('#setup-clear').click(); await until(() => JSON.stringify(open().state) !== was); };
 const start = async (store: Store) => { localStorage.setItem('ivsieve-setups', serialize(store)); await reopen(); await settle(); };
 const species = (st: State) => st.targets.map((t) => t.species);
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
@@ -17,7 +19,7 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 it('takes out every species and what was changed for them, and Undo brings it all back', async () => {
   await start(fresh(picked(['medicham', 'registeel'], { guardsOff: ['!shiny'], extraGuards: '!#raid', catchDays: 5 }), 'Medicham, Registeel'));
   expect($('#setup-delete')).toBeNull();
-  await click('#setup-clear');
+  await clear();
   expect($$('.card')).toHaveLength(1);
   expect($<HTMLInputElement>('#sp-0').value).toBe('');
   expect([species(open().state), open().state.guardsOff, open().state.extraGuards, open().state.catchDays, open().name]).toEqual([[''], [], '', 0, 'New setup']);
@@ -42,7 +44,7 @@ it("keeps a name the player typed, the game language, and the player's own defau
 it('for all species: the rules a new one starts with, and no exceptions', async () => {
   await start(fresh(all({ targets: [{ species: 'medicham', family: true, rules: [rule('great')] }], all: { ...allPart(), leagues: ['ultra'] } }), 'All species'));
   await until(() => document.querySelector('#pvp-h')); await settle();
-  await click('#setup-clear');
+  await clear();
   expect([species(open().state), open().state.all!.leagues, open().name]).toEqual([[], allPart().leagues, 'All species']);
   await click('#undo');
   expect([species(open().state), open().state.all!.leagues]).toEqual([['medicham'], ['ultra']]);
