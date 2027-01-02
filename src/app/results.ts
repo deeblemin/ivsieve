@@ -35,7 +35,7 @@ import type { Job, JobResult } from './worker';
 export function show(res: JobResult) {
   if (res.id !== jobId || !lastInput) return; // a newer request is on its way
   setShown(res);
-  if (res.all) return forAll?.showAll(res.all);
+  if (res.all) return state.all && forAll?.showAll(res.all); // just switched to picked species: their strings are on the way
   const out = $('#result');
   out.classList.remove('busy');
   const { input, total, warnings, breakdown } = lastInput;

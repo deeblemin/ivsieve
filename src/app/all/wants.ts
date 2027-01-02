@@ -1,6 +1,6 @@
 /* What a setup for all species keeps, species by species: the general rules, read off the rankings, and the player's exceptions, which
    always win. Pure: it depends only on the settings and the rankings it is given. */
-import { SPECIES, coveredLine, earlierDex, storageForm, type SpeciesRow } from '../../data';
+import { MEGAS, SPECIES, coveredLine, earlierDex, storageForm, type SpeciesRow } from '../../data';
 import type { Ranked, Rankings } from '../../data/rankings';
 import type { KeepStars } from '../../engine/appraisal';
 import { cpOf } from '../../engine/stats';
@@ -24,8 +24,10 @@ export interface General { league: League; n: number; why: 'top' | 'score' | 'ne
 /** A species as everything here names it: forms that are picked together are one. */
 const same = (id: string) => byId.get(id)?.id ?? id;
 
+/** A form by its own id, with its own stats: in a pick of several, Rotom's other forms have more CP than the plain one. */
+const rowOf = new Map([...SPECIES, ...MEGAS].map((s) => [s.id, s]));
 /** The most CP a species can have, without a Best Buddy. */
-export const mostCp = (id: string) => { const s = byId.get(id); return s ? cpOf(s.base, [15, 15, 15], 50) : 0; };
+export const mostCp = (id: string) => { const s = rowOf.get(id); return s ? cpOf(s.base, [15, 15, 15], 50) : 0; };
 
 /** What the general rules keep, by species. */
 export function generalRules(a: AllPart, data: Rankings): Map<string, General[]> {

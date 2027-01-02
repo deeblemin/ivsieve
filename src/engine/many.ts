@@ -70,6 +70,8 @@ function outside(b: Box): string {
   for (let s = 0; s < 5; s++) if (s < b[3][0] || s > b[3][1]) out.push(`${s}*`);
   return out.join(',');
 }
+/** A term that finds nothing. */
+const NOTHING = { text: '0*&1*', length: 5 };
 /** The order in which a box grows from one cell: different ones find different boxes. */
 const GROW = [[0, 1, 2, 3], [1, 2, 0, 3], [2, 1, 0, 3], [3, 0, 1, 2], [3, 2, 1, 0], [0, 3, 2, 1], [1, 3, 0, 2], [2, 3, 1, 0]];
 
@@ -134,13 +136,14 @@ export class ManyBuilder {
     const parts = [this.sized(dexTerms(dexes).join(','))];
     const all: number[] = [];
     for (let c = 0; c < NC; c++) if (shared[c]) all.push(c);
-    if (all.length) parts.push(...this.cover(all, shared));
+    // With every cell left out there is no "outside" to write, and we write no blank terms. Instead: no Pokémon has two star ratings.
+    if (all.length) parts.push(...this.cover(all, shared).map((x) => (x.text ? x : NOTHING)));
     for (const s of species) {
       const own = s.kept.filter((c) => !shared[c]);
       if (!own.length) continue;
       const may = shared.slice();
       for (const c of s.may) may[c] = 1;
-      for (const x of this.cover(own, may)) parts.push({ text: `!${s.need.dex},${x.text}`, length: x.length + String(s.need.dex).length + 2 });
+      for (const x of this.cover(own, may)) parts.push(this.sized([`!${s.need.dex}`, ...(x.text ? [x.text] : [])].join(','))); // alone where all of it stays
     }
     const mega = this.o.megaTerm, megaLength = this.o.words?.mega ?? mega.length;
     if (mega) for (const s of species) for (const forms of s.need.mega ?? []) {

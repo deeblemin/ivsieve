@@ -26,8 +26,8 @@ For species you pick: if any string would select a keeper, that set of strings i
 [`src/app/results.ts`](../src/app/results.ts) says so and shows no strings.
 
 To decide what a string selects, the check uses [`src/engine/simulate.ts`](../src/engine/simulate.ts), a small copy of the game's
-search bar. Comments there note which rules were confirmed by trying them in the game. A search term it doesn't know is an
-error, never a guess.
+search bar. Comments there note which rules were confirmed by trying them in the game. A search term it doesn't know, or a
+blank one, is an error, never a guess.
 
 ### What the check can't promise
 

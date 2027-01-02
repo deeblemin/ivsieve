@@ -98,7 +98,7 @@ function term(t: string): Pred {
   if (t === 'male' || t === 'female') return kind((m) => m.gender === t, 'fixed');
   // types confirmed on device (Dec 2026); a Pokemon whose types aren't modelled matches none
   if ((TYPE_WORDS as readonly string[]).includes(t)) return kind((m) => !!m.types?.includes(t), 'fixed');
-  throw new Error(`term not modelled: ${t}`);
+  throw new Error(`term not modelled: ${t}`); // a blank one too, as in "!66,". In the game "183&!183," finds nothing (tried 2027-01-01), but that is all we know of blanks
 }
 
 /** Compile a search string into a predicate. Throws on a term the model doesn't know. */
@@ -114,7 +114,7 @@ export function compile(query: string): Pred {
 
 function parse(query: string): Pred[][] {
   return query.toLowerCase().split(/[&|]/).map((g) => g.trim()).filter(Boolean)
-    .map((g) => g.split(/[,:;]/).map((t) => t.trim()).filter(Boolean).map(term));
+    .map((g) => g.split(/[,:;]/).map((t) => t.trim()).map(term));
 }
 
 /** Whether what this search finds follows from IVs, CP and HP alone. False for terms the model doesn't know. */

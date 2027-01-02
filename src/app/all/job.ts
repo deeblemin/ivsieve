@@ -82,6 +82,8 @@ export function build({ needs, count, options, from }: Build): Built {
   return finish(single && !out.length && cost(alone) <= least + all.length * NO_WORSE ? alone : best);
 
   function finish(pastes: Filled[]): Built {
+    // Settings that keep everything leave nothing to transfer, and so no paste.
+    if (!out.length && pastes.every((p) => p.has.every((s) => { const stays = p.shared.slice(); for (const c of s.may) stays[c] = 1; return stays.every(Boolean); }))) return { pastes: [], out: [], left: 1, groups: [] };
     const has = new Set(pastes.flatMap((p) => p.dexes)), total = all.reduce((v, s) => v + s.need.weight, 0);
     pastes.sort((a, b) => a.dexes[0] - b.dexes[0]);
     return {

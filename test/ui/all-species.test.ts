@@ -53,6 +53,16 @@ describe('the switch', () => {
   });
 });
 
+it('drops strings for all species that come in just after switching to picked species', async () => {
+  await kind('all');
+  const { show } = await import('../../src/app/results'), { shown } = await import('../../src/app/strings'), { state } = await import('../../src/app/session');
+  const late = shown!, was = state.all;
+  expect(late.all).toBeDefined();
+  delete state.all;
+  expect(() => show(late)).not.toThrow();
+  state.all = was;
+});
+
 describe('other setups', () => {
   /** A setup for picked species, then one for all species beside it. */
   const beside = async (rules: object[]) => { await reopen(`#s=${encodeState(migrate({ ...example(), targets: [{ species: 'azumarill', family: true, rules: rules as never }] }))}`); await settle(); await kind('all'); };
@@ -489,6 +499,20 @@ describe("seeing what's kept for a species, beside the exceptions", () => {
     type($<HTMLInputElement>('[data-all-own=top]'), 'many');
     await settle();
     expect(out()).toBe('First fix the number marked under PvP keepers.');
+  });
+  it('keeps the species through Undo and another game language, and forgets it in another setup', async () => {
+    await kind('all');
+    await ask('Medicham');
+    await click('[data-all-league=great]');
+    $$('button').find((b) => b.textContent === 'Undo')!.click();
+    await settle();
+    expect(rows()[0]).toMatch(/^Medicham: Great League/);
+    const lang = async (v: string, name: string) => { type($<HTMLSelectElement>('#o-lang') as unknown as HTMLInputElement, v); await vi.waitFor(() => { if ($<HTMLInputElement>('#rule-sp').value !== name) throw new Error('not yet'); }, 5000); };
+    await lang('japanese', 'チャーレム');
+    expect(rows()[0]).toMatch(/^チャーレム: Great League/);
+    await lang('english', 'Medicham');
+    await open(allSetup({ targets: [{ species: 'azumarill', family: true, rules: [], how: 'none' }] }));
+    expect($<HTMLInputElement>('#rule-sp').value).toBe('');
   });
   it('takes the species to the IV check, or to what the strings wait for', async () => {
     await kind('all');
