@@ -15,9 +15,8 @@ export function bar(text: string) {
 
 /** The bar goes away once it has nothing to point to: with the strings on screen, or beside the settings, the Copy button. */
 export function barAway(strings?: boolean) {
-  const out = $('#result'), b = $('#bar'), r = out.getBoundingClientRect(), copy = $('#result .copy')?.getBoundingClientRect();
-  b.classList.toggle('away', wide() ? !copy || (copy.bottom <= Math.min(innerHeight, r.bottom) + 1 && copy.top >= Math.max(0, r.top) - 1) : strings ?? (r.bottom > 0 && r.top < innerHeight));
-  out.style.setProperty('--bar', `${b.offsetHeight}px`); // beside the settings, their column ends above the bar, or its last lines stay behind it
+  const r = $('#result').getBoundingClientRect(), copy = $('#result .copy')?.getBoundingClientRect();
+  $('#bar').classList.toggle('away', wide() ? !copy || (copy.bottom <= Math.min(innerHeight, r.bottom) + 1 && copy.top >= Math.max(0, r.top) - 1) : strings ?? (r.bottom > 0 && r.top < innerHeight));
 }
 
 /** Whether the bar points up: past the strings or, in their own column, past the first Copy button. */

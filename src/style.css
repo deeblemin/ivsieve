@@ -29,7 +29,9 @@ main{padding-top:20px;padding-bottom:32px}
   .settings{grid-area:settings}
   .opts{grid-area:opts;margin-top:18px}
   /* dvh: on an iPad, 100vh is taller than what Safari's toolbars leave in view */
-  .result{grid-area:result;position:sticky;top:12px;max-height:calc(100dvh - 24px - var(--bar,0px));overflow:auto;padding-right:4px}
+  .result{grid-area:result;position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding-right:4px}
+  /* Room at its end for the bar, which comes back over it. Always there: what is tapped must not move when the bar comes or goes. */
+  .result::after{content:"";display:block;height:calc(56px + env(safe-area-inset-bottom))}
   h1{max-width:none}.top{padding:12px 0 16px}h1{margin:8px 0 6px;font-size:36px}.lede{max-width:none;font-size:16px}
 }
 /* Before the page is drawn: room for the first card, so what follows doesn't jump. */
