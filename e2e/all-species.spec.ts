@@ -59,6 +59,35 @@ test.describe('on a slow connection', () => {
   });
 });
 
+test('a species is looked up while setting the rules, before the strings are ready, and becomes an exception', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: "See what's kept for a species" });
+  await box.click();
+  await page.keyboard.type('marill');
+  await page.locator('#rule-l [role=option]').first().click();
+  await expect(page.locator('#rule-out')).toContainText(/As Azumarill\s*Great League: best 100/);
+  await page.getByRole('button', { name: 'Check its IVs' }).click({ timeout: 5000 });
+  await expect(page.locator('.piece')).toHaveCount(6, SLOW);
+  await ready(page);
+  await page.getByRole('button', { name: 'Check its IVs' }).click();
+  await expect(page.locator('#look-iv')).toBeInViewport();
+  for (const [k, v] of ['0', '15', '15'].entries()) await page.locator(`[data-look-iv="${k}"]`).fill(v);
+  await expect(page.locator('#look-says')).toContainText('0/15/15 is a keeper');
+  await page.getByRole('button', { name: 'Make an exception for Azumarill' }).first().click();
+  await expect(page.locator('#card-h-0')).toHaveText('Azumarill');
+  await expect(page.locator('#card-h-0')).toBeInViewport();
+  await expect(box).toHaveValue('');
+  await ready(page);
+  await expect(page.locator('#result .ok')).toBeVisible();
+  // With a long answer on screen, the new card is above it: its box still comes into view.
+  await box.fill('Eevee');
+  await page.getByRole('button', { name: '+ Add an exception' }).click();
+  await expect(page.locator('#sp-1')).toBeFocused();
+  await expect(page.locator('#sp-1')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
 test('100,000 characters take one paste, which is copied whole', async ({ page, context, browserName }) => {
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(link({}));
@@ -113,6 +142,8 @@ for (const [name, size] of [['a phone', { width: 393, height: 850 }], ['a small 
       ['[data-ex-how="0|rules"]', '[data-ex-how]'],
       ['[data-ex-stars]', '[data-ex-stars]', () => page.locator('[data-ex-stars]').selectOption('true')],
       ['.exc [data-toggle]', '.exc [data-toggle="0"]'],
+      ['#add', '.exc-row'],
+      ['#rule-sp', '#rule-sp, .exc-row', () => page.locator('#rule-sp').fill('Marill')],
       ['#keep summary', '#keep summary'],
       ['#all-raid', '#all-raid', () => page.locator('#all-raid').selectOption('15')],
       ['#all-raid-attack', '#all-raid, #all-raid-attack'],

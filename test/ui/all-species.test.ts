@@ -415,6 +415,96 @@ describe('looking a species up', () => {
   });
 });
 
+describe("seeing what's kept for a species, beside the exceptions", () => {
+  const ask = async (name: string) => { type($<HTMLInputElement>('#rule-sp'), name); await flush(); };
+  const out = () => text('#rule-out'), rows = () => $$('.kept-for li').map((x) => `${x.querySelector('b')!.textContent}: ${[...x.querySelectorAll('span')].map((y) => y.textContent).join(' + ')}`);
+  const buttons = () => $$('#ruled [data-look-add]').map((x) => x.textContent);
+  it('is just above “+ Add an exception”, and not there for picked species', async () => {
+    await kind('all');
+    expect($('#targets').lastElementChild!.id).toBe('ruled');
+    expect($('label[for=rule-sp]').textContent).toBe("See what's kept for a species");
+    await kind('picked');
+    expect(document.querySelector('#ruled')).toBeNull();
+  });
+  it('says what each league keeps and why, and which keep nothing', async () => {
+    await kind('all');
+    await ask('Medicham');
+    expect(rows()[0]).toMatch(/^Medicham: Great League: best 100, ranked \d+/);
+    expect(rows().slice(1)).toEqual([expect.stringMatching(/^As Medicham \(Mega\): /)]);
+    expect(out()).toContain("Nothing for Master League: it doesn't do well enough there.");
+    expect(now().targets).toEqual([]); // looking changes no setting
+    await click('[data-all-league=great]'); // and follows the rules
+    expect(rows().join()).not.toContain('Great League');
+    expect(out()).not.toContain('for Great');
+    await click('#no-pvp');
+    expect(out()).toContain('No Medicham is kept for PvP.');
+  });
+  it('offers the exception for what it is kept as, filled in with the rules it goes by now', async () => {
+    await kind('all');
+    await ask('Marill');
+    expect(rows()).toEqual([expect.stringMatching(/^As Azumarill: Great League: best 100/)]);
+    expect(buttons()).toEqual(['Make an exception for Azumarill', 'Make an exception for Marill']);
+    await click('#ruled [data-look-add]');
+    expect(now().targets).toMatchObject([{ species: 'azumarill', rules: [{ league: 'great', topN: '100' }] }]);
+    expect(document.activeElement!.id).toBe('card-h-0');
+    expect($<HTMLInputElement>('#rule-sp').value).toBe(''); // the open card says the same
+    await ask('Marill');
+    expect(rows()[0]).toContain('As Azumarill: Your exception: Great: top 100');
+    expect(buttons()[0]).toBe('Edit the exception for Azumarill');
+    await click('[data-toggle="0"]');
+    await click('#ruled [data-look-add]');
+    expect(now().targets).toHaveLength(1);
+    expect($('[data-toggle="0"]').getAttribute('aria-expanded')).toBe('true');
+  });
+  it('names the exception that says to keep none or to leave it alone', async () => {
+    await open(allSetup({ targets: [{ species: 'azumarill', family: true, rules: [], how: 'none' }] }));
+    await ask('Marill');
+    expect(out()).toContain('No Marill is kept for PvP: your exception for Azumarill says so.');
+    expect(buttons()).toEqual(['Edit the exception for Azumarill', 'Make an exception for Marill']);
+    type($<HTMLInputElement>('#look-sp'), 'Marill');
+    await flush();
+    expect(text('#look-out')).toContain('No Marill is kept for PvP: your exception for Azumarill says so.');
+    await open(allSetup({ targets: [{ species: 'azumarill', family: true, rules: [], how: 'leave' }] }));
+    await ask('Marill');
+    expect(out()).toContain('Marill is left alone: your exception says so.');
+    expect(buttons()).toEqual(['Edit the exception for Azumarill']); // one for Marill would change nothing
+  });
+  it('says why one is never sorted, or not kept', async () => {
+    await kind('all');
+    await ask('Mewtwo');
+    expect(out()).toContain('Mewtwo is left alone: Legendary Pokémon are never sorted');
+    expect(document.querySelector('[data-look-check]')).toBeNull(); // no IV makes a difference
+    await ask('Smeargle');
+    expect(out()).toContain('No Smeargle is kept for PvP: no ranking has it');
+  });
+  it('answers only for a name that is whole, and says when none matches', async () => {
+    await kind('all');
+    await ask('Medicham');
+    await ask('Medich');
+    expect(out()).toMatch(/^Shows what your rules keep/);
+    await ask('zzzz');
+    expect(text('#rule-hint')).toContain('Nothing matches "zzzz"');
+    await ask('Medicham');
+    expect(text('#rule-hint')).toBe('');
+    type($<HTMLInputElement>('[data-all-own=top]'), 'many');
+    await settle();
+    expect(out()).toBe('First fix the number marked under PvP keepers.');
+  });
+  it('takes the species to the IV check, or to what the strings wait for', async () => {
+    await kind('all');
+    await ask('Marill');
+    await click('[data-look-check]');
+    expect($<HTMLDetailsElement>('#rest').open).toBe(true);
+    expect($<HTMLInputElement>('#look-sp').value).toBe('Marill');
+    expect(document.activeElement).toBe($('[data-look-iv="0"]'));
+    await open(allSetup({ catchDays: 0 })); // asks about age first
+    await ask('Marill');
+    expect(rows()).toHaveLength(1);
+    await click('[data-look-check]');
+    expect(document.activeElement).toBe($('#result'));
+  });
+});
+
 it('copies the search for what is left, and the strings, as shown', async () => {
   await kind('all');
   const write = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;

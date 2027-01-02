@@ -47,7 +47,8 @@ const budgets = [
   ['main script', first, 77 * KB],
   // “All species”: its cards and strings, the rankings, and the worker's part (once for the workers, once as the page's fallback). Loaded
   // the first time such a setup opens. The rankings grow a little with every limited cup, as one that has ended is kept.
-  ['all species', pick(/^(view|text)-.*\.js$/), 15 * KB],
+  // 16 KB since 2 Jan 2027: what is kept for a species, beside the exceptions (0.9 KB).
+  ['all species', pick(/^(view|text)-.*\.js$/), 16 * KB],
   ['rankings', pick(/^rankings-.*\.js$/), 10 * KB],
   ['all, in workers', pick(/^job-.*\.js$/), 8 * KB],
   // The packed species table, in its own file since 22 Dec 2026: it changes only with the data, so it stays cached
@@ -73,7 +74,8 @@ const budgets = [
   // from the page. Counts the worker's engine, its first file, and the page's own copy of the engine (its fallback).
   // 18 KB since 23 Dec 2026: each Pokémon judged by its own keepers, and forms told apart by type.
   ['worker script', pick(/^worker(Entry)?-.*\.js$/), 18 * KB],
-  ['styles', pick(/\.css$/), 6 * KB],
+  // 7 KB since 2 Jan 2027: what is kept for a species, beside the exceptions.
+  ['styles', pick(/\.css$/), 7 * KB],
 ];
 let ok = true;
 // The species table ships once, in its own file: a second copy in the main script or a worker would double what a visit
