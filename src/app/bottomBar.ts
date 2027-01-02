@@ -15,8 +15,15 @@ export function bar(text: string) {
 
 /** The bar goes away once it has nothing to point to: with the strings on screen, or beside the settings, the Copy button. */
 export function barAway(strings?: boolean) {
-  const r = $('#result').getBoundingClientRect(), copy = $('#result .copy')?.getBoundingClientRect();
-  $('#bar').classList.toggle('away', wide() ? !copy || (copy.bottom <= Math.min(innerHeight, r.bottom) && copy.top >= Math.max(0, r.top)) : strings ?? (r.bottom > 0 && r.top < innerHeight));
+  const out = $('#result'), b = $('#bar'), r = out.getBoundingClientRect(), copy = $('#result .copy')?.getBoundingClientRect();
+  b.classList.toggle('away', wide() ? !copy || (copy.bottom <= Math.min(innerHeight, r.bottom) + 1 && copy.top >= Math.max(0, r.top) - 1) : strings ?? (r.bottom > 0 && r.top < innerHeight));
+  out.style.setProperty('--bar', `${b.offsetHeight}px`); // beside the settings, their column ends above the bar, or its last lines stay behind it
+}
+
+/** Whether the bar points up: past the strings or, in their own column, past the first Copy button. */
+export function stringsAbove(): boolean {
+  const r = $('#result').getBoundingClientRect(), copy = wide() ? $('#result .copy')?.getBoundingClientRect() : undefined;
+  return r.bottom <= 0 || (!!copy && copy.top < Math.max(0, r.top) - 1);
 }
 
 /** Brings the strings into view and marks them (scrollIntoView for embedded web views that ignore scrollTo). */
@@ -26,7 +33,7 @@ export function jumpToStrings() {
   const from = window.scrollY;
   window.scrollTo(0, top); // at once: a glide past thirty cards takes seconds, and a tap meanwhile lands elsewhere
   if (Math.abs(window.scrollY - from) < 2 && Math.abs(top - from) > 2) r.scrollIntoView();
-  if (wide()) $('#result .copy')?.scrollIntoView({ block: 'nearest' }); // the strings scroll in their own column there
+  if (wide()) for (const e of ['#result .piece', '#result .copy']) $(e)?.scrollIntoView({ block: 'nearest' }); // the strings scroll in their own column there
   r.focus({ preventScroll: true });
   r.classList.remove('arrived'); void r.offsetWidth; r.classList.add('arrived');
 }

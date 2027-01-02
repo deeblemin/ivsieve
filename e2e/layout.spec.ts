@@ -60,6 +60,22 @@ for (const [name, width, height] of [['a phone', 390, 780], ['a laptop at 150%',
   });
 }
 
+test("on a tablet on its side, the strings' column ends above the bar: its last lines can be reached without scrolling the rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1133, height: 530 });
+  await page.goto('/');
+  await page.waitForSelector('[data-copy]');
+  await page.evaluate(() => scrollTo(0, 900));
+  const ends = () => page.evaluate(() => {
+    const r = document.querySelector('#result')!, bar = document.querySelector('#bar')!.getBoundingClientRect();
+    r.scrollTop = r.scrollHeight;
+    return { bar: bar.height > 0, covered: Math.round(r.lastElementChild!.getBoundingClientRect().bottom - bar.top) > 0 };
+  });
+  await expect.poll(ends).toEqual({ bar: true, covered: false });
+  await expect(page.locator('#bar-go')).toHaveText('Jump to strings ↑'); // the first Copy button is further up in the column
+  await page.locator('#bar-go').click();
+  await expect(page.locator('#bar')).toBeHidden();
+});
+
 for (const lang of ['german', 'thai', 'hindi']) for (const width of [195, 300, 320, 359, 390]) test(`what the keyboard reaches stops above the bar, however tall its text makes it: ${width} px wide, ${lang}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 640 });
   await openPicked(page);

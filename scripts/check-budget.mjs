@@ -44,7 +44,8 @@ const budgets = [
   // 72 KB since 27 Dec 2026: the strings and “Copied ✓” on the screen after a tap whose button goes away (0.2 KB), when 59 bytes were left.
   // 77 KB since 30 Dec 2026: two kinds of setup, their settings, and the switch between them (5 KB, about 30 ms on slow 4G). What only
   // “All species” needs is in files of its own (below).
-  ['main script', first, 77 * KB],
+  // 77.5 KB since 2 Jan 2027: “Clear”, and the strings' column ending above the bar (0.4 KB).
+  ['main script', first, 77.5 * KB],
   // “All species”: its cards and strings, the rankings, and the worker's part (once for the workers, once as the page's fallback). Loaded
   // the first time such a setup opens. The rankings grow a little with every limited cup, as one that has ended is kept.
   // 16 KB since 2 Jan 2027: what is kept for a species, beside the exceptions (0.9 KB).

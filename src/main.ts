@@ -2,7 +2,7 @@
 import './style.css';
 import { startAnalytics } from './app/analytics';
 import { borrowedText, borrowNow, fullTagSearch, keptNow, renderTagNames, tagRisks, tagsToAsk } from './app/beforeCopying';
-import { barAway, jumpToStrings } from './app/bottomBar';
+import { barAway, jumpToStrings, stringsAbove } from './app/bottomBar';
 import { compute } from './app/build';
 import { evoChoices, room, sortedAsEvolutions } from './app/cardNotes';
 import { cardOpen, isOpen, moreOpen, pinCards } from './app/cardState';
@@ -633,7 +633,7 @@ if ('IntersectionObserver' in window) {
   let queued = false;
   const arrow = () => {
     queued = false;
-    const label = $('#result').getBoundingClientRect().bottom <= 0 ? 'Jump to strings ↑' : 'Jump to strings ↓';
+    const label = stringsAbove() ? 'Jump to strings ↑' : 'Jump to strings ↓';
     if (go.textContent !== label) go.textContent = label;
     barAway();
   };
