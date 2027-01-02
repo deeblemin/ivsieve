@@ -20,7 +20,8 @@ export async function build(st: AllState, lang = 'english'): Promise<AllOutcome 
 interface Files { open: Record<string, [string, number][]>; mega: Record<string, [string, number, number][]>; raid: { types: Record<string, number[]>; megas: Record<string, number[]> } }
 const FILE: Files = JSON.parse(readFileSync('src/data/rankings.json', 'utf8'));
 const ROWS: { id: string; dex: number; from?: number; mega?: string; base: { atk: number; def: number; hp: number } }[] = JSON.parse(readFileSync('src/data/species.json', 'utf8'));
-const dexOf = (id: string) => ROWS.find((r) => r.id === id)!.dex;
+/** The Pokédex number of a species. */
+export const dexOf = (id: string) => ROWS.find((r) => r.id === id)!.dex;
 const CAPS = { great: 1500, ultra: 2500 };
 /** The CP of a perfect one at level 50. */
 const most = (id: string) => { const { atk, def, hp } = ROWS.find((r) => r.id === id)!.base; return Math.floor(((atk + 15) * Math.sqrt(def + 15) * Math.sqrt(hp + 15) * 0.8403 ** 2) / 10); };
