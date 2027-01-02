@@ -231,10 +231,13 @@ export function deleteOpenSetup() {
   if (!store) return;
   const r = deleteSetup(readStore() ?? store, openId);
   if (!r) return;
-  commit(() => r.store);
   // The next one of the same kind, if there is one: the switch at the top stays as it is.
   const same = ofKind(r.store.setups, !!r.removed.state.all), next = same.find((x) => x.id === r.store.current) ?? same[same.length - 1];
-  openSetup(next?.id ?? r.store.current, true);
+  const to = next?.id ?? r.store.current, gone = openId;
+  // The part for all species comes first: opened only once it is there, the next one would take the Undo away.
+  if (setupById(r.store, to)?.state.all && !forAll) return void loadAll().then(() => { if (openId === gone) deleteOpenSetup(); }, () => page.noPart());
+  commit(() => r.store);
+  openSetup(to, true);
   showUndo(`Deleted ${r.removed.name}.`, { kind: 'delete', removed: r.removed, index: r.index });
 }
 

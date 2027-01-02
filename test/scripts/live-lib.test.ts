@@ -44,6 +44,8 @@ describe('comparing the published site with the build', () => {
     expect(await liveProblems(site, dist)).toEqual(said);
     replies['/no-such-page'] = { body: '<p>new</p>' };
     expect(await liveProblems(site, dist)).toEqual(said);
+    replies['/no-such-page'] = { body: readFileSync(join(dist, '404.html'), 'utf8') }; // search engines would list it, with status 200
+    expect(await liveProblems(site, dist)).toEqual(said);
   });
   it('says when the site answers with an error or not at all', async () => {
     replies['/'].status = 503;

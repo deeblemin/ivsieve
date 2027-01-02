@@ -16,7 +16,7 @@ import saved5 from '../fixtures/setups-v5.json';
 import links6 from '../fixtures/links-v6.json';
 import saved6 from '../fixtures/setups-v6.json';
 import {
-  FROZEN_V1, FROZEN_V2, FROZEN_V3, FROZEN_V4, FROZEN_V5, FROZEN_V6, SCHEMA, allPart, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
+  readCompact,  FROZEN_V1, FROZEN_V2, FROZEN_V3, FROZEN_V4, FROZEN_V5, FROZEN_V6, SCHEMA, allPart, blankTarget, compact, decodeState, encodeState, example, expandV1, linkValue, migrate, rule, upgradeState, type State,
 } from '../../src/app/state';
 import { loadState, parseStore, serialize, type Store } from '../../src/app/setups';
 
@@ -257,6 +257,14 @@ describe('settings that are not whole', () => {
     expect(migrate({ extraGuards: exact }).extraGuards).toBe(exact);
     expect(migrate({ extraGuards: five }).extraGuards).toBe(Array(4).fill(term).join('&'));
     expect(migrate({ extraGuards: `${exact}&!3*&!4*` }).extraGuards).toBe(`${exact}&!3*&!4*`); // the two for the checkbox don't count
+  });
+  it('leave out what is not exceptions, in a link for all species whose list of them is damaged', () => {
+    const good = [['azumarill', 'medicham'], { how: 'none' }];
+    for (const bad of [null, 5, 'ab', {}, [], ['azumarill'], [['azumarill']], ['azumarill', {}], [['azumarill'], 'x'], [['azumarill'], null], [5, {}]]) {
+      const st = readCompact(SCHEMA, { x: [bad, good], all: {} });
+      expect(st.targets.map((t) => [t.species, t.how]), JSON.stringify(bad)).toEqual([['azumarill', 'none'], ['medicham', 'none']]);
+    }
+    for (const x of ['ab', 5, null, {}]) expect(readCompact(SCHEMA, { x, all: {} }).targets).toEqual([]);
   });
   it('read corrected words whatever their case, as the game does', () => {
     expect(migrate({ words: { shiny: ' Brillante ' } }).words).toEqual({ shiny: 'brillante' });

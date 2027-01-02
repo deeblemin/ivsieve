@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { borrow, clashingSetups, lend, type Borrowed } from '../../src/app/plan';
-import { example, MAX_RULES, rule, type State } from '../../src/app/state';
+import { SPECIES, storageForm } from '../../src/data';
+import { example, MAX_RULES, MAX_TARGETS, rule, type State } from '../../src/app/state';
 import { randomTools } from '../integration/random';
 
 const setup = (...targets: State['targets']): State => ({ ...example(), targets });
@@ -30,6 +31,20 @@ describe('protecting the keepers of another setup', () => {
   it('offers nothing that would not fit', () => {
     const many = Array.from({ length: MAX_RULES }, (_, i) => ({ ...rule('great'), topN: String(i + 1) }));
     expect(borrow(setup(card('medicham', ...many)), other(setup(card('medicham', rule('ultra')))))).toBeNull();
+  });
+  it('takes from each of several setups only what is in question', () => {
+    const ultra = { name: 'Ultra', state: { ...setup(card('medicham', rule('ultra')), card('lanturn', rule('ultra'))), keepFunctional: false, keepNundo: false } };
+    const nundos = { name: 'Nundos', state: { ...setup(card('medicham', rule('great'))), keepFunctional: false } };
+    const b = borrow({ ...setup(card('medicham', rule('great'))), keepFunctional: false, keepNundo: false }, [ultra, nundos])!;
+    expect(b).toEqual({ cards: [], from: ['Ultra', 'Nundos'], keeps: ['keepNundo'], rules: [{ i: 0, rule: rule('ultra') }] }); // no card for Lanturn, which these strings don't sort
+  });
+  it('offers nothing where there is no room for another card', () => {
+    const ids = SPECIES.filter((s) => s.id === storageForm(s).id && !['politoed', 'poliwrath'].includes(s.id)).slice(0, MAX_TARGETS - 1).map((s) => s.id);
+    const full = setup(card('poliwrath', rule('great')), ...ids.map((id) => card(id, rule('great'))));
+    expect(full.targets).toHaveLength(MAX_TARGETS);
+    expect(borrow(full, other(setup(card('politoed', rule('great')))))).toBeNull();
+    full.targets.pop();
+    expect(borrow(full, other(setup(card('politoed', rule('great')))))!.cards).toHaveLength(1);
   });
   it('leaves nothing to warn about, whatever the two setups', () => {
     const { rand, pick } = randomTools(11);

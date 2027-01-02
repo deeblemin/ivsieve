@@ -135,27 +135,33 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 /** Code in a line of Markdown, whatever backticks it has. */
 const code = (s) => { const fence = '`'.repeat(Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length)) + 1); return fence.length > 1 ? `${fence} ${s} ${fence}` : `\`${s}\``; };
 
-/** The issue's text, from what each machine found; empty when there is nothing to report. `link` gives a line's address. */
+/** The issue's text, from what each machine found: the issue itself, then comments on it if that is too long. None when there is nothing to report. `link` gives a line's address. */
 export function report(results, link = (file, line) => `${file}:${line}`) {
   const gaps = results.flatMap((r) => r.gaps).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.start - b.start));
   const sum = (k) => results.reduce((t, r) => t + r[k], 0);
   const untried = sum('untried');
-  if (!gaps.length && !untried) return '';
+  if (!gaps.length && !untried) return [];
   const byFile = (list, row) => [...Map.groupBy(list, (g) => g.file)].map(([f, l]) => `**${f}**\n${l.map(row).join('\n')}`).join('\n\n');
   const at = (g, line = g.line) => `[line ${line}](${link(g.file, line)})`;
   /** One line for each piece of code, with everything it was changed to. */
   const rows = (list) => byFile([...Map.groupBy(list, (g) => `${g.file}:${g.line}:${g.was}`).values()].map((same) => ({ ...same[0], same })), (g) => `- ${at(g)}: ${code(cut(g.was, 140))} became ${g.same.map((m) => code(cut(m.now, 140))).join(' or ')}`);
   const unreached = [...new Map(gaps.filter((g) => !g.tests).map((g) => [`${g.file}:${g.site}`, g])).values()];
   const missed = gaps.filter((g) => g.tests), big = missed.filter((g) => !SMALL.has(g.kind)), small = missed.filter((g) => SMALL.has(g.kind));
-  const out = [`${sum('planted')} small mistakes were planted, one at a time, in code written or changed since ${results[0].since.slice(0, 7)}. The tests noticed ${sum('caught')} of them. The site itself is unchanged, and nothing here is a known bug: these are places where a later mistake could go unnoticed.`];
+  const out = [`${sum('planted')} small mistakes were planted, one at a time, in code written or changed since ${results[0].since.slice(0, 7)}. The tests noticed ${sum('caught')} of them.${untried ? ` **${untried} more were not tried, because time ran out**, and later runs leave them out too. Start the workflow by hand with \`since\` set to ${results[0].since} and more machines to try them.` : ''} The site itself is unchanged, and nothing here is a known bug: these are places where a later mistake could go unnoticed.`];
   if (unreached.length) out.push(`### Code no test runs (${unreached.length})\n\n${byFile(unreached, (g) => `- ${at(g, g.siteLine)}: ${code(cut(g.siteText, 140))}`)}`);
   if (big.length) out.push(`### Mistakes no test noticed (${big.length})\n\n${rows(big)}`);
   if (small.length) out.push(`<details><summary>Smaller ones: limits, numbers, short texts and patterns (${small.length})</summary>\n\n${rows(small)}\n\n</details>`);
-  if (untried) out.push(`${untried} more were not tried, because time ran out. Start the workflow by hand with \`since\` set to ${results[0].since} and more machines or minutes to try them.`);
   out.push('Some are harmless: the change makes no difference a player could notice. Add a test for each that would matter, then close this issue. They are not reported again unless that code changes. The browser tests (`e2e/`) were not run, so code only they cover is listed too.');
-  // GitHub refuses a longer issue. Whole lines only, and the folded part closed again.
-  const whole = out.join('\n\n');
-  if (whole.length <= 60000) return whole;
-  const kept = whole.slice(0, whole.lastIndexOf('\n', 59000));
-  return `${kept}\n${kept.lastIndexOf('<details>') > kept.lastIndexOf('</details>') ? '\n</details>\n' : ''}\nThe list is cut here; the run's files have the rest.`;
+  return inParts(out.join('\n\n'));
 }
+/** GitHub refuses an issue or comment of more than 65,536 characters. Whole lines only, and the folded part closed and opened again. */
+function inParts(text, most = 59000) {
+  const parts = [];
+  while (text.length > most) {
+    const cut = text.slice(0, text.lastIndexOf('\n', most)), folded = cut.lastIndexOf('<details>') > cut.lastIndexOf('</details>');
+    parts.push(`${cut}${folded ? '\n\n</details>' : ''}\n\nThe list goes on in the next comment.`);
+    text = `${folded ? '<details><summary>More of the smaller ones</summary>\n\n' : ''}${text.slice(cut.length + 1)}`;
+  }
+  return [...parts, text];
+}
+

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
+import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, lastCopied, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
 import { MAX_SETUPS } from '../../src/app/setups';
 import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
 
@@ -84,6 +84,24 @@ describe('what was copied', () => {
     noteCopy('a', '1', ['1'], keptBy(st({ targets: [target('vaporeon')] })));
     expect(changedSinceCopy('a', keptBy(st({ targets: [target('lanturn')] })))).toBeNull();
     expect(changedSinceCopy('a', keptBy(st({ targets: [target('vaporeon'), target('jolteon')] })))).not.toBeNull(); // the old string would transfer Jolteon's
+  });
+  it('says when only the rankings are newer, for a setup for all species, and keeps that in mind through more copies', () => {
+    const before = { ...A, ranks: '2026-11-01' }, after = { ...A, ranks: '2026-12-01' };
+    noteCopy('a', '1', ['1', '2'], before);
+    expect(changedSinceCopy('a', before)).toBeNull();
+    expect(changedSinceCopy('a', after)).toEqual({ added: [], ranks: true });
+    noteCopy('a', '3', ['3', '4'], after); // one of the two new ones: not done yet
+    expect(changedSinceCopy('a', after)).toEqual({ added: [], ranks: true });
+    expect(changedSinceCopy('a', before)).toBeNull(); // what the first copies were by
+    noteCopy('a', '4', ['3', '4'], after);
+    expect(changedSinceCopy('a', after)).toBeNull();
+    const other = keptBy(st({ keepNundo: false }));
+    expect(changedSinceCopy('a', { ...other, ranks: '2026-12-01' })).toEqual({ added: [] }); // the settings changed, so that is what is said
+  });
+  it('knows when the last copy was', () => {
+    expect(lastCopied('a')).toBeNull();
+    noteCopy('a', '1', ['1'], A, 5000);
+    expect(lastCopied('a')).toBe(5000);
   });
   it('keeps digests only, and survives junk in storage', () => {
     noteCopy('a', '184&!shiny', ['184&!shiny'], A, 1000); // a fixed time: today's can have a 184 in it

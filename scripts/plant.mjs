@@ -1,6 +1,6 @@
 // Plants small mistakes, one at a time, in code that is new since a commit, and lists those the tests don't notice.
 // Usage: node scripts/plant.mjs --since=<commit> [--shard=1/4] [--minutes=300] [--out=plant-results]
-//        node scripts/plant.mjs --report [--out=plant-results]   (writes plant-report.md from every machine's results, if there is anything to say)
+//        node scripts/plant.mjs --report [--out=plant-results]   (writes plant-report-1.md and so on from every machine's results, if there is anything to say)
 // It works on copies in a temporary folder; your files are not touched. The monthly run is .github/workflows/plant-mistakes.yml.
 import { execFileSync, fork, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -23,9 +23,9 @@ function writeReport() {
   const results = readdirSync(opt.out).filter((f) => /^\d+\.json$/.test(f)).map((f) => JSON.parse(readFileSync(join(opt.out, f), 'utf8')));
   if (!results.length) throw new Error(`no results in ${opt.out}`);
   const { GITHUB_SERVER_URL: site, GITHUB_REPOSITORY: repo } = process.env;
-  const text = report(results, repo ? (file, line) => `${site}/${repo}/blob/${results[0].at}/${file}#L${line}` : undefined);
-  if (text) writeFileSync('plant-report.md', text);
-  console.log(text || 'Nothing to report: the tests noticed every mistake planted in new code.');
+  const parts = report(results, repo ? (file, line) => `${site}/${repo}/blob/${results[0].at}/${file}#L${line}` : undefined);
+  parts.forEach((text, i) => writeFileSync(`plant-report-${i + 1}.md`, text));
+  console.log(parts.join('\n\n') || 'Nothing to report: the tests noticed every mistake planted in new code.');
 }
 
 async function plant() {
