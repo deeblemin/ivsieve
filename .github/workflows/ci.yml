@@ -117,12 +117,58 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  oldest-browsers:
+    name: oldest browsers (${{ matrix.engine }})
+    # The main tasks in the oldest versions we say work (package.json, browserslist), which the container brings with its own, older
+    # Playwright. Only for pull requests: what is released came through one.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: chromium, playwright: 1.31.0 } # Chrome 111
+          - { engine: webkit, playwright: 1.31.0 } # Safari 16.4
+          - { engine: firefox, playwright: 1.36.0 } # Firefox 115
+    container: mcr.microsoft.com/playwright:v${{ matrix.playwright }}-jammy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version # the version Cloudflare builds with
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix "$RUNNER_TEMP/old" --no-audit --no-fund playwright-core@${{ matrix.playwright }}
+      - name: Do the main tasks
+        env:
+          HOME: /root # Firefox doesn't start as root in a home folder of someone else
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          node scripts/oldest-browsers.mjs "$RUNNER_TEMP/old/node_modules/playwright-core" ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: oldest-browsers-${{ matrix.engine }}
+          path: test-results/oldest-browsers/
+          if-no-files-found: ignore
+          retention-days: 7
+
   looks:
+    name: looks (${{ matrix.engine }})
     # Pictures of the page before and after a pull request, drawn by one browser on one machine (scripts/looks.mjs). It fails when
     # one differs and no commit message says it is meant to. Only for pull requests: it never holds up a release or new game data.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # twice the pictures when Playwright is updated
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      LOOKS_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -134,18 +180,18 @@ jobs:
       - run: npm ci
       - name: Say which packages this machine needs
         id: packages
-        run: echo "key=browser-packages-chromium-$ImageOS-$ImageVersion-$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6 # the same packages as for browsers (chromium)
+        run: echo "key=browser-packages-${{ matrix.engine }}-$ImageOS-$ImageVersion-$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6 # the same packages as for browsers
         with:
           path: ~/browser-packages/*.deb
           key: ${{ steps.packages.outputs.key }}
-      - run: scripts/install-browser.sh chromium
+      - run: scripts/install-browser.sh ${{ matrix.engine }}
       - run: npm run looks -- --since=HEAD^1 # a pull request is tested merged into main: HEAD^1 is main without it
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-looks
-          path: playwright-report/looks/
+          name: playwright-report-looks-${{ matrix.engine }}
+          path: playwright-report/
           if-no-files-found: ignore # there is none when the built page is the same
           retention-days: 7
 

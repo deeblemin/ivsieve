@@ -178,12 +178,31 @@ To test it:
   fails if a single pixel differs by more than a rounding. If the difference is meant, say so on a line of its own in a commit message, with the names of the
   pictures: `Looks-different: first-visit, all-open`. The pictures are scenes in [`e2e-looks/looks.spec.ts`](../e2e-looks/looks.spec.ts): add one
   for a part of the page that none shows. No pictures are kept in the repository, so there are none to update.
+  It uses Chromium; `LOOKS_ENGINE=webkit npm run looks` uses Safari's engine, and `LOOKS_ENGINE=firefox` Firefox. Pull requests get all three. When a change updates
+  Playwright, which brings new browsers, it also compares the page as it is now in the old and the new version of each, part by part
+  ([`e2e-looks/parts.ts`](../e2e-looks/parts.ts)): a new browser can cut off text on a page nobody touched.
+- `scripts/oldest-browsers.mjs` does the main tasks in Chrome 111, Safari 16.4 and Firefox 115, the oldest that [package.json](../package.json) names.
+  It needs an older Playwright, which [`ci.yml`](../.github/workflows/ci.yml) has in a container, so let the pull request run it.
 - `npm run sweep` builds strings for every species, and every related pair, and judges them with `second-opinion.ts` too (about 6 to 13
   minutes). Run it after changing how strings are built. The daily data refresh runs it when the data has changed, and holds the new data
   back if any strings would select a keeper. The sweep also tries what the page says on many more setups; a mistake there only opens an issue ([`refresh-data.yml`](../.github/workflows/refresh-data.yml)).
 
 The first three run on every pull request. A change merged to `main` goes live once they pass, and `e2e-live/` then tries the live site
 ([`ci.yml`](../.github/workflows/ci.yml)).
+
+### Trying it on a real iPad and phone
+
+No test here taps as an iPad does, or types as an Android keyboard does. Both have hidden a bug that left the species suggestions useless. So when
+a change touches tapping, typing, focus or copying, put this list in the pull request with the link to its preview, and have it tried in Safari on an
+iPad or iPhone, and in Chrome on an Android phone, before it is merged:
+
+1. For all species, type "tre" under "See what's kept for a species", and tap Treecko. Its name fills the box, and the answer shows below.
+2. Copy a string, answer the question about tags, and paste it into the game or a note. It is all there.
+3. Switch to "Species I pick", tap a suggestion for the first species, add a second the same way, then remove one and tap Undo. (With only one, there is no button to remove it.)
+4. Under "After you transfer: check what stayed", pick a species and type its three IVs. The answer follows, and the keyboard doesn't cover what you type in.
+5. Copy a link to the setup, and open it in a new tab.
+
+Leave out what the change can't affect, and add what it is about.
 
 ### Keeping this guide right
 
