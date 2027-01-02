@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MARK_MS, acceptChange, changedSinceCopy, copiedLately, digest, keptBy, knowGuards, lastCopied, moveCopies, newGuards, noteCopy } from '../../src/app/copies';
 import { MAX_SETUPS } from '../../src/app/setups';
-import { GUARD_LABELS, example, rule, type State } from '../../src/app/state';
+import { GUARD_LABELS, allPart, example, rule, type AllPart, type State } from '../../src/app/state';
 
 beforeEach(() => localStorage.clear());
 
@@ -176,5 +176,45 @@ describe('protections added since the last visit', () => {
   it('covers any protection added from now on', () => {
     localStorage.setItem('ivsieve-guards-known', JSON.stringify(GUARD_LABELS.map(([t]) => t).filter((t) => t !== '!lucky')));
     expect(newGuards(true)).toEqual(['!lucky']);
+  });
+});
+
+describe('strings for all species', () => {
+  const all = (more: Partial<AllPart> = {}, over: Partial<State> = {}): State => ({ ...example(), targets: [], all: { ...allPart(), ...more }, ...over });
+  const changes = (a: State, b: State, ranks = ['2027-01-01', '2027-01-01']) => {
+    localStorage.clear();
+    noteCopy('a', '1', ['1'], keptBy(a, ranks[0]));
+    return changedSinceCopy('a', keptBy(b, ranks[1]));
+  };
+  it('are out of date when what they keep changes, or the rankings do', () => {
+    expect(changes(all(), all())).toBeNull();
+    expect(changes(all(), all({ amount: 'fewer' }))).not.toBeNull();
+    expect(changes(all(), all({ leagues: ['great'] }))).not.toBeNull();
+    expect(changes(all(), all(), ['2027-01-01', '2027-02-01'])).toMatchObject({ ranks: true });
+  });
+  it('are as good as before with another number of pastes, or other numbers that are not in use', () => {
+    const own = { ...allPart().own, top: '7' };
+    expect(changes(all(), all({ pastes: 'fewer' }))).toBeNull();
+    expect(changes(all(), all({ own }))).toBeNull();
+    expect(changes(all({ amount: 'own' }), all({ amount: 'own', own }))).not.toBeNull();
+  });
+  it('count what an exception says: its own rules, none, left alone, and its 3-star ones', () => {
+    const ex = (more: object) => all({}, { targets: [{ ...target('azumarill'), ...more }] }), kinds = [ex({}), ex({ how: 'none' }), ex({ how: 'leave' }), ex({ stars: true }), ex({ stars: false }), ex({ stars: 'attack' })];
+    for (const a of kinds) for (const b of kinds) expect(!!changes(a, b)).toBe(a !== b);
+    // Rules that aren't in use don't count.
+    expect(changes(ex({ how: 'none' }), all({}, { targets: [{ ...target('azumarill', '50'), how: 'none' }] }))).toBeNull();
+  });
+  it('have nothing to do with the strings for picked species, where the rankings change nothing', () => {
+    expect(keptBy(st(), '2027-01-01')).toEqual(keptBy(st(), '2027-02-01'));
+    expect(keptBy(st())).not.toHaveProperty('ranks');
+    expect(keptBy(all()).species).toEqual(['all']);
+  });
+  it('stay out of date until each changed one was copied, by the rankings as well', () => {
+    const old = keptBy(all(), '2027-01-01'), now = keptBy(all(), '2027-02-01');
+    for (const x of ['1', '2']) noteCopy('a', x, ['1', '2'], old);
+    noteCopy('a', '3', ['3', '4'], now);
+    expect(changedSinceCopy('a', now)).toMatchObject({ ranks: true });
+    noteCopy('a', '4', ['3', '4'], now);
+    expect(changedSinceCopy('a', now)).toBeNull();
   });
 });

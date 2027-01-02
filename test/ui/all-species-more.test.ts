@@ -12,7 +12,7 @@ import type { IV } from '../../src/engine/types';
 import { $, $$, flush, pieces, reopen, settle, tick, type, until } from './setup';
 
 /** What the made-up strings hold: how many pastes, the numbers there was no room for, and the IVs kept of every species. */
-const made = vi.hoisted(() => ({ pastes: 2, out: [] as number[], keep: [] as number[], iv: '0*', fail: '' }));
+const made = vi.hoisted(() => ({ pastes: 2, out: [] as number[], keep: [] as number[], iv: '0*', fail: '', wrong: [] as string[] }));
 vi.mock('../../src/app/all/solve', async (real) => {
   const it = await real<typeof import('../../src/app/all/solve')>(), { asksOf } = await import('../../src/app/all/wants');
   return { ...it, solveAll: vi.fn(async (st, data, t) => {
@@ -21,7 +21,7 @@ vi.mock('../../src/app/all/solve', async (real) => {
     const piece = (d: number[]) => { const core = [d.join(), made.iv].join('&'); return { dexes: d, core, text: [core, ...t.extraTerms, ...t.guards, ...t.own].join('&'), note: '' }; };
     const keep = new Uint8Array(4096);
     made.keep.forEach((i) => { keep[i] = 1; });
-    return { pieces: Array.from({ length: made.pastes }, (_, k) => piece(dexes.slice(k * size, (k + 1) * size))), out: made.out, wrong: [], needs: asks.dexes.map((dex) => ({ dex, keep, stars: asks.stars.get(dex), weight: 1 })) };
+    return { pieces: Array.from({ length: made.pastes }, (_, k) => piece(dexes.slice(k * size, (k + 1) * size))), out: made.out, wrong: made.wrong, needs: asks.dexes.map((dex) => ({ dex, keep, stars: asks.stars.get(dex), weight: 1 })) };
   }), // worked out by solveAll() otherwise
   keptFor: (w: Want) => { const keep = new Uint8Array(4096); w.rules.forEach((r) => ruleKeepers(byId.get(w.id)!, r).forEach((iv) => { keep[ivIndex(iv)] = 1; })); return keep; } };
 });
@@ -36,7 +36,7 @@ const open = async (st: State) => { await reopen(`#s=${encodeState(st)}`); await
 const openCard = async (i: number) => { if ($(`[data-toggle="${i}"]`).getAttribute('aria-expanded') !== 'true') await click(`[data-toggle="${i}"]`); };
 const look = async (name: string, ...iv: number[]) => { type($<HTMLInputElement>('#look-sp'), name); await flush(); iv.forEach((v, k) => type($<HTMLInputElement>(`[data-look-iv="${k}"]`), String(v))); await flush(); };
 
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); Object.assign(made, { pastes: 2, out: [], keep: [], iv: '0*', fail: '' }); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); Object.assign(made, { pastes: 2, out: [], keep: [], iv: '0*', fail: '', wrong: [] }); });
 
 describe('an exception that keeps none', () => {
   const note = async (species: string, more: Partial<Target> = {}) => { await open(allSetup({ targets: [t(species, { how: 'none', rules: [], ...more })] })); await openCard(0); return text('.exc'); };
@@ -449,4 +449,180 @@ describe('setups for picked species beside it', () => {
     expect(text()).toContain('“GL” (Azumarill)');
     expect($('#protect-too')).toBeNull();
   });
+});
+
+it('shows no strings that fail the last check, and asks for a report', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    made.wrong = ['#184: 0/15/15 would be selected'];
+    await open(allSetup());
+    expect(pieces()).toEqual([]);
+    expect($('[data-copy]')).toBeNull();
+    expect(text()).toContain("IV Sieve couldn't build strings for these settings that pass its safety check, so none are shown.");
+    expect(decodeURIComponent($<HTMLAnchorElement>('#result a').href)).toContain('#184: 0/15/15');
+    expect(text('#bar')).toContain("No strings: they didn't pass the safety check.");
+  } finally { log.mockRestore(); }
+});
+
+describe('what stays, for all species', () => {
+  it('is said once beside the strings, and in full below them', async () => {
+    await open(allSetup({ extraGuards: '!hatched&!old' }));
+    expect(text('#before')).toBe('What these can transfer Most of what you caught in the last 30 days, of nearly every species, except your keepers. Expect hundreds of Pokémon at once: scroll through them before you transfer. Only Pokémon caught in the last 30 days. Any age '
+      + 'Always kept: 3-star raid attackers, Legendary, Mythical, Ultra Beasts, shiny, shadow, costume, Dynamax and 18 more. Not kept: traded and near the Great or Ultra League CP cap. Change what to keepYour own search terms (!hatched and !old) are added as you typed them, so check that they do what you want. ');
+    const [stays, not] = $$('#result .keeps ul');
+    expect([...stays.children].map((x) => x.textContent)).toEqual(['The PvP keepers of every species, by the rules and exceptions you set', 'Hundos, functional hundos and nundos', expect.stringMatching(/^The ones left to check/), 'Older catches',
+      expect.stringMatching(/^Protected: 3-star raid attackers, Legendary, Mythical, Ultra Beasts, shiny, .* and ever Mega Evolved\.$/), expect.stringMatching(/^Catches that arrive with a Mega Level/), 'Anything your own search terms leave out (!hatched and !old).']);
+    expect(not.textContent!.trim()).toBe('Unless you favorite or tag them, or turn it on under What to keep: traded, near the Great or Ultra League CP cap, old Pokémon and ones you like for other reasons.');
+    expect($$('.how-steps li').map((x) => x.textContent)).toContain('Scroll through the results. Then long-press any result, tap Select All, then transfer.');
+    expect($$('.how-steps li').some((x) => x.textContent!.startsWith('Legendary'))).toBe(false); // none of those is ever sorted
+    expect(text('.steps')).toContain('check how it ends, look through the results, tap Select All, transfer.');
+    expect(text('.review')).not.toContain('To see what stays instead');
+    expect(text('#before')).not.toContain('None are kept for PvP');
+  });
+  it('has the step for Legendary ones where those are sorted, but not for Ultra Beasts alone', async () => {
+    const step = () => $$('.how-steps li').some((x) => x.textContent!.startsWith('Legendary'));
+    await open(allSetup({ all: { ...allPart(), sort: ['ultrabeast'] } }));
+    expect(step()).toBe(false);
+    await open(allSetup({ all: { ...allPart(), sort: ['legendary', 'ultrabeast'] } }));
+    expect(step()).toBe(true);
+  });
+  it('protects what strings copied earlier did not, and says so for the setup', async () => {
+    await open(allSetup({ guardsOff: [...example().guardsOff, '!shiny'] }));
+    for (const b of $$('[data-copy]')) { b.click(); await flush(); }
+    expect($('#changed-copy')).toBeNull();
+    tick($<HTMLInputElement>('[data-guard="!shiny"]'), true);
+    await settle();
+    expect(text('#changed-copy p')).toBe('You changed what these strings keep since you copied them. They now protect Pokémon that match: shiny. If you saved strings from this setup in the game, save these instead.');
+  });
+});
+
+it('says so when strings were copied by older rankings, and not when they were by these', async () => {
+  await open(allSetup());
+  for (const b of $$('[data-copy]')) { b.click(); await flush(); }
+  const link = location.hash, copied = JSON.parse(localStorage.getItem('ivsieve-copied')!);
+  await reopen(link); await until(() => document.querySelector('#pvp-h')); await settle();
+  expect($('#changed-copy')).toBeNull();
+  for (const r of Object.values<{ ranks: string }>(copied)) { expect(r.ranks).toBe(RANKINGS.date); r.ranks = '2026-01-01'; }
+  localStorage.setItem('ivsieve-copied', JSON.stringify(copied));
+  await reopen(link); await until(() => document.querySelector('#pvp-h')); await settle();
+  expect(text('#changed-copy p')).toBe('The rankings are newer than when you copied these strings, so other species or IVs may be kept now. If you saved strings from this setup in the game, save these instead.');
+});
+
+describe('looking a species up', () => {
+  const list = (id: string) => $$(`#${id} [data-pick]`);
+  it('takes a tap in the list, in either box, and says where the answer is', async () => {
+    await open(allSetup());
+    for (const [box, l] of [['#look-sp', 'look-l'], ['#rule-sp', 'rule-l']]) {
+      $(box).focus();
+      type($<HTMLInputElement>(box), 'azumar');
+      await flush();
+      expect(list(l)[0].textContent).toContain('Azumarill');
+      list(l)[0].click();
+      await flush();
+      expect($<HTMLInputElement>(box).value).toBe('Azumarill');
+      expect($(`#${l}`).hidden).toBe(true);
+    }
+    expect(text('#look-out')).toContain('Kept for PvP:');
+    expect(text('#rule-out')).toContain('Kept for PvP:');
+    expect(text('#announce')).toContain('What is kept for Azumarill is shown below the box.');
+    expect(now().targets).toEqual([]); // looked up, not added
+  });
+  it('says what is wrong with what was typed, and nothing once it is right', async () => {
+    await open(allSetup());
+    const note = () => text('.ruled [data-shint]'), set = async (v: string) => { type($<HTMLInputElement>('#rule-sp'), v); await flush(); };
+    await set('azumarill, medicham');
+    expect(note()).toBe('One species at a time.');
+    await set('zzqx');
+    expect(note()).toMatch(/^Nothing matches "zzqx"\./);
+    await set('q');
+    await set('Azumarill');
+    expect(note()).toBe('');
+  });
+  it('says there was no room for one only after the strings showed it', async () => {
+    await open(allSetup());
+    type($<HTMLInputElement>('#rule-sp'), 'Azumarill');
+    await flush();
+    expect(text('#rule-out')).toContain('Kept for PvP:');
+    made.out = [184];
+    await click('[data-all-league=ultra]');
+    expect(text('#rule-out')).toContain('Azumarill is left alone: there is no room in a paste for all it keeps.');
+    made.out = [];
+    await click('[data-all-league=ultra]');
+    expect(text('#rule-out')).toContain('Kept for PvP:');
+  });
+  it('is over once its exception is made there, and not when it is made beside the strings', async () => {
+    await open(allSetup());
+    type($<HTMLInputElement>('#rule-sp'), 'Azumarill');
+    await flush();
+    await click('#rule-out [data-look-add]');
+    expect($<HTMLInputElement>('#rule-sp').value).toBe('');
+    expect(document.activeElement!.id).toBe('card-h-0');
+    type($<HTMLInputElement>('#rule-sp'), 'Medicham');
+    await look('Lanturn');
+    await click('#look-out [data-look-add]');
+    expect($<HTMLInputElement>('#rule-sp').value).toBe('Medicham');
+    expect(now().targets.map((x) => x.species)).toEqual(['azumarill', 'lanturn']);
+  });
+  it('names every exception that keeps none, and no other', async () => {
+    await open(allSetup({ all: { ...allPart(), megas: false }, targets: [t('gallade', { how: 'none' }), t('gardevoir', { how: 'none' }), t('kirlia', { how: 'none' }), t('medicham', { how: 'none' })] }));
+    await look('Ralts');
+    expect(text('#look-out')).toMatch(/your exceptions for Gallade, Gardevoir and Kirlia say so\./);
+    await look('Medicham');
+    expect(text('#look-out')).toContain('No Medicham is kept for PvP: your exception for Medicham says so.');
+  });
+  it('offers to edit the exception that leaves it alone, not to make another', async () => {
+    await open(allSetup({ targets: [t('azumarill', { how: 'leave' }), t('medicham')] }));
+    type($<HTMLInputElement>('#rule-sp'), 'Marill');
+    await flush();
+    expect($$('#rule-out [data-look-add]').map((b) => b.textContent)).toEqual(['Edit the exception for Azumarill']);
+  });
+});
+
+describe('the cards', () => {
+  it('have the button to add one, which adds it at the end and is never full before the limit', async () => {
+    await open(allSetup({ targets: [t('medicham')] }));
+    expect([$('#add').textContent, $('#list-top').hidden, $('#add-full').hidden]).toEqual(['+ Add an exception', true, true]);
+    await click('#add');
+    expect(document.activeElement!.id).toBe('sp-1');
+    expect($$('#targets > .card').map((x) => x.dataset.key === 'pvp')).toEqual([true, false, false]);
+    expect($('#targets').lastElementChild!.id).toBe('ruled');
+  });
+  it('list cups that ended newest first, and the raid list by name', async () => {
+    await open(allSetup());
+    const ended = RANKINGS.cups.filter((c) => c.ended).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).map((c) => c.date);
+    expect($$<HTMLInputElement>('#cups-ended [data-all-cup]').map((x) => RANKINGS.cups.find((c) => c.id === x.dataset.allCup)!.date)).toEqual(ended);
+    const names = text('#raid-list .hint').split(', and their earlier')[0].split(/, | and /);
+    expect(names.length).toBeGreaterThan(10);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+  it('forget what was typed in the searches when another setup is opened', async () => {
+    const many = Array.from({ length: 8 }, (_, i) => t(['azumarill', 'medicham', 'lanturn', 'swampert', 'umbreon', 'vaporeon', 'jolteon', 'flareon'][i]));
+    const s = addSetups(null, [{ name: 'One', state: allSetup({ targets: many }) }, { name: 'Two', state: allSetup({ targets: many, catchDays: 7 }) }], (id) => id).store!;
+    s.current = s.setups[0].id;
+    localStorage.setItem('ivsieve-setups', serialize(s));
+    await reopen();
+    await until(() => document.querySelector('#pvp-h'));
+    await settle();
+    type($<HTMLInputElement>('#ex-find'), 'med');
+    type($<HTMLInputElement>('#rule-sp'), 'Azumarill');
+    await flush();
+    expect($$('.card.exc').filter((c) => !c.hidden)).toHaveLength(1);
+    const box = $<HTMLSelectElement>('#setup-pick');
+    box.value = s.setups[1].id;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect($<HTMLInputElement>('#ex-find').value).toBe('');
+    expect($<HTMLInputElement>('#rule-sp').value).toBe('');
+    expect($$('.card.exc').filter((c) => !c.hidden)).toHaveLength(8);
+  });
+});
+
+it('sorts only setups for picked species into the warning about other setups', async () => {
+  const s = addSetups(null, [{ name: 'One', state: allSetup() }, { name: 'Two', state: allSetup({ targets: [t('medicham')], catchDays: 7 }) }], (id) => id).store!;
+  s.current = s.setups[0].id;
+  localStorage.setItem('ivsieve-setups', serialize(s));
+  await reopen();
+  await until(() => document.querySelector('#pvp-h'));
+  await settle();
+  expect($('#clash')).toBeNull();
 });
