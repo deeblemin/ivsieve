@@ -198,7 +198,7 @@ iPad or iPhone, and in Chrome on an Android phone, before it is merged:
 
 1. For all species, type "tre" under "See what's kept for a species", and tap Treecko. Its name fills the box, and the answer shows below.
 2. Copy a string, answer the question about tags, and paste it into the game or a note. It is all there.
-3. Switch to "Species I pick", add a species by tapping a suggestion, remove it, and tap Undo.
+3. Switch to "Species I pick", tap a suggestion for the first species, add a second the same way, then remove one and tap Undo. (With only one, there is no button to remove it.)
 4. Under "After you transfer: check what stayed", pick a species and type its three IVs. The answer follows, and the keyboard doesn't cover what you type in.
 5. Copy a link to the setup, and open it in a new tab.
 
