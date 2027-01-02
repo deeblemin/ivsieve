@@ -82,17 +82,20 @@ jobs:
           npm run vitals -- http://localhost:4173/ 4
 
   browsers:
-    name: browsers (${{ matrix.engine }})
-    # Real-browser tests, one machine per engine: Chromium (desktop and Android), Firefox, and WebKit (desktop Safari and iPhone).
+    name: browsers (${{ matrix.project }})
+    # Real-browser tests, one machine for each project of playwright.config.ts: Chromium as on a desktop and on Android, Firefox, and
+    # WebKit as desktop Safari and as on an iPhone. Two on one machine took about 9 minutes, longer than anything else here.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, projects: --project=chromium --project=android-chrome }
-          - { engine: firefox, projects: --project=firefox }
-          - { engine: webkit, projects: --project=webkit --project=iphone-safari }
+          - { project: chromium, engine: chromium }
+          - { project: android-chrome, engine: chromium }
+          - { project: firefox, engine: firefox }
+          - { project: webkit, engine: webkit }
+          - { project: iphone-safari, engine: webkit }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -109,11 +112,11 @@ jobs:
           key: ${{ steps.packages.outputs.key }}
       - run: scripts/install-browser.sh ${{ matrix.engine }}
       - run: npm run build
-      - run: npm run test:e2e -- ${{ matrix.projects }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }} # after a pass too: a test that passed only on its second try keeps a recording of the first
         with:
-          name: playwright-report-${{ matrix.engine }}
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 7
 
