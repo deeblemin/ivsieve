@@ -1,10 +1,13 @@
 /**
  * Pictures of the page as it was and as it is now, to notice what moved or broke by accident. Run with `npm run looks`
  * (scripts/looks.mjs), which first runs this on the page as it was. To add a picture, add a scene below.
+ * When a change brings another version of the browser, it also runs this on the page as it is now in both, and then parts.ts compares.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
+import { changed, partsOf, type Part } from './parts';
 
 // Links keep opening the same settings after every release (docs/compatibility.md), so both pages can show these.
 const link = (settings: object) => `./#s=5.${Buffer.from(JSON.stringify(settings)).toString('base64url')}`;
@@ -125,11 +128,11 @@ async function settled(page: Page) {
   }), { timeout: 60_000 }).toBe(true);
 }
 
-const before = process.env.LOOKS_TURN === 'before';
+const turn = process.env.LOOKS_TURN, before = turn === 'before';
 /** Pictures that a commit message says are meant to look different (see scripts/looks-lib.mjs). */
 const meant = (process.env.LOOKS_MEANT ?? '').split(',').filter(Boolean);
 const unknown = meant.filter((n) => n !== 'all' && !(n in SCENES));
-if (!before && unknown.length) throw new Error(`"Looks-different" names ${unknown.join(', ')}, but the pictures are: ${Object.keys(SCENES).join(', ')}, or all.`);
+if (turn === 'after' && unknown.length) throw new Error(`"Looks-different" names ${unknown.join(', ')}, but the pictures are: ${Object.keys(SCENES).join(', ')}, or all.`);
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-15T12:00:00Z'));
@@ -172,6 +175,21 @@ for (const [name, steps] of Object.entries(SCENES)) test(name, async ({ page }, 
         await page.setViewportSize({ width, height: tall = now });
       }
       await page.evaluate(() => scrollTo(0, 0));
+    }
+    if (turn === 'old-browser' || turn === 'new-browser') {
+      const kept = info.snapshotPath(`${shot}.json`), take = () => page.screenshot({ scale: 'css', animations: 'disabled', caret: 'hide' });
+      let picture = await take();
+      // Until two are the same, as toHaveScreenshot does: the bar at the bottom takes a moment to go.
+      for (let k = 0; k < 10; k++) { await page.waitForTimeout(300); const next = await take(), same = next.equals(picture); picture = next; if (same) break; }
+      const parts = await partsOf(page, picture);
+      if (turn === 'old-browser') { mkdirSync(dirname(kept), { recursive: true }); writeFileSync(kept, JSON.stringify(parts)); writeFileSync(kept.replace(/json$/, 'png'), picture); continue; }
+      if (!existsSync(kept)) { different.push(`${shot}: it couldn't be taken in the version of the browser from before this change.`); continue; }
+      const lines = changed(JSON.parse(readFileSync(kept, 'utf8')) as Part[], parts);
+      if (!lines.length) continue;
+      await info.attach(`${shot}, browser as it was`, { path: kept.replace(/json$/, 'png') });
+      await info.attach(`${shot}, browser as it is now`, { body: picture, contentType: 'image/png' });
+      different.push(`${shot}:\n  ${lines.join('\n  ')}`);
+      continue;
     }
     if (!before && !existsSync(info.snapshotPath(`${shot}.png`))) { different.push(`${shot}: there is no picture of it before this change, because it is new or the page couldn't be brought there.`); continue; }
     try { await expect(page).toHaveScreenshot(`${shot}.png`, { timeout: 20_000 }); } catch (e) { if (before) throw e; different.push(`${shot}: ${(e as Error).message}`); }

@@ -6,3 +6,5 @@
   works" and "What the check can't promise": players read those to decide whether to trust the site.
 - Keep the guide short. It explains what a reader can't get from a file's own first comment.
 - Before changing a setting, its default or what it means, read [docs/compatibility.md](docs/compatibility.md).
+- When a change touches tapping, typing, focus or copying, put the list under "Trying it on a real iPad and phone" in the guide into the
+  pull request, and ask for it to be tried before merging.
