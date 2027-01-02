@@ -196,10 +196,10 @@ No test here taps as an iPad does, or types as an Android keyboard does. Both ha
 a change touches tapping, typing, focus or copying, put this list in the pull request with the link to its preview, and have it tried in Safari on an
 iPad or iPhone, and in Chrome on an Android phone, before it is merged:
 
-1. For all species, type "tre" in the box that tells what is kept for a species, and tap Treecko. Its name fills the box, and the answer shows below.
+1. For all species, type "tre" under "See what's kept for a species", and tap Treecko. Its name fills the box, and the answer shows below.
 2. Copy a string, answer the question about tags, and paste it into the game or a note. It is all there.
-3. Switch to "Species I pick", add a species by tapping a suggestion, and remove it again with Undo.
-4. Under "Check what stayed", pick a species and type its three IVs. The answer follows, and the keyboard doesn't cover what you type in.
+3. Switch to "Species I pick", add a species by tapping a suggestion, remove it, and tap Undo.
+4. Under "After you transfer: check what stayed", pick a species and type its three IVs. The answer follows, and the keyboard doesn't cover what you type in.
 5. Copy a link to the setup, and open it in a new tab.
 
 Leave out what the change can't affect, and add what it is about.

@@ -57,14 +57,15 @@ else {
 const [from, to] = [lock(old), lock('.')].map(playwrightIn);
 if (from !== to && !process.env.LOOKS_BROWSER) {
   console.log(`\nThe page as it is now, in the ${engine} of Playwright ${from}:`);
-  execFileSync('npx', ['playwright', 'install', '--only-shell', engine], { cwd: old, stdio: 'inherit' });
+  // Without PLAYWRIGHT_SKIP_BROWSER_GC it may take away the new one, as a browser that nothing uses.
+  execFileSync('npx', ['playwright', 'install', '--only-shell', engine], { cwd: old, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_GC: '1' } });
   for (const f of ['e2e-looks', 'playwright.looks.config.ts']) { rmSync(join(old, f), { recursive: true, force: true }); cpSync(f, join(old, f), { recursive: true }); }
   if (run('old-browser', pages.after, old)) console.log('Not every picture could be taken in the browser from before. The comparison names those.');
   console.log(`\nAnd in that of Playwright ${to}, compared:`);
   if (!run('new-browser', pages.after)) say(`The page looks the same in the new version of ${engine}, or differs only where it is meant to.`);
   else {
     failed = true;
-    say(`The new version of ${engine} draws parts of the page differently. Players get that version whether or not this is merged. The list above names the parts, and the report has both pictures: ${report('looks-browser')}.\n\n${HELP}`);
+    say(`The new version of ${engine} draws parts of the page differently, or couldn't draw it. Players get that version whether or not this is merged. The list above names the parts, and the report has both pictures: ${report('looks-browser')}.\n\n${HELP}`);
   }
 }
 process.exitCode = failed ? 1 : 0;
