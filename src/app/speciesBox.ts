@@ -98,6 +98,11 @@ function choose(el: HTMLInputElement, j: number) {
 
 /** The species box whose note is being tapped. Safari doesn't say where the focus goes, as it gives buttons none. */
 let pressing: HTMLInputElement | null = null;
+/** The box whose suggestion is being pressed: if the focus leaves it all the same, the list stays for the tap. */
+let picking: HTMLInputElement | null = null;
+const boxOf = (ul: Element) => document.querySelector(`[aria-controls="${ul.id}"]`) as HTMLInputElement;
+/** Closes a list that stayed open for a tap that never came. */
+const closeLeft = () => { for (const el of suggestions.keys()) if (el !== picking && el !== document.activeElement) closeSuggestions(el); };
 /** While the page puts focus back after drawing, the species box shouldn't act as if the player had tapped it. */
 let restoringFocus = false;
 /** What the species boxes listen to: typing in them, their lists, and the note under them. */
@@ -120,17 +125,20 @@ export function listenToSpeciesBoxes() {
       closeSuggestions(el);
     }
   });
-  // pointerdown keeps focus in the box, so the list doesn't close before the tap lands.
-  document.addEventListener('pointerdown', (e) => {
-    const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
-    if (li) e.preventDefault();
+  // A press on a suggestion keeps the focus in the box, so the list doesn't close before the tap lands. For a mouse, pointerdown decides that. On an
+  // iPhone or iPad it is the mousedown that Safari sends once the finger is up, whatever was done about pointerdown.
+  for (const press of ['pointerdown', 'mousedown']) document.addEventListener(press, (e) => {
+    const ul = (e.target as HTMLElement).closest?.('[data-pick]')?.closest('ul');
+    if (ul) e.preventDefault();
+    picking = ul ? boxOf(ul) : null;
+    closeLeft();
   });
+  document.addEventListener('pointercancel', () => { picking = null; closeLeft(); });
   document.addEventListener('click', (e) => {
     const li = (e.target as HTMLElement).closest?.('[data-pick]') as HTMLElement | null;
     if (!li) return;
-    const ul = li.closest('ul')!;
-    const el = document.querySelector(`[aria-controls="${ul.id}"]`) as HTMLInputElement;
-    choose(el, +li.dataset.pick!);
+    picking = null;
+    choose(boxOf(li.closest('ul')!), +li.dataset.pick!);
   });
   document.addEventListener('pointerdown', (e) => {
     const note = (e.target as HTMLElement).closest?.('[data-shint] button') ? (e.target as HTMLElement).closest('.card') : null;
@@ -139,7 +147,7 @@ export function listenToSpeciesBoxes() {
   for (const end of ['click', 'pointercancel']) document.addEventListener(end, () => { pressing = null; });
   document.addEventListener('focusout', (e) => {
     const el = e.target as HTMLInputElement;
-    if (el.dataset?.k !== 'speciesName') return;
+    if (el.dataset?.k !== 'speciesName' || picking === el) return;
     closeSuggestions(el);
     if (el.dataset.look !== undefined) return; // on no card: what is under it says to pick a name
     if (pressing === el || shintOf(el).contains(e.relatedTarget as Node | null)) return; // on the way to a button in the note: it must still be there

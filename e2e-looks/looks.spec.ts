@@ -117,6 +117,7 @@ async function picked(page: Page) {
 async function settled(page: Page) {
   await expect.poll(() => page.evaluate(async () => {
     const w = window as unknown as { asked: number };
+    if (document.querySelector('#result noscript')) return false; // as it arrived: its script hasn't drawn anything yet
     const quiet = () => w.asked === 0 && !document.querySelector('#result.busy, #result.stale') && !!document.querySelector('#result')!.childElementCount;
     if (!quiet()) return false;
     await new Promise((r) => setTimeout(r, 400)); // longer than the page waits after a keystroke before it builds
@@ -160,7 +161,13 @@ for (const [name, steps] of Object.entries(SCENES)) test(name, async ({ page }, 
       // As tall as the page, since on a wide screen the strings scroll in a column of their own.
       const { width } = page.viewportSize()!;
       for (let tall = 0, k = 0; k < 5; k++) {
-        const now = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.querySelector('#result')!.scrollHeight));
+        // Once it stays the same for a while: the bar at the bottom goes, with the room kept for it, a moment after the strings come into view.
+        const now = await page.evaluate(async () => {
+          const height = () => Math.max(document.documentElement.scrollHeight, document.querySelector('#result')!.scrollHeight);
+          let h = height();
+          for (let same = 0; same < 5; same++) { await new Promise((r) => setTimeout(r, 50)); if (height() !== h) { h = height(); same = -1; } }
+          return h;
+        });
         if (now === tall) break;
         await page.setViewportSize({ width, height: tall = now });
       }
