@@ -77,24 +77,37 @@ describe('planting several at once', () => {
 
 describe('the report', () => {
   const gap = { file: 'src/a.ts', start: 1, site: '0:9', siteLine: 1, siteText: 'if (a) b();', line: 2, was: 'a > 1', now: 'a >= 1', kind: 'boundary', tests: 3 };
-  const of = (gaps: object[], more = {}) => report([{ since: 'abcdef1234', at: 'f', planted: 9, caught: 9 - gaps.length, untried: 0, gaps, ...more }, { since: 'abcdef1234', at: 'f', planted: 1, caught: 1, untried: 0, gaps: [] }]) as string;
-  it('is empty when the tests noticed everything', () => expect(of([])).toBe(''));
+  const of = (gaps: object[], more = {}) => report([{ since: 'abcdef1234', at: 'f', planted: 9, caught: 9 - gaps.length, untried: 0, gaps, ...more }, { since: 'abcdef1234', at: 'f', planted: 1, caught: 1, untried: 0, gaps: [] }]) as string[];
+  const text = (...x: Parameters<typeof of>) => of(...x).join('\n\n');
+  it('is empty when the tests noticed everything', () => expect(of([])).toEqual([]));
   it('adds up the machines, puts what no test runs first and folds the small ones away', () => {
-    const text = of([gap, { ...gap, kind: 'condition', was: 'a `b`', now: 'false' }, { ...gap, tests: 0 }, { ...gap, tests: 0, start: 5 }]);
-    expect(text).toContain('10 small mistakes were planted');
-    expect(text).toContain('noticed 6 of them');
-    expect(text).toContain('Code no test runs (1)'); // one place, whatever number of mistakes were for it
-    expect(text).toContain('`` a `b` `` became `false`');
-    expect(text.indexOf('no test noticed (1)')).toBeLessThan(text.indexOf('<details>'));
-    expect(text.indexOf('`a > 1` became `a >= 1`')).toBeGreaterThan(text.indexOf('<details>'));
+    const said = text([gap, { ...gap, kind: 'condition', was: 'a `b`', now: 'false' }, { ...gap, tests: 0 }, { ...gap, tests: 0, start: 5 }]);
+    expect(said).toContain('10 small mistakes were planted');
+    expect(said).toContain('noticed 6 of them');
+    expect(said).toContain('Code no test runs (1)'); // one place, whatever number of mistakes were for it
+    expect(said).toContain('`` a `b` `` became `false`');
+    expect(said.indexOf('no test noticed (1)')).toBeLessThan(said.indexOf('<details>'));
+    expect(said.indexOf('`a > 1` became `a >= 1`')).toBeGreaterThan(said.indexOf('<details>'));
   });
   it('puts everything one piece of code was changed to on one line', () => {
-    expect(of([gap, { ...gap, now: 'b' }, { ...gap, line: 7 }])).toContain('`a > 1` became `a >= 1` or `b`\n- [line 7]');
+    expect(text([gap, { ...gap, now: 'b' }, { ...gap, line: 7 }])).toContain('`a > 1` became `a >= 1` or `b`\n- [line 7]');
   });
-  it('says when time ran out, even with no gaps', () => expect(of([], { untried: 4 })).toContain('4 more were not tried'));
-  it('stays short enough for an issue, with the folded part closed', () => {
-    const text = of(Array.from({ length: 3000 }, (_, n) => ({ ...gap, start: n, line: n })));
-    expect(text.length).toBeLessThan(65000);
-    expect(text).toMatch(/<\/details>\s+The list is cut here/);
+  it('says when time ran out before anything else, even with no gaps', () => {
+    expect(text([], { untried: 4 })).toContain('4 more were not tried');
+    const [first] = of([gap], { untried: 4 });
+    expect(first.indexOf('4 more were not tried')).toBeLessThan(first.indexOf('\n'));
+    expect(text([gap])).not.toContain('not tried');
+  });
+  it('goes on in further parts where it is too long for an issue, each with whole lines and its folded part closed', () => {
+    const many = Array.from({ length: 3000 }, (_, n) => ({ ...gap, start: n, line: n, kind: n < 900 ? 'condition' : 'boundary' })), parts = of(many);
+    expect(parts.length).toBeGreaterThan(2);
+    for (const p of parts) {
+      expect(p.length).toBeLessThan(60000);
+      expect(p.split('<details>')).toHaveLength(p.split('</details>').length);
+      expect(p.split('\n').filter((l) => l.startsWith('- ')).every((l) => /^- \[line \d+\]\(src\/a\.ts:\d+\): `a > 1` became `a >= 1`$/.test(l))).toBe(true);
+    }
+    expect(parts.slice(0, -1).every((p) => p.endsWith('The list goes on in the next comment.'))).toBe(true);
+    expect(parts.join('\n').match(/\[line \d+\]/g)).toEqual(many.map((g) => `[line ${g.line}]`)); // each once, in order
+    expect(parts.at(-1)).toContain('then close this issue');
   });
 });

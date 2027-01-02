@@ -28,6 +28,12 @@ describe('IV tables', () => {
     check(sp('venusaur_mega'), [rule('great'), rule('ultra')]); // a Mega uses its own stats
   });
 
+  it('say what each spread asks for', () => {
+    const says = (o: Partial<Rule>) => spreadTables(sp('azumarill'), [r(o)])[0].rule;
+    expect(says({})).toBe('top 100, up to level 50');
+    expect(says({ rankBy: 'bulk', topN: '1500', topAtkMin: '96', cpMin: '1400' })).toBe('top 1,500 by bulk, Attack 96+, CP 1400+, up to level 50');
+    expect(says({ mode: 'stats', defMin: '140', topAtkMin: '96' })).toBe('your stat limits, up to level 50'); // the minimum is of the other kind
+  });
   it('give each spread its own CPs and levels', () => {
     const [great, little] = spreadTables(sp('azumarill'), [rule('great'), rule('little')]);
     expect(great.name).toBe('Great League');
@@ -146,5 +152,47 @@ describe('where one IV stands', () => {
     expect(heads(ask('20'))).toEqual([['Medicham, Great League✗ Not for this league: only the best 20 are kept', '63', '50'], buddy(20)]);
     expect(heads(ask('20'), ask('100'))).toEqual([regular, buddy(100)]);
     expect(heads(ask('100', false))).toEqual([regular]);
+  });
+  it('puts keepers first, by rank, then those the fewest places short', () => {
+    const ask = (id: string, topN: string, league: Rule['league'] = 'great') => ({ s: sp(id), name: id, rules: [r({ topN, bestBuddy: false }, league)] });
+    const iv = [0, 15, 15] as const, rank = (id: string, league: Rule['league'] = 'great') => standings(sp(id), r({ bestBuddy: false }, league), [...iv])[0].rank;
+    const ids = ['medicham', 'swampert', 'lanturn', 'azumarill', 'altaria', 'whiscash'];
+    const names = (asked: ReturnType<typeof ask>[]) => [...standingsHtml(asked, [...iv]).matchAll(/<div>(\w+), /g)].map((m) => m[1]);
+    const byRank = [...ids].sort((a, b) => rank(a) - rank(b));
+    expect(new Set(ids.map((id) => rank(id))).size).toBe(ids.length); // or the order below says nothing
+    expect(names(ids.map((id) => ask(id, '4096')))).toEqual(byRank);
+    // None kept: each falls short of its own number by another count, here the opposite of their ranks.
+    const short = byRank.map((id, i) => ask(id, String(Math.max(1, rank(id) - (ids.length - i))))).filter((a) => rank(a.name) > Number(a.rules[0].topN));
+    const places = (a: ReturnType<typeof ask>) => rank(a.name) - Number(a.rules[0].topN);
+    expect(short.length).toBeGreaterThan(3);
+    expect(names([short[1], short[0], ...short.slice(2)])).toEqual([...short].sort((a, b) => places(a) - places(b)).map((a) => a.name));
+    // A keeper comes before one of a better rank that isn't.
+    const i = byRank.findIndex((id) => rank(id) > 1), best = byRank[i], next = byRank[i + 1];
+    expect(names([ask(best, String(rank(best) - 1)), ask(next, '4096')])).toEqual([next, best]);
+  });
+  it('goes by the stat limits where a rule has those, and by bulk where it says so', () => {
+    const ask = (o: Partial<Rule>) => standingsHtml([{ s: sp('medicham'), name: 'Medicham', rules: [r({ bestBuddy: false, ...o })] }], [0, 15, 15]);
+    expect(ask({ mode: 'stats', defMin: '10' })).toContain('✓ Keeper</span><span class="meta">: within your stat limits');
+    expect(ask({ mode: 'stats', defMin: '900' })).toContain(': outside your stat limits');
+    expect(ask({ rankBy: 'bulk', topN: '4096' })).toContain('among the best 4,096 by bulk');
+    expect(ask({ topN: '4096', topAtkMin: '50' })).toContain('among the best 4,096 with Attack 50+');
+    expect(ask({ mode: 'stats', defMin: '10', topAtkMin: '50' })).not.toContain('Attack 50');
+  });
+  it('shows a form kept by either of two rules for a league as a keeper, and stats to one decimal', () => {
+    const bulk = r({ bestBuddy: false, rankBy: 'bulk', topN: '20' }), best = r({ bestBuddy: false, topN: '100' }), s = sp('medicham'), by = (x: Rule) => new Set(ruleKeepers(s, x).map(key)), not = by(best);
+    const only = ruleKeepers(s, bulk).find((iv) => !not.has(key(iv)))!;
+    const html = standingsHtml([{ s, name: 'Medicham', rules: [best, bulk] }], only);
+    expect(html).toContain('<span class="ok-mark">✓ Keeper</span><span class="meta">: among the best 20 by bulk');
+    expect(html.match(/<tbody>/g)).toHaveLength(1);
+    expect(html).toMatch(/<td>\d+(\.5)?<\/td><td>\d+\.\d<\/td><td>\d+\.\d<\/td><td>\d+<\/td>/);
+    expect(standingsHtml([{ s, name: 'Medicham', rules: [best] }], only)).toContain('<span class="bad-mark">✗ Not for this league');
+  });
+  it('folds from seven rows on, and never a keeper', () => {
+    const ask = (topN: string) => (id: string) => ({ s: sp(id), name: id, rules: [r({ bestBuddy: false, topN })] });
+    const six = ['medicham', 'swampert', 'lanturn', 'azumarill', 'altaria', 'whiscash'], rows = (html: string) => html.split('<details>').map((x) => x.match(/<tbody>/g)!.length);
+    expect(rows(standingsHtml(six.map(ask('1')), [15, 0, 0]))).toEqual([6]);
+    expect(rows(standingsHtml([...six, 'umbreon'].map(ask('1')), [15, 0, 0]))).toEqual([3, 4]);
+    expect(rows(standingsHtml([...six.map(ask('4096')), ask('1')('umbreon')], [15, 0, 0]))).toEqual([6, 1]);
+    expect(rows(standingsHtml([...six, 'umbreon'].map(ask('4096')), [15, 0, 0]))).toEqual([7]);
   });
 });
